@@ -1,0 +1,47 @@
+id: v-05-consus-integration
+epic: vulcan-v1-provisioning
+title: Implement Consus knowledge graph integration
+status: pending
+complexity: low
+methodology: classic
+depends_on: [v-01-project-scaffold]
+
+description: |
+  Build HTTP client for Consus knowledge graph to register gods as entities.
+
+acceptance_criteria:
+  - "Given valid CONSUS_API_KEY, when I call createEntity({type, name, attributes}), then entity is registered"
+  - "Given an entity ID, when I call deleteEntity(id), then entity is removed"
+
+steps:
+  - id: research
+    description: Review Consus API documentation
+    agent: researcher
+  - id: implement
+    description: Implement src/integrations/consus.ts
+    agent: backend-developer
+    depends_on: [research]
+  - id: test
+    description: Unit tests with mocked HTTP
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Review
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit
+    agent: backend-developer
+    depends_on: [review]
+
+files_to_modify:
+  - file: src/integrations/consus.ts
+    change: Create Consus API client
+
+cross_cutting:
+  - concern: secret-safety
+    action: "Redact CONSUS_API_KEY in logs"
+
+metric:
+  applies: false
+  justification: "Supporting integration — tested by v-08 E2E provision test"
