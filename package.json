@@ -1,59 +1,15 @@
 {
-  "name": "@mdostal/vulcan",
+  "name": "vulcan",
   "version": "0.1.0",
-  "description": "Vulcan provisions Pantheon repos, workspaces, agents, routing, metadata, and knowledge homes.",
-  "license": "MIT",
-  "private": false,
-  "bin": {
-    "vulcan": "dist/cli/index.js"
-  },
-  "files": [
-    "dist",
-    "README.md"
-  ],
+  "private": true,
+  "type": "module",
+  "description": "Vulcan — the Pantheon's Builder god: provisions and maintains repos + workspaces (and their skills/tools/MCPs) so the swarm can grow without a human doing the manual stand-up ritual.",
+  "bin": { "vulcan": "./bin/vulcan.mjs" },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "lint": "eslint \"src/**/*.ts\"",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "test": "vitest run --passWithNoTests",
-    "prepare": "husky"
+    "test": "node --test test/*.test.mjs",
+    "provision": "node bin/vulcan.mjs provision",
+    "status": "node bin/vulcan.mjs status",
+    "verify": "node bin/vulcan.mjs verify"
   },
-  "dependencies": {
-    "@octokit/rest": "^21.0.0",
-    "commander": "^12.1.0",
-    "cosmiconfig": "^9.0.0",
-    "inquirer": "^14.0.2",
-    "js-yaml": "^4.1.0",
-    "node-fetch": "^3.3.2",
-    "pino": "^9.0.0"
-  },
-  "devDependencies": {
-    "@types/js-yaml": "^4.0.9",
-    "@types/node": "^20.0.0",
-    "@typescript-eslint/eslint-plugin": "^8.0.0",
-    "@typescript-eslint/parser": "^8.0.0",
-    "eslint": "^8.57.1",
-    "eslint-config-prettier": "^9.1.0",
-    "husky": "^9.0.0",
-    "lint-staged": "^15.0.0",
-    "prettier": "^3.0.0",
-    "typescript": "^5.0.0",
-    "vitest": "^3.0.0"
-  },
-  "lint-staged": {
-    "*.{ts,tsx,js,cjs,mjs}": [
-      "eslint --fix",
-      "prettier --write"
-    ],
-    "*.{json,md,yml,yaml}": [
-      "prettier --write"
-    ]
-  },
-  "overrides": {
-    "brace-expansion": "5.0.8"
-  },
-  "engines": {
-    "node": ">=20"
-  }
+  "engines": { "node": ">=20" }
 }
