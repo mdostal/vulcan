@@ -1,0 +1,45 @@
+project_name: Vulcan
+type: greenfield
+discovered: "2026-07-27T12:05:00Z"
+source: "idea seed + greenfield kickoff"
+
+ship_target:
+  kind: github-release
+  notes: "OSS provisioning framework for mdostal/vulcan"
+
+project_type: framework
+has_ui: false
+
+integrations:
+  cli_tools:
+    codex:
+      path: /opt/homebrew/bin/codex
+      available: true
+    linearis:
+      available: false
+    frame0:
+      available: false
+    maestro:
+      available: false
+  mcp_servers: {}
+  vaults: {}
+
+tech_stack:
+  languages:
+    - TypeScript
+    - JavaScript
+  frameworks:
+    - Node.js
+    - Commander.js
+  build_tools:
+    - tsc
+  package_managers:
+    - npm
+
+north_star:
+  goal: "Eliminate 'story built in wrong repo' bugs by providing deterministic, atomic provisioning of gods/plugins with hard-locked routing"
+  audience: "Pantheon developers creating new gods/plugins/tools; meta-team managing ecosystem consistency"
+  expected_scale: "Low frequency (new gods created ~monthly); high reliability requirement (zero orphaned resources)"
+  pain_points: "Manual multi-system wiring is error-prone; ad-hoc repo creation causes drift; no enforcement of ticket-area to repo binding"
+  success: "100% of new gods provisioned through Vulcan with zero manual wiring; rollback works correctly on any failure"
+  avoid: "Over-engineering for multi-tenant use cases in v1; skipping rollback testing; hardcoding secrets"

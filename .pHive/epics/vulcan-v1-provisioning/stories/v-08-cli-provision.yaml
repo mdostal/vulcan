@@ -1,0 +1,51 @@
+id: v-08-cli-provision
+epic: vulcan-v1-provisioning
+title: Implement `vulcan provision` CLI command
+status: pending
+complexity: medium
+methodology: classic
+depends_on: [v-07-orchestrator]
+
+description: |
+  Build the CLI entry point for `vulcan provision <name>` using Commander.js.
+
+acceptance_criteria:
+  - "Given `vulcan provision test-god --domain=testing`, when command runs, then orchestrator provisions the god"
+  - "Given missing GITHUB_TOKEN, when provision runs, then clear error message shown"
+  - "Given .vulcanrc config, when provision runs, then config is loaded correctly"
+
+steps:
+  - id: research
+    description: Review Commander.js and Inquirer.js patterns
+    agent: researcher
+  - id: implement
+    description: |
+      Implement src/cli/index.ts:
+      - `vulcan provision <name>` command
+      - Config loading from .vulcanrc (cosmiconfig)
+      - Credential validation
+      - Interactive prompts for missing fields (Inquirer.js)
+    agent: backend-developer
+    depends_on: [research]
+  - id: test
+    description: CLI integration tests
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Review CLI UX and error messages
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit CLI
+    agent: backend-developer
+    depends_on: [review]
+
+files_to_modify:
+  - file: src/cli/index.ts
+    change: Implement provision command
+  - file: src/cli/config.ts
+    change: Config loading with cosmiconfig
+
+metric:
+  applies: false
+  justification: "CLI wrapper — tested by v-09 E2E running the full command"

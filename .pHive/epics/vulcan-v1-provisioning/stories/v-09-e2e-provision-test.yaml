@@ -1,0 +1,66 @@
+id: v-09-e2e-provision-test
+epic: vulcan-v1-provisioning
+title: E2E provision test with real GitHub API
+status: pending
+complexity: high
+methodology: classic
+depends_on: [v-08-cli-provision]
+
+description: |
+  Build comprehensive E2E test that provisions a real test god via GitHub API test org.
+
+acceptance_criteria:
+  - "Given test credentials, when E2E runs `vulcan provision test-god-20260727`, then real repo created, agent registered, routing configured"
+  - "Given provisioned test god, when E2E triggers rollback, then all resources cleaned up"
+  - "Given E2E re-runs provision on same god, then idempotent behavior confirmed"
+
+steps:
+  - id: research
+    description: Set up GitHub test org and credentials for E2E
+    agent: researcher
+  - id: implement
+    description: |
+      Create tests/e2e/provision.test.sh:
+      - Provision test god
+      - Verify all 6 integration points
+      - Trigger rollback
+      - Verify cleanup
+      - Re-run for idempotency check
+    agent: backend-developer
+    depends_on: [research]
+  - id: test
+    description: Run E2E test in CI environment
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Review E2E coverage and cleanup logic
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit E2E test
+    agent: backend-developer
+    depends_on: [review]
+
+files_to_modify:
+  - file: tests/e2e/provision.test.sh
+    change: Create E2E provision test
+
+cross_cutting:
+  - concern: rollback-safety
+    action: "E2E test verifies rollback leaves no orphaned resources"
+  - concern: idempotency
+    action: "E2E test confirms re-provision skips existing resources"
+
+metric:
+  applies: true
+  name: e2e.provision_success_rate
+  direction: up
+  unit: percentage
+  baseline: "0.00"
+  target: "1.00"
+  window: "10 E2E runs"
+  source:
+    kind: manual
+    ref: "CI logs"
+  verify_at: "2026-08-15T00:00:00Z"
+  owner: tester
