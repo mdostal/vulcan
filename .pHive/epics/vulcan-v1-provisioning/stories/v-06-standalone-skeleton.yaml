@@ -1,0 +1,45 @@
+id: v-06-standalone-skeleton
+epic: vulcan-v1-provisioning
+title: Create standalone-plugin skeleton template
+status: pending
+complexity: low
+methodology: classic
+depends_on: [v-01-project-scaffold]
+
+description: |
+  Build the standalone-plugin skeleton template with placeholder substitution.
+
+acceptance_criteria:
+  - "Given template and {NAME, DOMAIN, DESCRIPTION}, when scaffolded, then all placeholders are replaced"
+  - "Given scaffolded skeleton, when I run npm install && npm build, then it compiles"
+
+steps:
+  - id: research
+    description: Review standalone-plugin requirements
+    agent: researcher
+  - id: implement
+    description: Create templates/standalone-plugin/ with package.json, src/index.ts, README.md
+    agent: backend-developer
+    depends_on: [research]
+  - id: test
+    description: Test placeholder replacement and compilation
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Review template completeness
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit template
+    agent: backend-developer
+    depends_on: [review]
+
+files_to_modify:
+  - file: templates/standalone-plugin/package.json
+    change: Create with {{NAME}} placeholders
+  - file: templates/standalone-plugin/src/index.ts
+    change: Create entry point stub
+
+metric:
+  applies: false
+  justification: "Template artifact — tested by v-07 orchestrator using it to scaffold repos"

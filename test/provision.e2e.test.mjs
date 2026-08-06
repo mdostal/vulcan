@@ -1,0 +1,180 @@
+// Integration-level coverage for the side-effectful half of lib/provision.mjs
+// (probeState / provision / verify). The existing unit suite (test/provision.test.mjs)
+// only ever calls planProvision() with hand-built state objects — the executor that
+// actually walks a plan and shells out was untested. Here every git/gh/multica call is
+// intercepted by an injected fake `run` that records commands and mutates an in-memory
+// "world" (repo created? default branch seeded? registered? etc). fs side effects that
+// the source touches directly (local checkout dir, meta manifest file) are exercised
+// against real temp directories — never the operator's actual code root or meta repo,
+// and never the network.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { provision, probeState, verify } from '../lib/provision.mjs';
+
+/**
+ * A stateful fake for git/gh/multica. Every call is recorded (for sequence
+ * assertions) and dispatched against a small in-memory "world" so later calls
+ * (probeState, a second provision, verify) observe the effects of earlier ones —
+ * the same way a real repo would evolve under real commands.
+ */
+function makeFakeRun(world) {
+  const calls = [];
+  const run = (cmd, args = [], opts = {}) => {
+    calls.push({ cmd, args, opts });
+
+    if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
+      return world.repoExists
+        ? { code: 0, stdout: '{"name":"throwaway"}', stderr: '' }
+        : { code: 1, stdout: '', stderr: 'HTTP 404: Not Found' };
+    }
+    if (cmd === 'gh' && args[0] === 'api' && String(args[1]).includes('/branches')) {
+      return { code: 0, stdout: world.hasDefaultBranch ? '[{"name":"main"}]' : '[]', stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'create') {
+      world.repoExists = true;
+      return { code: 0, stdout: `https://github.com/${args[2]}\n`, stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'pr' && args[1] === 'create') {
+      return { code: 0, stdout: `https://github.com/${world.slug}/pull/42\n`, stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'pr' && args[1] === 'close') {
+      world.prClosed = true;
+      return { code: 0, stdout: 'closed', stderr: '' };
+    }
+    if (cmd === 'multica' && args.includes('list')) {
+      return { code: 0, stdout: JSON.stringify(world.multicaRepos), stderr: '' };
+    }
+    if (cmd === 'multica' && args.includes('add')) {
+      world.multicaRepos.push(args[args.indexOf('add') + 1]);
+      return { code: 0, stdout: 'added', stderr: '' };
+    }
+    if (cmd === 'git' && args[0] === 'clone') {
+      // A real `git clone` would populate the destination; fake it by creating
+      // just enough on disk (a .git dir) for the real fs.existsSync checks
+      // downstream (hasLocalCheckout / verify's tmp checkout) to see a repo.
+      const dest = args[args.length - 1];
+      fs.mkdirSync(path.join(dest, '.git'), { recursive: true });
+      return { code: 0, stdout: `Cloning into '${dest}'...\n`, stderr: '' };
+    }
+    if (cmd === 'git' && args.includes('push') && args.includes('main')) {
+      world.hasDefaultBranch = true;
+      return { code: 0, stdout: '', stderr: '' };
+    }
+    if (cmd === 'git') {
+      return { code: 0, stdout: '', stderr: '' };
+    }
+    throw new Error(`fake run: unhandled command ${cmd} ${JSON.stringify(args)}`);
+  };
+  return { run, calls };
+}
+
+function mkTempCodeRoot() {
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-e2e-code-'));
+}
+
+function mkTempMetaRepo() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-e2e-meta-'));
+  fs.writeFileSync(path.join(dir, 'repos.yaml'), 'repos:\n');
+  return dir;
+}
+
+test('provision(): greenfield repo runs create -> seed -> clone -> register -> record, all ok', () => {
+  const slug = 'mdostal/throwaway';
+  const world = { slug, repoExists: false, hasDefaultBranch: false, multicaRepos: [] };
+  const { run, calls } = makeFakeRun(world);
+  const codeRoot = mkTempCodeRoot();
+  const metaRepo = mkTempMetaRepo();
+
+  const rep = provision(slug, { run, codeRoot, metaRepo, profile: 'test' });
+
+  assert.deepEqual(rep.plan.map((p) => p.step), [
+    'create-github-repo', 'seed-default-branch', 'clone-local', 'register-multica', 'record-meta',
+  ]);
+  assert.deepEqual(rep.results.map((r) => r.step), rep.plan.map((p) => p.step));
+  assert.ok(rep.results.every((r) => r.ok === true), `expected every step ok, got ${JSON.stringify(rep.results)}`);
+
+  // The recorded command sequence must actually reflect create -> seed(push main) -> clone -> register.
+  const kind = (c) => {
+    if (c.cmd === 'gh' && c.args[0] === 'repo' && c.args[1] === 'create') return 'create';
+    if (c.cmd === 'git' && c.args.includes('push') && c.args.includes('main')) return 'seed-push';
+    if (c.cmd === 'git' && c.args[0] === 'clone') return 'clone';
+    if (c.cmd === 'multica' && c.args.includes('add')) return 'register';
+    return null;
+  };
+  const sequence = calls.map(kind).filter(Boolean);
+  assert.deepEqual(sequence, ['create', 'seed-push', 'clone', 'register']);
+
+  fs.rmSync(codeRoot, { recursive: true, force: true });
+  fs.rmSync(metaRepo, { recursive: true, force: true });
+});
+
+test('probeState(): after a greenfield provision, all 5 checks are true', () => {
+  const slug = 'mdostal/throwaway';
+  const world = { slug, repoExists: false, hasDefaultBranch: false, multicaRepos: [] };
+  const { run } = makeFakeRun(world);
+  const codeRoot = mkTempCodeRoot();
+  const metaRepo = mkTempMetaRepo();
+
+  provision(slug, { run, codeRoot, metaRepo, profile: 'test' });
+  const state = probeState(slug, { run, codeRoot, metaRepo, profile: 'test' });
+
+  assert.equal(state.repoExists, true);
+  assert.equal(state.hasDefaultBranch, true);
+  assert.equal(state.hasLocalCheckout, true);
+  assert.equal(state.inMulticaRegistry, true);
+  assert.equal(state.inMeta, true);
+
+  fs.rmSync(codeRoot, { recursive: true, force: true });
+  fs.rmSync(metaRepo, { recursive: true, force: true });
+});
+
+test('provision(): re-running against a fully-provisioned world is idempotent (fetch-local only)', () => {
+  const slug = 'mdostal/throwaway';
+  const world = { slug, repoExists: false, hasDefaultBranch: false, multicaRepos: [] };
+  const { run } = makeFakeRun(world);
+  const codeRoot = mkTempCodeRoot();
+  const metaRepo = mkTempMetaRepo();
+
+  provision(slug, { run, codeRoot, metaRepo, profile: 'test' });
+  const rerun = provision(slug, { run, codeRoot, metaRepo, profile: 'test' });
+
+  assert.deepEqual(rerun.plan.map((p) => p.step), ['fetch-local']);
+  assert.deepEqual(rerun.results, [{ step: 'fetch-local', ok: true, detail: 'fetched' }]);
+
+  // Idempotent means no second create / seed / register / record.
+  const state = probeState(slug, { run, codeRoot, metaRepo, profile: 'test' });
+  assert.equal(world.multicaRepos.length, 1, 'register-multica must not run twice');
+  const metaText = fs.readFileSync(state.metaFile, 'utf8');
+  assert.equal((metaText.match(/name: throwaway/g) || []).length, 1, 'record-meta must not duplicate the entry');
+
+  fs.rmSync(codeRoot, { recursive: true, force: true });
+  fs.rmSync(metaRepo, { recursive: true, force: true });
+});
+
+test('verify(): clone -> branch -> commit -> push -> pr-create sequence, then PR cleanup, no network', () => {
+  const slug = 'mdostal/throwaway';
+  const world = { slug, repoExists: true, hasDefaultBranch: true, multicaRepos: [], prClosed: false };
+  const { run, calls } = makeFakeRun(world);
+
+  const rep = verify(slug, { run, now: 1234 });
+
+  assert.equal(rep.ok, true, `expected verify to succeed, got ${JSON.stringify(rep)}`);
+  assert.equal(rep.prUrl, 'https://github.com/mdostal/throwaway/pull/42');
+  assert.deepEqual(rep.steps.map((s) => s.name), ['clone', 'branch', 'add', 'commit', 'push', 'pr-create']);
+  assert.ok(rep.steps.every((s) => s.ok === true));
+
+  // The branch checked out must be the one recorded as pushed and PR'd.
+  const branchArgs = calls.find((c) => c.cmd === 'git' && c.args.includes('checkout')).args;
+  assert.ok(branchArgs.includes('vulcan/verify-1234'));
+
+  // Cleanup: the PR must be closed (with branch deletion) as the last call, referencing the created PR.
+  const last = calls[calls.length - 1];
+  assert.equal(last.cmd, 'gh');
+  assert.deepEqual(last.args.slice(0, 2), ['pr', 'close']);
+  assert.ok(last.args.includes(rep.prUrl));
+  assert.ok(last.args.includes('--delete-branch'));
+  assert.equal(world.prClosed, true);
+});

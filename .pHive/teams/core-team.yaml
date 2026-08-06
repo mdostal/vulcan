@@ -1,0 +1,59 @@
+name: core-team
+description: "Core team for Vulcan provisioning framework development"
+methodology: classic
+tech_stack:
+  - TypeScript
+  - Node.js
+  - Commander.js
+
+agents:
+  - persona: backend-developer
+    domain_restrictions:
+      - src/orchestrator/
+      - src/integrations/
+      - src/cli/
+    tech_stack:
+      - TypeScript
+      - Node.js
+    context:
+      lint_commands: []
+      commit_granularity: medium
+
+  - persona: architect
+    domain_restrictions: []
+    tech_stack:
+      - TypeScript
+      - Node.js
+
+  - persona: tester
+    domain_restrictions:
+      - tests/
+      - __tests__/
+    tech_stack:
+      - TypeScript
+      - Vitest
+    tool_access: []
+
+  - persona: reviewer
+    domain_restrictions: []
+    tech_stack:
+      - TypeScript
+    tool_access:
+      - codex
+    context:
+      review_depth: standard
+
+  - persona: technical-writer
+    domain_restrictions:
+      - README.md
+      - docs/
+      - .pHive/planning/
+    tech_stack: []
+
+  - persona: pair-programmer
+    domain_restrictions: []
+    tech_stack:
+      - TypeScript
+      - Node.js
+    context:
+      commit_granularity: medium

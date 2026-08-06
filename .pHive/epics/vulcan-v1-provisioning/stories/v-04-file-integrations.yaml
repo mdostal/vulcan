@@ -1,0 +1,53 @@
+id: v-04-file-integrations
+epic: vulcan-v1-provisioning
+title: Implement Auriga/metadata file integrations
+status: pending
+complexity: medium
+methodology: classic
+depends_on: [v-01-project-scaffold]
+
+description: |
+  Build YAML file manipulation for Auriga routing config and pantheon gods metadata.
+  Atomic file writes with backup/restore for rollback.
+
+acceptance_criteria:
+  - "Given Auriga routing.yaml, when I add a route, then the file contains the new entry and is valid YAML"
+  - "Given gods.yaml, when I add a metadata entry, then the file contains the entry and is valid YAML"
+  - "Given a write failure, when rollback executes, then the original file is restored from backup"
+
+steps:
+  - id: research
+    description: Review js-yaml API and atomic file write patterns (temp + rename)
+    agent: researcher
+  - id: implement
+    description: Implement src/integrations/auriga.ts and metadata.ts with addRoute, removeRoute, addGod, removeGod
+    agent: backend-developer
+    depends_on: [research]
+  - id: test
+    description: Unit tests with fixture YAML files
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Review atomic write logic and backup strategy
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit file integration clients
+    agent: backend-developer
+    depends_on: [review]
+
+files_to_modify:
+  - file: src/integrations/auriga.ts
+    change: Create Auriga routing config manager
+  - file: src/integrations/metadata.ts
+    change: Create gods metadata manager
+
+cross_cutting:
+  - concern: rollback-safety
+    action: "Backup original file before write; restore on rollback"
+  - concern: idempotency
+    action: "Check if entry exists before adding; update in place if present"
+
+metric:
+  applies: false
+  justification: "Internal file-write utility — tested by v-07 orchestrator consuming these clients for provisioning"
