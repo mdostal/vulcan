@@ -17,10 +17,18 @@ const cmd = argv[0];
 const rest = argv.slice(1);
 const flags = new Set(rest.filter((a) => a.startsWith('--')));
 const pos = rest.filter((a) => !a.startsWith('--'));
-const flagVal = (name) => { const i = rest.indexOf(name); return i >= 0 ? rest[i + 1] : undefined; };
+const flagVal = (name) => {
+  const i = rest.indexOf(name);
+  return i >= 0 ? rest[i + 1] : undefined;
+};
 
-function out(obj) { console.log(JSON.stringify(obj, null, 2)); }
-function die(msg) { console.error(`vulcan: ${msg}`); process.exit(1); }
+function out(obj) {
+  console.log(JSON.stringify(obj, null, 2));
+}
+function die(msg) {
+  console.error(`vulcan: ${msg}`);
+  process.exit(1);
+}
 
 function usage() {
   console.log(`vulcan — Pantheon Builder god
@@ -46,7 +54,7 @@ async function main() {
         noSeed: flags.has('--no-seed'),
         kickoff: flags.has('--kickoff'),
         dry: flags.has('--dry'),
-        description: flagVal('--description') || '',
+        description: flagVal('--description') || ''
       });
       out(rep);
       break;
@@ -65,7 +73,12 @@ async function main() {
       const sub = pos[0];
       if (sub === 'install') {
         if (!pos[1]) die('skill install needs <src-dir>');
-        out(installSkill(pos[1], { scope: flags.has('--user') ? 'user' : 'project', name: flagVal('--name') }));
+        out(
+          installSkill(pos[1], {
+            scope: flags.has('--user') ? 'user' : 'project',
+            name: flagVal('--name')
+          })
+        );
       } else if (sub === 'list') {
         out(listSkills({ scope: flags.has('--user') ? 'user' : 'project' }));
       } else die('skill <install|list>');
@@ -79,8 +92,14 @@ async function main() {
       } else die('mcp add ...');
       break;
     }
-    case 'help': case undefined: case '--help': case '-h': usage(); break;
-    default: die(`unknown command "${cmd}" (try: vulcan help)`);
+    case 'help':
+    case undefined:
+    case '--help':
+    case '-h':
+      usage();
+      break;
+    default:
+      die(`unknown command "${cmd}" (try: vulcan help)`);
   }
 }
 

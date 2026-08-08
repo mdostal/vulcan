@@ -28,7 +28,10 @@ describe('AurigaManager', () => {
     expect(parsed.routes).toBeDefined();
     expect(parsed.routes).toHaveLength(1);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    expect((parsed.routes as any[])[0]).toEqual({ path: '/api/v1/test', target: 'http://test:8080' });
+    expect((parsed.routes as any[])[0]).toEqual({
+      path: '/api/v1/test',
+      target: 'http://test:8080'
+    });
   });
 
   it('updates an existing route idempotently', async () => {
@@ -95,7 +98,9 @@ describe('atomicWriteWithBackup', () => {
         throw new Error('Simulated write failure');
       };
 
-      await expect(atomicWriteWithBackup(filePath, 'new content')).rejects.toThrow('Simulated write failure');
+      await expect(atomicWriteWithBackup(filePath, 'new content')).rejects.toThrow(
+        'Simulated write failure'
+      );
 
       // The original content should be restored
       const content = await fs.readFile(filePath, 'utf8');

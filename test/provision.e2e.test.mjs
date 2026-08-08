@@ -90,11 +90,18 @@ test('provision(): greenfield repo runs create -> seed -> clone -> register -> r
 
   const rep = provision(slug, { run, codeRoot, metaRepo, profile: 'test' });
 
-  assert.deepEqual(rep.plan.map((p) => p.step), [
-    'create-github-repo', 'seed-default-branch', 'clone-local', 'register-multica', 'record-meta',
-  ]);
-  assert.deepEqual(rep.results.map((r) => r.step), rep.plan.map((p) => p.step));
-  assert.ok(rep.results.every((r) => r.ok === true), `expected every step ok, got ${JSON.stringify(rep.results)}`);
+  assert.deepEqual(
+    rep.plan.map((p) => p.step),
+    ['create-github-repo', 'seed-default-branch', 'clone-local', 'register-multica', 'record-meta']
+  );
+  assert.deepEqual(
+    rep.results.map((r) => r.step),
+    rep.plan.map((p) => p.step)
+  );
+  assert.ok(
+    rep.results.every((r) => r.ok === true),
+    `expected every step ok, got ${JSON.stringify(rep.results)}`
+  );
 
   // The recorded command sequence must actually reflect create -> seed(push main) -> clone -> register.
   const kind = (c) => {
@@ -141,14 +148,21 @@ test('provision(): re-running against a fully-provisioned world is idempotent (f
   provision(slug, { run, codeRoot, metaRepo, profile: 'test' });
   const rerun = provision(slug, { run, codeRoot, metaRepo, profile: 'test' });
 
-  assert.deepEqual(rerun.plan.map((p) => p.step), ['fetch-local']);
+  assert.deepEqual(
+    rerun.plan.map((p) => p.step),
+    ['fetch-local']
+  );
   assert.deepEqual(rerun.results, [{ step: 'fetch-local', ok: true, detail: 'fetched' }]);
 
   // Idempotent means no second create / seed / register / record.
   const state = probeState(slug, { run, codeRoot, metaRepo, profile: 'test' });
   assert.equal(world.multicaRepos.length, 1, 'register-multica must not run twice');
   const metaText = fs.readFileSync(state.metaFile, 'utf8');
-  assert.equal((metaText.match(/name: throwaway/g) || []).length, 1, 'record-meta must not duplicate the entry');
+  assert.equal(
+    (metaText.match(/name: throwaway/g) || []).length,
+    1,
+    'record-meta must not duplicate the entry'
+  );
 
   fs.rmSync(codeRoot, { recursive: true, force: true });
   fs.rmSync(metaRepo, { recursive: true, force: true });
@@ -156,14 +170,23 @@ test('provision(): re-running against a fully-provisioned world is idempotent (f
 
 test('verify(): clone -> branch -> commit -> push -> pr-create sequence, then PR cleanup, no network', () => {
   const slug = 'mdostal/throwaway';
-  const world = { slug, repoExists: true, hasDefaultBranch: true, multicaRepos: [], prClosed: false };
+  const world = {
+    slug,
+    repoExists: true,
+    hasDefaultBranch: true,
+    multicaRepos: [],
+    prClosed: false
+  };
   const { run, calls } = makeFakeRun(world);
 
   const rep = verify(slug, { run, now: 1234 });
 
   assert.equal(rep.ok, true, `expected verify to succeed, got ${JSON.stringify(rep)}`);
   assert.equal(rep.prUrl, 'https://github.com/mdostal/throwaway/pull/42');
-  assert.deepEqual(rep.steps.map((s) => s.name), ['clone', 'branch', 'add', 'commit', 'push', 'pr-create']);
+  assert.deepEqual(
+    rep.steps.map((s) => s.name),
+    ['clone', 'branch', 'add', 'commit', 'push', 'pr-create']
+  );
   assert.ok(rep.steps.every((s) => s.ok === true));
 
   // The branch checked out must be the one recorded as pushed and PR'd.
