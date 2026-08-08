@@ -11,6 +11,7 @@
 // Provisioning shells out to gh / git / multica; all of it is idempotent.
 import { provision, probeState, verify } from '../lib/provision.mjs';
 import { installSkill, listSkills, addMcp } from '../lib/capabilities.mjs';
+import { checkProvisionDrift, verifyProvisionBindings } from '../lib/bindings.mjs';
 
 const argv = process.argv.slice(2);
 const cmd = argv[0];
@@ -36,7 +37,9 @@ function usage() {
 Usage:
   vulcan provision <owner/repo> [--public] [--no-seed] [--kickoff] [--description "..."] [--dry]
   vulcan status    <owner/repo>
+  vulcan verify    <god>                 confirm provisioned god bindings
   vulcan verify    <owner/repo>          smoke-test buildability (branch + commit + push + PR, then clean up)
+  vulcan drift-check <god>               report binding drift from the Vulcan manifest
   vulcan skill install <src-dir> [--user] [--name X]
   vulcan skill list [--user]
   vulcan mcp add <name> <command> [args...] [--scope project|user]
@@ -65,8 +68,19 @@ async function main() {
       break;
     }
     case 'verify': {
-      if (!pos[0]) die('verify needs <owner/repo>');
-      out(verify(pos[0]));
+      if (!pos[0]) die('verify needs <god|owner/repo>');
+      const rep = pos[0].includes('/')
+        ? verify(pos[0])
+        : verifyProvisionBindings(pos[0], bindingOpts());
+      out(rep);
+      if (!rep.ok) process.exitCode = 1;
+      break;
+    }
+    case 'drift-check': {
+      if (!pos[0]) die('drift-check needs <god>');
+      const rep = checkProvisionDrift(pos[0], bindingOpts());
+      out(rep);
+      if (!rep.ok) process.exitCode = 1;
       break;
     }
     case 'skill': {
@@ -101,6 +115,15 @@ async function main() {
     default:
       die(`unknown command "${cmd}" (try: vulcan help)`);
   }
+}
+
+function bindingOpts() {
+  return {
+    stateRoot: flagVal('--state-root'),
+    manifest: flagVal('--manifest'),
+    routing: flagVal('--routing'),
+    metadata: flagVal('--metadata')
+  };
 }
 
 main().catch((e) => die(e.message));
