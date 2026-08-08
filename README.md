@@ -20,10 +20,10 @@ New repo · new project · new node · new capability → Vulcan brings it onlin
 Vulcan started as spec-only (README + north-star). This release ships a **runnable,
 tested provisioning CLI**. Two surfaces:
 
-| Surface | State | Entry |
-|---|---|---|
-| **Repo + workspace provisioning** | **implemented** | `vulcan provision` · `verify` · `status` |
-| **Capability management** (skills / tools / MCPs) | **skill install implemented; tools/MCP interface scaffolded** | `vulcan skill` · `vulcan mcp` |
+| Surface                                           | State                                                         | Entry                                    |
+| ------------------------------------------------- | ------------------------------------------------------------- | ---------------------------------------- |
+| **Repo + workspace provisioning**                 | **implemented**                                               | `vulcan provision` · `verify` · `status` |
+| **Capability management** (skills / tools / MCPs) | **skill install implemented; tools/MCP interface scaffolded** | `vulcan skill` · `vulcan mcp`            |
 
 Dependency-free (Node ≥ 20, built-in test runner). All side effects funnel through an
 injectable `run()` so the planner is unit-tested without touching git/gh/multica.
@@ -71,7 +71,7 @@ what makes stories **land**; kickoff/multica-init shape the project on top of it
 ## Surface 2 — Capability management (skills · tools · MCPs)
 
 Vulcan also installs/updates the capabilities a repo or node needs (memory:
-*vulcan-provisioner-capability-manager*).
+_vulcan-provisioner-capability-manager_).
 
 ```
 vulcan skill install <src-dir> [--user] [--name X]   # copy a SKILL.md tree into .claude/skills

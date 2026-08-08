@@ -21,7 +21,13 @@ export class MetadataManager {
       const content = await fs.readFile(this.configPath, 'utf8');
       return (yaml.load(content) as GodsConfig) || {};
     } catch (e: unknown) {
-      if (typeof e === 'object' && e !== null && 'code' in e && (e as Record<string, unknown>).code === 'ENOENT') return {};
+      if (
+        typeof e === 'object' &&
+        e !== null &&
+        'code' in e &&
+        (e as Record<string, unknown>).code === 'ENOENT'
+      )
+        return {};
       throw e;
     }
   }

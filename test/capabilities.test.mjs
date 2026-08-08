@@ -32,7 +32,7 @@ test('installSkill rejects a dir without SKILL.md', () => {
 test('mcpAddArgs builds a claude mcp add command', () => {
   assert.deepEqual(
     mcpAddArgs({ name: 'qdrant', command: 'uvx', args: ['mcp-server-qdrant'], scope: 'user' }),
-    ['mcp', 'add', 'qdrant', '--scope', 'user', '--', 'uvx', 'mcp-server-qdrant'],
+    ['mcp', 'add', 'qdrant', '--scope', 'user', '--', 'uvx', 'mcp-server-qdrant']
   );
   assert.throws(() => mcpAddArgs({ name: 'x' }));
 });
