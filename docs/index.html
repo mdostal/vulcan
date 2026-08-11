@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vulcan - The Pantheon Builder</title>
+    <link rel="stylesheet" href="styles.css">
+    <script type="module">
+        import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+        mermaid.initialize({ startOnLoad: true, theme: 'dark' });
+    </script>
+</head>
+<body>
+    <header class="hero">
+        <div class="container">
+            <h1>Vulcan 🌋</h1>
+            <p class="tagline">The Pantheon's Builder God</p>
+            <p class="description">
+                Vulcan provisions and maintains the repos, workspaces, and capabilities of the Pantheon. 
+                It allows the swarm to expand infinitely without human intervention.
+            </p>
+            <div class="cta-group">
+                <a href="#quickstart" class="btn primary">Get Started</a>
+                <a href="https://github.com/mdostal/vulcan" class="btn secondary">View on GitHub</a>
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+        <section id="role" class="section">
+            <h2>Role in Pantheon</h2>
+            <p>
+                In the Pantheon ecosystem, the Orchestrator (like Auriga) routes stories and handles task assignments. 
+                However, when a target repository doesn't exist, the build cannot land. Vulcan steps in to completely automate the manual stand-up ritual.
+            </p>
+            <div class="mermaid">
+                graph TD
+                    O[Orchestrator] -->|Dispatches| V(Vulcan)
+                    V -->|Provisions Repo| R[GitHub & Local Workspace]
+                    V -->|Installs Capabilities| C[Skills, MCPs, Tools]
+                    R --> A[Agent Swarm Executes]
+                    C --> A
+            </div>
+        </section>
+
+        <section id="features" class="section grid">
+            <div class="card">
+                <h3>Idempotent Provisioning</h3>
+                <p>Vulcan safely probes the current state and only executes missing steps, preventing destructive overrides.</p>
+            </div>
+            <div class="card">
+                <h3>Capability Management</h3>
+                <p>Not just repos—Vulcan installs skills, tools, and MCPs required for the specific project's agents.</p>
+            </div>
+            <div class="card">
+                <h3>Multica Integrated</h3>
+                <p>Automatically registers new projects into the Multica CLI and updates the Pantheon manifest.</p>
+            </div>
+        </section>
+
+        <section id="quickstart" class="section">
+            <h2>Quickstart</h2>
+            <div class="terminal">
+                <pre><code># Clone and install
+git clone https://github.com/mdostal/vulcan.git
+cd vulcan
+npm install
+
+# Provision a new repository
+vulcan provision mdostal/my-new-repo</code></pre>
+            </div>
+        </section>
+
+        <section id="support" class="section support-box">
+            <h2>Support Vulcan</h2>
+            <p>Vulcan is built as an open-source tool for the Pantheon ecosystem. If it helps you scale your multi-agent architecture, consider supporting the development!</p>
+            <div class="cta-group">
+                <a href="https://github.com/sponsors/mdostal" class="btn sponsor">❤️ Sponsor on GitHub</a>
+                <a href="https://www.buymeacoffee.com/mdostal" class="btn sponsor-alt">☕ Buy me a Coffee</a>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <div class="container">
+            <p>&copy; 2026 mdostal. Released under the MIT License.</p>
+            <p><a href="architecture.md">Architecture Doc</a> | <a href="vision.md">Vision Doc</a></p>
+        </div>
+    </footer>
+</body>
+</html>
