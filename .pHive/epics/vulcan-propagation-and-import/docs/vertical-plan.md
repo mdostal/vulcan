@@ -1,28 +1,28 @@
-# Vertical Plan: vulcan-propagation-and-import
+# Vertical Plan: vulcan-propagation-and-import (revision 2)
 
-Each slice leaves Vulcan in a genuinely more-capable, working state — no slice is "half a feature."
+Each slice leaves Vulcan in a genuinely more-capable, working state.
 
-## Slice 1 — Mnemosyne propagation (smallest real increment)
+## Slice 1 — Shared primitives (foundation, not directly user-visible alone)
 
-`runHttp()` primitive (layer 1) + `register-mnemosyne-scope` step (layer 2), wired into `provision()`'s existing planner. **Working state after this slice:** `vulcan provision <repo>` (or a manual `vulcan status` gap-check) makes the repo's own recall/remember scope real in Mnemosyne — directly extending this session's own just-shipped Mnemosyne-mandate work to repos beyond the original 7. Smallest slice; proves the one genuinely new execution primitive works before anything else depends on it.
+`runHttp()` (layer 1) + the dispatch-and-defer mechanism (layer 2: `multica issue create` + `POST /api/decisions`). **Working state after this slice:** Vulcan can file a real Consus decision from a dispatched task's output — proven with a real, minimal end-to-end test (dispatch something trivial, confirm a real decision appears in Consus) before either real consumer (naming, branding) is built on top.
 
-## Slice 2 — Container visibility
+## Slice 2 — Standalone bootstrap complete
 
-`link-pantheon-repos` step (local filesystem only, no new primitive). **Working state after this slice:** a Vulcan-provisioned repo's checkout is visible inside every containerized god's `/repos` mount (Mnemosyne, core-api's repo-access facade, etc.) with zero pantheon-v2 redeploy — closes the real, silent gap this epic's own research found (v1's `DEFAULT_CODE_ROOT` checkout was never actually reachable from any container).
+`resolve-name`, `setup-branding` (both consume slice 1), `seed-dev-branch`, `configure-branch-policy`, `setup-vision`'s scaffold, and the new `vulcan kickoff` command (the real, interactive north-star step). **Working state after this slice:** `vulcan provision <repo>` (or a bare name-optional invocation) takes ANY repo — Pantheon or not — from nothing to: named (via a real Consus decision if not given), branded (via a dispatched `/plugin-hive:brand-system` run, decision surfaced the same way), a real `dev`/`main` CI/CD convention enforced via GitHub's own repo settings, and a vision scaffold ready for the operator's own `vulcan kickoff` pass whenever they're ready. This is the operator's own "standalone capable" bar, met in full, independent of anything Pantheon-specific.
 
-## Slice 3 — "Work can be assigned"
+## Slice 3 — Vulcan's own memory, extended
 
-`create-multica-project` + `create-dispatch-agent` steps (both same `multica` CLI shell-out capability). **Working state after this slice:** a provisioned/imported repo gets a real Multica project and a real, dispatchable build agent (instructions derived live from `auriga-build`, so it inherits the Mnemosyne mandate and any future template changes automatically) — the operator's own "work can be assigned" bar is met.
+Layer 5: per-item status tracking for all 10 checklist items (not just v1's original 5), in the existing flat-file meta-manifest. **Working state after this slice:** `vulcan status <repo>` reports real, complete state across everything slices 1-2 (and, once built, layer 4) can do — the foundation import mode's safety property rests on.
 
-## Slice 4 — Full gods.yaml registration
+## Slice 4 — Pantheon integration layer
 
-`register-gods-yaml` step (the cross-repo commit+push path), sequenced after slice 3 so the real Multica project ID from that slice is available to write into the entry. **Working state after this slice:** a provisioned/imported repo is a complete, first-class entry in `pantheon.gods.yaml` — the single source of truth every other Pantheon reconciler (`god-project-reconciler.ts`, `god-review-automation-reconciler.ts`, the release-currency checker) already reads.
+`link-pantheon-repos`, `register-gods-yaml`, `create-multica-project`, `register-mnemosyne-scope`, `create-dispatch-agent` (layer 4, `--pantheon-home`-gated) — unchanged in substance from revision 1, now built on top of slice 2's real resolved name/branding rather than assuming them. **Working state after this slice:** a Vulcan-provisioned (or imported) repo becomes a real, first-class Pantheon god — registered, visible to every container, given a real Multica project, and immediately dispatchable — the operator's original "work can be assigned" bar, met in full.
 
 ## Slice 5 — Import mode (capstone)
 
-`vulcan import <owner/repo>` (layer 4), built on top of all four prior slices' now-real `probeState()` detections, plus import-specific defaults (`--no-seed` default, `--verify-only` preview mode). **Working state after this slice:** the operator's full original ask is met — new repos AND existing repos both reach the same "fully propagated, work can be assigned" end state, with a safe, reviewable preview path for anything already real.
+`vulcan import <owner/repo>`, built on slices 1-4's now-complete `probeState()` coverage, plus import-specific guards (`--no-seed`/`--no-seed-dev` defaults, `--verify-only` preview). **Working state after this slice:** the operator's full original ask, both new and existing repos reaching the same complete end state, with a safe, reviewable preview path.
 
 ## Deferred, explicitly out of scope for this epic
 
-- Workspace-per-tenant-aware routing beyond the plumbed-through `--workspace`/`--profile` flag (waits on the operator's real `pant-124` decision; this epic's flag just avoids blocking on it).
-- Consus knowledge-graph integration (`v-05`, still `pending` from v1) — real, but a separate, smaller, lower-priority extension not part of the operator's stated ask this round; can be picked up independently later without touching this epic's work.
+- Consus knowledge-graph integration (v1's own `v-05`, still `pending`) — real, separate, lower priority, independently pickupable later.
+- Using Mnemosyne itself (rather than the flat-file manifest) as Vulcan's own memory — a real, deliberately-deferred idea (design-discussion §5, item 4), compatible with but not required by this epic's chosen approach.
