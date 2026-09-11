@@ -1,7 +1,7 @@
 id: p-04-setup-branding
 epic: vulcan-propagation-and-import
 title: Implement setup-branding provisioning step
-status: pending
+status: complete
 complexity: medium
 methodology: classic
 depends_on: [p-02-dispatch-and-defer]

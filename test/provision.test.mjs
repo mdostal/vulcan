@@ -83,11 +83,12 @@ test('planProvision: greenfield empty repo gets full plan incl seed', () => {
     'seed-default-branch',
     'clone-local',
     'register-multica',
-    'record-meta'
+    'record-meta',
+    'setup-branding'
   ]);
 });
 
-test('planProvision: fully-provisioned repo only refreshes', () => {
+test('planProvision: fully-provisioned repo only refreshes (plus branding)', () => {
   const steps = planProvision({
     repoExists: true,
     hasDefaultBranch: true,
@@ -95,7 +96,7 @@ test('planProvision: fully-provisioned repo only refreshes', () => {
     inMulticaRegistry: true,
     inMeta: true
   }).map((p) => p.step);
-  assert.deepEqual(steps, ['fetch-local']);
+  assert.deepEqual(steps, ['fetch-local', 'setup-branding']);
 });
 
 test('planProvision: existing empty repo (money-lab case) seeds branch + registers', () => {
@@ -111,7 +112,8 @@ test('planProvision: existing empty repo (money-lab case) seeds branch + registe
     'seed-default-branch',
     'clone-local',
     'register-multica',
-    'record-meta'
+    'record-meta',
+    'setup-branding'
   ]);
 });
 
@@ -126,10 +128,10 @@ test('planProvision: --no-seed skips seeding (safe wiring-only mode)', () => {
     },
     { noSeed: true }
   ).map((p) => p.step);
-  assert.deepEqual(steps, ['fetch-local', 'register-multica']);
+  assert.deepEqual(steps, ['fetch-local', 'register-multica', 'setup-branding']);
 });
 
-test('planProvision: --kickoff appends hive wiring', () => {
+test('planProvision: --kickoff appends hive wiring (after setup-branding)', () => {
   const steps = planProvision(
     {
       repoExists: true,
@@ -140,7 +142,35 @@ test('planProvision: --kickoff appends hive wiring', () => {
     },
     { kickoff: true }
   ).map((p) => p.step);
-  assert.deepEqual(steps, ['fetch-local', 'hive-wiring']);
+  assert.deepEqual(steps, ['fetch-local', 'setup-branding', 'hive-wiring']);
+});
+
+// --- planProvision: setup-branding --------------------------------------
+
+test('planProvision: resolved repo includes setup-branding by default', () => {
+  const steps = planProvision({
+    repoExists: true,
+    hasDefaultBranch: true,
+    hasLocalCheckout: true,
+    inMulticaRegistry: true,
+    inMeta: true
+  }).map((p) => p.step);
+  assert.ok(steps.includes('setup-branding'), 'setup-branding should be planned by default');
+});
+
+test('planProvision: --no-brand omits setup-branding entirely (not attempted-then-skipped)', () => {
+  const steps = planProvision(
+    {
+      repoExists: true,
+      hasDefaultBranch: true,
+      hasLocalCheckout: true,
+      inMulticaRegistry: true,
+      inMeta: true
+    },
+    { noBrand: true }
+  ).map((p) => p.step);
+  assert.deepEqual(steps, ['fetch-local']);
+  assert.ok(!steps.includes('setup-branding'));
 });
 
 test('planProvision: no name and no state -> plan is exactly the single resolve-name step', () => {
@@ -235,7 +265,12 @@ test('provision(): --name supplied -> resolve-name is absent, create-github-repo
       run,
       codeRoot,
       metaRepo,
-      noSeed: true
+      noSeed: true,
+      // Unrelated to this test (create-github-repo plumbing) — keep
+      // setup-branding's own dispatch shape isolated to its dedicated test
+      // below, and avoid this test's fake run() needing to also answer
+      // dispatchAndDefer's runHttp() call.
+      noBrand: true
     });
 
     assert.equal(rep.slug, 'mdostal/newrepo');
@@ -269,4 +304,137 @@ test('provision(): invalid positional slug is rejected before any dispatch/run c
     () => provision('totally invalid slug!!', { run: unexpectedRun }),
     /invalid repo slug/
   );
+});
+
+// --- provision(): setup-branding step -------------------------------------
+
+test('provision(): setup-branding dispatches a brand-system task with the expected taskBrief/decisionSpec shape', async () => {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-provision-brand-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-provision-brand-meta-'));
+  // Pre-provisioned on every axis except branding, so the only step in the
+  // plan is setup-branding (plus the always-present fetch-local refresh) —
+  // isolates the dispatch call the same way p-02/p-03's tests do.
+  fs.mkdirSync(path.join(codeRoot, 'newrepo', '.git'), { recursive: true });
+  fs.writeFileSync(
+    path.join(metaRepo, 'repos.yaml'),
+    metaEntryYaml('mdostal/newrepo', { description: 'test repo' })
+  );
+
+  const runCalls = [];
+  const runHttpCalls = [];
+  const run = (cmd, args = []) => {
+    runCalls.push({ cmd, args });
+    if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
+      return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'api') {
+      return { code: 0, stdout: '[{"name":"main"}]', stderr: '' };
+    }
+    if (cmd === 'multica' && args.includes('list')) {
+      return { code: 0, stdout: JSON.stringify(['mdostal/newrepo']), stderr: '' };
+    }
+    if (cmd === 'multica' && args[0] === 'issue') {
+      return { code: 0, stdout: JSON.stringify({ id: 'task-9' }), stderr: '' };
+    }
+    return { code: 0, stdout: '', stderr: '' };
+  };
+  const runHttp = async (method, url, opts) => {
+    runHttpCalls.push({ method, url, opts });
+    return {
+      code: 201,
+      stdout: JSON.stringify({ id: 'dec-9', url: 'https://consus/d/9' }),
+      stderr: ''
+    };
+  };
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      runHttp,
+      codeRoot,
+      metaRepo
+    });
+
+    assert.deepEqual(
+      rep.plan.map((p) => p.step),
+      ['fetch-local', 'setup-branding']
+    );
+
+    const brandingResult = rep.results.find((r) => r.step === 'setup-branding');
+    assert.equal(brandingResult.ok, true);
+    assert.deepEqual(brandingResult.detail, {
+      decisionId: 'dec-9',
+      decisionUrl: 'https://consus/d/9',
+      taskId: 'task-9'
+    });
+
+    const issueCall = runCalls.find((c) => c.cmd === 'multica' && c.args[0] === 'issue');
+    assert.ok(issueCall, 'expected a multica issue create call for setup-branding');
+    assert.deepEqual(issueCall.args.slice(0, 2), ['issue', 'create']);
+    assert.match(issueCall.args.join(' '), /Branding for mdostal\/newrepo/);
+
+    assert.equal(runHttpCalls.length, 1);
+    assert.match(runHttpCalls[0].url, /\/api\/decisions$/);
+    assert.deepEqual(runHttpCalls[0].opts.body, {
+      decision_type: 'choose',
+      title: 'Branding for mdostal/newrepo',
+      options: [],
+      task_id: 'task-9'
+    });
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+test('provision(): --no-brand (opts.noBrand) omits setup-branding from the plan entirely', async () => {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-provision-nobrand-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-provision-nobrand-meta-'));
+  fs.mkdirSync(path.join(codeRoot, 'newrepo', '.git'), { recursive: true });
+  fs.writeFileSync(
+    path.join(metaRepo, 'repos.yaml'),
+    metaEntryYaml('mdostal/newrepo', { description: 'test repo' })
+  );
+
+  const run = (cmd, args = []) => {
+    if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
+      return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'api') {
+      return { code: 0, stdout: '[{"name":"main"}]', stderr: '' };
+    }
+    if (cmd === 'multica' && args.includes('list')) {
+      return { code: 0, stdout: JSON.stringify(['mdostal/newrepo']), stderr: '' };
+    }
+    // A `multica issue create` (or any Consus dispatch) call here would mean
+    // --no-brand failed to actually omit the step — not just skip its result.
+    if (cmd === 'multica' && args[0] === 'issue') {
+      throw new Error('setup-branding must not dispatch when --no-brand is passed');
+    }
+    return { code: 0, stdout: '', stderr: '' };
+  };
+  const runHttp = async () => {
+    throw new Error('setup-branding must not call Consus when --no-brand is passed');
+  };
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      runHttp,
+      codeRoot,
+      metaRepo,
+      noBrand: true
+    });
+
+    assert.deepEqual(
+      rep.plan.map((p) => p.step),
+      ['fetch-local']
+    );
+    assert.ok(!rep.results.some((r) => r.step === 'setup-branding'));
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
 });

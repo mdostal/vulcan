@@ -35,7 +35,7 @@ function usage() {
   console.log(`vulcan — Pantheon Builder god
 
 Usage:
-  vulcan provision [<owner/repo>] [--name <owner/repo>] [--public] [--no-seed] [--kickoff] [--description "..."] [--dry]
+  vulcan provision [<owner/repo>] [--name <owner/repo>] [--public] [--no-seed] [--kickoff] [--no-brand] [--description "..."] [--dry]
                    (with neither <owner/repo> nor --name, dispatches a naming decision instead of provisioning)
   vulcan status    <owner/repo>
   vulcan verify    <god>                 confirm provisioned god bindings
@@ -61,6 +61,7 @@ async function main() {
         public: flags.has('--public'),
         noSeed: flags.has('--no-seed'),
         kickoff: flags.has('--kickoff'),
+        noBrand: flags.has('--no-brand'),
         dry: flags.has('--dry'),
         description: flagVal('--description') || ''
       });

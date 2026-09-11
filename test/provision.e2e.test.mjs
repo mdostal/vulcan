@@ -88,7 +88,11 @@ test('provision(): greenfield repo runs create -> seed -> clone -> register -> r
   const codeRoot = mkTempCodeRoot();
   const metaRepo = mkTempMetaRepo();
 
-  const rep = await provision(slug, { run, codeRoot, metaRepo, profile: 'test' });
+  // noBrand: true — this suite's fake run() only models git/gh/multica repo
+  // plumbing (create/seed/clone/register/record-meta); setup-branding's own
+  // dispatchAndDefer() call (and its Consus runHttp() leg) is covered by
+  // test/provision.test.mjs's dedicated setup-branding tests instead.
+  const rep = await provision(slug, { run, codeRoot, metaRepo, profile: 'test', noBrand: true });
 
   assert.deepEqual(
     rep.plan.map((p) => p.step),
@@ -125,7 +129,7 @@ test('probeState(): after a greenfield provision, all 5 checks are true', async 
   const codeRoot = mkTempCodeRoot();
   const metaRepo = mkTempMetaRepo();
 
-  await provision(slug, { run, codeRoot, metaRepo, profile: 'test' });
+  await provision(slug, { run, codeRoot, metaRepo, profile: 'test', noBrand: true });
   const state = probeState(slug, { run, codeRoot, metaRepo, profile: 'test' });
 
   assert.equal(state.repoExists, true);
@@ -145,8 +149,8 @@ test('provision(): re-running against a fully-provisioned world is idempotent (f
   const codeRoot = mkTempCodeRoot();
   const metaRepo = mkTempMetaRepo();
 
-  await provision(slug, { run, codeRoot, metaRepo, profile: 'test' });
-  const rerun = await provision(slug, { run, codeRoot, metaRepo, profile: 'test' });
+  await provision(slug, { run, codeRoot, metaRepo, profile: 'test', noBrand: true });
+  const rerun = await provision(slug, { run, codeRoot, metaRepo, profile: 'test', noBrand: true });
 
   assert.deepEqual(
     rerun.plan.map((p) => p.step),
