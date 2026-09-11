@@ -243,6 +243,125 @@ test('provision(): re-running against a fully-provisioned world is idempotent (f
   fs.rmSync(metaRepo, { recursive: true, force: true });
 });
 
+// --- p-09: meta-manifest item-status recording + manifest-fallback --------
+
+test('provision(): p-09 records done/pending-decision status for every executed tracked step', async () => {
+  const slug = 'mdostal/throwaway-meta';
+  const world = {
+    slug,
+    repoExists: false,
+    hasDefaultBranch: false,
+    hasDevBranch: false,
+    hasBranchPolicy: false,
+    multicaRepos: []
+  };
+  const { run: baseRun } = makeFakeRun(world);
+  const issueCalls = [];
+  const run = (cmd, args = []) => {
+    if (cmd === 'multica' && args[0] === 'issue' && args[1] === 'create') {
+      issueCalls.push(args);
+      return { code: 0, stdout: JSON.stringify({ id: `task-${issueCalls.length}` }), stderr: '' };
+    }
+    return baseRun(cmd, args);
+  };
+  const runHttp = async () => ({
+    code: 201,
+    stdout: JSON.stringify({ id: 'dec-1', url: 'https://consus/d/1' }),
+    stderr: ''
+  });
+  const codeRoot = mkTempCodeRoot();
+  const metaRepo = mkTempMetaRepo();
+
+  const rep = await provision(slug, { run, runHttp, codeRoot, metaRepo, profile: 'test' });
+  assert.ok(
+    rep.results.every((r) => r.ok === true),
+    `expected every step ok, got ${JSON.stringify(rep.results)}`
+  );
+
+  const metaText = fs.readFileSync(path.join(metaRepo, 'repos.yaml'), 'utf8');
+  // Real, verifiable actions -> 'done'.
+  assert.match(metaText, /seed-dev-branch:\s*done/);
+  assert.match(metaText, /configure-branch-policy:\s*done/);
+  assert.match(metaText, /setup-vision:\s*done/);
+  // Dispatch-only decision -> 'pending-decision', NOT 'done' (a Consus
+  // decision is open and unresolved — see provision.mjs's setup-branding
+  // case comment for why this matters for idempotency).
+  assert.match(metaText, /setup-branding:\s*pending-decision/);
+  // Exactly one entry for this repo (no duplicate append from the
+  // record-meta/recordItemStatus double-write path).
+  assert.equal((metaText.match(/name: throwaway-meta/g) || []).length, 1);
+
+  fs.rmSync(codeRoot, { recursive: true, force: true });
+  fs.rmSync(metaRepo, { recursive: true, force: true });
+});
+
+test('provision(): a second run treats already-recorded items as done via the meta-manifest even when the live gh signal for them is unavailable', async () => {
+  const slug = 'mdostal/throwaway-fallback';
+  const world = {
+    slug,
+    repoExists: false,
+    hasDefaultBranch: false,
+    hasDevBranch: false,
+    hasBranchPolicy: false,
+    multicaRepos: []
+  };
+  const { run: baseRun } = makeFakeRun(world);
+  const run = (cmd, args = []) => {
+    if (cmd === 'multica' && args[0] === 'issue' && args[1] === 'create') {
+      return { code: 0, stdout: JSON.stringify({ id: 'task-1' }), stderr: '' };
+    }
+    return baseRun(cmd, args);
+  };
+  const runHttp = async () => ({
+    code: 201,
+    stdout: JSON.stringify({ id: 'dec-1', url: 'https://consus/d/1' }),
+    stderr: ''
+  });
+  const codeRoot = mkTempCodeRoot();
+  const metaRepo = mkTempMetaRepo();
+
+  // First run: fully provisions the repo, including recording done/
+  // pending-decision status for every tracked item (proven by the test above).
+  await provision(slug, { run, runHttp, codeRoot, metaRepo, profile: 'test' });
+
+  // Second run: the live gh signals for hasDevBranch and hasBranchPolicy are
+  // now simulated as UNAVAILABLE (a transient API outage) — if the
+  // meta-manifest fallback in probeState() were dead code rather than a real
+  // fallback, these would read as false and provision() would replan (and
+  // re-seed-dev-branch / re-configure-branch-policy) them.
+  const crippledRun = (cmd, args = []) => {
+    if (cmd === 'gh' && args[0] === 'api' && String(args[1]).includes('/branches')) {
+      return { code: 1, stdout: '', stderr: 'simulated API outage' };
+    }
+    if (cmd === 'gh' && args[0] === 'api' && args[1] === `repos/${slug}` && !args.includes('-X')) {
+      return { code: 1, stdout: '', stderr: 'simulated API outage' };
+    }
+    return run(cmd, args);
+  };
+
+  const state2 = probeState(slug, { run: crippledRun, codeRoot, metaRepo, profile: 'test' });
+  assert.equal(state2.hasDevBranch, true, 'manifest fallback must still report dev branch as done');
+  assert.equal(state2.hasBranchPolicy, true, 'manifest fallback must still report branch policy as done');
+  assert.equal(state2.hasBranding, true, 'manifest fallback must still report branding as already dispatched');
+
+  const rep2 = await provision(slug, {
+    run: crippledRun,
+    runHttp,
+    codeRoot,
+    metaRepo,
+    profile: 'test',
+    noSeed: true // isolate this assertion to the dev-branch/policy/branding fallback, not seed-default-branch churn
+  });
+  assert.deepEqual(
+    rep2.plan.map((p) => p.step),
+    ['fetch-local'],
+    'no step should replan when the manifest already records it done/pending-decision, even with the live signal down'
+  );
+
+  fs.rmSync(codeRoot, { recursive: true, force: true });
+  fs.rmSync(metaRepo, { recursive: true, force: true });
+});
+
 test('verify(): clone -> branch -> commit -> push -> pr-create sequence, then PR cleanup, no network', () => {
   const slug = 'mdostal/throwaway';
   const world = {

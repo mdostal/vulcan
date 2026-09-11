@@ -17,6 +17,7 @@ import {
   CANONICAL_WORKFLOWS_DIR,
   visionScaffoldYaml
 } from '../lib/provision.mjs';
+import { writeMetaEntry } from '../lib/meta-manifest.mjs';
 
 /** A fake run() that fails any test that reaches it — no-name/invalid-name
  * paths must never shell out to git/gh/multica. */
@@ -254,6 +255,156 @@ test('planProvision: --no-brand omits setup-branding entirely (not attempted-the
   ).map((p) => p.step);
   assert.deepEqual(steps, ['fetch-local']);
   assert.ok(!steps.includes('setup-branding'));
+});
+
+// --- planProvision / probeState: p-09 meta-manifest item-status map ------
+
+test('planProvision: setup-branding skipped when state.hasBranding is already true (manifest says done or pending-decision)', () => {
+  const steps = planProvision({
+    repoExists: true,
+    hasDefaultBranch: true,
+    hasDevBranch: true,
+    hasBranchPolicy: true,
+    hasLocalCheckout: true,
+    hasVisionScaffold: true,
+    inMulticaRegistry: true,
+    inMeta: true,
+    hasBranding: true // e.g. a previously-recorded 'pending-decision' or 'done'
+  }).map((p) => p.step);
+  assert.deepEqual(steps, ['fetch-local']);
+  assert.ok(!steps.includes('setup-branding'));
+});
+
+test('probeState(): hasBranding is true (and brandingStatus is pending-decision) when the manifest has an open, unresolved setup-branding decision', () => {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-branding-pending-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-branding-pending-meta-'));
+  const manifest = writeMetaEntry(
+    metaEntryYaml('mdostal/newrepo', { description: 'test repo' }),
+    'mdostal/newrepo',
+    { items: { 'setup-branding': 'pending-decision' } }
+  );
+  fs.writeFileSync(path.join(metaRepo, 'repos.yaml'), manifest);
+  // setup-branding has no live check at all — the manifest is the only
+  // signal, so `run` here never needs to answer anything branding-related.
+  const run = () => ({ code: 0, stdout: '', stderr: '' });
+
+  try {
+    const state = probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
+    assert.equal(state.brandingStatus, 'pending-decision');
+    assert.equal(state.hasBranding, true);
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+test('probeState(): hasBranding is false when the repo has no meta entry at all yet', () => {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-branding-absent-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-branding-absent-meta-'));
+  fs.writeFileSync(path.join(metaRepo, 'repos.yaml'), 'repos:\n');
+  const run = () => ({ code: 0, stdout: '', stderr: '' });
+
+  try {
+    const state = probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
+    assert.equal(state.brandingStatus, 'missing');
+    assert.equal(state.hasBranding, false);
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+test('probeState(): manifest fallback — hasDevBranch stays true via the item-status map even when the live branches check cannot see it', () => {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-fallback-dev-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-fallback-dev-meta-'));
+  const manifest = writeMetaEntry(
+    metaEntryYaml('mdostal/newrepo', { description: 'test repo' }),
+    'mdostal/newrepo',
+    { items: { 'seed-dev-branch': 'done' } }
+  );
+  fs.writeFileSync(path.join(metaRepo, 'repos.yaml'), manifest);
+
+  const run = (cmd, args = []) => {
+    if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
+      return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'api') {
+      // Live signal says dev is absent (simulating the live check being
+      // unavailable/stale/wrong) — the manifest's recorded 'done' status is
+      // what must carry this, proving the fallback path is real, not dead
+      // code.
+      return { code: 0, stdout: '[{"name":"main"}]', stderr: '' };
+    }
+    return { code: 0, stdout: '', stderr: '' };
+  };
+
+  try {
+    const state = probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
+    assert.equal(state.hasDevBranch, true, 'manifest-recorded done must fall back to true');
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+test('probeState(): malformed meta manifest degrades to every tracked item missing (not crashing), live checks unaffected', () => {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-malformed-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-malformed-meta-'));
+  // Deliberately garbled: unbalanced braces/brackets, a stray null byte, and
+  // a line that merely LOOKS like our entry format without being one.
+  fs.writeFileSync(
+    path.join(metaRepo, 'repos.yaml'),
+    '{{{ not: yaml ::: [[[ - name unbalanced "quotes\n\x00\n  - name newrepo (no colon, not a real entry)\n'
+  );
+
+  const run = (cmd, args = []) => {
+    if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
+      return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'api') {
+      return { code: 0, stdout: '[{"name":"main"},{"name":"dev"}]', stderr: '' };
+    }
+    return { code: 0, stdout: '', stderr: '' };
+  };
+
+  try {
+    assert.doesNotThrow(() => probeState('mdostal/newrepo', { run, codeRoot, metaRepo }));
+    const state = probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
+    assert.equal(state.metaEntry, null);
+    assert.equal(state.hasBranding, false);
+    assert.equal(state.brandingStatus, 'missing');
+    assert.equal(state.inMeta, false);
+    // Live gh-backed checks must be completely unaffected by the garbage file.
+    assert.equal(state.hasDevBranch, true);
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+test('probeState(): unreadable meta repo path (no repos.yaml at all) degrades exactly like today\'s pre-p-09 behavior', () => {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-nofile-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-nofile-meta-'));
+  // No repos.yaml written at all in this metaRepo dir.
+  const run = (cmd, args = []) => {
+    if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
+      return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'api') {
+      return { code: 0, stdout: '[{"name":"main"}]', stderr: '' };
+    }
+    return { code: 0, stdout: '', stderr: '' };
+  };
+
+  try {
+    const state = probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
+    assert.equal(state.inMeta, false);
+    assert.equal(state.metaEntry, null);
+    assert.equal(state.hasBranding, false);
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
 });
 
 // --- planProvision: configure-branch-policy -------------------------------
