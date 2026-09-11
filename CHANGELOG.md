@@ -6,6 +6,34 @@ All notable changes to Vulcan are documented in this file.
 
 ### Added
 
+- **`vulcan-brand-and-dashboard` epic (d-01 through d-09).** Vulcan's first
+  front-end: a React 18 + Vite dashboard (`web/`) consuming the already-shipped
+  local API server, with screens for workspace list/create, workspace
+  detail/edit (metadata, branding, vision, checklist), a defaults/config
+  editor, a `@xyflow/react` project map graph view, and adapter sync
+  (multica/pantheon/linear/jira) — surfacing everything the CLI can do,
+  visually. The server gained thin `PATCH` endpoints (`/workspaces/:id`,
+  `/config`, `/projects/:owner/:repo/profile`) with true partial-merge
+  semantics, proven by dedicated unspecified-fields-survive tests. Wrapped in
+  a real Tauri desktop app (`src-tauri/`) matching every other Pantheon god's
+  distribution pattern — `server/` runs as a sidecar process, verified to
+  start on launch and terminate cleanly on quit against a real built binary,
+  not just scaffolded. A real brand identity (`.pHive/brand/`, `branding/`) —
+  colors, typography, five logo concepts, a Wordmark+Symbol mark applied to
+  the public GitHub Pages docs site — makes Vulcan the second Pantheon god
+  (after Consus) with a complete brand-system pipeline run against it. The
+  epic's capstone (Vulcan registering itself into Pantheon using its own
+  propagation layer, d-10) is a deliberate, human-confirmed operational step
+  outside this code release — see the epic's own story tracking for status.
+
+### Changed
+
+- Applies the epic's planned minor version bump (0.4.0 → 0.5.0).
+
+## [0.4.0] - 2026-09-11
+
+### Added
+
 - **`vulcan-workspace-adapters` epic complete.** A new workspace entity above
   individual repos (`lib/workspace.mjs` — metadata, a branding/vision
   scaffold, a project list, a checklist) exposed via
