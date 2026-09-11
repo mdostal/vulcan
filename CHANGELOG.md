@@ -4,6 +4,8 @@ All notable changes to Vulcan are documented in this file.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-09-11
+
 ### Added
 
 - **`vulcan-propagation-and-import` epic complete.** Vulcan is now two layers:
@@ -24,6 +26,10 @@ All notable changes to Vulcan are documented in this file.
   primitives (`runHttp`, the Multica/Consus dispatch-and-defer flow, the
   cross-repo PR flow) are implemented and tested against injected fakes only —
   no live external calls were made during epic implementation.
+
+### Changed
+
+- Applies the epic's planned minor version bump (0.2.0 → 0.3.0).
 
 ## [0.2.0] - 2026-09-11
 
