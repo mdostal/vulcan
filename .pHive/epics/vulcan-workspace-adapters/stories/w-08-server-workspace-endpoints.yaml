@@ -1,7 +1,7 @@
 id: w-08-server-workspace-endpoints
 epic: vulcan-workspace-adapters
 title: Scaffold the local API server with workspace endpoints
-status: pending
+status: complete
 complexity: medium
 methodology: classic
 depends_on: [w-01-workspace-storage]
