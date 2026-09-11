@@ -1,0 +1,87 @@
+id: w-03-adapter-abi
+epic: vulcan-workspace-adapters
+title: Define the adapter ABI contract and config-driven loader
+status: pending
+complexity: medium
+methodology: classic
+depends_on: []
+
+description: |
+  The shared contract every tracker/Pantheon adapter implements, mirroring
+  Hive's task-tracking-dispatch shape (dispatch({method, params}), a
+  mandatory first capabilities() call, ABI error codes, gate_mode) — the
+  only proven pluggable-adapter precedent in this ecosystem — extended with
+  the workspace-creation method group Hive's own ABI is missing.
+
+acceptance_criteria:
+  - "Given any conforming adapter module, when dispatch({method:'capabilities'}) is called first, then it returns {abi_version, supported_methods, ...}"
+  - "Given a config value adapter: 'multica'|'pantheon'|'linear'|'jira', when loadAdapter(config) is called, then the matching built-in module is dynamically imported"
+  - "Given a config value that is a filesystem path (contains a slash), when loadAdapter(config) is called, then that path is imported directly (custom adapter support, matching Hive's own convention)"
+  - "Given a bare string that is none of the four built-ins and not a path, when loadAdapter is called, then a clear error is thrown naming the invalid value"
+  - "Given an adapter call fails, when the error is inspected, then it is one of the defined ABI error codes (NOT_FOUND, AUTH_FAILURE, RATE_LIMIT, UNKNOWN_METHOD, OPERATION_UNSUPPORTED) or a Hive-virtual code (INTERNAL_ERROR, TIMEOUT, NO_ADAPTER)"
+  - "Given gate_mode: 'warning' and no adapter configured, when an operation is attempted, then it is skipped with a one-time warning rather than throwing; given gate_mode: 'hard', it throws"
+
+steps:
+  - id: research
+    description: Read hive/lib/task-tracking-dispatch/index.ts and its README in full as the direct pattern to port (not import — a different repo/package)
+    agent: researcher
+  - id: implement
+    description: |
+      Implement lib/adapters/base.mjs:
+      - AdapterError class {code, message, retry_after_ms?}
+      - The 8 error codes as exported constants
+      - loadAdapter(config) -> dynamically imports the resolved module
+        (built-in name or filesystem path), caches per-process
+      - A WorkspaceAdapter method-group contract (documented via JSDoc types
+        or a runtime shape-check, project's choice): capabilities,
+        createWorkspace, getWorkspace, syncProject — this is the extension
+        beyond Hive's ticket-scoped ABI
+      - gate_mode handling: a small wrapper (e.g. dispatchWithGate(adapter,
+        req, gate_mode)) implementing the warning/hard behavior described
+        above
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: |
+      Unit tests: loadAdapter resolves each of the 4 built-in names to a
+      (test-double) module path pattern; a filesystem path loads directly;
+      an invalid value throws clearly; gate_mode warning skips-with-warning
+      vs hard throws, using a fake unconfigured-adapter scenario.
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Review that this module has zero dependency on plugin-hive's own code (freestanding, inspired-by not imported-from) per this epic's own risk mitigation
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - file: lib/adapters/base.mjs
+    change: Create the adapter ABI contract, error codes, and loader (new file)
+  - file: test/adapters/base.test.mjs
+    change: Create unit tests (new file)
+
+cross_cutting:
+  - concern: api-contract-validation
+    action: "capabilities() response shape is validated by the loader before any other method is trusted; a malformed capabilities response is a clear AdapterError, not silent acceptance"
+  - concern: documentation
+    action: "README/docs describe the adapter ABI and how to point at a custom filesystem-path adapter, matching Hive's own documented convention"
+
+metric:
+  applies: false
+  justification: "Contract/loader module with no adapter-specific behavior of its own — exercised and measured through its real implementations (w-04, w-05, w-06)."
+
+risks:
+  - severity: medium
+    description: Scope creep into redesigning Hive's own task-tracking-dispatch module
+    mitigation: This is Vulcan's own freestanding module in lib/adapters/ — no changes to plugin-hive's code, no shared dependency
+
+references:
+  - path: .pHive/epics/vulcan-workspace-adapters/docs/design-discussion.md
+    relevant_excerpt: |
+      Mirrors Hive's task-tracking-dispatch shape... but extends it with the
+      method group Hive's ABI is missing: createWorkspace, getWorkspace,
+      syncProject.
