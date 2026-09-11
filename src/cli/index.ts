@@ -2,6 +2,8 @@
 import { Command } from 'commander';
 
 import { createProvisionPlan } from '../orchestrator';
+import { checkGodDrift } from './drift-check';
+import { verifyGod, VerifyCommandOptions } from './verify';
 
 const program = new Command();
 
@@ -26,4 +28,35 @@ program
     console.log(JSON.stringify(plan, null, 2));
   });
 
-program.parse();
+program
+  .command('verify')
+  .description('Validate provisioned god bindings against the expected Vulcan manifest.')
+  .argument('<name>', 'god name to verify')
+  .option('--state-root <path>', 'directory containing routing, metadata, and .vulcan bindings')
+  .option('--manifest <path>', 'expected binding manifest path')
+  .option('--routing <path>', 'Auriga routing.yaml path')
+  .option('--metadata <path>', 'gods.yaml metadata path')
+  .action(async (name: string, options: VerifyCommandOptions) => {
+    const result = await verifyGod(name, options);
+    console.log(JSON.stringify(result, null, 2));
+    if (!result.ok) process.exitCode = 1;
+  });
+
+program
+  .command('drift-check')
+  .description('Report provisioned god bindings that diverged from the Vulcan manifest.')
+  .argument('<name>', 'god name to check for drift')
+  .option('--state-root <path>', 'directory containing routing, metadata, and .vulcan bindings')
+  .option('--manifest <path>', 'expected binding manifest path')
+  .option('--routing <path>', 'Auriga routing.yaml path')
+  .option('--metadata <path>', 'gods.yaml metadata path')
+  .action(async (name: string, options: VerifyCommandOptions) => {
+    const result = await checkGodDrift(name, options);
+    console.log(JSON.stringify(result, null, 2));
+    if (!result.ok) process.exitCode = 1;
+  });
+
+program.parseAsync().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exitCode = 1;
+});
