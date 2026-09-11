@@ -1,12 +1,15 @@
 :root {
-    --bg-color: #0f111a;
-    --card-bg: #1e212b;
-    --text-main: #e2e8f0;
-    --text-muted: #94a3b8;
-    --accent: #fb923c;
-    --accent-hover: #f97316;
-    --border: #334155;
-    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    /* Vulcan brand system — see .pHive/brand/brand-system.yaml / branding/brand-guide.html */
+    --bg-color: #211d1b;       /* Anvil Charcoal, darkened for UI background */
+    --card-bg: #2f2925;
+    --text-main: #FAF7F2;      /* Ash Parchment (surface) used as on-dark text */
+    --text-muted: #b9ada2;
+    --accent: #C1440E;         /* Forge Ember (primary) */
+    --accent-hover: #a8390c;
+    --secondary: #3E6690;      /* Temper Steel (secondary) */
+    --border: #453e38;
+    --font-heading: "Space Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
@@ -31,17 +34,21 @@ body {
 
 /* Hero Section */
 .hero {
-    background: linear-gradient(180deg, #1e212b 0%, #0f111a 100%);
+    background: linear-gradient(180deg, var(--card-bg) 0%, var(--bg-color) 100%);
     padding: 6rem 0 4rem;
     text-align: center;
     border-bottom: 1px solid var(--border);
 }
 
 .hero h1 {
-    font-size: 4rem;
-    margin-bottom: 0.5rem;
-    color: #fff;
-    letter-spacing: -0.02em;
+    margin: 0 0 0.5rem;
+    line-height: 0;
+}
+
+.hero h1 .brand-mark {
+    display: inline-block;
+    max-width: 100%;
+    height: auto;
 }
 
 .tagline {
@@ -121,12 +128,16 @@ body {
 }
 
 h2 {
+    font-family: var(--font-heading);
+    font-weight: 700;
     font-size: 2rem;
     margin-bottom: 1.5rem;
     color: #fff;
 }
 
 h3 {
+    font-family: var(--font-heading);
+    font-weight: 600;
     font-size: 1.25rem;
     margin-bottom: 1rem;
     color: #fff;

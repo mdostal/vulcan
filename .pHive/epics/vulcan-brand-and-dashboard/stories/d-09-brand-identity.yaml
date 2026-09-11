@@ -1,7 +1,7 @@
 id: d-09-brand-identity
 epic: vulcan-brand-and-dashboard
 title: Run the brand-system and logo-exploration pipeline
-status: pending
+status: complete
 complexity: medium
 methodology: classic
 depends_on: []

@@ -1,0 +1,71 @@
+# Vulcan brand system.
+# Produced by ui-designer (Part 1 of the /brand-system pipeline, run directly per
+# story d-09-brand-identity — no openai-image MCP configured in this repo).
+# .pHive/brand/brand-system.yaml
+colors:
+  primary:
+    name: "Forge Ember"
+    hex: "#C1440E"
+    rgb: "rgb(193, 68, 14)"
+    cmyk: "cmyk(0, 65, 93, 24)"
+    pms: "PMS 7578 C"
+    usage: "Primary actions, CTAs, provisioning status highlights"
+  secondary:
+    name: "Temper Steel"
+    hex: "#3E6690"
+    rgb: "rgb(62, 102, 144)"
+    cmyk: "cmyk(57, 29, 0, 44)"
+    pms: "PMS 5405 C"
+    usage: "Secondary actions, links, informational accents — the cooled-metal counterweight to the ember"
+  neutral:
+    name: "Anvil Charcoal"
+    hex: "#3A3532"
+    rgb: "rgb(58, 53, 50)"
+    cmyk: "cmyk(0, 9, 14, 77)"
+    pms: "PMS 4995 C"
+    usage: "Body text, secondary content, iron-dark UI chrome"
+  surface:
+    name: "Ash Parchment"
+    hex: "#FAF7F2"
+    rgb: "rgb(250, 247, 242)"
+    cmyk: "cmyk(0, 1, 3, 2)"
+    pms: "PMS 9180 C"
+    usage: "Backgrounds, cards, containers — the pale ash-and-limestone surface a forge is built on"
+typography:
+  heading_font: "Space Grotesk"
+  body_font: "IBM Plex Sans"
+  scale: [12, 14, 16, 20, 24, 32, 48]
+  weights:
+    - weight: 400
+      name: "Regular"
+      usage: "Body text, captions, terminal output"
+    - weight: 500
+      name: "Medium"
+      usage: "Labels, nav items, command flags"
+    - weight: 600
+      name: "SemiBold"
+      usage: "Subheadings, status labels, table headers"
+    - weight: 700
+      name: "Bold"
+      usage: "Headings, hero statements, CTAs"
+  usage_guidance: "Space Grotesk (heading_font) carries every display moment — hero lines, section titles, the wordmark itself — for its squared, machined-metal geometry. IBM Plex Sans (body_font) carries all reading text and UI labels for its engineering-grade legibility at small sizes, including CLI output and code-adjacent copy."
+spacing:
+  base: 4
+  scale: [4, 8, 12, 16, 24, 32, 48, 64]
+radius:
+  small: 2
+  medium: 6
+  large: 12
+  full: 9999
+personality:
+  statement: "Vulcan is the quiet certainty of a well-run forge: every repo comes out the other side built to spec, fully wired, with nothing left half-finished or orphaned on the floor."
+  tone: "deterministic, unflashy, exacting, dependable"
+  voice_principles:
+    - "State what was built, not what might happen — provisioning output is a fact, not a promise."
+    - "Idempotence over enthusiasm: report 'already provisioned' as plainly as 'provisioned' — a repeat run is not a lesser result."
+    - "Name the exact resource touched (repo, branch, skill, MCP, workspace) — never speak in vague collective nouns like 'stuff' or 'things'."
+    - "No orphaned resources, no orphaned sentences: every claim traces to a step that actually ran."
+concept_directions:
+  - "blunt industrial geometric — squared terminals, machined edges, no soft curves"
+  - "molten-edge wordmark — a single glowing seam of ember color cutting through a dark charcoal mark"
+  - "cast monogram badge — a struck-medallion V, like a maker's mark stamped into metal"
