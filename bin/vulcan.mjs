@@ -35,7 +35,8 @@ function usage() {
   console.log(`vulcan — Pantheon Builder god
 
 Usage:
-  vulcan provision <owner/repo> [--public] [--no-seed] [--kickoff] [--description "..."] [--dry]
+  vulcan provision [<owner/repo>] [--name <owner/repo>] [--public] [--no-seed] [--kickoff] [--description "..."] [--dry]
+                   (with neither <owner/repo> nor --name, dispatches a naming decision instead of provisioning)
   vulcan status    <owner/repo>
   vulcan verify    <god>                 confirm provisioned god bindings
   vulcan verify    <owner/repo>          smoke-test buildability (branch + commit + push + PR, then clean up)
@@ -51,8 +52,12 @@ branch, has a local checkout, is in the Multica registry, and is in the meta man
 async function main() {
   switch (cmd) {
     case 'provision': {
-      if (!pos[0]) die('provision needs <owner/repo>');
-      const rep = provision(pos[0], {
+      // <owner/repo> is now optional: with neither a positional slug nor
+      // --name, Vulcan dispatches a naming decision instead of requiring one
+      // up front. Re-invoke with --name <chosen> (or the positional slug)
+      // once the operator has a resolved name.
+      const rep = await provision(pos[0], {
+        name: flagVal('--name'),
         public: flags.has('--public'),
         noSeed: flags.has('--no-seed'),
         kickoff: flags.has('--kickoff'),

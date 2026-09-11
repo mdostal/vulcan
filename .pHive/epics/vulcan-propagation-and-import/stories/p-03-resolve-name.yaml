@@ -1,7 +1,7 @@
 id: p-03-resolve-name
 epic: vulcan-propagation-and-import
 title: Implement resolve-name provisioning step
-status: pending
+status: complete
 complexity: medium
 methodology: classic
 depends_on: [p-02-dispatch-and-defer]

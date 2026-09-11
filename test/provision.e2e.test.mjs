@@ -81,14 +81,14 @@ function mkTempMetaRepo() {
   return dir;
 }
 
-test('provision(): greenfield repo runs create -> seed -> clone -> register -> record, all ok', () => {
+test('provision(): greenfield repo runs create -> seed -> clone -> register -> record, all ok', async () => {
   const slug = 'mdostal/throwaway';
   const world = { slug, repoExists: false, hasDefaultBranch: false, multicaRepos: [] };
   const { run, calls } = makeFakeRun(world);
   const codeRoot = mkTempCodeRoot();
   const metaRepo = mkTempMetaRepo();
 
-  const rep = provision(slug, { run, codeRoot, metaRepo, profile: 'test' });
+  const rep = await provision(slug, { run, codeRoot, metaRepo, profile: 'test' });
 
   assert.deepEqual(
     rep.plan.map((p) => p.step),
@@ -118,14 +118,14 @@ test('provision(): greenfield repo runs create -> seed -> clone -> register -> r
   fs.rmSync(metaRepo, { recursive: true, force: true });
 });
 
-test('probeState(): after a greenfield provision, all 5 checks are true', () => {
+test('probeState(): after a greenfield provision, all 5 checks are true', async () => {
   const slug = 'mdostal/throwaway';
   const world = { slug, repoExists: false, hasDefaultBranch: false, multicaRepos: [] };
   const { run } = makeFakeRun(world);
   const codeRoot = mkTempCodeRoot();
   const metaRepo = mkTempMetaRepo();
 
-  provision(slug, { run, codeRoot, metaRepo, profile: 'test' });
+  await provision(slug, { run, codeRoot, metaRepo, profile: 'test' });
   const state = probeState(slug, { run, codeRoot, metaRepo, profile: 'test' });
 
   assert.equal(state.repoExists, true);
@@ -138,15 +138,15 @@ test('probeState(): after a greenfield provision, all 5 checks are true', () => 
   fs.rmSync(metaRepo, { recursive: true, force: true });
 });
 
-test('provision(): re-running against a fully-provisioned world is idempotent (fetch-local only)', () => {
+test('provision(): re-running against a fully-provisioned world is idempotent (fetch-local only)', async () => {
   const slug = 'mdostal/throwaway';
   const world = { slug, repoExists: false, hasDefaultBranch: false, multicaRepos: [] };
   const { run } = makeFakeRun(world);
   const codeRoot = mkTempCodeRoot();
   const metaRepo = mkTempMetaRepo();
 
-  provision(slug, { run, codeRoot, metaRepo, profile: 'test' });
-  const rerun = provision(slug, { run, codeRoot, metaRepo, profile: 'test' });
+  await provision(slug, { run, codeRoot, metaRepo, profile: 'test' });
+  const rerun = await provision(slug, { run, codeRoot, metaRepo, profile: 'test' });
 
   assert.deepEqual(
     rerun.plan.map((p) => p.step),
