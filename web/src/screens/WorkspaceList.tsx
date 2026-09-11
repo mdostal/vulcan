@@ -14,6 +14,7 @@
 // concurrent changes from other operators, that's the point to switch this
 // to a refetch instead.
 import { useEffect, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { createWorkspace, listWorkspaces, type Workspace } from '../api';
 
 /** Cheap "N/4 complete" summary from computeWorkspaceChecklist()'s four
@@ -86,7 +87,10 @@ export function WorkspaceList() {
         <ul>
           {workspaces.map((workspace) => (
             <li key={workspace.id}>
-              <strong>{workspace.name}</strong> ({workspace.id}) — {checklistSummary(workspace)}
+              <Link to={`/workspaces/${encodeURIComponent(workspace.id)}`}>
+                <strong>{workspace.name}</strong> ({workspace.id})
+              </Link>{' '}
+              — {checklistSummary(workspace)}
             </li>
           ))}
         </ul>

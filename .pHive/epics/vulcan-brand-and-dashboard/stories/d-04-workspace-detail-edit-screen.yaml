@@ -1,7 +1,7 @@
 id: d-04-workspace-detail-edit-screen
 epic: vulcan-brand-and-dashboard
 title: Implement the workspace detail/edit screen
-status: pending
+status: complete
 complexity: medium
 methodology: classic
 depends_on: [d-02-workspace-list-create-screen, d-03-server-patch-routes]

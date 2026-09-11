@@ -194,6 +194,31 @@ export async function syncWorkspace(
   });
 }
 
+/** PATCH /workspaces/:id — body `{metadata?, branding?, vision?}`, handed
+ *  verbatim to the route (server/index.mjs's app.patch('/workspaces/:id', ...)
+ *  passes request.body straight through to lib/workspace.mjs's
+ *  patchWorkspace()). Each present sub-object (metadata/branding/vision) is
+ *  SHALLOW-MERGED onto the existing one field-by-field — unspecified fields
+ *  on that sub-object, and any omitted sub-object entirely, are left
+ *  untouched (patchWorkspace()'s own `{ ...existing, ...patch }` merge).
+ *  `projects`/`checklist` are never touchable through this route. Returns
+ *  the full updated Workspace (the route's 200 body, getWorkspace() on the
+ *  patched manifest) — same shape as GET /workspaces/:id. */
+export async function patchWorkspace(
+  id: string,
+  updates: {
+    metadata?: Partial<WorkspaceMetadata>;
+    branding?: Partial<WorkspaceBranding>;
+    vision?: Partial<WorkspaceVision>;
+  }
+): Promise<Workspace> {
+  return request<Workspace>(`/workspaces/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: JSON_HEADERS,
+    body: JSON.stringify(updates)
+  });
+}
+
 /** GET /workspaces/:id/projects/:owner/:repo/status */
 export async function getProjectStatus(
   workspaceId: string,

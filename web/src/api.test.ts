@@ -10,6 +10,7 @@ import {
   getWorkspace,
   getWorkspaceStatus,
   listWorkspaces,
+  patchWorkspace,
   syncWorkspace,
   type Checklist,
   type ProjectStatus,
@@ -206,6 +207,34 @@ describe('syncWorkspace', () => {
   it('throws with the server error message on a 400 response (unknown adapter)', async () => {
     global.fetch = fakeFetchResolving(400, { error: 'unknown adapter "bogus"' });
     await expect(syncWorkspace('acme', 'bogus')).rejects.toThrow('unknown adapter "bogus"');
+  });
+});
+
+describe('patchWorkspace', () => {
+  it('PATCHes /workspaces/:id with only the given updates and returns the updated Workspace', async () => {
+    const updated: Workspace = { ...WORKSPACE, metadata: { ...WORKSPACE.metadata, description: 'new desc' } };
+    let capturedUrl: string | undefined;
+    let capturedInit: RequestInit | undefined;
+    global.fetch = (async (url: string, init?: RequestInit) => {
+      capturedUrl = url;
+      capturedInit = init;
+      return { status: 200, ok: true, json: async () => updated } as Response;
+    }) as typeof fetch;
+
+    const result = await patchWorkspace('acme', { metadata: { description: 'new desc' } });
+
+    expect(capturedUrl).toBe('http://localhost:4200/workspaces/acme');
+    expect(capturedInit?.method).toBe('PATCH');
+    expect((capturedInit?.headers as Record<string, string>)['Content-Type']).toBe('application/json');
+    expect(capturedInit?.body).toBe(JSON.stringify({ metadata: { description: 'new desc' } }));
+    expect(result).toEqual(updated);
+  });
+
+  it('throws with the server error message on a 404 response (unknown id)', async () => {
+    global.fetch = fakeFetchResolving(404, { error: 'no workspace with id "bogus"' });
+    await expect(patchWorkspace('bogus', { metadata: { description: 'x' } })).rejects.toThrow(
+      'no workspace with id "bogus"'
+    );
   });
 });
 

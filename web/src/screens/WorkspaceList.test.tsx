@@ -5,6 +5,7 @@
 // api.test.ts).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 import { WorkspaceList } from './WorkspaceList';
 import * as api from '../api';
@@ -13,6 +14,17 @@ import type { Workspace } from '../api';
 vi.mock('../api');
 
 const mockedApi = vi.mocked(api);
+
+// WorkspaceList's entries now link to /workspaces/:id (d-04) — a <Link>
+// outside a Router throws, so every render needs one. MemoryRouter (not
+// BrowserRouter) since these tests don't touch real browser history.
+function renderList() {
+  return render(
+    <MemoryRouter>
+      <WorkspaceList />
+    </MemoryRouter>
+  );
+}
 
 function makeWorkspace(overrides: Partial<Workspace> = {}): Workspace {
   return {
@@ -39,7 +51,7 @@ describe('WorkspaceList', () => {
   it('shows a loading state before the initial fetch resolves', () => {
     mockedApi.listWorkspaces.mockReturnValue(new Promise<Workspace[]>(() => {}));
 
-    render(<WorkspaceList />);
+    renderList();
 
     expect(screen.getByText(/loading workspaces/i)).toBeInTheDocument();
   });
@@ -50,7 +62,7 @@ describe('WorkspaceList', () => {
       makeWorkspace({ id: 'globex', name: 'Globex' })
     ]);
 
-    render(<WorkspaceList />);
+    renderList();
 
     expect(await screen.findByText(/Acme/)).toBeInTheDocument();
     expect(screen.getByText(/Globex/)).toBeInTheDocument();
@@ -61,7 +73,7 @@ describe('WorkspaceList', () => {
   it('shows the empty state when there are no workspaces', async () => {
     mockedApi.listWorkspaces.mockResolvedValue([]);
 
-    render(<WorkspaceList />);
+    renderList();
 
     expect(await screen.findByText(/no workspaces yet/i)).toBeInTheDocument();
   });
@@ -69,7 +81,7 @@ describe('WorkspaceList', () => {
   it('shows an error state when the initial fetch fails', async () => {
     mockedApi.listWorkspaces.mockRejectedValue(new Error('internal error'));
 
-    render(<WorkspaceList />);
+    renderList();
 
     expect(await screen.findByText(/failed to load workspaces/i)).toBeInTheDocument();
     expect(screen.getByText(/internal error/)).toBeInTheDocument();
@@ -81,7 +93,7 @@ describe('WorkspaceList', () => {
     mockedApi.createWorkspace.mockResolvedValue(created);
 
     const user = userEvent.setup();
-    render(<WorkspaceList />);
+    renderList();
 
     await screen.findByText(/no workspaces yet/i);
 
@@ -101,7 +113,7 @@ describe('WorkspaceList', () => {
     mockedApi.createWorkspace.mockResolvedValue(makeWorkspace({ id: 'newco', name: 'New Co' }));
 
     const user = userEvent.setup();
-    render(<WorkspaceList />);
+    renderList();
 
     await screen.findByText(/no workspaces yet/i);
 
@@ -119,7 +131,7 @@ describe('WorkspaceList', () => {
     mockedApi.createWorkspace.mockRejectedValue(new Error('workspace "acme" already exists'));
 
     const user = userEvent.setup();
-    render(<WorkspaceList />);
+    renderList();
 
     await screen.findByText(/no workspaces yet/i);
 
