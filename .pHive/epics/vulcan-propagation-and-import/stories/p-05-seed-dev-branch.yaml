@@ -1,7 +1,7 @@
 id: p-05-seed-dev-branch
 epic: vulcan-propagation-and-import
 title: Implement seed-dev-branch provisioning step
-status: pending
+status: complete
 complexity: low
 methodology: classic
 depends_on: [p-02-dispatch-and-defer]

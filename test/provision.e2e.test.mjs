@@ -31,7 +31,10 @@ function makeFakeRun(world) {
         : { code: 1, stdout: '', stderr: 'HTTP 404: Not Found' };
     }
     if (cmd === 'gh' && args[0] === 'api' && String(args[1]).includes('/branches')) {
-      return { code: 0, stdout: world.hasDefaultBranch ? '[{"name":"main"}]' : '[]', stderr: '' };
+      const branches = [];
+      if (world.hasDefaultBranch) branches.push({ name: 'main' });
+      if (world.hasDevBranch) branches.push({ name: 'dev' });
+      return { code: 0, stdout: JSON.stringify(branches), stderr: '' };
     }
     if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'create') {
       world.repoExists = true;
@@ -63,6 +66,10 @@ function makeFakeRun(world) {
       world.hasDefaultBranch = true;
       return { code: 0, stdout: '', stderr: '' };
     }
+    if (cmd === 'git' && args.includes('push') && args.includes('dev')) {
+      world.hasDevBranch = true;
+      return { code: 0, stdout: '', stderr: '' };
+    }
     if (cmd === 'git') {
       return { code: 0, stdout: '', stderr: '' };
     }
@@ -83,7 +90,13 @@ function mkTempMetaRepo() {
 
 test('provision(): greenfield repo runs create -> seed -> clone -> register -> record, all ok', async () => {
   const slug = 'mdostal/throwaway';
-  const world = { slug, repoExists: false, hasDefaultBranch: false, multicaRepos: [] };
+  const world = {
+    slug,
+    repoExists: false,
+    hasDefaultBranch: false,
+    hasDevBranch: false,
+    multicaRepos: []
+  };
   const { run, calls } = makeFakeRun(world);
   const codeRoot = mkTempCodeRoot();
   const metaRepo = mkTempMetaRepo();
@@ -96,7 +109,14 @@ test('provision(): greenfield repo runs create -> seed -> clone -> register -> r
 
   assert.deepEqual(
     rep.plan.map((p) => p.step),
-    ['create-github-repo', 'seed-default-branch', 'clone-local', 'register-multica', 'record-meta']
+    [
+      'create-github-repo',
+      'seed-default-branch',
+      'seed-dev-branch',
+      'clone-local',
+      'register-multica',
+      'record-meta'
+    ]
   );
   assert.deepEqual(
     rep.results.map((r) => r.step),
@@ -107,24 +127,35 @@ test('provision(): greenfield repo runs create -> seed -> clone -> register -> r
     `expected every step ok, got ${JSON.stringify(rep.results)}`
   );
 
-  // The recorded command sequence must actually reflect create -> seed(push main) -> clone -> register.
+  // The recorded command sequence must actually reflect
+  // create -> seed(push main) -> seed-dev(clone, push dev) -> clone-local -> register.
+  // (seed-dev-branch clones its own throwaway temp checkout, distinct from
+  // the clone-local step's checkout at the code root — both surface as
+  // 'clone' below since they're both plain `git clone` invocations.)
   const kind = (c) => {
     if (c.cmd === 'gh' && c.args[0] === 'repo' && c.args[1] === 'create') return 'create';
     if (c.cmd === 'git' && c.args.includes('push') && c.args.includes('main')) return 'seed-push';
+    if (c.cmd === 'git' && c.args.includes('push') && c.args.includes('dev')) return 'dev-push';
     if (c.cmd === 'git' && c.args[0] === 'clone') return 'clone';
     if (c.cmd === 'multica' && c.args.includes('add')) return 'register';
     return null;
   };
   const sequence = calls.map(kind).filter(Boolean);
-  assert.deepEqual(sequence, ['create', 'seed-push', 'clone', 'register']);
+  assert.deepEqual(sequence, ['create', 'seed-push', 'clone', 'dev-push', 'clone', 'register']);
 
   fs.rmSync(codeRoot, { recursive: true, force: true });
   fs.rmSync(metaRepo, { recursive: true, force: true });
 });
 
-test('probeState(): after a greenfield provision, all 5 checks are true', async () => {
+test('probeState(): after a greenfield provision, all 6 checks are true', async () => {
   const slug = 'mdostal/throwaway';
-  const world = { slug, repoExists: false, hasDefaultBranch: false, multicaRepos: [] };
+  const world = {
+    slug,
+    repoExists: false,
+    hasDefaultBranch: false,
+    hasDevBranch: false,
+    multicaRepos: []
+  };
   const { run } = makeFakeRun(world);
   const codeRoot = mkTempCodeRoot();
   const metaRepo = mkTempMetaRepo();
@@ -134,6 +165,7 @@ test('probeState(): after a greenfield provision, all 5 checks are true', async 
 
   assert.equal(state.repoExists, true);
   assert.equal(state.hasDefaultBranch, true);
+  assert.equal(state.hasDevBranch, true);
   assert.equal(state.hasLocalCheckout, true);
   assert.equal(state.inMulticaRegistry, true);
   assert.equal(state.inMeta, true);
@@ -144,7 +176,13 @@ test('probeState(): after a greenfield provision, all 5 checks are true', async 
 
 test('provision(): re-running against a fully-provisioned world is idempotent (fetch-local only)', async () => {
   const slug = 'mdostal/throwaway';
-  const world = { slug, repoExists: false, hasDefaultBranch: false, multicaRepos: [] };
+  const world = {
+    slug,
+    repoExists: false,
+    hasDefaultBranch: false,
+    hasDevBranch: false,
+    multicaRepos: []
+  };
   const { run } = makeFakeRun(world);
   const codeRoot = mkTempCodeRoot();
   const metaRepo = mkTempMetaRepo();

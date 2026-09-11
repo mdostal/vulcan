@@ -11,7 +11,8 @@ import {
   metaEntryYaml,
   metaHasRepo,
   planProvision,
-  provision
+  provision,
+  probeState
 } from '../lib/provision.mjs';
 
 /** A fake run() that fails any test that reaches it — no-name/invalid-name
@@ -74,6 +75,7 @@ test('planProvision: greenfield empty repo gets full plan incl seed', () => {
   const steps = planProvision({
     repoExists: false,
     hasDefaultBranch: false,
+    hasDevBranch: false,
     hasLocalCheckout: false,
     inMulticaRegistry: false,
     inMeta: false
@@ -81,6 +83,7 @@ test('planProvision: greenfield empty repo gets full plan incl seed', () => {
   assert.deepEqual(steps, [
     'create-github-repo',
     'seed-default-branch',
+    'seed-dev-branch',
     'clone-local',
     'register-multica',
     'record-meta',
@@ -92,6 +95,7 @@ test('planProvision: fully-provisioned repo only refreshes (plus branding)', () 
   const steps = planProvision({
     repoExists: true,
     hasDefaultBranch: true,
+    hasDevBranch: true,
     hasLocalCheckout: true,
     inMulticaRegistry: true,
     inMeta: true
@@ -104,12 +108,14 @@ test('planProvision: existing empty repo (money-lab case) seeds branch + registe
   const steps = planProvision({
     repoExists: true,
     hasDefaultBranch: false,
+    hasDevBranch: false,
     hasLocalCheckout: false,
     inMulticaRegistry: false,
     inMeta: false
   }).map((p) => p.step);
   assert.deepEqual(steps, [
     'seed-default-branch',
+    'seed-dev-branch',
     'clone-local',
     'register-multica',
     'record-meta',
@@ -122,12 +128,16 @@ test('planProvision: --no-seed skips seeding (safe wiring-only mode)', () => {
     {
       repoExists: true,
       hasDefaultBranch: false,
+      hasDevBranch: false,
       hasLocalCheckout: true,
       inMulticaRegistry: false,
       inMeta: true
     },
     { noSeed: true }
   ).map((p) => p.step);
+  // main doesn't exist and --no-seed means it won't get seeded this run
+  // either, so there's nothing for dev to branch off of — seed-dev-branch
+  // is skipped right along with seed-default-branch.
   assert.deepEqual(steps, ['fetch-local', 'register-multica', 'setup-branding']);
 });
 
@@ -136,6 +146,7 @@ test('planProvision: --kickoff appends hive wiring (after setup-branding)', () =
     {
       repoExists: true,
       hasDefaultBranch: true,
+      hasDevBranch: true,
       hasLocalCheckout: true,
       inMulticaRegistry: true,
       inMeta: true
@@ -145,12 +156,58 @@ test('planProvision: --kickoff appends hive wiring (after setup-branding)', () =
   assert.deepEqual(steps, ['fetch-local', 'setup-branding', 'hive-wiring']);
 });
 
+// --- planProvision: seed-dev-branch --------------------------------------
+
+test('planProvision: seed-dev-branch ordered after seed-default-branch when both needed (empty repo)', () => {
+  const plan = planProvision({
+    repoExists: true,
+    hasDefaultBranch: false,
+    hasDevBranch: false,
+    hasLocalCheckout: true,
+    inMulticaRegistry: true,
+    inMeta: true
+  });
+  const steps = plan.map((p) => p.step);
+  assert.ok(steps.includes('seed-default-branch'));
+  assert.ok(steps.includes('seed-dev-branch'));
+  assert.ok(
+    steps.indexOf('seed-default-branch') < steps.indexOf('seed-dev-branch'),
+    'seed-dev-branch must come after seed-default-branch when main is being seeded in this same run'
+  );
+});
+
+test('planProvision: main exists but dev does not -> plans only seed-dev-branch', () => {
+  const steps = planProvision({
+    repoExists: true,
+    hasDefaultBranch: true,
+    hasDevBranch: false,
+    hasLocalCheckout: true,
+    inMulticaRegistry: true,
+    inMeta: true
+  }, { noBrand: true }).map((p) => p.step);
+  assert.deepEqual(steps, ['seed-dev-branch', 'fetch-local']);
+});
+
+test('planProvision: dev already exists -> seed-dev-branch is not planned (idempotent)', () => {
+  const steps = planProvision({
+    repoExists: true,
+    hasDefaultBranch: true,
+    hasDevBranch: true,
+    hasLocalCheckout: true,
+    inMulticaRegistry: true,
+    inMeta: true
+  }, { noBrand: true }).map((p) => p.step);
+  assert.deepEqual(steps, ['fetch-local']);
+  assert.ok(!steps.includes('seed-dev-branch'));
+});
+
 // --- planProvision: setup-branding --------------------------------------
 
 test('planProvision: resolved repo includes setup-branding by default', () => {
   const steps = planProvision({
     repoExists: true,
     hasDefaultBranch: true,
+    hasDevBranch: true,
     hasLocalCheckout: true,
     inMulticaRegistry: true,
     inMeta: true
@@ -163,6 +220,7 @@ test('planProvision: --no-brand omits setup-branding entirely (not attempted-the
     {
       repoExists: true,
       hasDefaultBranch: true,
+      hasDevBranch: true,
       hasLocalCheckout: true,
       inMulticaRegistry: true,
       inMeta: true
@@ -328,7 +386,9 @@ test('provision(): setup-branding dispatches a brand-system task with the expect
       return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
     }
     if (cmd === 'gh' && args[0] === 'api') {
-      return { code: 0, stdout: '[{"name":"main"}]', stderr: '' };
+      // main and dev both already exist so this test's plan stays isolated
+      // to setup-branding (plus the always-present fetch-local refresh).
+      return { code: 0, stdout: '[{"name":"main"},{"name":"dev"}]', stderr: '' };
     }
     if (cmd === 'multica' && args.includes('list')) {
       return { code: 0, stdout: JSON.stringify(['mdostal/newrepo']), stderr: '' };
@@ -402,7 +462,9 @@ test('provision(): --no-brand (opts.noBrand) omits setup-branding from the plan 
       return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
     }
     if (cmd === 'gh' && args[0] === 'api') {
-      return { code: 0, stdout: '[{"name":"main"}]', stderr: '' };
+      // main and dev both already exist so this test's plan stays isolated
+      // to setup-branding (plus the always-present fetch-local refresh).
+      return { code: 0, stdout: '[{"name":"main"},{"name":"dev"}]', stderr: '' };
     }
     if (cmd === 'multica' && args.includes('list')) {
       return { code: 0, stdout: JSON.stringify(['mdostal/newrepo']), stderr: '' };
@@ -433,6 +495,119 @@ test('provision(): --no-brand (opts.noBrand) omits setup-branding from the plan 
       ['fetch-local']
     );
     assert.ok(!rep.results.some((r) => r.step === 'setup-branding'));
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+// --- probeState(): hasDevBranch -------------------------------------------
+
+test('probeState(): hasDevBranch is true when the branches list includes dev', () => {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-dev-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-dev-meta-'));
+  const run = (cmd, args = []) => {
+    if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
+      return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'api') {
+      return { code: 0, stdout: '[{"name":"main"},{"name":"dev"}]', stderr: '' };
+    }
+    return { code: 0, stdout: '', stderr: '' };
+  };
+
+  try {
+    const state = probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
+    assert.equal(state.hasDefaultBranch, true);
+    assert.equal(state.hasDevBranch, true);
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+test('probeState(): hasDevBranch is false when dev is absent from the branches list', () => {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-nodev-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-nodev-meta-'));
+  const run = (cmd, args = []) => {
+    if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
+      return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'api') {
+      return { code: 0, stdout: '[{"name":"main"}]', stderr: '' };
+    }
+    return { code: 0, stdout: '', stderr: '' };
+  };
+
+  try {
+    const state = probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
+    assert.equal(state.hasDefaultBranch, true);
+    assert.equal(state.hasDevBranch, false);
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+// --- provision(): seed-dev-branch step ------------------------------------
+
+test('provision(): seed-dev-branch clones, branches dev off origin/main, and pushes it', async () => {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-provision-devseed-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-provision-devseed-meta-'));
+  fs.mkdirSync(path.join(codeRoot, 'newrepo', '.git'), { recursive: true });
+  fs.writeFileSync(
+    path.join(metaRepo, 'repos.yaml'),
+    metaEntryYaml('mdostal/newrepo', { description: 'test repo' })
+  );
+
+  const gitCalls = [];
+  const run = (cmd, args = []) => {
+    if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
+      return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'api') {
+      // main exists, dev doesn't — the exact gap seed-dev-branch fills.
+      return { code: 0, stdout: '[{"name":"main"}]', stderr: '' };
+    }
+    if (cmd === 'multica' && args.includes('list')) {
+      return { code: 0, stdout: JSON.stringify(['mdostal/newrepo']), stderr: '' };
+    }
+    if (cmd === 'git') {
+      gitCalls.push(args);
+      return { code: 0, stdout: '', stderr: '' };
+    }
+    return { code: 0, stdout: '', stderr: '' };
+  };
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true
+    });
+
+    assert.deepEqual(
+      rep.plan.map((p) => p.step),
+      ['seed-dev-branch', 'fetch-local']
+    );
+    const devResult = rep.results.find((r) => r.step === 'seed-dev-branch');
+    assert.equal(devResult.ok, true, `expected seed-dev-branch to succeed, got ${JSON.stringify(devResult)}`);
+
+    // The recorded git sequence must actually branch dev off main and push it.
+    assert.ok(
+      gitCalls.some((a) => a.includes('clone')),
+      'expected a git clone call'
+    );
+    assert.ok(
+      gitCalls.some((a) => a.includes('checkout') && a.includes('-B') && a.includes('dev')),
+      'expected a git checkout -B dev call'
+    );
+    assert.ok(
+      gitCalls.some((a) => a.includes('push') && a.includes('-u') && a.includes('origin') && a.includes('dev')),
+      'expected a git push -u origin dev call'
+    );
   } finally {
     fs.rmSync(codeRoot, { recursive: true, force: true });
     fs.rmSync(metaRepo, { recursive: true, force: true });
