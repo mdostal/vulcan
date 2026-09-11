@@ -5,7 +5,8 @@ import {
   listWorkspaces,
   getWorkspace,
   addProjectToWorkspace,
-  computeWorkspaceChecklist
+  computeWorkspaceChecklist,
+  patchWorkspace
 } from '../lib/workspace.mjs';
 
 // --- createWorkspace / listWorkspaces / getWorkspace round-trip ------------
@@ -252,4 +253,103 @@ test('computeWorkspaceChecklist: never throws on a null/undefined entry', () => 
     has_vision: 'missing',
     has_adapters: 'missing'
   });
+});
+
+// --- patchWorkspace ----------------------------------------------------
+
+test('patchWorkspace: {metadata: {description}} only changes description -- branding/vision/projects/checklist are byte-identical', () => {
+  const v1 = createWorkspace('', 'acme', 'Acme Co', {
+    description: 'original',
+    now: () => '2026-01-01T00:00:00.000Z'
+  });
+  const before = getWorkspace(v1, 'acme');
+
+  const v2 = patchWorkspace(v1, 'acme', { metadata: { description: 'new' } });
+  const after = getWorkspace(v2, 'acme');
+
+  assert.equal(after.metadata.description, 'new');
+  assert.equal(after.metadata.created_at, before.metadata.created_at);
+  assert.deepEqual(after.branding, before.branding);
+  assert.deepEqual(after.vision, before.vision);
+  assert.deepEqual(after.projects, before.projects);
+  assert.deepEqual(after.checklist, before.checklist);
+  assert.equal(after.id, before.id);
+  assert.equal(after.name, before.name);
+});
+
+test('patchWorkspace: partial branding merge leaves unspecified branding fields untouched', () => {
+  const v1 = createWorkspace('', 'acme', 'Acme Co');
+  const v2 = patchWorkspace(v1, 'acme', { branding: { primary_color: '#123456' } });
+  const afterFirst = getWorkspace(v2, 'acme');
+  assert.equal(afterFirst.branding.primary_color, '#123456');
+  assert.equal(afterFirst.branding.logo_ref, null);
+
+  const v3 = patchWorkspace(v2, 'acme', { branding: { logo_ref: 'assets/logo.svg' } });
+  const afterSecond = getWorkspace(v3, 'acme');
+  assert.equal(afterSecond.branding.logo_ref, 'assets/logo.svg');
+  // primary_color set by the FIRST patch survives the SECOND -- proves this
+  // is a true partial merge into branding, not a wholesale replace.
+  assert.equal(afterSecond.branding.primary_color, '#123456');
+});
+
+test('patchWorkspace: partial vision merge leaves unspecified vision fields untouched', () => {
+  const v1 = createWorkspace('', 'acme', 'Acme Co');
+  const v2 = patchWorkspace(v1, 'acme', { vision: { goal: 'Ship the thing' } });
+  const entry = getWorkspace(v2, 'acme');
+  assert.equal(entry.vision.goal, 'Ship the thing');
+  assert.equal(entry.vision.audience, 'unknown');
+  assert.equal(entry.vision.expected_scale, 'unknown');
+  assert.equal(entry.vision.pain_points, 'unknown');
+});
+
+test('patchWorkspace: multiple sub-objects in one call each partial-merge independently', () => {
+  const v1 = createWorkspace('', 'acme', 'Acme Co', { description: 'original' });
+  const v2 = patchWorkspace(v1, 'acme', {
+    metadata: { description: 'new' },
+    branding: { logo_ref: 'assets/logo.svg' }
+  });
+  const entry = getWorkspace(v2, 'acme');
+  assert.equal(entry.metadata.description, 'new');
+  assert.equal(entry.branding.logo_ref, 'assets/logo.svg');
+  assert.equal(entry.branding.primary_color, null);
+  // vision untouched entirely (omitted from this patch call).
+  assert.deepEqual(entry.vision, {
+    goal: 'unknown',
+    audience: 'unknown',
+    expected_scale: 'unknown',
+    pain_points: 'unknown'
+  });
+});
+
+test('patchWorkspace: projects/checklist keys in updates are silently ignored, never mutated', () => {
+  const v1 = addProjectToWorkspace(createWorkspace('', 'acme', 'Acme Co'), 'acme', 'mdostal/repo-a');
+  const before = getWorkspace(v1, 'acme');
+
+  const v2 = patchWorkspace(v1, 'acme', {
+    projects: ['mdostal/should-not-be-added'],
+    checklist: { has_adapters: 'done' },
+    metadata: { description: 'new' }
+  });
+  const after = getWorkspace(v2, 'acme');
+
+  assert.equal(after.metadata.description, 'new');
+  assert.deepEqual(after.projects, before.projects);
+  assert.deepEqual(after.checklist, before.checklist);
+});
+
+test('patchWorkspace: an empty updates object is a no-op, not a field-clearing operation', () => {
+  const v1 = createWorkspace('', 'acme', 'Acme Co', { description: 'original' });
+  const before = getWorkspace(v1, 'acme');
+  const v2 = patchWorkspace(v1, 'acme', {});
+  assert.deepEqual(getWorkspace(v2, 'acme'), before);
+});
+
+test('patchWorkspace: throws a clear error on an unknown workspace id', () => {
+  const v1 = createWorkspace('', 'acme', 'Acme Co');
+  assert.throws(() => patchWorkspace(v1, 'does-not-exist', { metadata: { description: 'x' } }), /does-not-exist/);
+});
+
+test('patchWorkspace: throws on an unknown id even when manifestText is empty/malformed', () => {
+  assert.throws(() => patchWorkspace('', 'does-not-exist', { metadata: {} }), /does-not-exist/);
+  assert.throws(() => patchWorkspace('not: valid: yaml: [', 'does-not-exist', {}), /does-not-exist/);
 });
