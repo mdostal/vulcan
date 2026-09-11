@@ -23,7 +23,7 @@ import {
   setWorkspaceChecklistField,
   DEFAULT_WORKSPACES_FILE
 } from '../lib/workspace.mjs';
-import { loadAdapter } from '../lib/adapters/base.mjs';
+import { syncWorkspaceProjects } from '../lib/workspace-sync.mjs';
 import readline from 'node:readline/promises';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -259,18 +259,6 @@ async function main() {
           break;
         }
 
-        // Let loadAdapter's own clear AdapterError (unknown built-in name,
-        // not a filesystem path either) surface via die() unwrapped -- see
-        // lib/adapters/base.mjs's resolveAdapterPath for the message it
-        // already produces.
-        let adapter;
-        try {
-          adapter = await loadAdapter(adapterName);
-        } catch (e) {
-          die(e.message);
-          break;
-        }
-
         // Passed through as-needed params to whichever adapter is loaded --
         // pantheon.mjs's syncProject requires pantheonHome, multica.mjs's
         // requires workspace (its own --workspace, resolving a *Multica*
@@ -284,21 +272,20 @@ async function main() {
           ...(multicaWorkspace ? { workspace: multicaWorkspace } : {})
         };
 
-        const projects = Array.isArray(entry.projects) ? entry.projects : [];
-        const results = [];
-        for (const repoSlug of projects) {
-          try {
-            const result = await adapter.dispatch({
-              method: 'syncProject',
-              params: { workspaceId: id, repoSlug, ...extraParams }
-            });
-            results.push({ repoSlug, ok: true, result });
-          } catch (e) {
-            // Continue-past-failure: one project's AdapterError must never
-            // stop the rest from being attempted (same philosophy as
-            // lib/adapters/pantheon-reconcile.mjs's runReconcile()).
-            results.push({ repoSlug, ok: false, error: e.message });
-          }
+        // syncWorkspaceProjects (lib/workspace-sync.mjs) owns adapter
+        // resolution + the per-project dispatch loop -- shared with
+        // server/index.mjs's POST /workspaces/:id/sync route so there is one
+        // real implementation, not two copies of this loop. Let loadAdapter's
+        // own clear AdapterError (unknown built-in name, not a filesystem
+        // path either) surface via die() unwrapped -- see
+        // lib/adapters/base.mjs's resolveAdapterPath for the message it
+        // already produces.
+        let results;
+        try {
+          results = await syncWorkspaceProjects(entry, id, adapterName, extraParams);
+        } catch (e) {
+          die(e.message);
+          break;
         }
 
         if (results.some((r) => r.ok)) {

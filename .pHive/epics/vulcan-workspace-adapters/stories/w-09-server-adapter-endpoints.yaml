@@ -1,7 +1,7 @@
 id: w-09-server-adapter-endpoints
 epic: vulcan-workspace-adapters
 title: Add adapter/sync endpoints to the local API server
-status: pending
+status: complete
 complexity: medium
 methodology: classic
 depends_on: [w-07-workspace-sync-command, w-08-server-workspace-endpoints]

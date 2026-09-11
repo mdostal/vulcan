@@ -15,8 +15,11 @@ import {
   listWorkspaces,
   getWorkspace,
   computeWorkspaceChecklist,
+  setWorkspaceChecklistField,
   DEFAULT_WORKSPACES_FILE
 } from '../lib/workspace.mjs';
+import { syncWorkspaceProjects } from '../lib/workspace-sync.mjs';
+import { probeState } from '../lib/provision.mjs';
 
 /**
  * Builds (but does not start) a Fastify app instance exposing
@@ -32,9 +35,20 @@ import {
  * test/workspace-cli.test.mjs's header comment) is the simpler seam for
  * HTTP-level tests: it lets each test point the whole app at its own
  * fs.mkdtempSync()'d temp file with no subprocess/env-var indirection.
+ *
+ * `opts.probeStateOpts` is the equivalent seam for
+ * GET /workspaces/:id/projects/:owner/:repo/status: it's spread verbatim
+ * into every probeState() call (see lib/provision.mjs), so a test can pass
+ * `{ run, codeRoot, metaRepo }` the exact same way test/provision.test.mjs's
+ * own probeState() tests inject a fake `run()` — no real gh/git/multica
+ * shell-out needed in tests. Defaults to `{}` (probeState()'s own real
+ * defaultRun/defaultRunHttp/DEFAULT_CODE_ROOT/DEFAULT_META_REPO), matching
+ * `vulcan status <owner/repo>`'s own unopinionated `probeState(pos[0], {})`
+ * call in bin/vulcan.mjs.
  */
 export function buildServer(opts = {}) {
   const workspacesFile = opts.workspacesFile || DEFAULT_WORKSPACES_FILE;
+  const probeStateOpts = opts.probeStateOpts || {};
   const app = Fastify({ logger: false });
 
   // Top-level error handler: any unexpected thrown error (i.e. anything not
@@ -106,6 +120,94 @@ export function buildServer(opts = {}) {
       return;
     }
     reply.code(200).send(computeWorkspaceChecklist(entry));
+  });
+
+  // POST /workspaces/:id/sync — the HTTP-equivalent of `vulcan workspace
+  // sync <id> --adapter <name> [--pantheon-home <path>] [--workspace
+  // <multica-workspace-name>]`. Body: {adapter, pantheonHome?, workspace?},
+  // matching those three CLI flags one-for-one. Shares its entire
+  // adapter-resolution + per-project dispatch loop with bin/vulcan.mjs's
+  // `workspace sync` command via lib/workspace-sync.mjs's
+  // syncWorkspaceProjects() — see that module's header comment for why it's
+  // a standalone lib module rather than an import from bin/vulcan.mjs
+  // itself. Same continue-past-failure semantics: a single project's
+  // syncProject failure is caught and reported in that project's own result
+  // entry, never stopping the rest.
+  app.post('/workspaces/:id/sync', async (request, reply) => {
+    const { id } = request.params;
+    const current = readWorkspacesFile();
+    const entry = getWorkspace(current, id);
+    if (!entry) {
+      reply.code(404).send({ error: `no workspace with id "${id}"` });
+      return;
+    }
+
+    const body = request.body && typeof request.body === 'object' ? request.body : {};
+    const { adapter, pantheonHome, workspace } = body;
+    const extraParams = {
+      ...(pantheonHome ? { pantheonHome } : {}),
+      ...(workspace ? { workspace } : {})
+    };
+
+    // loadAdapter's own clear AdapterError (unknown built-in name, not a
+    // filesystem path either — see lib/adapters/base.mjs's
+    // resolveAdapterPath) is a 400, not a 500: it's a caller/config mistake
+    // (a bad "adapter" value in the request body), not an unexpected server
+    // failure. Its message is returned unwrapped/unmodified, same as
+    // bin/vulcan.mjs's die(e.message) for the CLI equivalent.
+    let results;
+    try {
+      results = await syncWorkspaceProjects(entry, id, adapter, extraParams);
+    } catch (e) {
+      reply.code(400).send({ error: e.message });
+      return;
+    }
+
+    if (results.some((r) => r.ok)) {
+      const next = setWorkspaceChecklistField(current, id, 'has_adapters', 'done');
+      writeWorkspacesFile(next);
+    }
+
+    reply.code(200).send(results);
+  });
+
+  // GET /workspaces/:id/projects/:owner/:repo/status — the HTTP-equivalent
+  // of `vulcan status <owner/repo>`, scoped to one workspace's own project
+  // list. Reuses lib/provision.mjs's ALREADY-SHIPPED probeState() (the same
+  // 15-item provisioning checklist `vulcan status`/`vulcan provision` build
+  // on) rather than reimplementing any of that probing logic here.
+  //
+  // Path-param shape: a real repo slug is `owner/repo` (contains a slash),
+  // which a single Fastify `:repo` segment can't hold without either
+  // URL-encoding on the client or an internal split/join. This route
+  // instead accepts TWO path params, `:owner` and `:repo`, rejoined here as
+  // `${owner}/${repo}` — no encoding step required on either side, and the
+  // URL stays a plain, readable path
+  // (`/workspaces/acme/projects/mdostal/newrepo/status`). This is the
+  // documented choice for this story; a query-param or URL-encoded-segment
+  // alternative would also have worked but adds encode/decode ceremony this
+  // two-segment approach avoids entirely.
+  //
+  // Validates `owner/repo` against the workspace's OWN `projects` list
+  // before probing — this is what stops the endpoint from being used to
+  // probe arbitrary unrelated repos never added to this workspace; an
+  // unlisted repo is a 404, exactly like an unknown workspace id.
+  app.get('/workspaces/:id/projects/:owner/:repo/status', async (request, reply) => {
+    const { id, owner, repo } = request.params;
+    const entry = getWorkspace(readWorkspacesFile(), id);
+    if (!entry) {
+      reply.code(404).send({ error: `no workspace with id "${id}"` });
+      return;
+    }
+
+    const slug = `${owner}/${repo}`;
+    const projects = Array.isArray(entry.projects) ? entry.projects : [];
+    if (!projects.includes(slug)) {
+      reply.code(404).send({ error: `"${slug}" is not a project in workspace "${id}"` });
+      return;
+    }
+
+    reply.code(200).send(await probeState(slug, probeStateOpts));
   });
 
   return app;
