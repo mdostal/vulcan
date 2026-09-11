@@ -1,7 +1,7 @@
 id: d-06-project-map
 epic: vulcan-brand-and-dashboard
 title: Implement the project map graph view
-status: pending
+status: complete
 complexity: medium
 methodology: classic
 depends_on: [d-02-workspace-list-create-screen]

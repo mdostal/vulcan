@@ -266,6 +266,9 @@ export function WorkspaceDetail() {
           />
 
           <h2>Projects</h2>
+          <p>
+            <Link to={`/workspaces/${workspaceId}/map`}>View project map &rarr;</Link>
+          </p>
           {workspace.projects.length === 0 ? (
             <p>No projects yet</p>
           ) : (
