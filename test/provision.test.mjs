@@ -3817,3 +3817,191 @@ test('provision(): create-dispatch-agent is not (re-)planned when the dispatch a
     cleanupDispatchAgentWorld(world);
   }
 });
+
+// --- p-15: `vulcan import` mode --------------------------------------------
+// import reuses provision()'s FULL gap-detection (probeState()/planProvision())
+// to bring an ALREADY-EXISTING repo to the same end state, with two
+// import-specific safety guards: seeding is off by DEFAULT (opts.noSeed/
+// opts.noSeedDev — see bin/vulcan.mjs's `import` command), and --verify-only
+// (opts.verifyOnly) computes state+plan with zero mutation (see provision()'s
+// early return in lib/provision.mjs, reusing opts.dry's existing short-circuit).
+
+test('planProvision: --no-seed-dev skips seed-dev-branch alone, even though main already exists and dev does not', () => {
+  const steps = planProvision(
+    {
+      repoExists: true,
+      hasDefaultBranch: true,
+      hasDevBranch: false,
+      hasBranchPolicy: true,
+      hasLocalCheckout: true,
+      hasVisionScaffold: true,
+      inMulticaRegistry: true,
+      inMeta: true
+    },
+    { noSeedDev: true, noBrand: true }
+  ).map((p) => p.step);
+  assert.deepEqual(steps, ['fetch-local']);
+  assert.ok(!steps.includes('seed-dev-branch'));
+});
+
+test('planProvision: import-mode default (noSeed + noSeedDev together) skips BOTH seed steps for an already-existing, branchless repo', () => {
+  // The exact shape `vulcan import` targets by default: a real, already
+  // existing repo that happens to have no branches yet. Unlike a fresh
+  // greenfield provision, seeding it is actively wrong unless the operator
+  // explicitly opts back in (--seed/--seed-dev at the CLI layer).
+  const steps = planProvision(
+    {
+      repoExists: true,
+      hasDefaultBranch: false,
+      hasDevBranch: false,
+      hasBranchPolicy: true,
+      hasLocalCheckout: true,
+      hasVisionScaffold: true,
+      inMulticaRegistry: true,
+      inMeta: true
+    },
+    { noSeed: true, noSeedDev: true, noBrand: true }
+  ).map((p) => p.step);
+  assert.deepEqual(steps, ['fetch-local']);
+  assert.ok(!steps.includes('seed-default-branch'));
+  assert.ok(!steps.includes('seed-dev-branch'));
+});
+
+test('planProvision: partial-existing-repo (import) — plan contains only the genuinely missing items across every checklist entry', () => {
+  const state = {
+    repoExists: true, // done
+    hasDefaultBranch: true, // done (real repo, real branches)
+    hasDevBranch: false, // MISSING
+    hasBranchPolicy: false, // MISSING
+    hasLocalCheckout: false, // MISSING
+    hasVisionScaffold: false, // MISSING
+    inMulticaRegistry: true, // done
+    inMeta: false, // MISSING
+    hasBranding: true, // done
+    hasPantheonLink: false, // MISSING
+    hasPantheonLinkConflict: false,
+    hasGodsYamlEntry: true, // done
+    hasMulticaProject: false, // MISSING
+    hasMnemosyneScope: true, // done
+    hasDispatchAgent: false // MISSING (gated on create-multica-project, planned this same run)
+  };
+  const steps = planProvision(state, {
+    noSeed: true,
+    noSeedDev: true, // import default: a missing dev branch must not resurrect seed-dev-branch
+    pantheonHome: '/tmp/pantheon-home'
+  }).map((p) => p.step);
+
+  assert.deepEqual(steps, [
+    'clone-local',
+    'configure-branch-policy',
+    'record-meta',
+    'setup-vision',
+    'link-pantheon-repos',
+    'create-multica-project',
+    'create-dispatch-agent'
+  ]);
+  for (const alreadyDone of [
+    'create-github-repo',
+    'seed-default-branch',
+    'seed-dev-branch',
+    'register-multica',
+    'setup-branding',
+    'register-gods-yaml',
+    'register-mnemosyne-scope'
+  ]) {
+    assert.ok(!steps.includes(alreadyDone), `${alreadyDone} must be absent — already satisfied`);
+  }
+});
+
+test('planProvision: R-4 duplicate-registration guard — a pre-existing Multica project AND gods.yaml entry (registered outside Vulcan) both stay OUT of the plan', () => {
+  // This epic's core safety promise: a repo whose Multica project and
+  // pantheon-v2 gods.yaml entry were already registered by SOME OTHER MEANS
+  // (not this Vulcan run) shows both as already-true in live state.
+  // Importing it must NOT re-register either one — asserted directly against
+  // the two step ids, not merely "the run doesn't crash".
+  const state = {
+    repoExists: true,
+    hasDefaultBranch: true,
+    hasDevBranch: true,
+    hasBranchPolicy: true,
+    hasLocalCheckout: true,
+    hasVisionScaffold: true,
+    inMulticaRegistry: true,
+    inMeta: true,
+    hasBranding: true,
+    hasPantheonLink: true,
+    hasPantheonLinkConflict: false,
+    hasGodsYamlEntry: true, // already registered outside Vulcan
+    hasMulticaProject: true, // already registered outside Vulcan
+    hasMnemosyneScope: true,
+    hasDispatchAgent: true
+  };
+  const steps = planProvision(state, {
+    noSeed: true,
+    noSeedDev: true,
+    pantheonHome: '/tmp/pantheon-home'
+  }).map((p) => p.step);
+
+  assert.ok(
+    !steps.includes('create-multica-project'),
+    'create-multica-project must be absent — a Multica project already exists'
+  );
+  assert.ok(
+    !steps.includes('register-gods-yaml'),
+    'register-gods-yaml must be absent — a gods.yaml entry already exists'
+  );
+  // Every other item in this fixture is also already satisfied, so the only
+  // thing left in the plan is the always-refresh fetch-local — proving these
+  // two aren't merely crowded out by something else, they're genuinely
+  // recognized as already done.
+  assert.deepEqual(steps, ['fetch-local']);
+});
+
+test('provision(): opts.verifyOnly returns dry:true + verifyOnly:true alongside a real computed state/plan, same early-return shape as opts.dry', async () => {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-verifyonly-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-verifyonly-meta-'));
+  const run = (cmd, args = []) => {
+    if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
+      return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'api' && String(args[1] || '').includes('/branches')) {
+      return { code: 0, stdout: '[]', stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'api') {
+      return {
+        code: 0,
+        stdout: JSON.stringify({
+          allow_rebase_merge: true,
+          allow_squash_merge: true,
+          allow_merge_commit: true,
+          delete_branch_on_merge: true
+        }),
+        stderr: ''
+      };
+    }
+    return { code: 0, stdout: '[]', stderr: '' };
+  };
+
+  try {
+    const rep = await provision('mdostal/newrepo', {
+      run,
+      codeRoot,
+      metaRepo,
+      profile: 'test',
+      verifyOnly: true,
+      // import-mode defaults, just like `vulcan import` would pass them —
+      // verifyOnly must short-circuit before any of this even matters.
+      noSeed: true,
+      noSeedDev: true
+    });
+
+    assert.equal(rep.dry, true);
+    assert.equal(rep.verifyOnly, true);
+    assert.ok(rep.state, 'state must be a real, computed probeState() result');
+    assert.ok(Array.isArray(rep.plan) && rep.plan.length > 0, 'plan must be real and non-empty');
+    assert.equal(rep.results, undefined, 'the executor loop must never run — no results array at all');
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});

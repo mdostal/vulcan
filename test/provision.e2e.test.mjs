@@ -395,3 +395,189 @@ test('verify(): clone -> branch -> commit -> push -> pr-create sequence, then PR
   assert.ok(last.args.includes('--delete-branch'));
   assert.equal(world.prClosed, true);
 });
+
+// --- p-15: `vulcan import` mode --------------------------------------------
+
+test('provision(): import mode default (noSeed + noSeedDev) never seeds branches for an existing, branchless repo -- everything else still runs normally', async () => {
+  const slug = 'mdostal/existing-empty';
+  const world = {
+    slug,
+    repoExists: true, // the import scenario: it's already there
+    hasDefaultBranch: false, // ...but happens to have no branches yet
+    hasDevBranch: false,
+    hasBranchPolicy: false,
+    multicaRepos: []
+  };
+  const { run, calls } = makeFakeRun(world);
+  const codeRoot = mkTempCodeRoot();
+  const metaRepo = mkTempMetaRepo();
+
+  const rep = await provision(slug, {
+    run,
+    codeRoot,
+    metaRepo,
+    profile: 'test',
+    noBrand: true,
+    // The exact opts `vulcan import` passes by default.
+    noSeed: true,
+    noSeedDev: true
+  });
+
+  assert.ok(!rep.plan.some((p) => p.step === 'seed-default-branch'));
+  assert.ok(!rep.plan.some((p) => p.step === 'seed-dev-branch'));
+  assert.ok(!rep.results.some((r) => r.step === 'seed-default-branch'));
+  assert.ok(!rep.results.some((r) => r.step === 'seed-dev-branch'));
+  assert.ok(
+    !calls.some((c) => c.cmd === 'git' && c.args.includes('push') && c.args.includes('main')),
+    'a push of main must never be attempted'
+  );
+  assert.ok(
+    !calls.some((c) => c.cmd === 'git' && c.args.includes('push') && c.args.includes('dev')),
+    'a push of dev must never be attempted'
+  );
+  // Everything else about import mode still runs normally.
+  assert.ok(rep.plan.some((p) => p.step === 'clone-local'));
+  assert.ok(rep.plan.some((p) => p.step === 'register-multica'));
+  assert.ok(
+    rep.results.every((r) => r.ok === true),
+    `expected every non-seed step ok, got ${JSON.stringify(rep.results)}`
+  );
+
+  fs.rmSync(codeRoot, { recursive: true, force: true });
+  fs.rmSync(metaRepo, { recursive: true, force: true });
+});
+
+/**
+ * A fake run()/runHttp() pair that answers ONLY the exact read-only command
+ * shapes probeState() is known to issue (gh repo view; gh api .../branches
+ * and repos/:slug WITHOUT -X; multica repo/project/agent list; GET
+ * /lanes/:repo) and THROWS for anything else -- in particular every known
+ * MUTATING shape (repo create, any git push/clone/commit, a PATCH/-X gh
+ * call, multica project/agent create, a POST body). Used to prove
+ * opts.verifyOnly genuinely never reaches a single one of those, across the
+ * FULL breadth of probeState()'s checks (pantheon-gated layer included) --
+ * not just "doesn't crash", but structurally impossible to mutate anything.
+ */
+function makeMutationGuardRun(world) {
+  const calls = [];
+  const run = (cmd, args = [], opts = {}) => {
+    calls.push({ cmd, args, opts });
+    if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
+      return world.repoExists
+        ? { code: 0, stdout: '{"name":"x"}', stderr: '' }
+        : { code: 1, stdout: '', stderr: 'HTTP 404: Not Found' };
+    }
+    if (
+      cmd === 'gh' &&
+      args[0] === 'api' &&
+      String(args[1] || '').includes('/branches') &&
+      !args.includes('-X')
+    ) {
+      return { code: 0, stdout: JSON.stringify(world.branches || []), stderr: '' };
+    }
+    if (
+      cmd === 'gh' &&
+      args[0] === 'api' &&
+      args[1] === `repos/${world.slug}` &&
+      !args.includes('-X')
+    ) {
+      return { code: 0, stdout: JSON.stringify(world.branchSettings || {}), stderr: '' };
+    }
+    if (cmd === 'multica' && args.includes('list')) {
+      if (args.includes('project')) {
+        return { code: 0, stdout: JSON.stringify(world.multicaProjects || []), stderr: '' };
+      }
+      if (args.includes('agent')) {
+        return { code: 0, stdout: JSON.stringify(world.multicaAgents || []), stderr: '' };
+      }
+      return { code: 0, stdout: JSON.stringify(world.multicaRepos || []), stderr: '' };
+    }
+    throw new Error(
+      `MUTATION ATTEMPTED (or unrecognized call) under verifyOnly: ${cmd} ${JSON.stringify(args)}`
+    );
+  };
+  const runHttp = async (method, url) => {
+    calls.push({ cmd: 'runHttp', args: [method, url] });
+    if (method === 'GET' && url.includes('/lanes/')) {
+      return { code: 404, stdout: '', stderr: '' };
+    }
+    throw new Error(
+      `MUTATION ATTEMPTED (or unrecognized call) via runHttp under verifyOnly: ${method} ${url}`
+    );
+  };
+  return { run, runHttp, calls };
+}
+
+test('provision(): --verify-only computes a real, non-empty plan across every checklist item (pantheon-gated layer included) while calling ZERO mutating git/gh/multica/HTTP commands', async () => {
+  const slug = 'mdostal/verify-only-guard';
+  const world = {
+    slug,
+    repoExists: false,
+    branches: [],
+    branchSettings: {
+      allow_rebase_merge: true,
+      allow_squash_merge: true,
+      allow_merge_commit: true,
+      delete_branch_on_merge: true
+    },
+    multicaRepos: [],
+    multicaProjects: [],
+    multicaAgents: []
+  };
+  const { run, runHttp, calls } = makeMutationGuardRun(world);
+  const codeRoot = mkTempCodeRoot();
+  const metaRepo = mkTempMetaRepo();
+  // Deliberately left empty (no pantheon-v2 checkout inside) so
+  // checkGodsYamlRegistered() degrades to its own "checkout missing" error
+  // path via a plain fs check -- never needing a git call of its own here.
+  const pantheonHome = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-e2e-pantheon-home-'));
+
+  const rep = await provision(slug, {
+    run,
+    runHttp,
+    codeRoot,
+    metaRepo,
+    profile: 'test',
+    verifyOnly: true,
+    pantheonHome
+  });
+
+  assert.equal(rep.dry, true);
+  assert.equal(rep.verifyOnly, true);
+  assert.equal(rep.results, undefined, 'the executor loop must never run');
+  assert.ok(Array.isArray(rep.plan) && rep.plan.length > 0, 'a real plan must be computed, not a no-op');
+
+  // The full breadth: everyday items AND the pantheon-gated layer, all
+  // showing up as missing/planned -- proving probeState() genuinely ran its
+  // live checks for every one of them rather than skipping straight past.
+  const steps = rep.plan.map((p) => p.step);
+  for (const expected of [
+    'create-github-repo',
+    'seed-default-branch',
+    'seed-dev-branch',
+    'clone-local',
+    'configure-branch-policy',
+    'register-multica',
+    'record-meta',
+    'setup-branding',
+    'setup-vision',
+    'link-pantheon-repos',
+    'register-gods-yaml',
+    'create-multica-project',
+    'register-mnemosyne-scope',
+    'create-dispatch-agent'
+  ]) {
+    assert.ok(steps.includes(expected), `expected ${expected} in a fully-missing verifyOnly plan`);
+  }
+
+  // At least the live reads this scenario is known to trigger actually ran
+  // (proving this isn't a vacuous pass from an early, do-nothing return).
+  assert.ok(calls.some((c) => c.cmd === 'gh' && c.args[0] === 'repo' && c.args[1] === 'view'));
+  assert.ok(calls.some((c) => c.cmd === 'multica' && c.args.includes('project') && c.args.includes('list')));
+  assert.ok(calls.some((c) => c.cmd === 'multica' && c.args.includes('agent') && c.args.includes('list')));
+  assert.ok(calls.some((c) => c.cmd === 'runHttp'));
+
+  fs.rmSync(codeRoot, { recursive: true, force: true });
+  fs.rmSync(metaRepo, { recursive: true, force: true });
+  fs.rmSync(pantheonHome, { recursive: true, force: true });
+});

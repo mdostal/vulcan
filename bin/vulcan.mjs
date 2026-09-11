@@ -14,6 +14,7 @@ import { installSkill, listSkills, addMcp } from '../lib/capabilities.mjs';
 import { checkProvisionDrift, verifyProvisionBindings } from '../lib/bindings.mjs';
 import { runKickoff } from '../lib/kickoff.mjs';
 import readline from 'node:readline/promises';
+import fs from 'node:fs';
 
 const argv = process.argv.slice(2);
 const cmd = argv[0];
@@ -43,6 +44,15 @@ Usage:
                     layer: link-pantheon-repos symlinks the checkout into <path>/pantheon-repos/<repo>)
                    (--workspace <name> overrides the default --profile target for Multica calls,
                     e.g. create-multica-project's per-god project; falls back to --profile when absent)
+  vulcan import    <owner/repo> [--seed] [--seed-dev] [--verify-only] [--report-path <path>] [...same flags as provision]
+                   brings an ALREADY-EXISTING repo up to the same end state as provision, reusing
+                   the identical gap-detection (probeState/planProvision) -- with two import-only
+                   safety defaults:
+                     * seeding is OFF by default (--no-seed/--no-seed-dev, opt back in via --seed/--seed-dev)
+                       since a real, already-existing repo already has real branches/history.
+                     * --verify-only computes the plan (what's missing/misconfigured) and writes it to a
+                       JSON report file (default vulcan-import-report-<repo>-<timestamp>.json in the cwd,
+                       or --report-path <path>) WITHOUT executing a single step -- zero mutation.
   vulcan status    <owner/repo>
   vulcan kickoff   <owner/repo>          interactively fill in north_star (goal/audience/scale/pain_points)
   vulcan verify    <god>                 confirm provisioned god bindings
@@ -83,6 +93,45 @@ async function main() {
         workspace: flagVal('--workspace')
       });
       out(rep);
+      break;
+    }
+    case 'import': {
+      // Brings an ALREADY-EXISTING repo up to the same end state as
+      // `provision`, reusing the exact same slug parsing / opts flow / plan
+      // computation (planProvision()/probeState()) — see lib/provision.mjs.
+      // Two import-specific safety defaults on top of that shared plumbing:
+      const nameCandidate = flagVal('--name') || pos[0];
+      if (!nameCandidate) die('import needs <owner/repo> (or --name)');
+      const verifyOnly = flags.has('--verify-only');
+      const rep = await provision(pos[0], {
+        name: flagVal('--name'),
+        public: flags.has('--public'),
+        // p-15: --no-seed/--no-seed-dev are the DEFAULT for import (not
+        // opt-in) — an already-existing repo has real branches/history, so
+        // seeding it is actively wrong unless the operator explicitly opts
+        // back in via --seed/--seed-dev.
+        noSeed: !flags.has('--seed'),
+        noSeedDev: !flags.has('--seed-dev'),
+        kickoff: flags.has('--kickoff'),
+        noBrand: flags.has('--no-brand'),
+        verifyOnly,
+        description: flagVal('--description') || '',
+        pantheonHome: flagVal('--pantheon-home') || process.env.VULCAN_PANTHEON_HOME,
+        workspace: flagVal('--workspace')
+      });
+      if (verifyOnly) {
+        // provision() already short-circuited before its executor loop (see
+        // opts.verifyOnly in lib/provision.mjs) — `rep` here is just
+        // { slug, local, url, dry, verifyOnly, state, plan }, never touched
+        // by a single mutating step. Write it out as the report.
+        const { repo } = parseSlug(nameCandidate);
+        const reportPath =
+          flagVal('--report-path') || `vulcan-import-report-${repo}-${Date.now()}.json`;
+        fs.writeFileSync(reportPath, JSON.stringify(rep, null, 2));
+        out({ ...rep, reportPath });
+      } else {
+        out(rep);
+      }
       break;
     }
     case 'status': {
