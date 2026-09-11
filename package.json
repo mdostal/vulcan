@@ -12,7 +12,7 @@
     "lint": "eslint \"src/**/*.ts\"",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run --passWithNoTests && node --test test/*.test.mjs",
+    "test": "vitest run --passWithNoTests && node --test test/*.test.mjs test/adapters/*.test.mjs",
     "provision": "node bin/vulcan.mjs provision",
     "status": "node bin/vulcan.mjs status",
     "verify": "node bin/vulcan.mjs verify"

@@ -1,7 +1,7 @@
 id: w-03-adapter-abi
 epic: vulcan-workspace-adapters
 title: Define the adapter ABI contract and config-driven loader
-status: pending
+status: complete
 complexity: medium
 methodology: classic
 depends_on: []
