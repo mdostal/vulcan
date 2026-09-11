@@ -1,0 +1,78 @@
+id: p-01-http-primitive
+epic: vulcan-propagation-and-import
+title: Add runHttp() execution primitive
+status: pending
+complexity: low
+methodology: classic
+depends_on: []
+
+description: |
+  lib/exec.mjs's run() is a synchronous CLI-subprocess wrapper only — no HTTP.
+  Two later steps (register-mnemosyne-scope, dispatch-and-defer's Consus call)
+  need a raw HTTP client. Add runHttp(method, url, { headers, body, timeoutMs })
+  returning the same { code, stdout, stderr } shape as run() so callers share
+  one error-handling convention.
+
+acceptance_criteria:
+  - "Given a 200 JSON response, when runHttp('POST', url, {body}) is called, then code=200 and stdout contains the raw response body text"
+  - "Given a network error or timeout, when runHttp is called, then code=1 and stderr contains a clear, non-throwing error message"
+  - "Given a non-2xx response, when runHttp is called, then code is the real HTTP status and stdout/stderr contain the response body"
+  - "Given a body object, when runHttp is called, then it is JSON-serialized with a Content-Type: application/json header"
+
+steps:
+  - id: research
+    description: Review lib/exec.mjs's run() shape and Node's built-in fetch/AbortController for timeouts
+    agent: researcher
+  - id: implement
+    description: |
+      Implement runHttp(method, url, opts) in lib/exec.mjs:
+      - Uses global fetch (Node >=20, no new dependency)
+      - AbortController-based timeout (default 10s, opts.timeoutMs override)
+      - Never throws — network/timeout errors resolve to { code: 1, stdout: '', stderr: message }
+      - JSON-serializes opts.body when present, sets Content-Type header
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: |
+      Unit tests with a fake global.fetch:
+      - Successful 200 JSON response
+      - Non-2xx response (e.g. 404, 429)
+      - Timeout (fetch never resolves within timeoutMs)
+      - Network rejection (fetch throws)
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Review error handling completeness and secret-safety (no header/body values logged raw)
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push to feat/vulcan-propagation-and-import
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - file: lib/exec.mjs
+    change: Add runHttp() alongside the existing run()
+  - file: test/exec.test.mjs
+    change: Create unit tests for runHttp() (new file)
+
+cross_cutting:
+  - concern: secret-safety
+    action: "Never log raw header values (Authorization/bearer tokens); redact in any error message"
+  - concern: api-contract-validation
+    action: "Callers, not runHttp itself, validate response schemas — runHttp only guarantees the transport-level {code,stdout,stderr} contract"
+
+metric:
+  applies: false
+  justification: "Pure transport primitive with no independent success surface — exercised and measured through its two real callers (p-02, p-13)."
+
+risks:
+  - severity: low
+    description: Node's global fetch behavior varies slightly across Node 20.x point releases
+    mitigation: Pin Node >=20 per package.json engines; unit tests exercise the actual global fetch via a monkey-patched fetch, not a separate shim
+
+references:
+  - path: .pHive/epics/vulcan-propagation-and-import/docs/horizontal-plan.md
+    relevant_excerpt: |
+      Layer 1: runHttp(method, url, body), a thin fetch wrapper with a timeout,
+      matching run()'s own existing {code, stdout, stderr}-shaped return.

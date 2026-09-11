@@ -1,0 +1,59 @@
+id: p-05-seed-dev-branch
+epic: vulcan-propagation-and-import
+title: Implement seed-dev-branch provisioning step
+status: pending
+complexity: low
+methodology: classic
+depends_on: [p-02-dispatch-and-defer]
+
+description: |
+  main stays the release branch (existing seed-default-branch, unchanged); a
+  dev branch is created off it as the real day-to-day integration branch. Same
+  clone->branch->commit->push shape seed-default-branch already uses, one
+  branch over.
+
+acceptance_criteria:
+  - "Given a repo with only main seeded, when seed-dev-branch runs, then a dev branch exists on the remote, branched from main"
+  - "Given dev already exists, when provision re-runs, then seed-dev-branch is skipped (idempotent)"
+  - "Given main itself doesn't exist yet, when seed-dev-branch runs, then it runs after seed-default-branch (dependency order enforced in planProvision)"
+
+steps:
+  - id: implement
+    description: |
+      Add 'seed-dev-branch' step after 'seed-default-branch' in
+      planProvision()'s ordering. Executor: clone (or reuse the local
+      checkout), checkout -B dev from origin/main, push -u origin dev.
+      probeState() gains hasDevBranch (gh api repos/:slug/branches check for
+      'dev').
+    agent: developer
+  - id: test
+    description: Unit tests for plan ordering, idempotent skip when dev exists, and the git command sequence via injected fake run()
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Review ordering guarantee against seed-default-branch
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - file: lib/provision.mjs
+    change: Add seed-dev-branch to planProvision()/provision()/probeState()
+
+cross_cutting:
+  - concern: idempotency
+    action: "probeState() checks hasDevBranch before planning the step"
+
+metric:
+  applies: false
+  justification: "Mechanical branch-seeding step, identical risk profile to the already-shipped seed-default-branch which itself carries no dedicated metric."
+
+references:
+  - path: .pHive/epics/vulcan-propagation-and-import/docs/design-discussion.md
+    relevant_excerpt: |
+      seed-default-branch (lib/provision.mjs) already does exactly this shape
+      of thing (clone -> branch -> commit -> push) for main; seed-dev-branch
+      is the same pattern one branch over.

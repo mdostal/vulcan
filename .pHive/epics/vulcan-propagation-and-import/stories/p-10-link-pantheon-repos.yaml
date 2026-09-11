@@ -1,0 +1,65 @@
+id: p-10-link-pantheon-repos
+epic: vulcan-propagation-and-import
+title: Implement link-pantheon-repos provisioning step
+status: pending
+complexity: low
+methodology: classic
+depends_on: [p-09-vulcan-memory-extend]
+
+description: |
+  Symlinks the local checkout into pantheon-v2's PANTHEON_REPOS_DIR so the
+  repo becomes visible to every containerized god's /repos mount with zero
+  redeploys. --pantheon-home-gated: only runs when the operator opts into
+  Pantheon integration.
+
+acceptance_criteria:
+  - "Given --pantheon-home is set, when link-pantheon-repos runs, then a symlink from PANTHEON_REPOS_DIR/<repo> to the local checkout is created"
+  - "Given --pantheon-home is not set, when provision runs, then link-pantheon-repos is entirely omitted from the plan (not just skipped-and-recorded)"
+  - "Given the symlink already exists and points at the right target, when provision re-runs, then link-pantheon-repos is skipped"
+  - "Given PANTHEON_REPOS_DIR/<repo> exists but is NOT a symlink to this checkout (e.g. a stale real directory), when link-pantheon-repos runs, then it errors clearly rather than silently overwriting"
+
+steps:
+  - id: implement
+    description: |
+      Add 'link-pantheon-repos' step, gated on opts.pantheonHome (or
+      VULCAN_PANTHEON_HOME env var). fs.symlinkSync from the resolved
+      PANTHEON_REPOS_DIR (read from pantheon-v2's own docker-compose.yml
+      convention or an explicit --workspace-dir override) to the local
+      checkout. Pre-check: if the target path exists and isn't already the
+      correct symlink, error without touching it.
+    agent: developer
+  - id: test
+    description: Unit tests: gated omission without --pantheon-home; fresh symlink creation; idempotent skip; stale-real-directory error path
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Review the stale-directory guard for safety
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - file: lib/provision.mjs
+    change: Add link-pantheon-repos to the step switch, gated on --pantheon-home
+  - file: test/provision.test.mjs
+    change: Extend with link-pantheon-repos cases
+
+cross_cutting:
+  - concern: idempotency
+    action: "probeState() checks fs.lstatSync + readlinkSync before planning the symlink"
+  - concern: rollback-safety
+    action: "Never overwrite an existing non-symlink path — error instead of forcing"
+
+metric:
+  applies: false
+  justification: "Local filesystem symlink operation with a fully deterministic pre/post state — no external API surface worth an independent metric beyond the idempotency tests."
+
+references:
+  - path: .pHive/epics/vulcan-propagation-and-import/docs/research-brief.md
+    relevant_excerpt: |
+      A repo Vulcan provisions today is invisible to every containerized god
+      until someone manually symlinks or re-clones it into
+      PANTHEON_REPOS_DIR.
