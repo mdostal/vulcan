@@ -12,13 +12,14 @@
     "lint": "eslint \"src/**/*.ts\"",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run --passWithNoTests && node --test test/*.test.mjs test/adapters/*.test.mjs test/server/*.test.mjs",
+    "test": "vitest run --passWithNoTests && node --test test/*.test.mjs test/adapters/*.test.mjs test/server/*.test.mjs test/tauri-config.test.mjs",
     "provision": "node bin/vulcan.mjs provision",
     "status": "node bin/vulcan.mjs status",
     "verify": "node bin/vulcan.mjs verify",
     "dev:server": "node server/index.mjs",
     "dev:web": "npm --prefix web run dev",
-    "build:web": "npm --prefix web run build"
+    "build:web": "npm --prefix web run build",
+    "tauri": "tauri"
   },
   "engines": {
     "node": ">=20"
@@ -34,6 +35,8 @@
     "pino": "^9.0.0"
   },
   "devDependencies": {
+    "@tauri-apps/cli": "^2.11.4",
+    "@tauri-apps/plugin-shell": "^2.3.6",
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^20.0.0",
     "@typescript-eslint/eslint-plugin": "^8.0.0",

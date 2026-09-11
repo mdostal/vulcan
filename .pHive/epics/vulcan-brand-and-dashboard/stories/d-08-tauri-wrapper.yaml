@@ -1,7 +1,7 @@
 id: d-08-tauri-wrapper
 epic: vulcan-brand-and-dashboard
 title: Scaffold the Tauri desktop wrapper
-status: pending
+status: complete
 complexity: high
 methodology: classic
 depends_on: [d-04-workspace-detail-edit-screen, d-05-defaults-config-screen, d-06-project-map, d-07-adapter-sync-ui]
