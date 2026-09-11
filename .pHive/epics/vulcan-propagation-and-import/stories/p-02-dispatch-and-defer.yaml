@@ -1,0 +1,107 @@
+id: p-02-dispatch-and-defer
+epic: vulcan-propagation-and-import
+title: Implement dispatch-and-defer (Multica task + Consus decision)
+status: complete
+complexity: medium
+methodology: classic
+depends_on: [p-01-http-primitive]
+
+description: |
+  Vulcan never makes creative/content decisions itself. This shared primitive
+  dispatches a real Multica task (naming/branding brainstorm) and files the
+  result as a real Consus decision_type:choose ticket for the operator to
+  resolve. Two callers (resolve-name, setup-branding) reuse it with a different
+  task brief / decision payload — build once.
+
+acceptance_criteria:
+  - "Given a taskBrief and decisionSpec, when dispatchAndDefer runs, then a Multica issue is created (via `multica issue create`) and a Consus decision is filed (via runHttp POST /api/decisions)"
+  - "Given the Multica issue creation fails, when dispatchAndDefer runs, then no Consus decision is filed and a clear ok:false error is returned"
+  - "Given the Consus POST fails after the Multica issue was created, when dispatchAndDefer runs, then the returned error includes the created taskId so the operator isn't left with an orphaned dispatched task and no traceable decision"
+  - "Given a successful dispatch, when dispatchAndDefer returns, then { ok: true, decisionId, decisionUrl, taskId } is populated"
+
+steps:
+  - id: research
+    description: Confirm `multica issue create` CLI flags and Consus's real POST /api/decisions payload shape (decision_type, options)
+    agent: researcher
+  - id: implement
+    description: |
+      Implement lib/dispatch.mjs:
+      - dispatchAndDefer({ taskBrief, decisionSpec, run, runHttp })
+      - Step 1: multica issue create via injected run()
+      - Step 2: runHttp POST to CONSUS_URL/api/decisions with decision_type:
+        choose, options seeded as a pending_task_id placeholder (real option
+        values are filled in later by re-invocation once the Multica task
+        completes — polling is explicitly out of scope, see structured
+        outline R-3)
+      - Both run and runHttp are injectable for testability
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: |
+      Unit tests with injected fake run() and fake runHttp():
+      - Successful dispatch (both calls succeed)
+      - Multica issue creation fails -> no Consus call attempted
+      - Consus POST fails after Multica succeeds -> error includes taskId
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Review error handling and secret-safety (CONSUS_API_KEY never logged)
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push to feat/vulcan-propagation-and-import
+    agent: developer
+    depends_on: [review]
+
+context:
+  tech_stack:
+    dependencies: []
+
+files_to_modify:
+  - file: lib/dispatch.mjs
+    change: Create dispatchAndDefer() (new file)
+  - file: test/dispatch.test.mjs
+    change: Create unit tests (new file)
+
+code_examples:
+  - title: existing run()-injection pattern to mirror
+    file: lib/provision.mjs
+    snippet: |
+      export function provision(slugInput, opts = {}) {
+        const run = opts.run || defaultRun;
+        ...
+
+cross_cutting:
+  - concern: secret-safety
+    action: "CONSUS_API_KEY loaded from env var only, redacted in all error messages"
+  - concern: api-contract-validation
+    action: "Validate the Consus decision-create response has an id/url before returning ok:true"
+  - concern: idempotency
+    action: "Callers are responsible for not re-dispatching once a decisionId already exists in Vulcan's own memory (see p-09) — dispatchAndDefer itself is not idempotent by design, it always creates a new task+decision when called"
+
+metric:
+  applies: true
+  name: dispatch.defer_success_rate
+  direction: up
+  unit: percentage
+  baseline: "0.00"
+  target: "0.90"
+  window: "first 10 resolve-name/setup-branding invocations"
+  source:
+    kind: events
+    ref: ".pHive/metrics/events/dispatch-*.jsonl"
+  verify_at: "p-15-import-mode"
+  owner: tester
+
+risks:
+  - severity: medium
+    description: Consus decision filed with placeholder options until the dispatched task completes — no poll/webhook loop
+    mitigation: Explicitly scoped as MVP-deferred; re-invocation with a resolved value is the supported path, not polling
+
+references:
+  - path: .pHive/epics/vulcan-propagation-and-import/docs/horizontal-plan.md
+    relevant_excerpt: |
+      Layer 2: multica issue create (task dispatch) + runHttp POST
+      /api/decisions (file the resulting options as a real Consus decision).
+      Build once, both checklist items call it with a different task
+      brief/decision payload.

@@ -31,7 +31,36 @@ function makeFakeRun(world) {
         : { code: 1, stdout: '', stderr: 'HTTP 404: Not Found' };
     }
     if (cmd === 'gh' && args[0] === 'api' && String(args[1]).includes('/branches')) {
-      return { code: 0, stdout: world.hasDefaultBranch ? '[{"name":"main"}]' : '[]', stderr: '' };
+      const branches = [];
+      if (world.hasDefaultBranch) branches.push({ name: 'main' });
+      if (world.hasDevBranch) branches.push({ name: 'dev' });
+      return { code: 0, stdout: JSON.stringify(branches), stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'api' && args.includes('-X') && args.includes('PATCH')) {
+      // configure-branch-policy's PATCH — flips the world's merge-button
+      // settings to the desired convention, mirroring a real repos/:slug PATCH.
+      world.hasBranchPolicy = true;
+      return { code: 0, stdout: '', stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'api' && args[1] === `repos/${world.slug}`) {
+      // probeState's plain GET of the same four merge-button fields.
+      const matching = {
+        allow_rebase_merge: false,
+        allow_squash_merge: false,
+        allow_merge_commit: true,
+        delete_branch_on_merge: false
+      };
+      const notMatching = {
+        allow_rebase_merge: true,
+        allow_squash_merge: true,
+        allow_merge_commit: true,
+        delete_branch_on_merge: true
+      };
+      return {
+        code: 0,
+        stdout: JSON.stringify(world.hasBranchPolicy ? matching : notMatching),
+        stderr: ''
+      };
     }
     if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'create') {
       world.repoExists = true;
@@ -63,6 +92,10 @@ function makeFakeRun(world) {
       world.hasDefaultBranch = true;
       return { code: 0, stdout: '', stderr: '' };
     }
+    if (cmd === 'git' && args.includes('push') && args.includes('dev')) {
+      world.hasDevBranch = true;
+      return { code: 0, stdout: '', stderr: '' };
+    }
     if (cmd === 'git') {
       return { code: 0, stdout: '', stderr: '' };
     }
@@ -81,18 +114,38 @@ function mkTempMetaRepo() {
   return dir;
 }
 
-test('provision(): greenfield repo runs create -> seed -> clone -> register -> record, all ok', () => {
+test('provision(): greenfield repo runs create -> seed -> clone -> register -> record, all ok', async () => {
   const slug = 'mdostal/throwaway';
-  const world = { slug, repoExists: false, hasDefaultBranch: false, multicaRepos: [] };
+  const world = {
+    slug,
+    repoExists: false,
+    hasDefaultBranch: false,
+    hasDevBranch: false,
+    hasBranchPolicy: false,
+    multicaRepos: []
+  };
   const { run, calls } = makeFakeRun(world);
   const codeRoot = mkTempCodeRoot();
   const metaRepo = mkTempMetaRepo();
 
-  const rep = provision(slug, { run, codeRoot, metaRepo, profile: 'test' });
+  // noBrand: true — this suite's fake run() only models git/gh/multica repo
+  // plumbing (create/seed/clone/register/record-meta); setup-branding's own
+  // dispatchAndDefer() call (and its Consus runHttp() leg) is covered by
+  // test/provision.test.mjs's dedicated setup-branding tests instead.
+  const rep = await provision(slug, { run, codeRoot, metaRepo, profile: 'test', noBrand: true });
 
   assert.deepEqual(
     rep.plan.map((p) => p.step),
-    ['create-github-repo', 'seed-default-branch', 'clone-local', 'register-multica', 'record-meta']
+    [
+      'create-github-repo',
+      'seed-default-branch',
+      'seed-dev-branch',
+      'clone-local',
+      'configure-branch-policy',
+      'register-multica',
+      'record-meta',
+      'setup-vision'
+    ]
   );
   assert.deepEqual(
     rep.results.map((r) => r.step),
@@ -103,34 +156,49 @@ test('provision(): greenfield repo runs create -> seed -> clone -> register -> r
     `expected every step ok, got ${JSON.stringify(rep.results)}`
   );
 
-  // The recorded command sequence must actually reflect create -> seed(push main) -> clone -> register.
+  // The recorded command sequence must actually reflect
+  // create -> seed(push main) -> seed-dev(clone, push dev) -> clone-local -> register.
+  // (seed-dev-branch clones its own throwaway temp checkout, distinct from
+  // the clone-local step's checkout at the code root — both surface as
+  // 'clone' below since they're both plain `git clone` invocations.)
   const kind = (c) => {
     if (c.cmd === 'gh' && c.args[0] === 'repo' && c.args[1] === 'create') return 'create';
     if (c.cmd === 'git' && c.args.includes('push') && c.args.includes('main')) return 'seed-push';
+    if (c.cmd === 'git' && c.args.includes('push') && c.args.includes('dev')) return 'dev-push';
     if (c.cmd === 'git' && c.args[0] === 'clone') return 'clone';
     if (c.cmd === 'multica' && c.args.includes('add')) return 'register';
     return null;
   };
   const sequence = calls.map(kind).filter(Boolean);
-  assert.deepEqual(sequence, ['create', 'seed-push', 'clone', 'register']);
+  assert.deepEqual(sequence, ['create', 'seed-push', 'clone', 'dev-push', 'clone', 'register']);
 
   fs.rmSync(codeRoot, { recursive: true, force: true });
   fs.rmSync(metaRepo, { recursive: true, force: true });
 });
 
-test('probeState(): after a greenfield provision, all 5 checks are true', () => {
+test('probeState(): after a greenfield provision, all 8 checks are true', async () => {
   const slug = 'mdostal/throwaway';
-  const world = { slug, repoExists: false, hasDefaultBranch: false, multicaRepos: [] };
+  const world = {
+    slug,
+    repoExists: false,
+    hasDefaultBranch: false,
+    hasDevBranch: false,
+    hasBranchPolicy: false,
+    multicaRepos: []
+  };
   const { run } = makeFakeRun(world);
   const codeRoot = mkTempCodeRoot();
   const metaRepo = mkTempMetaRepo();
 
-  provision(slug, { run, codeRoot, metaRepo, profile: 'test' });
-  const state = probeState(slug, { run, codeRoot, metaRepo, profile: 'test' });
+  await provision(slug, { run, codeRoot, metaRepo, profile: 'test', noBrand: true });
+  const state = await probeState(slug, { run, codeRoot, metaRepo, profile: 'test' });
 
   assert.equal(state.repoExists, true);
   assert.equal(state.hasDefaultBranch, true);
+  assert.equal(state.hasDevBranch, true);
+  assert.equal(state.hasBranchPolicy, true);
   assert.equal(state.hasLocalCheckout, true);
+  assert.equal(state.hasVisionScaffold, true);
   assert.equal(state.inMulticaRegistry, true);
   assert.equal(state.inMeta, true);
 
@@ -138,15 +206,22 @@ test('probeState(): after a greenfield provision, all 5 checks are true', () => 
   fs.rmSync(metaRepo, { recursive: true, force: true });
 });
 
-test('provision(): re-running against a fully-provisioned world is idempotent (fetch-local only)', () => {
+test('provision(): re-running against a fully-provisioned world is idempotent (fetch-local only)', async () => {
   const slug = 'mdostal/throwaway';
-  const world = { slug, repoExists: false, hasDefaultBranch: false, multicaRepos: [] };
+  const world = {
+    slug,
+    repoExists: false,
+    hasDefaultBranch: false,
+    hasDevBranch: false,
+    hasBranchPolicy: false,
+    multicaRepos: []
+  };
   const { run } = makeFakeRun(world);
   const codeRoot = mkTempCodeRoot();
   const metaRepo = mkTempMetaRepo();
 
-  provision(slug, { run, codeRoot, metaRepo, profile: 'test' });
-  const rerun = provision(slug, { run, codeRoot, metaRepo, profile: 'test' });
+  await provision(slug, { run, codeRoot, metaRepo, profile: 'test', noBrand: true });
+  const rerun = await provision(slug, { run, codeRoot, metaRepo, profile: 'test', noBrand: true });
 
   assert.deepEqual(
     rerun.plan.map((p) => p.step),
@@ -155,13 +230,132 @@ test('provision(): re-running against a fully-provisioned world is idempotent (f
   assert.deepEqual(rerun.results, [{ step: 'fetch-local', ok: true, detail: 'fetched' }]);
 
   // Idempotent means no second create / seed / register / record.
-  const state = probeState(slug, { run, codeRoot, metaRepo, profile: 'test' });
+  const state = await probeState(slug, { run, codeRoot, metaRepo, profile: 'test' });
   assert.equal(world.multicaRepos.length, 1, 'register-multica must not run twice');
   const metaText = fs.readFileSync(state.metaFile, 'utf8');
   assert.equal(
     (metaText.match(/name: throwaway/g) || []).length,
     1,
     'record-meta must not duplicate the entry'
+  );
+
+  fs.rmSync(codeRoot, { recursive: true, force: true });
+  fs.rmSync(metaRepo, { recursive: true, force: true });
+});
+
+// --- p-09: meta-manifest item-status recording + manifest-fallback --------
+
+test('provision(): p-09 records done/pending-decision status for every executed tracked step', async () => {
+  const slug = 'mdostal/throwaway-meta';
+  const world = {
+    slug,
+    repoExists: false,
+    hasDefaultBranch: false,
+    hasDevBranch: false,
+    hasBranchPolicy: false,
+    multicaRepos: []
+  };
+  const { run: baseRun } = makeFakeRun(world);
+  const issueCalls = [];
+  const run = (cmd, args = []) => {
+    if (cmd === 'multica' && args[0] === 'issue' && args[1] === 'create') {
+      issueCalls.push(args);
+      return { code: 0, stdout: JSON.stringify({ id: `task-${issueCalls.length}` }), stderr: '' };
+    }
+    return baseRun(cmd, args);
+  };
+  const runHttp = async () => ({
+    code: 201,
+    stdout: JSON.stringify({ id: 'dec-1', url: 'https://consus/d/1' }),
+    stderr: ''
+  });
+  const codeRoot = mkTempCodeRoot();
+  const metaRepo = mkTempMetaRepo();
+
+  const rep = await provision(slug, { run, runHttp, codeRoot, metaRepo, profile: 'test' });
+  assert.ok(
+    rep.results.every((r) => r.ok === true),
+    `expected every step ok, got ${JSON.stringify(rep.results)}`
+  );
+
+  const metaText = fs.readFileSync(path.join(metaRepo, 'repos.yaml'), 'utf8');
+  // Real, verifiable actions -> 'done'.
+  assert.match(metaText, /seed-dev-branch:\s*done/);
+  assert.match(metaText, /configure-branch-policy:\s*done/);
+  assert.match(metaText, /setup-vision:\s*done/);
+  // Dispatch-only decision -> 'pending-decision', NOT 'done' (a Consus
+  // decision is open and unresolved — see provision.mjs's setup-branding
+  // case comment for why this matters for idempotency).
+  assert.match(metaText, /setup-branding:\s*pending-decision/);
+  // Exactly one entry for this repo (no duplicate append from the
+  // record-meta/recordItemStatus double-write path).
+  assert.equal((metaText.match(/name: throwaway-meta/g) || []).length, 1);
+
+  fs.rmSync(codeRoot, { recursive: true, force: true });
+  fs.rmSync(metaRepo, { recursive: true, force: true });
+});
+
+test('provision(): a second run treats already-recorded items as done via the meta-manifest even when the live gh signal for them is unavailable', async () => {
+  const slug = 'mdostal/throwaway-fallback';
+  const world = {
+    slug,
+    repoExists: false,
+    hasDefaultBranch: false,
+    hasDevBranch: false,
+    hasBranchPolicy: false,
+    multicaRepos: []
+  };
+  const { run: baseRun } = makeFakeRun(world);
+  const run = (cmd, args = []) => {
+    if (cmd === 'multica' && args[0] === 'issue' && args[1] === 'create') {
+      return { code: 0, stdout: JSON.stringify({ id: 'task-1' }), stderr: '' };
+    }
+    return baseRun(cmd, args);
+  };
+  const runHttp = async () => ({
+    code: 201,
+    stdout: JSON.stringify({ id: 'dec-1', url: 'https://consus/d/1' }),
+    stderr: ''
+  });
+  const codeRoot = mkTempCodeRoot();
+  const metaRepo = mkTempMetaRepo();
+
+  // First run: fully provisions the repo, including recording done/
+  // pending-decision status for every tracked item (proven by the test above).
+  await provision(slug, { run, runHttp, codeRoot, metaRepo, profile: 'test' });
+
+  // Second run: the live gh signals for hasDevBranch and hasBranchPolicy are
+  // now simulated as UNAVAILABLE (a transient API outage) — if the
+  // meta-manifest fallback in probeState() were dead code rather than a real
+  // fallback, these would read as false and provision() would replan (and
+  // re-seed-dev-branch / re-configure-branch-policy) them.
+  const crippledRun = (cmd, args = []) => {
+    if (cmd === 'gh' && args[0] === 'api' && String(args[1]).includes('/branches')) {
+      return { code: 1, stdout: '', stderr: 'simulated API outage' };
+    }
+    if (cmd === 'gh' && args[0] === 'api' && args[1] === `repos/${slug}` && !args.includes('-X')) {
+      return { code: 1, stdout: '', stderr: 'simulated API outage' };
+    }
+    return run(cmd, args);
+  };
+
+  const state2 = await probeState(slug, { run: crippledRun, codeRoot, metaRepo, profile: 'test' });
+  assert.equal(state2.hasDevBranch, true, 'manifest fallback must still report dev branch as done');
+  assert.equal(state2.hasBranchPolicy, true, 'manifest fallback must still report branch policy as done');
+  assert.equal(state2.hasBranding, true, 'manifest fallback must still report branding as already dispatched');
+
+  const rep2 = await provision(slug, {
+    run: crippledRun,
+    runHttp,
+    codeRoot,
+    metaRepo,
+    profile: 'test',
+    noSeed: true // isolate this assertion to the dev-branch/policy/branding fallback, not seed-default-branch churn
+  });
+  assert.deepEqual(
+    rep2.plan.map((p) => p.step),
+    ['fetch-local'],
+    'no step should replan when the manifest already records it done/pending-decision, even with the live signal down'
   );
 
   fs.rmSync(codeRoot, { recursive: true, force: true });
@@ -200,4 +394,190 @@ test('verify(): clone -> branch -> commit -> push -> pr-create sequence, then PR
   assert.ok(last.args.includes(rep.prUrl));
   assert.ok(last.args.includes('--delete-branch'));
   assert.equal(world.prClosed, true);
+});
+
+// --- p-15: `vulcan import` mode --------------------------------------------
+
+test('provision(): import mode default (noSeed + noSeedDev) never seeds branches for an existing, branchless repo -- everything else still runs normally', async () => {
+  const slug = 'mdostal/existing-empty';
+  const world = {
+    slug,
+    repoExists: true, // the import scenario: it's already there
+    hasDefaultBranch: false, // ...but happens to have no branches yet
+    hasDevBranch: false,
+    hasBranchPolicy: false,
+    multicaRepos: []
+  };
+  const { run, calls } = makeFakeRun(world);
+  const codeRoot = mkTempCodeRoot();
+  const metaRepo = mkTempMetaRepo();
+
+  const rep = await provision(slug, {
+    run,
+    codeRoot,
+    metaRepo,
+    profile: 'test',
+    noBrand: true,
+    // The exact opts `vulcan import` passes by default.
+    noSeed: true,
+    noSeedDev: true
+  });
+
+  assert.ok(!rep.plan.some((p) => p.step === 'seed-default-branch'));
+  assert.ok(!rep.plan.some((p) => p.step === 'seed-dev-branch'));
+  assert.ok(!rep.results.some((r) => r.step === 'seed-default-branch'));
+  assert.ok(!rep.results.some((r) => r.step === 'seed-dev-branch'));
+  assert.ok(
+    !calls.some((c) => c.cmd === 'git' && c.args.includes('push') && c.args.includes('main')),
+    'a push of main must never be attempted'
+  );
+  assert.ok(
+    !calls.some((c) => c.cmd === 'git' && c.args.includes('push') && c.args.includes('dev')),
+    'a push of dev must never be attempted'
+  );
+  // Everything else about import mode still runs normally.
+  assert.ok(rep.plan.some((p) => p.step === 'clone-local'));
+  assert.ok(rep.plan.some((p) => p.step === 'register-multica'));
+  assert.ok(
+    rep.results.every((r) => r.ok === true),
+    `expected every non-seed step ok, got ${JSON.stringify(rep.results)}`
+  );
+
+  fs.rmSync(codeRoot, { recursive: true, force: true });
+  fs.rmSync(metaRepo, { recursive: true, force: true });
+});
+
+/**
+ * A fake run()/runHttp() pair that answers ONLY the exact read-only command
+ * shapes probeState() is known to issue (gh repo view; gh api .../branches
+ * and repos/:slug WITHOUT -X; multica repo/project/agent list; GET
+ * /lanes/:repo) and THROWS for anything else -- in particular every known
+ * MUTATING shape (repo create, any git push/clone/commit, a PATCH/-X gh
+ * call, multica project/agent create, a POST body). Used to prove
+ * opts.verifyOnly genuinely never reaches a single one of those, across the
+ * FULL breadth of probeState()'s checks (pantheon-gated layer included) --
+ * not just "doesn't crash", but structurally impossible to mutate anything.
+ */
+function makeMutationGuardRun(world) {
+  const calls = [];
+  const run = (cmd, args = [], opts = {}) => {
+    calls.push({ cmd, args, opts });
+    if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
+      return world.repoExists
+        ? { code: 0, stdout: '{"name":"x"}', stderr: '' }
+        : { code: 1, stdout: '', stderr: 'HTTP 404: Not Found' };
+    }
+    if (
+      cmd === 'gh' &&
+      args[0] === 'api' &&
+      String(args[1] || '').includes('/branches') &&
+      !args.includes('-X')
+    ) {
+      return { code: 0, stdout: JSON.stringify(world.branches || []), stderr: '' };
+    }
+    if (
+      cmd === 'gh' &&
+      args[0] === 'api' &&
+      args[1] === `repos/${world.slug}` &&
+      !args.includes('-X')
+    ) {
+      return { code: 0, stdout: JSON.stringify(world.branchSettings || {}), stderr: '' };
+    }
+    if (cmd === 'multica' && args.includes('list')) {
+      if (args.includes('project')) {
+        return { code: 0, stdout: JSON.stringify(world.multicaProjects || []), stderr: '' };
+      }
+      if (args.includes('agent')) {
+        return { code: 0, stdout: JSON.stringify(world.multicaAgents || []), stderr: '' };
+      }
+      return { code: 0, stdout: JSON.stringify(world.multicaRepos || []), stderr: '' };
+    }
+    throw new Error(
+      `MUTATION ATTEMPTED (or unrecognized call) under verifyOnly: ${cmd} ${JSON.stringify(args)}`
+    );
+  };
+  const runHttp = async (method, url) => {
+    calls.push({ cmd: 'runHttp', args: [method, url] });
+    if (method === 'GET' && url.includes('/lanes/')) {
+      return { code: 404, stdout: '', stderr: '' };
+    }
+    throw new Error(
+      `MUTATION ATTEMPTED (or unrecognized call) via runHttp under verifyOnly: ${method} ${url}`
+    );
+  };
+  return { run, runHttp, calls };
+}
+
+test('provision(): --verify-only computes a real, non-empty plan across every checklist item (pantheon-gated layer included) while calling ZERO mutating git/gh/multica/HTTP commands', async () => {
+  const slug = 'mdostal/verify-only-guard';
+  const world = {
+    slug,
+    repoExists: false,
+    branches: [],
+    branchSettings: {
+      allow_rebase_merge: true,
+      allow_squash_merge: true,
+      allow_merge_commit: true,
+      delete_branch_on_merge: true
+    },
+    multicaRepos: [],
+    multicaProjects: [],
+    multicaAgents: []
+  };
+  const { run, runHttp, calls } = makeMutationGuardRun(world);
+  const codeRoot = mkTempCodeRoot();
+  const metaRepo = mkTempMetaRepo();
+  // Deliberately left empty (no pantheon-v2 checkout inside) so
+  // checkGodsYamlRegistered() degrades to its own "checkout missing" error
+  // path via a plain fs check -- never needing a git call of its own here.
+  const pantheonHome = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-e2e-pantheon-home-'));
+
+  const rep = await provision(slug, {
+    run,
+    runHttp,
+    codeRoot,
+    metaRepo,
+    profile: 'test',
+    verifyOnly: true,
+    pantheonHome
+  });
+
+  assert.equal(rep.dry, true);
+  assert.equal(rep.verifyOnly, true);
+  assert.equal(rep.results, undefined, 'the executor loop must never run');
+  assert.ok(Array.isArray(rep.plan) && rep.plan.length > 0, 'a real plan must be computed, not a no-op');
+
+  // The full breadth: everyday items AND the pantheon-gated layer, all
+  // showing up as missing/planned -- proving probeState() genuinely ran its
+  // live checks for every one of them rather than skipping straight past.
+  const steps = rep.plan.map((p) => p.step);
+  for (const expected of [
+    'create-github-repo',
+    'seed-default-branch',
+    'seed-dev-branch',
+    'clone-local',
+    'configure-branch-policy',
+    'register-multica',
+    'record-meta',
+    'setup-branding',
+    'setup-vision',
+    'link-pantheon-repos',
+    'register-gods-yaml',
+    'create-multica-project',
+    'register-mnemosyne-scope',
+    'create-dispatch-agent'
+  ]) {
+    assert.ok(steps.includes(expected), `expected ${expected} in a fully-missing verifyOnly plan`);
+  }
+
+  // At least the live reads this scenario is known to trigger actually ran
+  // (proving this isn't a vacuous pass from an early, do-nothing return).
+  assert.ok(calls.some((c) => c.cmd === 'gh' && c.args[0] === 'repo' && c.args[1] === 'view'));
+  assert.ok(calls.some((c) => c.cmd === 'multica' && c.args.includes('project') && c.args.includes('list')));
+  assert.ok(calls.some((c) => c.cmd === 'multica' && c.args.includes('agent') && c.args.includes('list')));
+  assert.ok(calls.some((c) => c.cmd === 'runHttp'));
+
+  fs.rmSync(codeRoot, { recursive: true, force: true });
+  fs.rmSync(metaRepo, { recursive: true, force: true });
+  fs.rmSync(pantheonHome, { recursive: true, force: true });
 });

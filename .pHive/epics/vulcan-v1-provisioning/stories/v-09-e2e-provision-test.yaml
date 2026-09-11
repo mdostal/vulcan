@@ -1,7 +1,7 @@
 id: v-09-e2e-provision-test
 epic: vulcan-v1-provisioning
 title: E2E provision test with real GitHub API
-status: pending
+status: complete
 complexity: high
 methodology: classic
 depends_on: [v-08-cli-provision]

@@ -1,6 +1,6 @@
 {
   "name": "vulcan",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "Vulcan — the Pantheon's Builder god: provisions and maintains repos + workspaces (and their skills/tools/MCPs) so the swarm can grow without a human doing the manual stand-up ritual.",

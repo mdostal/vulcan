@@ -2,6 +2,9 @@ node_modules/
 dist/
 coverage/
 .pHive/dag-outputs/
+.pHive/interrupts/
+.pHive/agent-complete/
+.pHive/metrics/
 .husky/_/
 .DS_Store
 *.log

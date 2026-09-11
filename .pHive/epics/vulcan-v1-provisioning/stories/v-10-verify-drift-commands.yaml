@@ -1,7 +1,7 @@
 id: v-10-verify-drift-commands
 epic: vulcan-v1-provisioning
 title: Implement verify and drift-check commands
-status: pending
+status: complete
 complexity: medium
 methodology: classic
 depends_on: [v-08-cli-provision]
