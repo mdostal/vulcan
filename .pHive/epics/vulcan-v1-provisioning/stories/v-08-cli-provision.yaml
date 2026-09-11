@@ -1,7 +1,7 @@
 id: v-08-cli-provision
 epic: vulcan-v1-provisioning
 title: Implement `vulcan provision` CLI command
-status: pending
+status: complete
 complexity: medium
 methodology: classic
 depends_on: [v-07-orchestrator]

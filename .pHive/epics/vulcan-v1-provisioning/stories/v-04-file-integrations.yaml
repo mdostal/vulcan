@@ -1,7 +1,7 @@
 id: v-04-file-integrations
 epic: vulcan-v1-provisioning
 title: Implement Auriga/metadata file integrations
-status: pending
+status: complete
 complexity: medium
 methodology: classic
 depends_on: [v-01-project-scaffold]
