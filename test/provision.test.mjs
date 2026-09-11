@@ -19,7 +19,10 @@ import {
   visionScaffoldYaml,
   pantheonV2CheckoutPath,
   GODS_YAML_RELPATH,
-  checkGodsYamlRegistered
+  checkGodsYamlRegistered,
+  dispatchAgentName,
+  DEFAULT_REFERENCE_AGENT,
+  substituteRepoName
 } from '../lib/provision.mjs';
 import { writeMetaEntry } from '../lib/meta-manifest.mjs';
 import { run as execRun } from '../lib/exec.mjs';
@@ -1547,7 +1550,11 @@ const FULLY_PROVISIONED_STATE = {
   // p-13: same "already satisfied by default" shape as hasGodsYamlEntry/
   // hasMulticaProject above — the dedicated register-mnemosyne-scope tests
   // further down override this back to false.
-  hasMnemosyneScope: true
+  hasMnemosyneScope: true,
+  // p-14: same "already satisfied by default" shape as hasGodsYamlEntry/
+  // hasMulticaProject/hasMnemosyneScope above — the dedicated
+  // create-dispatch-agent tests further down override this back to false.
+  hasDispatchAgent: true
 };
 
 test('planProvision: link-pantheon-repos entirely absent from the plan without --pantheon-home', () => {
@@ -1693,7 +1700,13 @@ function setupPantheonLinkWorld() {
       };
     }
     if (cmd === 'multica' && args.includes('list')) {
-      return { code: 0, stdout: JSON.stringify(['mdostal/newrepo']), stderr: '' };
+      // Generic catch-all: also answers `multica agent list` (p-14's
+      // hasDispatchAgent probe) with this repo's own dispatch-agent name
+      // already present, alongside the repo-registry/project-list entries
+      // these link-pantheon-repos-focused tests already relied on -- same
+      // "isolate to exactly one step" shape as the register-gods-yaml/
+      // create-multica-project pre-satisfied defaults above.
+      return { code: 0, stdout: JSON.stringify(['mdostal/newrepo', 'newrepo-build']), stderr: '' };
     }
     return { code: 0, stdout: '', stderr: '' };
   };
@@ -2010,7 +2023,11 @@ function makeGodsYamlRun({ pantheonV2Path, prList = () => [], prCreateUrl, onCal
       };
     }
     if (cmd === 'multica' && args.includes('list')) {
-      return { code: 0, stdout: JSON.stringify(['mdostal/newrepo']), stderr: '' };
+      // Generic catch-all: also answers `multica agent list` (p-14's
+      // hasDispatchAgent probe) with this repo's own dispatch-agent name
+      // already present -- same "isolate to exactly one step" shape as
+      // create-multica-project's pre-satisfied default above.
+      return { code: 0, stdout: JSON.stringify(['mdostal/newrepo', 'newrepo-build']), stderr: '' };
     }
     if (cmd === 'git') {
       return { code: 0, stdout: '', stderr: '' };
@@ -2542,6 +2559,13 @@ function makeMulticaProjectRun({ projectList = () => [], createResponse } = {}) 
         ? createResponse(args)
         : { code: 0, stdout: JSON.stringify({ id: 'proj-1' }), stderr: '' };
     }
+    if (cmd === 'multica' && args[0] === 'agent' && args[1] === 'list') {
+      // p-14's hasDispatchAgent probe -- pre-satisfied so these
+      // create-multica-project-focused tests stay isolated to exactly that
+      // step, same "isolate to exactly one step" shape as
+      // fakeMnemosyneRunHttp keeping hasMnemosyneScope pre-satisfied above.
+      return { code: 0, stdout: JSON.stringify(['newrepo-build']), stderr: '' };
+    }
     return { code: 0, stdout: '', stderr: '' };
   };
   return { run, calls };
@@ -3006,6 +3030,15 @@ function makeMnemosyneScopeRun() {
     if (cmd === 'multica' && args[0] === 'project' && args[1] === 'list') {
       return { code: 0, stdout: JSON.stringify(['newrepo']), stderr: '' };
     }
+    if (cmd === 'multica' && args[0] === 'agent' && args[1] === 'list') {
+      // p-14's hasDispatchAgent probe -- pre-satisfied so these
+      // register-mnemosyne-scope-focused tests stay isolated to exactly
+      // that step (create-dispatch-agent is --pantheon-home-gated the same
+      // way, and would otherwise also get planned here as a second,
+      // unrelated Pantheon-layer step -- see the dedicated
+      // create-dispatch-agent tests further down for its own coverage).
+      return { code: 0, stdout: JSON.stringify(['newrepo-build']), stderr: '' };
+    }
     return { code: 0, stdout: '', stderr: '' };
   };
   return { run, calls };
@@ -3190,5 +3223,597 @@ test('provision(): register-mnemosyne-scope -- MNEMOSYNE_API_KEY is sent as a be
     if (originalKey === undefined) delete process.env.MNEMOSYNE_API_KEY;
     else process.env.MNEMOSYNE_API_KEY = originalKey;
     cleanupMnemosyneScopeWorld(world);
+  }
+});
+
+// --- planProvision / probeState / provision(): create-dispatch-agent ------
+// p-14: the LAST step of the Pantheon-integration layer -- a real,
+// dispatchable Multica build agent for this repo via `multica agent
+// create`, with instructions DERIVED from a live reference agent (`multica
+// agent get <opts.referenceAgent>`, default DEFAULT_REFERENCE_AGENT =
+// 'auriga-build') rather than a hardcoded template. Same
+// --pantheon-home-gated shape as every sibling step above, PLUS an extra
+// dependency gate on create-multica-project (a Multica *project* must
+// already exist, either already present or created earlier in this same
+// run) since a dispatch agent needs a project to belong to.
+
+test('planProvision: create-dispatch-agent entirely absent from the plan without --pantheon-home', () => {
+  const steps = planProvision(
+    { ...FULLY_PROVISIONED_STATE, hasDispatchAgent: false },
+    { noBrand: true }
+  ).map((p) => p.step);
+  assert.deepEqual(steps, ['fetch-local']);
+  assert.ok(!steps.includes('create-dispatch-agent'));
+});
+
+test('planProvision: create-dispatch-agent not planned when no Multica project exists yet and none is being created this run (dependency gate)', () => {
+  // No --pantheon-home at all: the whole Pantheon-integration layer,
+  // including create-multica-project itself, is off, so there is no project
+  // and none will be created this run either -- create-dispatch-agent must
+  // stay out of the plan even though hasDispatchAgent is false.
+  const steps = planProvision(
+    { ...FULLY_PROVISIONED_STATE, hasMulticaProject: false, hasDispatchAgent: false },
+    { noBrand: true }
+  ).map((p) => p.step);
+  assert.deepEqual(steps, ['fetch-local']);
+  assert.ok(!steps.includes('create-multica-project'));
+  assert.ok(!steps.includes('create-dispatch-agent'));
+});
+
+test('planProvision: create-dispatch-agent IS planned when the Multica project is itself being created in this same run', () => {
+  const steps = planProvision(
+    {
+      ...FULLY_PROVISIONED_STATE,
+      hasPantheonLink: true,
+      hasMulticaProject: false,
+      hasDispatchAgent: false
+    },
+    { noBrand: true, pantheonHome: '/tmp/pantheon-home' }
+  ).map((p) => p.step);
+  assert.deepEqual(steps, ['fetch-local', 'create-multica-project', 'create-dispatch-agent']);
+});
+
+test('planProvision: create-dispatch-agent IS planned when a Multica project already exists', () => {
+  const steps = planProvision(
+    {
+      ...FULLY_PROVISIONED_STATE,
+      hasPantheonLink: true,
+      hasMulticaProject: true,
+      hasDispatchAgent: false
+    },
+    { noBrand: true, pantheonHome: '/tmp/pantheon-home' }
+  ).map((p) => p.step);
+  assert.deepEqual(steps, ['fetch-local', 'create-dispatch-agent']);
+});
+
+test('planProvision: create-dispatch-agent skipped when the dispatch agent already exists (idempotent)', () => {
+  const steps = planProvision(
+    {
+      ...FULLY_PROVISIONED_STATE,
+      hasPantheonLink: true,
+      hasMulticaProject: true,
+      hasDispatchAgent: true
+    },
+    { noBrand: true, pantheonHome: '/tmp/pantheon-home' }
+  ).map((p) => p.step);
+  assert.deepEqual(steps, ['fetch-local']);
+  assert.ok(!steps.includes('create-dispatch-agent'));
+});
+
+test('dispatchAgentName(): follows this codebase\'s own <repo>-build convention (see research-brief.md\'s auriga-build/etc. real agents)', () => {
+  assert.equal(dispatchAgentName('newrepo'), 'newrepo-build');
+});
+
+test('DEFAULT_REFERENCE_AGENT is the real, existing reference this epic\'s docs point at', () => {
+  assert.equal(DEFAULT_REFERENCE_AGENT, 'auriga-build');
+});
+
+test('substituteRepoName(): replaces whole-word occurrences (both plain and Title-Case) without mangling substring occurrences inside other words', () => {
+  const text =
+    'You are an Auriga build agent for mdostal/auriga. Do not confuse with an aurigaton widget ' +
+    'or an auriganaut reference. Run /hive:execute for auriga tasks.';
+  const result = substituteRepoName(text, 'auriga', 'newrepo');
+  assert.equal(
+    result,
+    'You are an Newrepo build agent for mdostal/newrepo. Do not confuse with an aurigaton widget ' +
+      'or an auriganaut reference. Run /hive:execute for newrepo tasks.'
+  );
+});
+
+test('probeState(): hasDispatchAgent stays false and unprobed (multica agent list never called) when --pantheon-home is not set', async () => {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-dispatch-agent-unset-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-dispatch-agent-unset-meta-'));
+  const run = (cmd, args = []) => {
+    if (cmd === 'multica' && args[0] === 'agent') {
+      throw new Error('multica agent list must not be called without --pantheon-home');
+    }
+    return { code: 0, stdout: '', stderr: '' };
+  };
+
+  try {
+    const state = await probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
+    assert.equal(state.hasDispatchAgent, false);
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+test('probeState(): hasDispatchAgent is true when `multica agent list` includes this repo\'s <repo>-build agent', async () => {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-dispatch-agent-present-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-dispatch-agent-present-meta-'));
+  const run = (cmd, args = []) => {
+    if (cmd === 'multica' && args[0] === 'agent' && args[1] === 'list') {
+      return { code: 0, stdout: JSON.stringify(['newrepo-build']), stderr: '' };
+    }
+    return { code: 0, stdout: '', stderr: '' };
+  };
+
+  try {
+    const state = await probeState('mdostal/newrepo', {
+      run,
+      codeRoot,
+      metaRepo,
+      pantheonHome: '/tmp/pantheon-home',
+      runHttp: fakeMnemosyneRunHttp
+    });
+    assert.equal(state.hasDispatchAgent, true);
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+test('probeState(): hasDispatchAgent is false when `multica agent list` does not include this repo\'s agent', async () => {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-dispatch-agent-absent-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-dispatch-agent-absent-meta-'));
+  const run = (cmd, args = []) => {
+    if (cmd === 'multica' && args[0] === 'agent' && args[1] === 'list') {
+      return { code: 0, stdout: JSON.stringify(['other-repo-build']), stderr: '' };
+    }
+    return { code: 0, stdout: '', stderr: '' };
+  };
+
+  try {
+    const state = await probeState('mdostal/newrepo', {
+      run,
+      codeRoot,
+      metaRepo,
+      pantheonHome: '/tmp/pantheon-home',
+      runHttp: fakeMnemosyneRunHttp
+    });
+    assert.equal(state.hasDispatchAgent, false);
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+test('probeState(): manifest-fallback -- when the live `multica agent list` check is unavailable, the meta-manifest recorded status is used instead', async () => {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-dispatch-agent-fallback-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-dispatch-agent-fallback-meta-'));
+  const run = (cmd, args = []) => {
+    if (cmd === 'multica' && args[0] === 'agent' && args[1] === 'list') {
+      return { code: 1, stdout: '', stderr: 'multica: connection refused' };
+    }
+    return { code: 0, stdout: '', stderr: '' };
+  };
+
+  try {
+    // Without any recorded status yet, the live check fails and there is no
+    // fallback signal either -- hasDispatchAgent must be false (proves the
+    // fallback isn't just always true / dead code).
+    const stateBefore = await probeState('mdostal/newrepo', {
+      run,
+      codeRoot,
+      metaRepo,
+      pantheonHome: '/tmp/pantheon-home',
+      runHttp: fakeMnemosyneRunHttp
+    });
+    assert.equal(stateBefore.hasDispatchAgent, false);
+
+    // Now record 'done' in the meta-manifest directly (as create-dispatch-agent
+    // itself would after a real successful run) and re-probe with the same
+    // live-check-unavailable run() -- this proves the manifest fallback is
+    // real, not dead code.
+    fs.writeFileSync(
+      path.join(metaRepo, 'repos.yaml'),
+      writeMetaEntry(
+        metaEntryYaml('mdostal/newrepo', { description: 'test repo' }),
+        'mdostal/newrepo',
+        { items: { 'create-dispatch-agent': 'done' } }
+      )
+    );
+
+    const stateAfter = await probeState('mdostal/newrepo', {
+      run,
+      codeRoot,
+      metaRepo,
+      pantheonHome: '/tmp/pantheon-home',
+      runHttp: fakeMnemosyneRunHttp
+    });
+    assert.equal(
+      stateAfter.hasDispatchAgent,
+      true,
+      'manifest fallback must report the dispatch agent as already created when the live check is unavailable'
+    );
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+/** Shared fake-world builder for the create-dispatch-agent execution tests
+ * below: repo/branches/policy/multica-repo-registry/meta/vision, plus every
+ * OTHER --pantheon-home-gated step ahead of this one in dependency order
+ * (link-pantheon-repos, register-gods-yaml, create-multica-project,
+ * register-mnemosyne-scope), are all already fully provisioned/pre-satisfied
+ * (same isolation pattern as setupMnemosyneScopeWorld above), so a
+ * provision() run isolates to exactly ['fetch-local', 'create-dispatch-agent']
+ * once --pantheon-home is passed. */
+function setupDispatchAgentWorld() {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-p14-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-p14-meta-'));
+  const pantheonHome = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-p14-home-'));
+  const local = path.join(codeRoot, 'newrepo');
+  fs.mkdirSync(path.join(local, '.git'), { recursive: true });
+  fs.mkdirSync(path.join(local, '.pHive'), { recursive: true });
+  fs.writeFileSync(path.join(local, '.pHive', 'project-profile.yaml'), 'project_name: newrepo\n');
+  fs.writeFileSync(
+    path.join(metaRepo, 'repos.yaml'),
+    writeMetaEntry(metaEntryYaml('mdostal/newrepo', { description: 'test repo' }), 'mdostal/newrepo', {
+      items: {
+        'register-gods-yaml': 'done',
+        'create-multica-project': 'done',
+        'register-mnemosyne-scope': 'done'
+      }
+    })
+  );
+  const reposDir = path.join(pantheonHome, 'pantheon-repos');
+  fs.mkdirSync(reposDir, { recursive: true });
+  fs.symlinkSync(local, path.join(reposDir, 'newrepo'));
+
+  return { codeRoot, metaRepo, pantheonHome, local };
+}
+
+function cleanupDispatchAgentWorld({ codeRoot, metaRepo, pantheonHome }) {
+  fs.rmSync(codeRoot, { recursive: true, force: true });
+  fs.rmSync(metaRepo, { recursive: true, force: true });
+  fs.rmSync(pantheonHome, { recursive: true, force: true });
+}
+
+/** Injected run(): canned answers for the host repo's own gh/multica probes
+ * (already fully provisioned, see setupDispatchAgentWorld), plus
+ * controllable fakes for `multica agent list`/`multica agent get`/`multica
+ * agent create` -- the surfaces these tests actually exercise. */
+function makeDispatchAgentRun({ agentList = () => [], getResponse, createResponse } = {}) {
+  const calls = [];
+  const run = (cmd, args = []) => {
+    calls.push({ cmd, args });
+    if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
+      return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'api' && String(args[1]).includes('/branches')) {
+      return { code: 0, stdout: '[{"name":"main"},{"name":"dev"}]', stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'api' && args[1] === 'repos/mdostal/newrepo') {
+      return {
+        code: 0,
+        stdout: JSON.stringify({
+          allow_rebase_merge: false,
+          allow_squash_merge: false,
+          allow_merge_commit: true,
+          delete_branch_on_merge: false
+        }),
+        stderr: ''
+      };
+    }
+    if (cmd === 'multica' && args.includes('repo') && args.includes('list')) {
+      return { code: 0, stdout: JSON.stringify(['mdostal/newrepo']), stderr: '' };
+    }
+    if (cmd === 'multica' && args[0] === 'project' && args[1] === 'list') {
+      return { code: 0, stdout: JSON.stringify(['newrepo']), stderr: '' };
+    }
+    if (cmd === 'multica' && args[0] === 'agent' && args[1] === 'list') {
+      return { code: 0, stdout: JSON.stringify(agentList(args)), stderr: '' };
+    }
+    if (cmd === 'multica' && args[0] === 'agent' && args[1] === 'get') {
+      return getResponse
+        ? getResponse(args)
+        : {
+            code: 0,
+            stdout: JSON.stringify({
+              instructions:
+                'You are an Auriga build agent for mdostal/auriga. Run /hive:execute for auriga tasks.'
+            }),
+            stderr: ''
+          };
+    }
+    if (cmd === 'multica' && args[0] === 'agent' && args[1] === 'create') {
+      return createResponse
+        ? createResponse(args)
+        : { code: 0, stdout: JSON.stringify({ id: 'agent-1' }), stderr: '' };
+    }
+    return { code: 0, stdout: '', stderr: '' };
+  };
+  return { run, calls };
+}
+
+test('provision(): create-dispatch-agent derives instructions from the reference agent and creates <repo>-build with the repo name substituted in', async () => {
+  const world = setupDispatchAgentWorld();
+  const { codeRoot, metaRepo, pantheonHome } = world;
+  const referenceInstructions =
+    'You are an Auriga build agent for mdostal/auriga. Do not confuse with an aurigaton widget ' +
+    'or an auriganaut reference. Run /hive:execute for auriga tasks. ' +
+    'Mnemosyne mandate: call mcp__mnemosyne__recall for auriga before starting, and ' +
+    'mcp__mnemosyne__remember for auriga when done.';
+  const { run, calls } = makeDispatchAgentRun({
+    agentList: () => [],
+    getResponse: () => ({
+      code: 0,
+      stdout: JSON.stringify({ instructions: referenceInstructions }),
+      stderr: ''
+    }),
+    createResponse: () => ({ code: 0, stdout: JSON.stringify({ id: 'agent-42' }), stderr: '' })
+  });
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome,
+      runHttp: fakeMnemosyneRunHttp
+    });
+
+    assert.deepEqual(rep.plan.map((p) => p.step), ['fetch-local', 'create-dispatch-agent']);
+    const result = rep.results.find((r) => r.step === 'create-dispatch-agent');
+    assert.equal(
+      result.ok,
+      true,
+      `expected create-dispatch-agent to succeed, got ${JSON.stringify(result)}`
+    );
+
+    const getCall = calls.find(
+      (c) => c.cmd === 'multica' && c.args[0] === 'agent' && c.args[1] === 'get'
+    );
+    assert.deepEqual(getCall.args, ['agent', 'get', 'auriga-build']);
+
+    const createCall = calls.find(
+      (c) => c.cmd === 'multica' && c.args[0] === 'agent' && c.args[1] === 'create'
+    );
+    assert.deepEqual(
+      createCall.args.slice(0, 5),
+      ['agent', 'create', '--workspace', 'dostal', 'newrepo-build']
+    );
+    assert.equal(createCall.args[5], '--instructions');
+    const substituted = createCall.args[6];
+
+    // Whole-word occurrences (both cases) substituted correctly.
+    assert.ok(substituted.includes('You are an Newrepo build agent for mdostal/newrepo.'));
+    assert.ok(substituted.includes('Run /hive:execute for newrepo tasks.'));
+    assert.ok(substituted.includes('recall for newrepo before starting'));
+    assert.ok(substituted.includes('remember for newrepo when done'));
+
+    // Substring occurrences inside unrelated words must survive untouched --
+    // proves the substitution is word-boundary-aware, not a blind global
+    // string replace.
+    assert.ok(substituted.includes('aurigaton'), 'substring occurrence must not be mangled');
+    assert.ok(substituted.includes('auriganaut'), 'substring occurrence must not be mangled');
+
+    // No leftover reference-repo occurrence anywhere in the final text.
+    assert.ok(!substituted.includes('mdostal/auriga.'));
+    assert.ok(!substituted.includes('an Auriga build'));
+
+    const metaText = fs.readFileSync(path.join(metaRepo, 'repos.yaml'), 'utf8');
+    assert.match(metaText, /create-dispatch-agent:\s*done/);
+  } finally {
+    cleanupDispatchAgentWorld(world);
+  }
+});
+
+test('provision(): create-dispatch-agent falls back to raw stdout as the instructions text when the reference agent GET response is not JSON', async () => {
+  const world = setupDispatchAgentWorld();
+  const { codeRoot, metaRepo, pantheonHome } = world;
+  const rawText = 'You are an Auriga build agent for mdostal/auriga. Run /hive:execute for auriga tasks.';
+  const { run, calls } = makeDispatchAgentRun({
+    agentList: () => [],
+    getResponse: () => ({ code: 0, stdout: rawText, stderr: '' }),
+    createResponse: () => ({ code: 0, stdout: JSON.stringify({ id: 'agent-7' }), stderr: '' })
+  });
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome,
+      runHttp: fakeMnemosyneRunHttp
+    });
+
+    const result = rep.results.find((r) => r.step === 'create-dispatch-agent');
+    assert.equal(
+      result.ok,
+      true,
+      `expected create-dispatch-agent to succeed, got ${JSON.stringify(result)}`
+    );
+
+    const createCall = calls.find(
+      (c) => c.cmd === 'multica' && c.args[0] === 'agent' && c.args[1] === 'create'
+    );
+    const instructions = createCall.args[createCall.args.indexOf('--instructions') + 1];
+    assert.ok(instructions.includes('mdostal/newrepo'));
+    assert.ok(!instructions.includes('mdostal/auriga'));
+  } finally {
+    cleanupDispatchAgentWorld(world);
+  }
+});
+
+test('provision(): create-dispatch-agent uses opts.referenceAgent when supplied, overriding the auriga-build default', async () => {
+  const world = setupDispatchAgentWorld();
+  const { codeRoot, metaRepo, pantheonHome } = world;
+  const { run, calls } = makeDispatchAgentRun({
+    agentList: () => [],
+    getResponse: () => ({
+      code: 0,
+      stdout: JSON.stringify({ instructions: 'You are a Consus dev agent for mdostal/consus.' }),
+      stderr: ''
+    }),
+    createResponse: () => ({ code: 0, stdout: JSON.stringify({ id: 'agent-99' }), stderr: '' })
+  });
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome,
+      runHttp: fakeMnemosyneRunHttp,
+      referenceAgent: 'consus-build'
+    });
+
+    const result = rep.results.find((r) => r.step === 'create-dispatch-agent');
+    assert.equal(
+      result.ok,
+      true,
+      `expected create-dispatch-agent to succeed, got ${JSON.stringify(result)}`
+    );
+
+    const getCall = calls.find(
+      (c) => c.cmd === 'multica' && c.args[0] === 'agent' && c.args[1] === 'get'
+    );
+    assert.deepEqual(getCall.args, ['agent', 'get', 'consus-build']);
+
+    const createCall = calls.find(
+      (c) => c.cmd === 'multica' && c.args[0] === 'agent' && c.args[1] === 'create'
+    );
+    const instructions = createCall.args[createCall.args.indexOf('--instructions') + 1];
+    assert.ok(instructions.includes('mdostal/newrepo'));
+    assert.ok(instructions.includes('Newrepo dev agent'));
+  } finally {
+    cleanupDispatchAgentWorld(world);
+  }
+});
+
+test('provision(): create-dispatch-agent surfaces a clear ok:false error when the reference agent GET fails, never falling back to a hardcoded template', async () => {
+  const world = setupDispatchAgentWorld();
+  const { codeRoot, metaRepo, pantheonHome } = world;
+  let createCalled = false;
+  const { run } = makeDispatchAgentRun({
+    agentList: () => [],
+    getResponse: () => ({ code: 1, stdout: '', stderr: 'multica: agent "auriga-build" not found' }),
+    createResponse: () => {
+      createCalled = true;
+      return { code: 0, stdout: JSON.stringify({ id: 'should-not-happen' }), stderr: '' };
+    }
+  });
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome,
+      runHttp: fakeMnemosyneRunHttp
+    });
+
+    const result = rep.results.find((r) => r.step === 'create-dispatch-agent');
+    assert.equal(result.ok, false);
+    assert.match(result.detail, /agent "auriga-build" not found/);
+    assert.equal(
+      createCalled,
+      false,
+      'multica agent create must never be called when the reference agent GET fails'
+    );
+
+    const metaText = fs.readFileSync(path.join(metaRepo, 'repos.yaml'), 'utf8');
+    assert.doesNotMatch(metaText, /create-dispatch-agent:\s*done/);
+  } finally {
+    cleanupDispatchAgentWorld(world);
+  }
+});
+
+test('provision(): create-dispatch-agent surfaces the real stderr on a multica agent create failure, never swallowed, and does not record done', async () => {
+  const world = setupDispatchAgentWorld();
+  const { codeRoot, metaRepo, pantheonHome } = world;
+  const rawStderr = 'multica: agent name already reserved';
+  const { run } = makeDispatchAgentRun({
+    agentList: () => [],
+    createResponse: () => ({ code: 1, stdout: '', stderr: rawStderr })
+  });
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome,
+      runHttp: fakeMnemosyneRunHttp
+    });
+
+    const result = rep.results.find((r) => r.step === 'create-dispatch-agent');
+    assert.equal(result.ok, false);
+    assert.match(result.detail, /already reserved/);
+
+    const metaText = fs.readFileSync(path.join(metaRepo, 'repos.yaml'), 'utf8');
+    assert.doesNotMatch(metaText, /create-dispatch-agent:\s*done/);
+  } finally {
+    cleanupDispatchAgentWorld(world);
+  }
+});
+
+test('provision(): create-dispatch-agent is not (re-)planned when the dispatch agent already exists (idempotent), and get/create are never attempted', async () => {
+  const world = setupDispatchAgentWorld();
+  const { codeRoot, metaRepo, pantheonHome } = world;
+  let getCalled = false;
+  let createCalled = false;
+  const { run } = makeDispatchAgentRun({
+    agentList: () => ['newrepo-build'],
+    getResponse: () => {
+      getCalled = true;
+      return { code: 0, stdout: JSON.stringify({ instructions: 'irrelevant' }), stderr: '' };
+    },
+    createResponse: () => {
+      createCalled = true;
+      return { code: 0, stdout: '', stderr: '' };
+    }
+  });
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome,
+      runHttp: fakeMnemosyneRunHttp
+    });
+
+    assert.deepEqual(rep.plan.map((p) => p.step), ['fetch-local']);
+    assert.ok(!rep.results.some((r) => r.step === 'create-dispatch-agent'));
+    assert.equal(rep.state.hasDispatchAgent, true);
+    assert.equal(
+      getCalled,
+      false,
+      'multica agent get must never run once the dispatch agent already exists'
+    );
+    assert.equal(
+      createCalled,
+      false,
+      'multica agent create must never run once the dispatch agent already exists'
+    );
+  } finally {
+    cleanupDispatchAgentWorld(world);
   }
 });
