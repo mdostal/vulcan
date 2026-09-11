@@ -10,16 +10,50 @@
 import Fastify from 'fastify';
 import fs from 'node:fs';
 import path from 'node:path';
+import yaml from 'js-yaml';
 import {
   createWorkspace,
   listWorkspaces,
   getWorkspace,
   computeWorkspaceChecklist,
   setWorkspaceChecklistField,
+  patchWorkspace,
   DEFAULT_WORKSPACES_FILE
 } from '../lib/workspace.mjs';
 import { syncWorkspaceProjects } from '../lib/workspace-sync.mjs';
-import { probeState } from '../lib/provision.mjs';
+import { probeState, localPathFor, DEFAULT_CODE_ROOT, VISION_SCAFFOLD_RELPATH } from '../lib/provision.mjs';
+
+// hive.config.yaml lives at this project's own repo root — there's no
+// existing constant for it (grep confirms no other module reads this file
+// today), so this server is the first consumer and picks the obvious
+// default: resolved against process.cwd(), matching how `npm run
+// dev:server`/`node server/index.mjs` are always invoked from the repo
+// root. `opts.hiveConfigPath` (see buildServer() below) overrides this for
+// tests exactly like `opts.workspacesFile` already does for workspaces.yaml.
+const DEFAULT_HIVE_CONFIG_PATH = path.join(process.cwd(), 'hive.config.yaml');
+
+/**
+ * Atomically overwrite `filePath` with `text`: write to a sibling temp file
+ * in the SAME directory (so the rename below is same-filesystem and
+ * therefore atomic), then rename it over the real path. A failure partway
+ * through the write leaves the temp file orphaned but the real file
+ * untouched — never half-written. Used by the /config and
+ * /projects/:owner/:repo/profile PATCH routes below; no existing
+ * atomic-write helper was found elsewhere in lib/*.mjs (grep for
+ * "renameSync"/tmp-file patterns turned up none — every existing writer in
+ * this codebase, including this file's own writeWorkspacesFile, uses a
+ * plain writeFileSync), so this is a new, small, local helper rather than a
+ * reused one.
+ */
+function atomicWriteFileSync(filePath, text) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  const tmpPath = path.join(
+    path.dirname(filePath),
+    `.${path.basename(filePath)}.${process.pid}.${Date.now()}.tmp`
+  );
+  fs.writeFileSync(tmpPath, text);
+  fs.renameSync(tmpPath, filePath);
+}
 
 /**
  * Builds (but does not start) a Fastify app instance exposing
@@ -45,19 +79,42 @@ import { probeState } from '../lib/provision.mjs';
  * defaultRun/defaultRunHttp/DEFAULT_CODE_ROOT/DEFAULT_META_REPO), matching
  * `vulcan status <owner/repo>`'s own unopinionated `probeState(pos[0], {})`
  * call in bin/vulcan.mjs.
+ *
+ * `opts.codeRoot` overrides the root local checkouts are resolved under for
+ * GET/PATCH /projects/:owner/:repo/profile (see lib/provision.mjs's
+ * localPathFor/DEFAULT_CODE_ROOT, reused here rather than reimplemented),
+ * defaulting to that same DEFAULT_CODE_ROOT. `opts.hiveConfigPath` overrides
+ * which file GET/PATCH /config read/write, defaulting to
+ * DEFAULT_HIVE_CONFIG_PATH above. Both follow the exact same
+ * injectable-opts-for-test-isolation pattern as opts.workspacesFile.
  */
 export function buildServer(opts = {}) {
   const workspacesFile = opts.workspacesFile || DEFAULT_WORKSPACES_FILE;
   const probeStateOpts = opts.probeStateOpts || {};
+  const codeRoot = opts.codeRoot || DEFAULT_CODE_ROOT;
+  const hiveConfigPath = opts.hiveConfigPath || DEFAULT_HIVE_CONFIG_PATH;
   const app = Fastify({ logger: false });
 
   // Top-level error handler: any unexpected thrown error (i.e. anything not
   // already handled by a route's own try/catch below) becomes a clean JSON
   // 500 rather than Fastify's raw default error page. The specific 400/404
   // cases in each route run BEFORE this — they reply directly and return,
-  // never throwing, so this handler only ever sees genuinely unexpected
-  // failures.
+  // never throwing, so this handler mostly only ever sees genuinely
+  // unexpected failures.
+  //
+  // One exception: Fastify's own built-in JSON body parser throws BEFORE a
+  // route handler ever runs when the request body isn't valid JSON (e.g. a
+  // malformed PATCH payload) — that error arrives here too, already tagged
+  // with `statusCode: 400` (Fastify's FST_ERR_CTP_INVALID_JSON). Honor that
+  // tag rather than collapsing it to a generic 500: a malformed request body
+  // is a caller mistake, not a server failure, exactly like every explicit
+  // 400 this file's routes already send. Anything untagged (no 4xx
+  // statusCode) is a genuinely unexpected error and still becomes a 500.
   app.setErrorHandler((err, _request, reply) => {
+    if (err.statusCode && err.statusCode >= 400 && err.statusCode < 500) {
+      reply.code(err.statusCode).send({ error: err.message || 'bad request' });
+      return;
+    }
     app.log?.error?.(err);
     reply.code(500).send({ error: 'internal error' });
   });
@@ -208,6 +265,142 @@ export function buildServer(opts = {}) {
     }
 
     reply.code(200).send(await probeState(slug, probeStateOpts));
+  });
+
+  // PATCH /workspaces/:id — the write-side counterpart to GET
+  // /workspaces/:id, for a future dashboard's edit screens. Body: `updates`
+  // shaped `{metadata?, branding?, vision?}`, handed verbatim to
+  // lib/workspace.mjs's patchWorkspace() — see that function's own header
+  // comment for the partial-merge semantics (unspecified fields on each
+  // sub-object are left completely untouched; `projects`/`checklist` are
+  // never touchable through this route, since patchWorkspace() itself
+  // ignores any other key).
+  //
+  // Existence is checked via getWorkspace() BEFORE calling patchWorkspace()
+  // so an unknown id is a clean 404 here, not a caught-exception 400 (the
+  // pattern every other :id route above already follows) — patchWorkspace()
+  // would itself throw on an unknown id, but that's not the code path this
+  // route takes.
+  app.patch('/workspaces/:id', async (request, reply) => {
+    const { id } = request.params;
+    const current = readWorkspacesFile();
+    if (!getWorkspace(current, id)) {
+      reply.code(404).send({ error: `no workspace with id "${id}"` });
+      return;
+    }
+
+    const body = request.body && typeof request.body === 'object' ? request.body : {};
+    let next;
+    try {
+      next = patchWorkspace(current, id, body);
+    } catch (e) {
+      reply.code(400).send({ error: e.message });
+      return;
+    }
+
+    writeWorkspacesFile(next);
+    reply.code(200).send(getWorkspace(next, id));
+  });
+
+  // GET/PATCH /config — this project's own hive.config.yaml, parsed/dumped
+  // via js-yaml (matching lib/workspace.mjs's own yaml.load/yaml.dump
+  // round-trip approach for structured, non-hand-preserved YAML — see that
+  // module's header comment for why that's the right approach for a file
+  // like this one, as opposed to meta-manifest.mjs's raw-text style).
+  //
+  // PATCH does a SHALLOW merge of the request body into the file's
+  // TOP-LEVEL keys only: `{ ...current, ...body }` per top-level key, each
+  // key's own value replaced wholesale by whatever the body provides for it
+  // (not recursively merged into that key's own nested fields). This is
+  // documented, deliberate scope for this story — hive.config.yaml's
+  // top-level keys (metrics, execution, developer, planning, meta_team,
+  // paths, ...) are each already a self-contained settings block in
+  // practice, so a caller wanting to change one nested field re-sends that
+  // whole top-level block; deep-merging arbitrary config isn't needed here.
+  // Writes atomically via atomicWriteFileSync() above so a failure mid-write
+  // (e.g. a JS exception during yaml.dump) never leaves hive.config.yaml
+  // half-written.
+  function readHiveConfig() {
+    return fs.readFileSync(hiveConfigPath, 'utf8');
+  }
+
+  app.get('/config', async (_request, reply) => {
+    let text;
+    try {
+      text = readHiveConfig();
+    } catch {
+      reply.code(404).send({ error: `no config file at "${hiveConfigPath}"` });
+      return;
+    }
+    reply.code(200).send(yaml.load(text) || {});
+  });
+
+  app.patch('/config', async (request, reply) => {
+    let text;
+    try {
+      text = readHiveConfig();
+    } catch {
+      reply.code(404).send({ error: `no config file at "${hiveConfigPath}"` });
+      return;
+    }
+
+    const current = yaml.load(text) || {};
+    const body = request.body && typeof request.body === 'object' ? request.body : {};
+    const next = { ...current, ...body };
+
+    atomicWriteFileSync(hiveConfigPath, yaml.dump(next));
+    reply.code(200).send(next);
+  });
+
+  // GET/PATCH /projects/:owner/:repo/profile — the same read/write pair as
+  // /config above, scoped instead to one repo's own local
+  // .pHive/project-profile.yaml scaffold (see lib/provision.mjs's
+  // VISION_SCAFFOLD_RELPATH/visionScaffoldYaml — the `setup-vision`
+  // provisioning step that first creates this file). The local checkout
+  // path is resolved via lib/provision.mjs's OWN localPathFor(repo,
+  // codeRoot) — the exact same helper probeState()/provision() already use
+  // — rather than reimplementing that join here; note localPathFor() takes
+  // the bare repo name, not the full owner/repo slug (see its own
+  // definition), matching how every existing call site invokes it.
+  //
+  // PATCH never creates this file: it edits an existing scaffold only,
+  // exactly like the GET route it pairs with (both 404 the same way when
+  // the file doesn't exist locally yet — provisioning/`setup-vision` is
+  // what creates it, not this route).
+  function projectProfilePath(owner, repo) {
+    return path.join(localPathFor(repo, codeRoot), VISION_SCAFFOLD_RELPATH);
+  }
+
+  app.get('/projects/:owner/:repo/profile', async (request, reply) => {
+    const { owner, repo } = request.params;
+    const profilePath = projectProfilePath(owner, repo);
+    let text;
+    try {
+      text = fs.readFileSync(profilePath, 'utf8');
+    } catch {
+      reply.code(404).send({ error: `no local project-profile.yaml for "${owner}/${repo}"` });
+      return;
+    }
+    reply.code(200).send(yaml.load(text) || {});
+  });
+
+  app.patch('/projects/:owner/:repo/profile', async (request, reply) => {
+    const { owner, repo } = request.params;
+    const profilePath = projectProfilePath(owner, repo);
+    let text;
+    try {
+      text = fs.readFileSync(profilePath, 'utf8');
+    } catch {
+      reply.code(404).send({ error: `no local project-profile.yaml for "${owner}/${repo}"` });
+      return;
+    }
+
+    const current = yaml.load(text) || {};
+    const body = request.body && typeof request.body === 'object' ? request.body : {};
+    const next = { ...current, ...body };
+
+    atomicWriteFileSync(profilePath, yaml.dump(next));
+    reply.code(200).send(next);
   });
 
   return app;

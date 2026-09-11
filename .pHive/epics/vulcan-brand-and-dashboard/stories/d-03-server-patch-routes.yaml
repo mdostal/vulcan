@@ -1,7 +1,7 @@
 id: d-03-server-patch-routes
 epic: vulcan-brand-and-dashboard
 title: Add PATCH/config/profile routes to the local API server
-status: pending
+status: complete
 complexity: medium
 methodology: classic
 depends_on: []
