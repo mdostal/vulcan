@@ -1,7 +1,7 @@
 id: w-04-multica-adapter
 epic: vulcan-workspace-adapters
 title: Implement the Multica adapter
-status: pending
+status: complete
 complexity: medium
 methodology: classic
 depends_on: [w-03-adapter-abi]
