@@ -1,7 +1,7 @@
 id: p-02-dispatch-and-defer
 epic: vulcan-propagation-and-import
 title: Implement dispatch-and-defer (Multica task + Consus decision)
-status: pending
+status: complete
 complexity: medium
 methodology: classic
 depends_on: [p-01-http-primitive]
