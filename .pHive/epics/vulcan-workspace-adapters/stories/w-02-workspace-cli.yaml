@@ -1,7 +1,7 @@
 id: w-02-workspace-cli
 epic: vulcan-workspace-adapters
 title: Implement vulcan workspace create/list/add-project/status commands
-status: pending
+status: complete
 complexity: medium
 methodology: classic
 depends_on: [w-01-workspace-storage]

@@ -7,14 +7,24 @@
 //   vulcan skill install <dir>      install a Claude Code skill into a target
 //   vulcan skill list               list installed skills
 //   vulcan mcp add <name> <cmd..>   add an MCP server (opt-in driver)
+//   vulcan workspace create|list|add-project|status   manage workspaces.yaml
 //
 // Provisioning shells out to gh / git / multica; all of it is idempotent.
 import { provision, probeState, verify, localPathFor, parseSlug } from '../lib/provision.mjs';
 import { installSkill, listSkills, addMcp } from '../lib/capabilities.mjs';
 import { checkProvisionDrift, verifyProvisionBindings } from '../lib/bindings.mjs';
 import { runKickoff } from '../lib/kickoff.mjs';
+import {
+  createWorkspace,
+  listWorkspaces,
+  getWorkspace,
+  addProjectToWorkspace,
+  computeWorkspaceChecklist,
+  DEFAULT_WORKSPACES_FILE
+} from '../lib/workspace.mjs';
 import readline from 'node:readline/promises';
 import fs from 'node:fs';
+import path from 'node:path';
 
 const argv = process.argv.slice(2);
 const cmd = argv[0];
@@ -58,6 +68,12 @@ Usage:
   vulcan verify    <god>                 confirm provisioned god bindings
   vulcan verify    <owner/repo>          smoke-test buildability (branch + commit + push + PR, then clean up)
   vulcan drift-check <god>               report binding drift from the Vulcan manifest
+  vulcan workspace create <id> --name <name> [--description "..."]
+                   create a new workspace entry in workspaces.yaml
+  vulcan workspace list                  list all workspace entries
+  vulcan workspace add-project <workspace-id> <repo-slug>
+                   add a repo to a workspace's projects list (idempotent)
+  vulcan workspace status <workspace-id> show the workspace's onboarding checklist
   vulcan skill install <src-dir> [--user] [--name X]
   vulcan skill list [--user]
   vulcan mcp add <name> <command> [args...] [--scope project|user]
@@ -177,6 +193,56 @@ async function main() {
       if (!rep.ok) process.exitCode = 1;
       break;
     }
+    case 'workspace': {
+      const sub = pos[0];
+      if (sub === 'create') {
+        const id = pos[1];
+        const name = flagVal('--name');
+        if (!id) die('workspace create needs <id>');
+        if (!name) die('workspace create needs --name <name>');
+        const current = readWorkspacesFile();
+        let next;
+        try {
+          next = createWorkspace(current, id, name, {
+            description: flagVal('--description') || ''
+          });
+        } catch (e) {
+          die(e.message);
+          break;
+        }
+        writeWorkspacesFile(next);
+        out(getWorkspace(next, id));
+      } else if (sub === 'list') {
+        out(listWorkspaces(readWorkspacesFile()));
+      } else if (sub === 'add-project') {
+        const id = pos[1];
+        const repoSlug = pos[2];
+        if (!id || !repoSlug) die('workspace add-project needs <workspace-id> <repo-slug>');
+        const current = readWorkspacesFile();
+        let next;
+        try {
+          next = addProjectToWorkspace(current, id, repoSlug);
+        } catch (e) {
+          die(e.message);
+          break;
+        }
+        writeWorkspacesFile(next);
+        out({ ok: true, id, repoSlug, projects: getWorkspace(next, id).projects });
+      } else if (sub === 'status') {
+        const id = pos[1];
+        if (!id) die('workspace status needs <workspace-id>');
+        const current = readWorkspacesFile();
+        const entry = getWorkspace(current, id);
+        if (!entry) {
+          die(`workspace status: no workspace with id "${id}"`);
+          break;
+        }
+        out(computeWorkspaceChecklist(entry));
+      } else {
+        die('workspace <create|list|add-project|status>');
+      }
+      break;
+    }
     case 'skill': {
       const sub = pos[0];
       if (sub === 'install') {
@@ -209,6 +275,26 @@ async function main() {
     default:
       die(`unknown command "${cmd}" (try: vulcan help)`);
   }
+}
+
+// Read/write helpers for workspaces.yaml, mirroring lib/provision.mjs's
+// recordItemStatus pattern for repos.yaml: read the file (a missing file
+// degrades to '' -- lib/workspace.mjs's functions already treat empty text
+// as an empty `{ workspaces: [] }` manifest, so no duplicate empty-file
+// handling belongs here), call the pure lib/workspace.mjs function, then
+// write the resulting text back unconditionally (createWorkspace/
+// addProjectToWorkspace are themselves degrade-safe/idempotent, including
+// addProjectToWorkspace returning the input text UNCHANGED on a dedup hit).
+function readWorkspacesFile() {
+  try {
+    return fs.readFileSync(DEFAULT_WORKSPACES_FILE, 'utf8');
+  } catch {
+    return '';
+  }
+}
+function writeWorkspacesFile(text) {
+  fs.mkdirSync(path.dirname(DEFAULT_WORKSPACES_FILE), { recursive: true });
+  fs.writeFileSync(DEFAULT_WORKSPACES_FILE, text);
 }
 
 function bindingOpts() {
