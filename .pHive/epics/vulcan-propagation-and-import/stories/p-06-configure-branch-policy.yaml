@@ -1,7 +1,7 @@
 id: p-06-configure-branch-policy
 epic: vulcan-propagation-and-import
 title: Implement configure-branch-policy provisioning step
-status: pending
+status: complete
 complexity: medium
 methodology: classic
 depends_on: [p-02-dispatch-and-defer]

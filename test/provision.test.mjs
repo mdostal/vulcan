@@ -12,7 +12,8 @@ import {
   metaHasRepo,
   planProvision,
   provision,
-  probeState
+  probeState,
+  CANONICAL_WORKFLOWS_DIR
 } from '../lib/provision.mjs';
 
 /** A fake run() that fails any test that reaches it — no-name/invalid-name
@@ -76,6 +77,7 @@ test('planProvision: greenfield empty repo gets full plan incl seed', () => {
     repoExists: false,
     hasDefaultBranch: false,
     hasDevBranch: false,
+    hasBranchPolicy: false,
     hasLocalCheckout: false,
     inMulticaRegistry: false,
     inMeta: false
@@ -85,6 +87,7 @@ test('planProvision: greenfield empty repo gets full plan incl seed', () => {
     'seed-default-branch',
     'seed-dev-branch',
     'clone-local',
+    'configure-branch-policy',
     'register-multica',
     'record-meta',
     'setup-branding'
@@ -96,6 +99,7 @@ test('planProvision: fully-provisioned repo only refreshes (plus branding)', () 
     repoExists: true,
     hasDefaultBranch: true,
     hasDevBranch: true,
+    hasBranchPolicy: true,
     hasLocalCheckout: true,
     inMulticaRegistry: true,
     inMeta: true
@@ -109,6 +113,7 @@ test('planProvision: existing empty repo (money-lab case) seeds branch + registe
     repoExists: true,
     hasDefaultBranch: false,
     hasDevBranch: false,
+    hasBranchPolicy: false,
     hasLocalCheckout: false,
     inMulticaRegistry: false,
     inMeta: false
@@ -117,6 +122,7 @@ test('planProvision: existing empty repo (money-lab case) seeds branch + registe
     'seed-default-branch',
     'seed-dev-branch',
     'clone-local',
+    'configure-branch-policy',
     'register-multica',
     'record-meta',
     'setup-branding'
@@ -129,6 +135,7 @@ test('planProvision: --no-seed skips seeding (safe wiring-only mode)', () => {
       repoExists: true,
       hasDefaultBranch: false,
       hasDevBranch: false,
+      hasBranchPolicy: true,
       hasLocalCheckout: true,
       inMulticaRegistry: false,
       inMeta: true
@@ -137,7 +144,8 @@ test('planProvision: --no-seed skips seeding (safe wiring-only mode)', () => {
   ).map((p) => p.step);
   // main doesn't exist and --no-seed means it won't get seeded this run
   // either, so there's nothing for dev to branch off of — seed-dev-branch
-  // is skipped right along with seed-default-branch.
+  // is skipped right along with seed-default-branch. hasBranchPolicy is set
+  // true here so this test stays isolated to --no-seed's own skip logic.
   assert.deepEqual(steps, ['fetch-local', 'register-multica', 'setup-branding']);
 });
 
@@ -147,6 +155,7 @@ test('planProvision: --kickoff appends hive wiring (after setup-branding)', () =
       repoExists: true,
       hasDefaultBranch: true,
       hasDevBranch: true,
+      hasBranchPolicy: true,
       hasLocalCheckout: true,
       inMulticaRegistry: true,
       inMeta: true
@@ -181,6 +190,7 @@ test('planProvision: main exists but dev does not -> plans only seed-dev-branch'
     repoExists: true,
     hasDefaultBranch: true,
     hasDevBranch: false,
+    hasBranchPolicy: true,
     hasLocalCheckout: true,
     inMulticaRegistry: true,
     inMeta: true
@@ -193,6 +203,7 @@ test('planProvision: dev already exists -> seed-dev-branch is not planned (idemp
     repoExists: true,
     hasDefaultBranch: true,
     hasDevBranch: true,
+    hasBranchPolicy: true,
     hasLocalCheckout: true,
     inMulticaRegistry: true,
     inMeta: true
@@ -221,6 +232,7 @@ test('planProvision: --no-brand omits setup-branding entirely (not attempted-the
       repoExists: true,
       hasDefaultBranch: true,
       hasDevBranch: true,
+      hasBranchPolicy: true,
       hasLocalCheckout: true,
       inMulticaRegistry: true,
       inMeta: true
@@ -229,6 +241,57 @@ test('planProvision: --no-brand omits setup-branding entirely (not attempted-the
   ).map((p) => p.step);
   assert.deepEqual(steps, ['fetch-local']);
   assert.ok(!steps.includes('setup-branding'));
+});
+
+// --- planProvision: configure-branch-policy -------------------------------
+
+test('planProvision: configure-branch-policy planned when settings do not already match', () => {
+  const steps = planProvision(
+    {
+      repoExists: true,
+      hasDefaultBranch: true,
+      hasDevBranch: true,
+      hasBranchPolicy: false,
+      hasLocalCheckout: true,
+      inMulticaRegistry: true,
+      inMeta: true
+    },
+    { noBrand: true }
+  ).map((p) => p.step);
+  assert.deepEqual(steps, ['fetch-local', 'configure-branch-policy']);
+});
+
+test('planProvision: configure-branch-policy skipped when settings already match (idempotent)', () => {
+  const steps = planProvision(
+    {
+      repoExists: true,
+      hasDefaultBranch: true,
+      hasDevBranch: true,
+      hasBranchPolicy: true,
+      hasLocalCheckout: true,
+      inMulticaRegistry: true,
+      inMeta: true
+    },
+    { noBrand: true }
+  ).map((p) => p.step);
+  assert.deepEqual(steps, ['fetch-local']);
+  assert.ok(!steps.includes('configure-branch-policy'));
+});
+
+test('planProvision: configure-branch-policy is ordered after clone-local for a fresh checkout', () => {
+  const steps = planProvision(
+    {
+      repoExists: true,
+      hasDefaultBranch: true,
+      hasDevBranch: true,
+      hasBranchPolicy: false,
+      hasLocalCheckout: false,
+      inMulticaRegistry: true,
+      inMeta: true
+    },
+    { noBrand: true }
+  ).map((p) => p.step);
+  assert.deepEqual(steps, ['clone-local', 'configure-branch-policy']);
 });
 
 test('planProvision: no name and no state -> plan is exactly the single resolve-name step', () => {
@@ -338,7 +401,7 @@ test('provision(): --name supplied -> resolve-name is absent, create-github-repo
     );
     assert.deepEqual(
       rep.plan.map((p) => p.step),
-      ['create-github-repo', 'clone-local', 'register-multica', 'record-meta']
+      ['create-github-repo', 'clone-local', 'configure-branch-policy', 'register-multica', 'record-meta']
     );
     const createStep = rep.results.find((r) => r.step === 'create-github-repo');
     assert.equal(createStep.ok, true);
@@ -418,7 +481,7 @@ test('provision(): setup-branding dispatches a brand-system task with the expect
 
     assert.deepEqual(
       rep.plan.map((p) => p.step),
-      ['fetch-local', 'setup-branding']
+      ['fetch-local', 'configure-branch-policy', 'setup-branding']
     );
 
     const brandingResult = rep.results.find((r) => r.step === 'setup-branding');
@@ -492,7 +555,7 @@ test('provision(): --no-brand (opts.noBrand) omits setup-branding from the plan 
 
     assert.deepEqual(
       rep.plan.map((p) => p.step),
-      ['fetch-local']
+      ['fetch-local', 'configure-branch-policy']
     );
     assert.ok(!rep.results.some((r) => r.step === 'setup-branding'));
   } finally {
@@ -590,7 +653,7 @@ test('provision(): seed-dev-branch clones, branches dev off origin/main, and pus
 
     assert.deepEqual(
       rep.plan.map((p) => p.step),
-      ['seed-dev-branch', 'fetch-local']
+      ['seed-dev-branch', 'fetch-local', 'configure-branch-policy']
     );
     const devResult = rep.results.find((r) => r.step === 'seed-dev-branch');
     assert.equal(devResult.ok, true, `expected seed-dev-branch to succeed, got ${JSON.stringify(devResult)}`);
@@ -608,6 +671,374 @@ test('provision(): seed-dev-branch clones, branches dev off origin/main, and pus
       gitCalls.some((a) => a.includes('push') && a.includes('-u') && a.includes('origin') && a.includes('dev')),
       'expected a git push -u origin dev call'
     );
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+// --- probeState(): hasBranchPolicy -----------------------------------------
+
+test('probeState(): hasBranchPolicy is true when all four settings already match', () => {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-policy-match-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-policy-match-meta-'));
+  const run = (cmd, args = []) => {
+    if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
+      return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'api' && args[1] === 'repos/mdostal/newrepo/branches') {
+      return { code: 0, stdout: '[{"name":"main"},{"name":"dev"}]', stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'api' && args[1] === 'repos/mdostal/newrepo') {
+      return {
+        code: 0,
+        stdout: JSON.stringify({
+          allow_rebase_merge: false,
+          allow_squash_merge: false,
+          allow_merge_commit: true,
+          delete_branch_on_merge: false
+        }),
+        stderr: ''
+      };
+    }
+    return { code: 0, stdout: '', stderr: '' };
+  };
+
+  try {
+    const state = probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
+    assert.equal(state.hasBranchPolicy, true);
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+test('probeState(): hasBranchPolicy is false when a setting does not match (e.g. rebase merge still allowed)', () => {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-policy-mismatch-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-policy-mismatch-meta-'));
+  const run = (cmd, args = []) => {
+    if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
+      return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'api' && args[1] === 'repos/mdostal/newrepo/branches') {
+      return { code: 0, stdout: '[{"name":"main"},{"name":"dev"}]', stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'api' && args[1] === 'repos/mdostal/newrepo') {
+      return {
+        code: 0,
+        stdout: JSON.stringify({
+          allow_rebase_merge: true, // still on — the exact gap configure-branch-policy fills
+          allow_squash_merge: false,
+          allow_merge_commit: true,
+          delete_branch_on_merge: false
+        }),
+        stderr: ''
+      };
+    }
+    return { code: 0, stdout: '', stderr: '' };
+  };
+
+  try {
+    const state = probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
+    assert.equal(state.hasBranchPolicy, false);
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+// --- provision(): configure-branch-policy step -----------------------------
+
+/** Shared fake-world builder for the configure-branch-policy execution tests
+ * below: repo/branches/multica/meta are all already fully provisioned except
+ * branch policy, so the plan isolates to ['fetch-local', 'configure-branch-policy']
+ * (same isolation pattern as the setup-branding tests above). */
+function setupConfigureBranchPolicyWorld({ patchResponse } = {}) {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-provision-policy-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-provision-policy-meta-'));
+  const local = path.join(codeRoot, 'newrepo');
+  fs.mkdirSync(path.join(local, '.git'), { recursive: true });
+  fs.writeFileSync(
+    path.join(metaRepo, 'repos.yaml'),
+    metaEntryYaml('mdostal/newrepo', { description: 'test repo' })
+  );
+
+  const gitCalls = [];
+  const ghApiCalls = [];
+  const run = (cmd, args = []) => {
+    if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
+      return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'api' && args[1] === 'repos/mdostal/newrepo/branches') {
+      return { code: 0, stdout: '[{"name":"main"},{"name":"dev"}]', stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'api' && args[1] === 'repos/mdostal/newrepo' && !args.includes('-X')) {
+      // probeState's GET: settings don't match yet, so configure-branch-policy is planned.
+      return {
+        code: 0,
+        stdout: JSON.stringify({
+          allow_rebase_merge: true,
+          allow_squash_merge: true,
+          allow_merge_commit: true,
+          delete_branch_on_merge: true
+        }),
+        stderr: ''
+      };
+    }
+    if (cmd === 'gh' && args[0] === 'api' && args.includes('-X')) {
+      ghApiCalls.push(args);
+      return patchResponse || { code: 0, stdout: '', stderr: '' };
+    }
+    if (cmd === 'multica' && args.includes('list')) {
+      return { code: 0, stdout: JSON.stringify(['mdostal/newrepo']), stderr: '' };
+    }
+    if (cmd === 'git') {
+      gitCalls.push(args);
+      return { code: 0, stdout: '', stderr: '' };
+    }
+    return { code: 0, stdout: '', stderr: '' };
+  };
+
+  return { codeRoot, metaRepo, local, run, gitCalls, ghApiCalls };
+}
+
+test('provision(): configure-branch-policy issues the exact PATCH command with all four -f flags', async () => {
+  const { codeRoot, metaRepo, run, ghApiCalls } = setupConfigureBranchPolicyWorld();
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true
+    });
+
+    assert.deepEqual(
+      rep.plan.map((p) => p.step),
+      ['fetch-local', 'configure-branch-policy']
+    );
+
+    assert.equal(ghApiCalls.length, 1);
+    assert.deepEqual(ghApiCalls[0], [
+      'api',
+      'repos/mdostal/newrepo',
+      '-X',
+      'PATCH',
+      '-f',
+      'allow_rebase_merge=false',
+      '-f',
+      'allow_squash_merge=false',
+      '-f',
+      'allow_merge_commit=true',
+      '-f',
+      'delete_branch_on_merge=false'
+    ]);
+
+    const policyResult = rep.results.find((r) => r.step === 'configure-branch-policy');
+    assert.equal(policyResult.ok, true);
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+test('provision(): configure-branch-policy surfaces a clear, named-permission error on a 403, not a raw gh stderr blob', async () => {
+  const rawStderr =
+    'HTTP 403: Resource not accessible by integration (https://api.github.com/repos/mdostal/newrepo)';
+  const { codeRoot, metaRepo, run } = setupConfigureBranchPolicyWorld({
+    patchResponse: { code: 403, stdout: '', stderr: rawStderr }
+  });
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true
+    });
+
+    const policyResult = rep.results.find((r) => r.step === 'configure-branch-policy');
+    assert.equal(policyResult.ok, false);
+    // Wrapped/prefixed, naming the likely missing permission...
+    assert.match(policyResult.detail, /permission/i);
+    assert.match(policyResult.detail, /administration/i);
+    // ...but never swallowing the real gh detail.
+    assert.match(policyResult.detail, /Resource not accessible by integration/);
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+test('provision(): configure-branch-policy surfaces a clear error when gh stderr mentions scope, without a literal 403 code', async () => {
+  const rawStderr = "gh: the token used is missing required scope: 'repo'";
+  const { codeRoot, metaRepo, run } = setupConfigureBranchPolicyWorld({
+    patchResponse: { code: 1, stdout: '', stderr: rawStderr }
+  });
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true
+    });
+
+    const policyResult = rep.results.find((r) => r.step === 'configure-branch-policy');
+    assert.equal(policyResult.ok, false);
+    assert.match(policyResult.detail, /permission/i);
+    assert.match(policyResult.detail, /missing required scope: 'repo'/);
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+test('provision(): a non-permission PATCH failure is reported as-is (not mislabeled as a permission issue)', async () => {
+  const rawStderr = 'gh: repository archived and cannot have settings changed';
+  const { codeRoot, metaRepo, run } = setupConfigureBranchPolicyWorld({
+    patchResponse: { code: 1, stdout: '', stderr: rawStderr }
+  });
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true
+    });
+
+    const policyResult = rep.results.find((r) => r.step === 'configure-branch-policy');
+    assert.equal(policyResult.ok, false);
+    assert.equal(policyResult.detail, rawStderr);
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+// --- provision(): configure-branch-policy CI workflow scaffold ------------
+
+test('provision(): configure-branch-policy scaffolds ci.yml/promote.yml into the target checkout when absent', async () => {
+  const { codeRoot, metaRepo, local, run, gitCalls } = setupConfigureBranchPolicyWorld();
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true
+    });
+
+    const policyResult = rep.results.find((r) => r.step === 'configure-branch-policy');
+    assert.equal(policyResult.ok, true);
+    assert.match(policyResult.detail, /scaffolded/);
+
+    const ciDst = path.join(local, '.github', 'workflows', 'ci.yml');
+    const promoteDst = path.join(local, '.github', 'workflows', 'promote.yml');
+    assert.ok(fs.existsSync(ciDst), 'expected ci.yml to be copied into the target checkout');
+    assert.ok(fs.existsSync(promoteDst), 'expected promote.yml to be copied into the target checkout');
+    assert.equal(
+      fs.readFileSync(ciDst, 'utf8'),
+      fs.readFileSync(path.join(CANONICAL_WORKFLOWS_DIR, 'ci.yml'), 'utf8'),
+      "copied ci.yml must match this repo's own canonical pattern"
+    );
+    assert.equal(
+      fs.readFileSync(promoteDst, 'utf8'),
+      fs.readFileSync(path.join(CANONICAL_WORKFLOWS_DIR, 'promote.yml'), 'utf8'),
+      "copied promote.yml must match this repo's own canonical pattern"
+    );
+
+    // Staged, committed, and pushed via the injected run() — not left uncommitted.
+    assert.ok(
+      gitCalls.some(
+        (a) =>
+          a.includes('add') &&
+          a.includes('.github/workflows/ci.yml') &&
+          a.includes('.github/workflows/promote.yml')
+      ),
+      'expected a git add of both scaffolded workflow files'
+    );
+    assert.ok(
+      gitCalls.some((a) => a.includes('commit')),
+      'expected a git commit of the scaffolded workflow files'
+    );
+    assert.ok(
+      gitCalls.some((a) => a.includes('push')),
+      'expected a git push of the scaffold commit'
+    );
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+test('provision(): configure-branch-policy does NOT touch the checkout when ci.yml/promote.yml are already present', async () => {
+  const { codeRoot, metaRepo, local, run, gitCalls } = setupConfigureBranchPolicyWorld();
+
+  // Pre-seed the target checkout with its own workflow files (already scaffolded).
+  const workflowsDir = path.join(local, '.github', 'workflows');
+  fs.mkdirSync(workflowsDir, { recursive: true });
+  fs.writeFileSync(path.join(workflowsDir, 'ci.yml'), 'name: pre-existing CI\n');
+  fs.writeFileSync(path.join(workflowsDir, 'promote.yml'), 'name: pre-existing promote\n');
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true
+    });
+
+    const policyResult = rep.results.find((r) => r.step === 'configure-branch-policy');
+    assert.equal(policyResult.ok, true);
+    assert.match(policyResult.detail, /already present/);
+
+    // Untouched — still the pre-existing content, not overwritten by the canonical copy.
+    assert.equal(fs.readFileSync(path.join(workflowsDir, 'ci.yml'), 'utf8'), 'name: pre-existing CI\n');
+    assert.equal(
+      fs.readFileSync(path.join(workflowsDir, 'promote.yml'), 'utf8'),
+      'name: pre-existing promote\n'
+    );
+
+    // No git add/commit/push of workflow files when nothing needed scaffolding.
+    assert.ok(
+      !gitCalls.some((a) => a.includes('.github/workflows/ci.yml')),
+      'must not stage workflow files when they already exist'
+    );
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+test('provision(): configure-branch-policy scaffolds when only one of ci.yml/promote.yml is missing', async () => {
+  const { codeRoot, metaRepo, local, run } = setupConfigureBranchPolicyWorld();
+
+  // Only ci.yml present — promote.yml is still missing, so scaffolding must still run.
+  const workflowsDir = path.join(local, '.github', 'workflows');
+  fs.mkdirSync(workflowsDir, { recursive: true });
+  fs.writeFileSync(path.join(workflowsDir, 'ci.yml'), 'name: pre-existing CI\n');
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true
+    });
+
+    const policyResult = rep.results.find((r) => r.step === 'configure-branch-policy');
+    assert.equal(policyResult.ok, true);
+    assert.match(policyResult.detail, /scaffolded/);
+    assert.ok(fs.existsSync(path.join(workflowsDir, 'promote.yml')), 'expected promote.yml to be added');
   } finally {
     fs.rmSync(codeRoot, { recursive: true, force: true });
     fs.rmSync(metaRepo, { recursive: true, force: true });

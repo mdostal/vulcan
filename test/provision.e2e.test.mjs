@@ -36,6 +36,32 @@ function makeFakeRun(world) {
       if (world.hasDevBranch) branches.push({ name: 'dev' });
       return { code: 0, stdout: JSON.stringify(branches), stderr: '' };
     }
+    if (cmd === 'gh' && args[0] === 'api' && args.includes('-X') && args.includes('PATCH')) {
+      // configure-branch-policy's PATCH — flips the world's merge-button
+      // settings to the desired convention, mirroring a real repos/:slug PATCH.
+      world.hasBranchPolicy = true;
+      return { code: 0, stdout: '', stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'api' && args[1] === `repos/${world.slug}`) {
+      // probeState's plain GET of the same four merge-button fields.
+      const matching = {
+        allow_rebase_merge: false,
+        allow_squash_merge: false,
+        allow_merge_commit: true,
+        delete_branch_on_merge: false
+      };
+      const notMatching = {
+        allow_rebase_merge: true,
+        allow_squash_merge: true,
+        allow_merge_commit: true,
+        delete_branch_on_merge: true
+      };
+      return {
+        code: 0,
+        stdout: JSON.stringify(world.hasBranchPolicy ? matching : notMatching),
+        stderr: ''
+      };
+    }
     if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'create') {
       world.repoExists = true;
       return { code: 0, stdout: `https://github.com/${args[2]}\n`, stderr: '' };
@@ -95,6 +121,7 @@ test('provision(): greenfield repo runs create -> seed -> clone -> register -> r
     repoExists: false,
     hasDefaultBranch: false,
     hasDevBranch: false,
+    hasBranchPolicy: false,
     multicaRepos: []
   };
   const { run, calls } = makeFakeRun(world);
@@ -114,6 +141,7 @@ test('provision(): greenfield repo runs create -> seed -> clone -> register -> r
       'seed-default-branch',
       'seed-dev-branch',
       'clone-local',
+      'configure-branch-policy',
       'register-multica',
       'record-meta'
     ]
@@ -147,13 +175,14 @@ test('provision(): greenfield repo runs create -> seed -> clone -> register -> r
   fs.rmSync(metaRepo, { recursive: true, force: true });
 });
 
-test('probeState(): after a greenfield provision, all 6 checks are true', async () => {
+test('probeState(): after a greenfield provision, all 7 checks are true', async () => {
   const slug = 'mdostal/throwaway';
   const world = {
     slug,
     repoExists: false,
     hasDefaultBranch: false,
     hasDevBranch: false,
+    hasBranchPolicy: false,
     multicaRepos: []
   };
   const { run } = makeFakeRun(world);
@@ -166,6 +195,7 @@ test('probeState(): after a greenfield provision, all 6 checks are true', async 
   assert.equal(state.repoExists, true);
   assert.equal(state.hasDefaultBranch, true);
   assert.equal(state.hasDevBranch, true);
+  assert.equal(state.hasBranchPolicy, true);
   assert.equal(state.hasLocalCheckout, true);
   assert.equal(state.inMulticaRegistry, true);
   assert.equal(state.inMeta, true);
@@ -181,6 +211,7 @@ test('provision(): re-running against a fully-provisioned world is idempotent (f
     repoExists: false,
     hasDefaultBranch: false,
     hasDevBranch: false,
+    hasBranchPolicy: false,
     multicaRepos: []
   };
   const { run } = makeFakeRun(world);
