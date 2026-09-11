@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import yaml from 'js-yaml';
 import {
   normalizeSlug,
   parseSlug,
@@ -13,7 +14,8 @@ import {
   planProvision,
   provision,
   probeState,
-  CANONICAL_WORKFLOWS_DIR
+  CANONICAL_WORKFLOWS_DIR,
+  visionScaffoldYaml
 } from '../lib/provision.mjs';
 
 /** A fake run() that fails any test that reaches it — no-name/invalid-name
@@ -79,6 +81,7 @@ test('planProvision: greenfield empty repo gets full plan incl seed', () => {
     hasDevBranch: false,
     hasBranchPolicy: false,
     hasLocalCheckout: false,
+    hasVisionScaffold: false,
     inMulticaRegistry: false,
     inMeta: false
   }).map((p) => p.step);
@@ -90,7 +93,8 @@ test('planProvision: greenfield empty repo gets full plan incl seed', () => {
     'configure-branch-policy',
     'register-multica',
     'record-meta',
-    'setup-branding'
+    'setup-branding',
+    'setup-vision'
   ]);
 });
 
@@ -101,6 +105,7 @@ test('planProvision: fully-provisioned repo only refreshes (plus branding)', () 
     hasDevBranch: true,
     hasBranchPolicy: true,
     hasLocalCheckout: true,
+    hasVisionScaffold: true,
     inMulticaRegistry: true,
     inMeta: true
   }).map((p) => p.step);
@@ -115,6 +120,7 @@ test('planProvision: existing empty repo (money-lab case) seeds branch + registe
     hasDevBranch: false,
     hasBranchPolicy: false,
     hasLocalCheckout: false,
+    hasVisionScaffold: false,
     inMulticaRegistry: false,
     inMeta: false
   }).map((p) => p.step);
@@ -125,7 +131,8 @@ test('planProvision: existing empty repo (money-lab case) seeds branch + registe
     'configure-branch-policy',
     'register-multica',
     'record-meta',
-    'setup-branding'
+    'setup-branding',
+    'setup-vision'
   ]);
 });
 
@@ -137,6 +144,7 @@ test('planProvision: --no-seed skips seeding (safe wiring-only mode)', () => {
       hasDevBranch: false,
       hasBranchPolicy: true,
       hasLocalCheckout: true,
+      hasVisionScaffold: true,
       inMulticaRegistry: false,
       inMeta: true
     },
@@ -144,8 +152,9 @@ test('planProvision: --no-seed skips seeding (safe wiring-only mode)', () => {
   ).map((p) => p.step);
   // main doesn't exist and --no-seed means it won't get seeded this run
   // either, so there's nothing for dev to branch off of — seed-dev-branch
-  // is skipped right along with seed-default-branch. hasBranchPolicy is set
-  // true here so this test stays isolated to --no-seed's own skip logic.
+  // is skipped right along with seed-default-branch. hasBranchPolicy and
+  // hasVisionScaffold are set true here so this test stays isolated to
+  // --no-seed's own skip logic.
   assert.deepEqual(steps, ['fetch-local', 'register-multica', 'setup-branding']);
 });
 
@@ -157,6 +166,7 @@ test('planProvision: --kickoff appends hive wiring (after setup-branding)', () =
       hasDevBranch: true,
       hasBranchPolicy: true,
       hasLocalCheckout: true,
+      hasVisionScaffold: true,
       inMulticaRegistry: true,
       inMeta: true
     },
@@ -192,6 +202,7 @@ test('planProvision: main exists but dev does not -> plans only seed-dev-branch'
     hasDevBranch: false,
     hasBranchPolicy: true,
     hasLocalCheckout: true,
+    hasVisionScaffold: true,
     inMulticaRegistry: true,
     inMeta: true
   }, { noBrand: true }).map((p) => p.step);
@@ -205,6 +216,7 @@ test('planProvision: dev already exists -> seed-dev-branch is not planned (idemp
     hasDevBranch: true,
     hasBranchPolicy: true,
     hasLocalCheckout: true,
+    hasVisionScaffold: true,
     inMulticaRegistry: true,
     inMeta: true
   }, { noBrand: true }).map((p) => p.step);
@@ -234,6 +246,7 @@ test('planProvision: --no-brand omits setup-branding entirely (not attempted-the
       hasDevBranch: true,
       hasBranchPolicy: true,
       hasLocalCheckout: true,
+      hasVisionScaffold: true,
       inMulticaRegistry: true,
       inMeta: true
     },
@@ -253,6 +266,7 @@ test('planProvision: configure-branch-policy planned when settings do not alread
       hasDevBranch: true,
       hasBranchPolicy: false,
       hasLocalCheckout: true,
+      hasVisionScaffold: true,
       inMulticaRegistry: true,
       inMeta: true
     },
@@ -269,6 +283,7 @@ test('planProvision: configure-branch-policy skipped when settings already match
       hasDevBranch: true,
       hasBranchPolicy: true,
       hasLocalCheckout: true,
+      hasVisionScaffold: true,
       inMulticaRegistry: true,
       inMeta: true
     },
@@ -286,6 +301,7 @@ test('planProvision: configure-branch-policy is ordered after clone-local for a 
       hasDevBranch: true,
       hasBranchPolicy: false,
       hasLocalCheckout: false,
+      hasVisionScaffold: true,
       inMulticaRegistry: true,
       inMeta: true
     },
@@ -401,7 +417,14 @@ test('provision(): --name supplied -> resolve-name is absent, create-github-repo
     );
     assert.deepEqual(
       rep.plan.map((p) => p.step),
-      ['create-github-repo', 'clone-local', 'configure-branch-policy', 'register-multica', 'record-meta']
+      [
+        'create-github-repo',
+        'clone-local',
+        'configure-branch-policy',
+        'register-multica',
+        'record-meta',
+        'setup-vision'
+      ]
     );
     const createStep = rep.results.find((r) => r.step === 'create-github-repo');
     assert.equal(createStep.ok, true);
@@ -436,6 +459,8 @@ test('provision(): setup-branding dispatches a brand-system task with the expect
   // plan is setup-branding (plus the always-present fetch-local refresh) —
   // isolates the dispatch call the same way p-02/p-03's tests do.
   fs.mkdirSync(path.join(codeRoot, 'newrepo', '.git'), { recursive: true });
+  fs.mkdirSync(path.join(codeRoot, 'newrepo', '.pHive'), { recursive: true });
+  fs.writeFileSync(path.join(codeRoot, 'newrepo', '.pHive', 'project-profile.yaml'), 'project_name: newrepo\n');
   fs.writeFileSync(
     path.join(metaRepo, 'repos.yaml'),
     metaEntryYaml('mdostal/newrepo', { description: 'test repo' })
@@ -515,6 +540,8 @@ test('provision(): --no-brand (opts.noBrand) omits setup-branding from the plan 
   const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-provision-nobrand-code-'));
   const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-provision-nobrand-meta-'));
   fs.mkdirSync(path.join(codeRoot, 'newrepo', '.git'), { recursive: true });
+  fs.mkdirSync(path.join(codeRoot, 'newrepo', '.pHive'), { recursive: true });
+  fs.writeFileSync(path.join(codeRoot, 'newrepo', '.pHive', 'project-profile.yaml'), 'project_name: newrepo\n');
   fs.writeFileSync(
     path.join(metaRepo, 'repos.yaml'),
     metaEntryYaml('mdostal/newrepo', { description: 'test repo' })
@@ -618,6 +645,8 @@ test('provision(): seed-dev-branch clones, branches dev off origin/main, and pus
   const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-provision-devseed-code-'));
   const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-provision-devseed-meta-'));
   fs.mkdirSync(path.join(codeRoot, 'newrepo', '.git'), { recursive: true });
+  fs.mkdirSync(path.join(codeRoot, 'newrepo', '.pHive'), { recursive: true });
+  fs.writeFileSync(path.join(codeRoot, 'newrepo', '.pHive', 'project-profile.yaml'), 'project_name: newrepo\n');
   fs.writeFileSync(
     path.join(metaRepo, 'repos.yaml'),
     metaEntryYaml('mdostal/newrepo', { description: 'test repo' })
@@ -752,12 +781,15 @@ test('probeState(): hasBranchPolicy is false when a setting does not match (e.g.
 /** Shared fake-world builder for the configure-branch-policy execution tests
  * below: repo/branches/multica/meta are all already fully provisioned except
  * branch policy, so the plan isolates to ['fetch-local', 'configure-branch-policy']
- * (same isolation pattern as the setup-branding tests above). */
+ * (same isolation pattern as the setup-branding tests above). The vision
+ * scaffold is pre-seeded too, so setup-vision never joins this plan. */
 function setupConfigureBranchPolicyWorld({ patchResponse } = {}) {
   const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-provision-policy-code-'));
   const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-provision-policy-meta-'));
   const local = path.join(codeRoot, 'newrepo');
   fs.mkdirSync(path.join(local, '.git'), { recursive: true });
+  fs.mkdirSync(path.join(local, '.pHive'), { recursive: true });
+  fs.writeFileSync(path.join(local, '.pHive', 'project-profile.yaml'), 'project_name: newrepo\n');
   fs.writeFileSync(
     path.join(metaRepo, 'repos.yaml'),
     metaEntryYaml('mdostal/newrepo', { description: 'test repo' })
@@ -1039,6 +1071,281 @@ test('provision(): configure-branch-policy scaffolds when only one of ci.yml/pro
     assert.equal(policyResult.ok, true);
     assert.match(policyResult.detail, /scaffolded/);
     assert.ok(fs.existsSync(path.join(workflowsDir, 'promote.yml')), 'expected promote.yml to be added');
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+// --- probeState(): hasVisionScaffold ---------------------------------------
+
+test('probeState(): hasVisionScaffold is false when .pHive/project-profile.yaml is absent', () => {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-vision-absent-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-vision-absent-meta-'));
+  fs.mkdirSync(path.join(codeRoot, 'newrepo', '.git'), { recursive: true });
+  const run = () => ({ code: 0, stdout: '', stderr: '' });
+
+  try {
+    const state = probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
+    assert.equal(state.hasLocalCheckout, true);
+    assert.equal(state.hasVisionScaffold, false);
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+test('probeState(): hasVisionScaffold is true when .pHive/project-profile.yaml already exists on disk', () => {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-vision-present-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-vision-present-meta-'));
+  const local = path.join(codeRoot, 'newrepo');
+  fs.mkdirSync(path.join(local, '.git'), { recursive: true });
+  fs.mkdirSync(path.join(local, '.pHive'), { recursive: true });
+  fs.writeFileSync(path.join(local, '.pHive', 'project-profile.yaml'), 'project_name: newrepo\n');
+  const run = () => ({ code: 0, stdout: '', stderr: '' });
+
+  try {
+    const state = probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
+    assert.equal(state.hasVisionScaffold, true);
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+// --- planProvision: setup-vision -------------------------------------------
+
+test('planProvision: setup-vision planned when local checkout exists and scaffold is absent', () => {
+  const steps = planProvision(
+    {
+      repoExists: true,
+      hasDefaultBranch: true,
+      hasDevBranch: true,
+      hasBranchPolicy: true,
+      hasLocalCheckout: true,
+      hasVisionScaffold: false,
+      inMulticaRegistry: true,
+      inMeta: true
+    },
+    { noBrand: true }
+  ).map((p) => p.step);
+  assert.deepEqual(steps, ['fetch-local', 'setup-vision']);
+});
+
+test('planProvision: setup-vision skipped when the scaffold already exists (idempotent)', () => {
+  const steps = planProvision(
+    {
+      repoExists: true,
+      hasDefaultBranch: true,
+      hasDevBranch: true,
+      hasBranchPolicy: true,
+      hasLocalCheckout: true,
+      hasVisionScaffold: true,
+      inMulticaRegistry: true,
+      inMeta: true
+    },
+    { noBrand: true }
+  ).map((p) => p.step);
+  assert.deepEqual(steps, ['fetch-local']);
+  assert.ok(!steps.includes('setup-vision'));
+});
+
+test('planProvision: setup-vision is still planned for a fresh checkout (will exist after clone-local this run)', () => {
+  const steps = planProvision(
+    {
+      repoExists: true,
+      hasDefaultBranch: true,
+      hasDevBranch: true,
+      hasBranchPolicy: true,
+      hasLocalCheckout: false,
+      hasVisionScaffold: false,
+      inMulticaRegistry: true,
+      inMeta: true
+    },
+    { noBrand: true }
+  ).map((p) => p.step);
+  assert.deepEqual(steps, ['clone-local', 'setup-vision']);
+});
+
+// --- provision(): setup-vision step -----------------------------------------
+
+/** Shared fake-world builder for the setup-vision execution tests below:
+ * repo/branches/policy/multica/meta are all already fully provisioned, so
+ * the plan isolates to ['fetch-local', 'setup-vision'] (same isolation
+ * pattern as setupConfigureBranchPolicyWorld above) -- except this world
+ * deliberately leaves .pHive/project-profile.yaml absent. */
+function setupSetupVisionWorld() {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-provision-vision-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-provision-vision-meta-'));
+  const local = path.join(codeRoot, 'newrepo');
+  fs.mkdirSync(path.join(local, '.git'), { recursive: true });
+  fs.writeFileSync(
+    path.join(metaRepo, 'repos.yaml'),
+    metaEntryYaml('mdostal/newrepo', { description: 'test repo' })
+  );
+
+  const run = (cmd, args = []) => {
+    if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
+      return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'api' && args[1] === 'repos/mdostal/newrepo/branches') {
+      return { code: 0, stdout: '[{"name":"main"},{"name":"dev"}]', stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'api' && args[1] === 'repos/mdostal/newrepo') {
+      return {
+        code: 0,
+        stdout: JSON.stringify({
+          allow_rebase_merge: false,
+          allow_squash_merge: false,
+          allow_merge_commit: true,
+          delete_branch_on_merge: false
+        }),
+        stderr: ''
+      };
+    }
+    if (cmd === 'multica' && args.includes('list')) {
+      return { code: 0, stdout: JSON.stringify(['mdostal/newrepo']), stderr: '' };
+    }
+    return { code: 0, stdout: '', stderr: '' };
+  };
+
+  return { codeRoot, metaRepo, local, run };
+}
+
+test('provision(): setup-vision writes the exact expected YAML shape into the target checkout', async () => {
+  const { codeRoot, metaRepo, local, run } = setupSetupVisionWorld();
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true
+    });
+
+    assert.deepEqual(
+      rep.plan.map((p) => p.step),
+      ['fetch-local', 'setup-vision']
+    );
+
+    const visionResult = rep.results.find((r) => r.step === 'setup-vision');
+    assert.equal(visionResult.ok, true);
+
+    const profilePath = path.join(local, '.pHive', 'project-profile.yaml');
+    assert.ok(fs.existsSync(profilePath), 'expected project-profile.yaml to be written');
+
+    const parsed = yaml.load(fs.readFileSync(profilePath, 'utf8'));
+    assert.deepEqual(parsed, {
+      project_name: 'newrepo',
+      type: 'greenfield',
+      north_star: {
+        goal: 'unknown',
+        audience: 'unknown',
+        expected_scale: 'unknown',
+        pain_points: 'unknown'
+      }
+    });
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+test('provision(): setup-vision never overwrites an existing project-profile.yaml, even hand-edited real content', async () => {
+  const { codeRoot, metaRepo, local, run } = setupSetupVisionWorld();
+  const profileDir = path.join(local, '.pHive');
+  const profilePath = path.join(profileDir, 'project-profile.yaml');
+  fs.mkdirSync(profileDir, { recursive: true });
+  const handEdited =
+    'project_name: newrepo\ntype: greenfield\nnorth_star:\n  goal: Ship the thing\n  audience: Everyone\n  expected_scale: 1000 users\n  pain_points: Too slow\n';
+  fs.writeFileSync(profilePath, handEdited);
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true
+    });
+
+    // probeState already saw the scaffold -- setup-vision isn't even planned.
+    assert.ok(!rep.plan.some((p) => p.step === 'setup-vision'));
+    assert.equal(fs.readFileSync(profilePath, 'utf8'), handEdited);
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+test('provision(): setup-vision executor re-checks the filesystem right before writing (defensive against stale state)', async () => {
+  const { codeRoot, metaRepo, local, run: baseRun } = setupSetupVisionWorld();
+  const profilePath = path.join(local, '.pHive', 'project-profile.yaml');
+  const racedInContent =
+    'project_name: newrepo\ntype: greenfield\nnorth_star:\n  goal: raced-in content\n  audience: unknown\n  expected_scale: unknown\n  pain_points: unknown\n';
+
+  // Simulate another process writing the real file in between probeState()
+  // (which saw it absent, so setup-vision got planned) and setup-vision's
+  // own turn in the switch -- right when fetch-local, the step immediately
+  // before it in this plan, runs.
+  const run = (cmd, args = []) => {
+    if (cmd === 'git' && args.includes('fetch')) {
+      fs.mkdirSync(path.join(local, '.pHive'), { recursive: true });
+      fs.writeFileSync(profilePath, racedInContent);
+    }
+    return baseRun(cmd, args);
+  };
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true
+    });
+
+    assert.deepEqual(
+      rep.plan.map((p) => p.step),
+      ['fetch-local', 'setup-vision']
+    );
+    const visionResult = rep.results.find((r) => r.step === 'setup-vision');
+    assert.equal(visionResult.ok, true);
+    assert.match(visionResult.detail, /already exists/);
+    // Never overwritten -- still exactly the raced-in content.
+    assert.equal(fs.readFileSync(profilePath, 'utf8'), racedInContent);
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+test('provision(): running setup-vision twice in a row is idempotent -- the second run never overwrites', async () => {
+  const { codeRoot, metaRepo, local, run } = setupSetupVisionWorld();
+  const profilePath = path.join(local, '.pHive', 'project-profile.yaml');
+
+  try {
+    const rep1 = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true
+    });
+    assert.ok(rep1.plan.some((p) => p.step === 'setup-vision'));
+    const firstRunContent = fs.readFileSync(profilePath, 'utf8');
+
+    const rep2 = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true
+    });
+    // Second run's probeState now sees the scaffold -- not even re-planned.
+    assert.ok(!rep2.plan.some((p) => p.step === 'setup-vision'));
+    assert.equal(fs.readFileSync(profilePath, 'utf8'), firstRunContent);
   } finally {
     fs.rmSync(codeRoot, { recursive: true, force: true });
     fs.rmSync(metaRepo, { recursive: true, force: true });

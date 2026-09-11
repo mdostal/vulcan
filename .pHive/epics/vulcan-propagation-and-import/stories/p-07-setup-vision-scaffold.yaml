@@ -1,7 +1,7 @@
 id: p-07-setup-vision-scaffold
 epic: vulcan-propagation-and-import
 title: Implement setup-vision scaffold-only provisioning step
-status: pending
+status: complete
 complexity: low
 methodology: classic
 depends_on: [p-02-dispatch-and-defer]

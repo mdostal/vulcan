@@ -143,7 +143,8 @@ test('provision(): greenfield repo runs create -> seed -> clone -> register -> r
       'clone-local',
       'configure-branch-policy',
       'register-multica',
-      'record-meta'
+      'record-meta',
+      'setup-vision'
     ]
   );
   assert.deepEqual(
@@ -175,7 +176,7 @@ test('provision(): greenfield repo runs create -> seed -> clone -> register -> r
   fs.rmSync(metaRepo, { recursive: true, force: true });
 });
 
-test('probeState(): after a greenfield provision, all 7 checks are true', async () => {
+test('probeState(): after a greenfield provision, all 8 checks are true', async () => {
   const slug = 'mdostal/throwaway';
   const world = {
     slug,
@@ -197,6 +198,7 @@ test('probeState(): after a greenfield provision, all 7 checks are true', async 
   assert.equal(state.hasDevBranch, true);
   assert.equal(state.hasBranchPolicy, true);
   assert.equal(state.hasLocalCheckout, true);
+  assert.equal(state.hasVisionScaffold, true);
   assert.equal(state.inMulticaRegistry, true);
   assert.equal(state.inMeta, true);
 
