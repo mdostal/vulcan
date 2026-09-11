@@ -1526,7 +1526,11 @@ const FULLY_PROVISIONED_STATE = {
   // p-11: kept 'already satisfied' by default so the link-pantheon-repos-only
   // tests below stay isolated to exactly that step; the dedicated
   // register-gods-yaml tests further down override this back to false.
-  hasGodsYamlEntry: true
+  hasGodsYamlEntry: true,
+  // p-12: same "already satisfied by default" shape as hasGodsYamlEntry
+  // above — the dedicated create-multica-project tests further down
+  // override this back to false.
+  hasMulticaProject: true
 };
 
 test('planProvision: link-pantheon-repos entirely absent from the plan without --pantheon-home', () => {
@@ -2321,5 +2325,403 @@ test('probeState(): manifest-fallback -- when the live pantheon-v2 check is unav
     assert.ok(!rep.plan.some((p) => p.step === 'register-gods-yaml'));
   } finally {
     cleanupGodsYamlWorld({ codeRoot, metaRepo, pantheonHome });
+  }
+});
+
+// --- planProvision / probeState / provision(): create-multica-project -----
+// p-12: a real, per-god Multica *project* -- distinct from register-multica's
+// generic repo-registry entry (which already handles the repo/target_repo
+// registration above). Same --pantheon-home-gated shape as
+// link-pantheon-repos/register-gods-yaml: never part of the default plan
+// unless the operator opts in.
+
+test('planProvision: create-multica-project entirely absent from the plan without --pantheon-home', () => {
+  const steps = planProvision(
+    { ...FULLY_PROVISIONED_STATE, hasMulticaProject: false },
+    { noBrand: true }
+  ).map((p) => p.step);
+  assert.deepEqual(steps, ['fetch-local']);
+  assert.ok(!steps.includes('create-multica-project'));
+});
+
+test('planProvision: create-multica-project planned when --pantheon-home is set and no project exists yet', () => {
+  const steps = planProvision(
+    { ...FULLY_PROVISIONED_STATE, hasPantheonLink: true, hasMulticaProject: false },
+    { noBrand: true, pantheonHome: '/tmp/pantheon-home' }
+  ).map((p) => p.step);
+  assert.deepEqual(steps, ['fetch-local', 'create-multica-project']);
+});
+
+test('planProvision: create-multica-project skipped when the project already exists (idempotent)', () => {
+  const steps = planProvision(
+    { ...FULLY_PROVISIONED_STATE, hasPantheonLink: true, hasMulticaProject: true },
+    { noBrand: true, pantheonHome: '/tmp/pantheon-home' }
+  ).map((p) => p.step);
+  assert.deepEqual(steps, ['fetch-local']);
+  assert.ok(!steps.includes('create-multica-project'));
+});
+
+test('probeState(): hasMulticaProject stays false and unprobed when --pantheon-home is not set', () => {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-multica-unset-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-multica-unset-meta-'));
+  const run = (cmd, args = []) => {
+    if (cmd === 'multica' && args[0] === 'project') {
+      throw new Error('multica project list must not be called without --pantheon-home');
+    }
+    return { code: 0, stdout: '', stderr: '' };
+  };
+
+  try {
+    const state = probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
+    assert.equal(state.hasMulticaProject, false);
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+test('probeState(): hasMulticaProject is true when `multica project list` includes this repo', () => {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-multica-present-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-multica-present-meta-'));
+  const run = (cmd, args = []) => {
+    if (cmd === 'multica' && args[0] === 'project' && args[1] === 'list') {
+      return { code: 0, stdout: JSON.stringify(['newrepo']), stderr: '' };
+    }
+    return { code: 0, stdout: '', stderr: '' };
+  };
+
+  try {
+    const state = probeState('mdostal/newrepo', {
+      run,
+      codeRoot,
+      metaRepo,
+      pantheonHome: '/tmp/pantheon-home'
+    });
+    assert.equal(state.hasMulticaProject, true);
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+test('probeState(): hasMulticaProject is false when `multica project list` does not include this repo', () => {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-multica-absent-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-multica-absent-meta-'));
+  const run = (cmd, args = []) => {
+    if (cmd === 'multica' && args[0] === 'project' && args[1] === 'list') {
+      return { code: 0, stdout: JSON.stringify(['other-repo']), stderr: '' };
+    }
+    return { code: 0, stdout: '', stderr: '' };
+  };
+
+  try {
+    const state = probeState('mdostal/newrepo', {
+      run,
+      codeRoot,
+      metaRepo,
+      pantheonHome: '/tmp/pantheon-home'
+    });
+    assert.equal(state.hasMulticaProject, false);
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+/** Shared fake-world builder for the create-multica-project execution tests
+ * below: repo/branches/policy/multica-repo-registry/meta/vision are all
+ * already fully provisioned, and register-gods-yaml/link-pantheon-repos are
+ * both pre-satisfied (same isolation pattern as setupPantheonLinkWorld
+ * above), so a provision() run isolates to exactly
+ * ['fetch-local', 'create-multica-project'] once --pantheon-home is passed. */
+function setupMulticaProjectWorld() {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-p12-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-p12-meta-'));
+  const pantheonHome = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-p12-home-'));
+  const local = path.join(codeRoot, 'newrepo');
+  fs.mkdirSync(path.join(local, '.git'), { recursive: true });
+  fs.mkdirSync(path.join(local, '.pHive'), { recursive: true });
+  fs.writeFileSync(path.join(local, '.pHive', 'project-profile.yaml'), 'project_name: newrepo\n');
+  fs.writeFileSync(
+    path.join(metaRepo, 'repos.yaml'),
+    writeMetaEntry(metaEntryYaml('mdostal/newrepo', { description: 'test repo' }), 'mdostal/newrepo', {
+      items: { 'register-gods-yaml': 'done' }
+    })
+  );
+  const reposDir = path.join(pantheonHome, 'pantheon-repos');
+  fs.mkdirSync(reposDir, { recursive: true });
+  fs.symlinkSync(local, path.join(reposDir, 'newrepo'));
+
+  return { codeRoot, metaRepo, pantheonHome, local };
+}
+
+function cleanupMulticaProjectWorld({ codeRoot, metaRepo, pantheonHome }) {
+  fs.rmSync(codeRoot, { recursive: true, force: true });
+  fs.rmSync(metaRepo, { recursive: true, force: true });
+  fs.rmSync(pantheonHome, { recursive: true, force: true });
+}
+
+/** Injected run(): canned answers for the host repo's own gh/multica-repo-list
+ * probes (already fully provisioned, see setupMulticaProjectWorld), plus a
+ * controllable fake for `multica project list`/`multica project create` --
+ * the one surface these tests actually exercise. */
+function makeMulticaProjectRun({ projectList = () => [], createResponse } = {}) {
+  const calls = [];
+  const run = (cmd, args = []) => {
+    calls.push({ cmd, args });
+    if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
+      return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'api' && String(args[1]).includes('/branches')) {
+      return { code: 0, stdout: '[{"name":"main"},{"name":"dev"}]', stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'api' && args[1] === 'repos/mdostal/newrepo') {
+      return {
+        code: 0,
+        stdout: JSON.stringify({
+          allow_rebase_merge: false,
+          allow_squash_merge: false,
+          allow_merge_commit: true,
+          delete_branch_on_merge: false
+        }),
+        stderr: ''
+      };
+    }
+    if (cmd === 'multica' && args.includes('repo') && args.includes('list')) {
+      // register-multica's inMulticaRegistry check: `multica --profile <p> repo
+      // list --output json` -- args[0] is '--profile', not 'repo', so this
+      // must match on inclusion rather than position.
+      return { code: 0, stdout: JSON.stringify(['mdostal/newrepo']), stderr: '' };
+    }
+    if (cmd === 'multica' && args[0] === 'project' && args[1] === 'list') {
+      return { code: 0, stdout: JSON.stringify(projectList(args)), stderr: '' };
+    }
+    if (cmd === 'multica' && args[0] === 'project' && args[1] === 'create') {
+      return createResponse
+        ? createResponse(args)
+        : { code: 0, stdout: JSON.stringify({ id: 'proj-1' }), stderr: '' };
+    }
+    return { code: 0, stdout: '', stderr: '' };
+  };
+  return { run, calls };
+}
+
+test('provision(): create-multica-project uses the supplied --workspace for both the list check and the create command', async () => {
+  const world = setupMulticaProjectWorld();
+  const { codeRoot, metaRepo, pantheonHome } = world;
+  const { run, calls } = makeMulticaProjectRun({ projectList: () => [] });
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome,
+      workspace: 'my-workspace'
+    });
+
+    assert.deepEqual(rep.plan.map((p) => p.step), ['fetch-local', 'create-multica-project']);
+    const result = rep.results.find((r) => r.step === 'create-multica-project');
+    assert.equal(
+      result.ok,
+      true,
+      `expected create-multica-project to succeed, got ${JSON.stringify(result)}`
+    );
+
+    const listCall = calls.find(
+      (c) => c.cmd === 'multica' && c.args[0] === 'project' && c.args[1] === 'list'
+    );
+    assert.deepEqual(listCall.args, ['project', 'list', '--workspace', 'my-workspace', '--output', 'json']);
+
+    const createCall = calls.find(
+      (c) => c.cmd === 'multica' && c.args[0] === 'project' && c.args[1] === 'create'
+    );
+    assert.deepEqual(createCall.args, ['project', 'create', '--workspace', 'my-workspace', 'newrepo']);
+  } finally {
+    cleanupMulticaProjectWorld(world);
+  }
+});
+
+test('provision(): create-multica-project falls back to the existing --profile default when --workspace is not supplied', async () => {
+  const world = setupMulticaProjectWorld();
+  const { codeRoot, metaRepo, pantheonHome } = world;
+  const { run, calls } = makeMulticaProjectRun({ projectList: () => [] });
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome
+      // no --workspace, no --profile -> falls back to the 'dostal' default.
+    });
+
+    const result = rep.results.find((r) => r.step === 'create-multica-project');
+    assert.equal(
+      result.ok,
+      true,
+      `expected create-multica-project to succeed, got ${JSON.stringify(result)}`
+    );
+
+    const listCall = calls.find(
+      (c) => c.cmd === 'multica' && c.args[0] === 'project' && c.args[1] === 'list'
+    );
+    assert.deepEqual(listCall.args, ['project', 'list', '--workspace', 'dostal', '--output', 'json']);
+
+    const createCall = calls.find(
+      (c) => c.cmd === 'multica' && c.args[0] === 'project' && c.args[1] === 'create'
+    );
+    assert.deepEqual(createCall.args, ['project', 'create', '--workspace', 'dostal', 'newrepo']);
+  } finally {
+    cleanupMulticaProjectWorld(world);
+  }
+});
+
+test('provision(): create-multica-project is not (re-)planned when the project already exists (idempotent)', async () => {
+  const world = setupMulticaProjectWorld();
+  const { codeRoot, metaRepo, pantheonHome } = world;
+  let createCalled = false;
+  const { run } = makeMulticaProjectRun({
+    projectList: () => ['newrepo'],
+    createResponse: () => {
+      createCalled = true;
+      return { code: 0, stdout: '', stderr: '' };
+    }
+  });
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome
+    });
+
+    assert.deepEqual(rep.plan.map((p) => p.step), ['fetch-local']);
+    assert.ok(!rep.results.some((r) => r.step === 'create-multica-project'));
+    assert.equal(rep.state.hasMulticaProject, true);
+    assert.equal(createCalled, false, 'multica project create must never run once the project already exists');
+  } finally {
+    cleanupMulticaProjectWorld(world);
+  }
+});
+
+test('provision(): create-multica-project fresh creation records the project id and status done in the meta-manifest', async () => {
+  const world = setupMulticaProjectWorld();
+  const { codeRoot, metaRepo, pantheonHome } = world;
+  const { run } = makeMulticaProjectRun({
+    projectList: () => [],
+    createResponse: () => ({ code: 0, stdout: JSON.stringify({ id: 'proj-42' }), stderr: '' })
+  });
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome
+    });
+
+    const result = rep.results.find((r) => r.step === 'create-multica-project');
+    assert.equal(
+      result.ok,
+      true,
+      `expected create-multica-project to succeed, got ${JSON.stringify(result)}`
+    );
+    assert.match(result.detail, /proj-42/);
+
+    const metaText = fs.readFileSync(path.join(metaRepo, 'repos.yaml'), 'utf8');
+    assert.match(metaText, /create-multica-project:\s*done/);
+  } finally {
+    cleanupMulticaProjectWorld(world);
+  }
+});
+
+test('provision(): create-multica-project surfaces the real stderr on a multica project create failure, never swallowed', async () => {
+  const world = setupMulticaProjectWorld();
+  const { codeRoot, metaRepo, pantheonHome } = world;
+  const rawStderr = 'multica: workspace "dostal" not found';
+  const { run } = makeMulticaProjectRun({
+    projectList: () => [],
+    createResponse: () => ({ code: 1, stdout: '', stderr: rawStderr })
+  });
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome
+    });
+
+    const result = rep.results.find((r) => r.step === 'create-multica-project');
+    assert.equal(result.ok, false);
+    assert.match(result.detail, /workspace "dostal" not found/);
+
+    // A failed creation must never be recorded as done.
+    const metaText = fs.readFileSync(path.join(metaRepo, 'repos.yaml'), 'utf8');
+    assert.doesNotMatch(metaText, /create-multica-project:\s*done/);
+  } finally {
+    cleanupMulticaProjectWorld(world);
+  }
+});
+
+test('probeState(): manifest-fallback -- when the live `multica project list` check is unavailable, the meta-manifest recorded status is used instead', async () => {
+  const world = setupMulticaProjectWorld();
+  const { codeRoot, metaRepo, pantheonHome } = world;
+  const { run: baseRun } = makeMulticaProjectRun({ projectList: () => [] });
+  const run = (cmd, args = []) => {
+    if (cmd === 'multica' && args[0] === 'project' && args[1] === 'list') {
+      return { code: 1, stdout: '', stderr: 'multica: connection refused' };
+    }
+    return baseRun(cmd, args);
+  };
+
+  try {
+    // Without any recorded status yet, the live check fails and there is no
+    // fallback signal either -- hasMulticaProject must be false (this proves
+    // the fallback isn't just always true / dead code).
+    const stateBefore = probeState('mdostal/newrepo', { run, codeRoot, metaRepo, pantheonHome });
+    assert.equal(stateBefore.hasMulticaProject, false);
+
+    // Now record 'done' in the meta-manifest directly (as create-multica-project
+    // itself would after a real successful run) and re-probe with the same
+    // live-check-unavailable run() -- this proves the manifest fallback is
+    // real, not dead code.
+    const cur = fs.readFileSync(path.join(metaRepo, 'repos.yaml'), 'utf8');
+    fs.writeFileSync(
+      path.join(metaRepo, 'repos.yaml'),
+      writeMetaEntry(cur, 'mdostal/newrepo', { items: { 'create-multica-project': 'done' } })
+    );
+
+    const stateAfter = probeState('mdostal/newrepo', { run, codeRoot, metaRepo, pantheonHome });
+    assert.equal(
+      stateAfter.hasMulticaProject,
+      true,
+      'manifest fallback must report the project as already created when the live check is unavailable'
+    );
+
+    // And provision() must not re-plan (let alone re-attempt) create-multica-project.
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome
+    });
+    assert.ok(!rep.plan.some((p) => p.step === 'create-multica-project'));
+  } finally {
+    cleanupMulticaProjectWorld(world);
   }
 });

@@ -1,7 +1,7 @@
 id: p-12-create-multica-project
 epic: vulcan-propagation-and-import
 title: Implement create-multica-project provisioning step
-status: pending
+status: complete
 complexity: medium
 methodology: classic
 depends_on: [p-09-vulcan-memory-extend]

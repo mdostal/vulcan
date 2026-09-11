@@ -37,10 +37,12 @@ function usage() {
   console.log(`vulcan — Pantheon Builder god
 
 Usage:
-  vulcan provision [<owner/repo>] [--name <owner/repo>] [--public] [--no-seed] [--kickoff] [--no-brand] [--description "..."] [--pantheon-home <path>] [--dry]
+  vulcan provision [<owner/repo>] [--name <owner/repo>] [--public] [--no-seed] [--kickoff] [--no-brand] [--description "..."] [--pantheon-home <path>] [--workspace <name>] [--dry]
                    (with neither <owner/repo> nor --name, dispatches a naming decision instead of provisioning)
                    (--pantheon-home <path>, or VULCAN_PANTHEON_HOME, opts into the Pantheon-integration
                     layer: link-pantheon-repos symlinks the checkout into <path>/pantheon-repos/<repo>)
+                   (--workspace <name> overrides the default --profile target for Multica calls,
+                    e.g. create-multica-project's per-god project; falls back to --profile when absent)
   vulcan status    <owner/repo>
   vulcan kickoff   <owner/repo>          interactively fill in north_star (goal/audience/scale/pain_points)
   vulcan verify    <god>                 confirm provisioned god bindings
@@ -73,7 +75,12 @@ async function main() {
         // back to VULCAN_PANTHEON_HOME) is the single switch that turns on
         // link-pantheon-repos and everything downstream of it in this
         // epic. Never part of the default plan otherwise.
-        pantheonHome: flagVal('--pantheon-home') || process.env.VULCAN_PANTHEON_HOME
+        pantheonHome: flagVal('--pantheon-home') || process.env.VULCAN_PANTHEON_HOME,
+        // Narrow, explicit override of the existing --profile default (falls
+        // back to it when absent) — future-proofs create-multica-project for
+        // either outcome of the still-open pant-124 workspace-hierarchy
+        // decision, without inventing new hierarchy semantics here.
+        workspace: flagVal('--workspace')
       });
       out(rep);
       break;
