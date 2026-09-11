@@ -1,7 +1,7 @@
 id: p-08-vulcan-kickoff-command
 epic: vulcan-propagation-and-import
 title: Implement `vulcan kickoff` interactive north-star command
-status: pending
+status: complete
 complexity: medium
 methodology: classic
 depends_on: [p-07-setup-vision-scaffold]

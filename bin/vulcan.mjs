@@ -9,9 +9,11 @@
 //   vulcan mcp add <name> <cmd..>   add an MCP server (opt-in driver)
 //
 // Provisioning shells out to gh / git / multica; all of it is idempotent.
-import { provision, probeState, verify } from '../lib/provision.mjs';
+import { provision, probeState, verify, localPathFor, parseSlug } from '../lib/provision.mjs';
 import { installSkill, listSkills, addMcp } from '../lib/capabilities.mjs';
 import { checkProvisionDrift, verifyProvisionBindings } from '../lib/bindings.mjs';
+import { runKickoff } from '../lib/kickoff.mjs';
+import readline from 'node:readline/promises';
 
 const argv = process.argv.slice(2);
 const cmd = argv[0];
@@ -38,6 +40,7 @@ Usage:
   vulcan provision [<owner/repo>] [--name <owner/repo>] [--public] [--no-seed] [--kickoff] [--no-brand] [--description "..."] [--dry]
                    (with neither <owner/repo> nor --name, dispatches a naming decision instead of provisioning)
   vulcan status    <owner/repo>
+  vulcan kickoff   <owner/repo>          interactively fill in north_star (goal/audience/scale/pain_points)
   vulcan verify    <god>                 confirm provisioned god bindings
   vulcan verify    <owner/repo>          smoke-test buildability (branch + commit + push + PR, then clean up)
   vulcan drift-check <god>               report binding drift from the Vulcan manifest
@@ -71,6 +74,28 @@ async function main() {
     case 'status': {
       if (!pos[0]) die('status needs <owner/repo>');
       out(probeState(pos[0], {}));
+      break;
+    }
+    case 'kickoff': {
+      if (!pos[0]) die('kickoff needs <owner/repo>');
+      const { repo } = parseSlug(pos[0]);
+      const local = localPathFor(repo);
+      const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+      const prompt = async (question, currentValue) => {
+        const suffix =
+          currentValue && currentValue !== 'unknown' ? ` [current: ${currentValue}]` : '';
+        const answer = await rl.question(`${question.prompt}${suffix}\n> `);
+        return answer.trim() === '' && currentValue !== undefined ? currentValue : answer;
+      };
+      try {
+        const profile = await runKickoff({ local, prompt });
+        out(profile);
+      } catch (e) {
+        rl.close();
+        die(e.message);
+        break;
+      }
+      rl.close();
       break;
     }
     case 'verify': {
