@@ -1,7 +1,7 @@
 id: w-01-workspace-storage
 epic: vulcan-workspace-adapters
 title: Add workspace flat-file storage layer
-status: pending
+status: complete
 complexity: medium
 methodology: classic
 depends_on: []
