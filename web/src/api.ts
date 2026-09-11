@@ -111,6 +111,61 @@ interface ErrorBody {
 }
 
 // ---------------------------------------------------------------------
+// hive.config.yaml types — GET/PATCH /config's shape (server/index.mjs).
+// PATCH does a SHALLOW merge of the request body into the file's TOP-LEVEL
+// keys only (`{ ...current, ...body }`): each top-level key's value is
+// replaced WHOLESALE by whatever the body provides for it, never
+// recursively merged into that key's own nested fields. So a caller that
+// wants to change one nested field (e.g. developer.pr_style) without
+// clobbering its siblings (commit_granularity, review_depth, notes) must
+// send the WHOLE `developer` object back as the `developer` key — not just
+// `{developer: {pr_style: next}}`. See Config.tsx for how this is honored.
+//
+// Fields below are typed loosely around hive.config.yaml's actual current
+// top-level keys in this repo (see that file at the repo root) — a
+// reasonably-typed shape, not exhaustive validation for keys nothing reads
+// yet (e.g. meta_team). All fields are optional since GET /config on a
+// freshly-created file (or one missing some blocks) has no guarantee every
+// key is present.
+// ---------------------------------------------------------------------
+
+export interface HiveConfigMetrics {
+  enabled?: boolean;
+}
+
+export interface HiveConfigExecution {
+  default_methodology?: string;
+}
+
+export interface HiveConfigDeveloper {
+  pr_style?: string;
+  commit_granularity?: string;
+  review_depth?: string;
+  notes?: string | null;
+}
+
+export interface HiveConfigPlanning {
+  collaborative_review?: boolean;
+}
+
+export interface HiveConfigPaths {
+  state_dir?: string;
+}
+
+/** GET/PATCH /config's response body — yaml.load()'d hive.config.yaml
+ *  verbatim (server/index.mjs). The index signature lets unknown top-level
+ *  keys (e.g. meta_team, or anything a future story adds) round-trip
+ *  through getConfig()/patchConfig() without being typed out here. */
+export interface HiveConfig {
+  metrics?: HiveConfigMetrics;
+  execution?: HiveConfigExecution;
+  developer?: HiveConfigDeveloper;
+  planning?: HiveConfigPlanning;
+  paths?: HiveConfigPaths;
+  [key: string]: unknown;
+}
+
+// ---------------------------------------------------------------------
 // Internal helpers
 // ---------------------------------------------------------------------
 
@@ -228,4 +283,34 @@ export async function getProjectStatus(
   return request<ProjectStatus>(
     `/workspaces/${encodeURIComponent(workspaceId)}/projects/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/status`
   );
+}
+
+/** GET /config — the server replies 404 with `{error}` when hive.config.yaml
+ *  doesn't exist yet; this resolves to `null` rather than throwing, mirroring
+ *  getWorkspace()'s own null-on-404 contract above (a genuinely missing
+ *  resource, not an error the caller needs a message for). Any OTHER
+ *  non-2xx response still throws. On success the server's own `yaml.load(text)
+ *  || {}` means the body is never null, just possibly `{}`. */
+export async function getConfig(): Promise<HiveConfig | null> {
+  const res = await fetch(`${BASE_URL}/config`);
+  if (res.status === 404) {
+    return null;
+  }
+  if (!res.ok) {
+    throw new Error(await errorMessage(res));
+  }
+  return (await res.json()) as HiveConfig;
+}
+
+/** PATCH /config — body handed verbatim to the route, which shallow-merges
+ *  it onto hive.config.yaml's existing top-level keys (see HiveConfig's
+ *  header comment above for the "send the whole sub-object" subtlety this
+ *  implies for nested fields). Returns the full updated config (the route's
+ *  200 body) — same shape as GET /config. */
+export async function patchConfig(updates: Partial<HiveConfig>): Promise<HiveConfig> {
+  return request<HiveConfig>('/config', {
+    method: 'PATCH',
+    headers: JSON_HEADERS,
+    body: JSON.stringify(updates)
+  });
 }

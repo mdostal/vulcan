@@ -5,18 +5,28 @@
 // etc. — see .pHive/epics/vulcan-brand-and-dashboard/) from having to
 // invent route matching, params, and links themselves.
 //
-// Two routes: WorkspaceList (d-02) at "/", and WorkspaceDetail (d-04) at
-// "/workspaces/:id". Later screens add their own <Route> entries here.
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+// Three routes: WorkspaceList (d-02) at "/", WorkspaceDetail (d-04) at
+// "/workspaces/:id", and Config (d-05) at "/config" — a persistent nav bar
+// above <Routes> links to the top-level screens (WorkspaceDetail is reached
+// via WorkspaceList's own per-workspace links, not this nav). Later screens
+// add their own <Route> entries (and nav links, if top-level) here.
+import { BrowserRouter, Routes, Route, Link } from 'react-router-dom';
 import { WorkspaceList } from './screens/WorkspaceList';
 import { WorkspaceDetail } from './screens/WorkspaceDetail';
+import { Config } from './screens/Config';
 
 export function App() {
   return (
     <BrowserRouter>
+      <nav>
+        <Link to="/">Workspaces</Link>
+        {' | '}
+        <Link to="/config">Config</Link>
+      </nav>
       <Routes>
         <Route path="/" element={<WorkspaceList />} />
         <Route path="/workspaces/:id" element={<WorkspaceDetail />} />
+        <Route path="/config" element={<Config />} />
       </Routes>
     </BrowserRouter>
   );

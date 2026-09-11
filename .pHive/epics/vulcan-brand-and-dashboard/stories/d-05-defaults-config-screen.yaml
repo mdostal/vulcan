@@ -1,7 +1,7 @@
 id: d-05-defaults-config-screen
 epic: vulcan-brand-and-dashboard
 title: Implement the defaults/config editor screen
-status: pending
+status: complete
 complexity: low
 methodology: classic
 depends_on: [d-01-frontend-scaffold, d-03-server-patch-routes]

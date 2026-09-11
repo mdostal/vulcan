@@ -6,13 +6,16 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   createWorkspace,
+  getConfig,
   getProjectStatus,
   getWorkspace,
   getWorkspaceStatus,
   listWorkspaces,
+  patchConfig,
   patchWorkspace,
   syncWorkspace,
   type Checklist,
+  type HiveConfig,
   type ProjectStatus,
   type SyncResult,
   type Workspace
@@ -280,6 +283,73 @@ describe('getProjectStatus', () => {
     global.fetch = fakeFetchResolving(404, { error: '"acme/repo" is not a project in workspace "acme"' });
     await expect(getProjectStatus('acme', 'acme', 'repo')).rejects.toThrow(
       '"acme/repo" is not a project in workspace "acme"'
+    );
+  });
+});
+
+const HIVE_CONFIG: HiveConfig = {
+  metrics: { enabled: true },
+  execution: { default_methodology: 'classic' },
+  developer: {
+    pr_style: 'single-commit',
+    commit_granularity: 'medium',
+    review_depth: 'standard',
+    notes: null
+  },
+  planning: { collaborative_review: false },
+  paths: { state_dir: '.pHive' }
+};
+
+describe('getConfig', () => {
+  it('fetches GET /config and returns the typed config', async () => {
+    let capturedUrl: string | undefined;
+    global.fetch = (async (url: string) => {
+      capturedUrl = url;
+      return { status: 200, ok: true, json: async () => HIVE_CONFIG } as Response;
+    }) as typeof fetch;
+
+    const result = await getConfig();
+
+    expect(capturedUrl).toBe('http://localhost:4200/config');
+    expect(result).toEqual(HIVE_CONFIG);
+  });
+
+  it('returns null on a 404 response (no hive.config.yaml) rather than throwing', async () => {
+    global.fetch = fakeFetchResolving(404, { error: 'no config file at "hive.config.yaml"' });
+    const result = await getConfig();
+    expect(result).toBeNull();
+  });
+
+  it('throws with the server error message on a non-404 error response', async () => {
+    global.fetch = fakeFetchResolving(500, { error: 'boom' });
+    await expect(getConfig()).rejects.toThrow('boom');
+  });
+});
+
+describe('patchConfig', () => {
+  it('PATCHes /config with only the given updates and returns the updated config', async () => {
+    const updated: HiveConfig = { ...HIVE_CONFIG, metrics: { enabled: false } };
+    let capturedUrl: string | undefined;
+    let capturedInit: RequestInit | undefined;
+    global.fetch = (async (url: string, init?: RequestInit) => {
+      capturedUrl = url;
+      capturedInit = init;
+      return { status: 200, ok: true, json: async () => updated } as Response;
+    }) as typeof fetch;
+
+    const result = await patchConfig({ metrics: { enabled: false } });
+
+    expect(capturedUrl).toBe('http://localhost:4200/config');
+    expect(capturedInit?.method).toBe('PATCH');
+    expect((capturedInit?.headers as Record<string, string>)['Content-Type']).toBe('application/json');
+    expect(capturedInit?.body).toBe(JSON.stringify({ metrics: { enabled: false } }));
+    expect(result).toEqual(updated);
+  });
+
+  it('throws with the server error message on a 404 response (no hive.config.yaml)', async () => {
+    global.fetch = fakeFetchResolving(404, { error: 'no config file at "hive.config.yaml"' });
+    await expect(patchConfig({ metrics: { enabled: false } })).rejects.toThrow(
+      'no config file at "hive.config.yaml"'
     );
   });
 });
