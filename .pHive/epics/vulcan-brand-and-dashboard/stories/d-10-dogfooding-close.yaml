@@ -1,0 +1,77 @@
+id: d-10-dogfooding-close
+epic: vulcan-brand-and-dashboard
+title: Register Vulcan into Pantheon using its own propagation layer
+status: pending
+complexity: medium
+methodology: classic
+depends_on: [d-08-tauri-wrapper, d-09-brand-identity]
+
+description: |
+  The capstone of this epic and of the whole session's arc: run Vulcan's own
+  --pantheon-home registration flow (shipped in vulcan-propagation-and-import)
+  against Vulcan's own real repo, for real — closing the loop the operator
+  described at the very start ("once there, that also prefaces and gives a
+  solid initial for the pantheon to pull in vulcan and help tie in the
+  parts"). This is a deliberate, final, HUMAN-CONFIRMED operational action —
+  it has real external side effects (a real PR against pantheon-v2, a real
+  Multica project, a real Mnemosyne scope, a real dispatch agent) and is
+  never auto-executed as part of a fake-backed /execute test cycle.
+
+acceptance_criteria:
+  - "Given Vulcan's own repo (mdostal/vulcan) and a real pantheon-v2 checkout path, when the operator explicitly confirms and `vulcan provision mdostal/vulcan --pantheon-home <path>` runs, then link-pantheon-repos, register-gods-yaml, create-multica-project, register-mnemosyne-scope, and create-dispatch-agent all execute for real"
+  - "Given register-gods-yaml runs, when it completes, then a real PR against pantheon-v2 is opened (not auto-merged — per that step's own established convention) for the operator to review"
+  - "Given the registration completes, when `vulcan status mdostal/vulcan --pantheon-home <path>` is checked afterward, then it reports Vulcan as fully registered across all --pantheon-home-gated checklist items"
+
+steps:
+  - id: pre-flight-confirmation
+    description: |
+      Before any mutation: present the operator with exactly what will
+      happen (the real PR that will open against pantheon-v2, the real
+      Multica project/Mnemosyne scope/dispatch agent that will be created)
+      and require explicit confirmation. This is not a code-writing step —
+      it's the human gate this story exists to enforce.
+    agent: developer
+  - id: execute
+    description: |
+      Run `vulcan provision mdostal/vulcan --pantheon-home <path>` for real,
+      against Vulcan's own actual repo and the operator's real pantheon-v2
+      checkout.
+    agent: developer
+    depends_on: [pre-flight-confirmation]
+  - id: verify
+    description: |
+      Run `vulcan status mdostal/vulcan --pantheon-home <path>` and confirm
+      every --pantheon-home-gated checklist item now reports done. Confirm
+      the real PR against pantheon-v2 is open and correctly formed.
+    agent: tester
+    depends_on: [execute]
+  - id: review
+    description: Review the actual real-world results (the PR content, the created Multica project/Mnemosyne scope/dispatch agent) for correctness
+    agent: reviewer
+    depends_on: [verify]
+  - id: integrate
+    description: No code changes to commit — this story's "integration" is the real-world registration itself. Record the outcome (PR URL, project/scope/agent IDs) in this story's own YAML for posterity.
+    agent: developer
+    depends_on: [review]
+
+files_to_modify: []
+
+cross_cutting:
+  - concern: rollback-safety
+    action: "If any step fails partway, the already-shipped --pantheon-home steps' own idempotent gap-detection means a safe re-run only attempts what's still missing — no manual cleanup choreography needed"
+
+metric:
+  applies: false
+  justification: "One-time, human-confirmed operational registration event, not a repeatable code path with a meaningful success-rate metric — success is binary and verified directly in the verify step."
+
+risks:
+  - severity: high
+    description: Real external side effects against shared systems (pantheon-v2, Multica, Mnemosyne)
+    mitigation: Explicit human confirmation gate before any mutation (step 1); relies entirely on the already-shipped, already-tested idempotent registration logic from vulcan-propagation-and-import — no new untested code
+
+references:
+  - path: .pHive/epics/vulcan-brand-and-dashboard/docs/design-discussion.md
+    relevant_excerpt: |
+      Run vulcan provision mdostal/vulcan --pantheon-home <path> for real
+      against Vulcan's own already-existing repo... this is a deliberate,
+      final, human-confirmed operational action.

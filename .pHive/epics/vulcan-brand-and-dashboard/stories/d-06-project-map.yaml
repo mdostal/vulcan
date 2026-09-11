@@ -1,0 +1,75 @@
+id: d-06-project-map
+epic: vulcan-brand-and-dashboard
+title: Implement the project map graph view
+status: pending
+complexity: medium
+methodology: classic
+depends_on: [d-02-workspace-list-create-screen]
+
+description: |
+  The "visual dependency graph/dashboard" called out explicitly this
+  session — a real graph view of a workspace's projects, using
+  @xyflow/react (the library sibling god Consus already uses for its own
+  graph views).
+
+acceptance_criteria:
+  - "Given a workspace with N projects, when the map screen loads, then N nodes are rendered, one per project"
+  - "Given a node is clicked/hovered, when triggered, then that project's 15-item provisioning checklist (from GET /workspaces/:id/projects/:owner/:repo/status) is fetched and displayed"
+  - "Given a workspace with zero projects, when the map screen loads, then a clear empty state is shown, not a blank canvas"
+  - "Given the checklist data is still loading for a clicked node, when displayed, then a loading indicator is shown, not stale/blank data"
+
+steps:
+  - id: research
+    description: Review @xyflow/react's basic node/graph API and how sibling god Consus's web/ already uses it
+    agent: researcher
+  - id: implement
+    description: |
+      Add @xyflow/react as a web/ dependency. Create
+      web/src/screens/ProjectMap.tsx: renders one node per project in the
+      selected workspace, wires node click/hover to fetch and display that
+      project's status via api.ts's existing project-status wrapper.
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: Component tests mocking api.ts — node count matches project count, node-click fetches and displays status, empty-state, loading-state.
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Review empty/loading state handling
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - file: web/src/screens/ProjectMap.tsx
+    change: Create the project map graph view (new)
+  - file: web/package.json
+    change: Add @xyflow/react dependency
+  - file: web/src/App.tsx
+    change: Wire routing to the map screen
+
+cross_cutting: []
+
+metric:
+  applies: true
+  name: dashboard.project_map_node_accuracy
+  direction: up
+  unit: percentage
+  baseline: "0.00"
+  target: "1.00"
+  window: "this story's own test suite"
+  source:
+    kind: manual
+    ref: "component test: node count matches workspace project count"
+  verify_at: "integrate"
+  owner: tester
+
+references:
+  - path: .pHive/epics/vulcan-brand-and-dashboard/docs/design-discussion.md
+    relevant_excerpt: |
+      Project map — a @xyflow/react graph of a workspace's projects (the
+      "visual dependency graph/dashboard" called out explicitly earlier this
+      session).
