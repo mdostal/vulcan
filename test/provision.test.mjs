@@ -52,6 +52,19 @@ function makeFakeDispatch() {
   return { run, runHttp, runCalls, runHttpCalls };
 }
 
+/** A fake runHttp() that answers Mnemosyne's GET /lanes/:repo existence
+ * check (register-mnemosyne-scope's idempotency probe) with 200 (scope
+ * already registered) for every call. Used by tests that exercise a
+ * DIFFERENT --pantheon-home-gated step and want register-mnemosyne-scope
+ * pre-satisfied/out of their plan -- same "isolate to exactly one step"
+ * pattern as the meta-manifest pre-recorded 'done' items used elsewhere in
+ * this suite (e.g. setupPantheonLinkWorld's 'register-gods-yaml': 'done'). */
+const fakeMnemosyneRunHttp = async () => ({
+  code: 200,
+  stdout: JSON.stringify({ id: 'scope-1', name: 'newrepo' }),
+  stderr: ''
+});
+
 test('normalizeSlug strips git url forms', () => {
   assert.equal(normalizeSlug('git@github.com:mdostal/money-lab.git'), 'mdostal/money-lab');
   assert.equal(normalizeSlug('https://github.com/mdostal/money-lab'), 'mdostal/money-lab');
@@ -281,7 +294,7 @@ test('planProvision: setup-branding skipped when state.hasBranding is already tr
   assert.ok(!steps.includes('setup-branding'));
 });
 
-test('probeState(): hasBranding is true (and brandingStatus is pending-decision) when the manifest has an open, unresolved setup-branding decision', () => {
+test('probeState(): hasBranding is true (and brandingStatus is pending-decision) when the manifest has an open, unresolved setup-branding decision', async () => {
   const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-branding-pending-code-'));
   const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-branding-pending-meta-'));
   const manifest = writeMetaEntry(
@@ -295,7 +308,7 @@ test('probeState(): hasBranding is true (and brandingStatus is pending-decision)
   const run = () => ({ code: 0, stdout: '', stderr: '' });
 
   try {
-    const state = probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
+    const state = await probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
     assert.equal(state.brandingStatus, 'pending-decision');
     assert.equal(state.hasBranding, true);
   } finally {
@@ -304,14 +317,14 @@ test('probeState(): hasBranding is true (and brandingStatus is pending-decision)
   }
 });
 
-test('probeState(): hasBranding is false when the repo has no meta entry at all yet', () => {
+test('probeState(): hasBranding is false when the repo has no meta entry at all yet', async () => {
   const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-branding-absent-code-'));
   const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-branding-absent-meta-'));
   fs.writeFileSync(path.join(metaRepo, 'repos.yaml'), 'repos:\n');
   const run = () => ({ code: 0, stdout: '', stderr: '' });
 
   try {
-    const state = probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
+    const state = await probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
     assert.equal(state.brandingStatus, 'missing');
     assert.equal(state.hasBranding, false);
   } finally {
@@ -320,7 +333,7 @@ test('probeState(): hasBranding is false when the repo has no meta entry at all 
   }
 });
 
-test('probeState(): manifest fallback — hasDevBranch stays true via the item-status map even when the live branches check cannot see it', () => {
+test('probeState(): manifest fallback — hasDevBranch stays true via the item-status map even when the live branches check cannot see it', async () => {
   const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-fallback-dev-code-'));
   const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-fallback-dev-meta-'));
   const manifest = writeMetaEntry(
@@ -345,7 +358,7 @@ test('probeState(): manifest fallback — hasDevBranch stays true via the item-s
   };
 
   try {
-    const state = probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
+    const state = await probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
     assert.equal(state.hasDevBranch, true, 'manifest-recorded done must fall back to true');
   } finally {
     fs.rmSync(codeRoot, { recursive: true, force: true });
@@ -353,7 +366,7 @@ test('probeState(): manifest fallback — hasDevBranch stays true via the item-s
   }
 });
 
-test('probeState(): malformed meta manifest degrades to every tracked item missing (not crashing), live checks unaffected', () => {
+test('probeState(): malformed meta manifest degrades to every tracked item missing (not crashing), live checks unaffected', async () => {
   const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-malformed-code-'));
   const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-malformed-meta-'));
   // Deliberately garbled: unbalanced braces/brackets, a stray null byte, and
@@ -374,8 +387,8 @@ test('probeState(): malformed meta manifest degrades to every tracked item missi
   };
 
   try {
-    assert.doesNotThrow(() => probeState('mdostal/newrepo', { run, codeRoot, metaRepo }));
-    const state = probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
+    await assert.doesNotReject(() => probeState('mdostal/newrepo', { run, codeRoot, metaRepo }));
+    const state = await probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
     assert.equal(state.metaEntry, null);
     assert.equal(state.hasBranding, false);
     assert.equal(state.brandingStatus, 'missing');
@@ -388,7 +401,7 @@ test('probeState(): malformed meta manifest degrades to every tracked item missi
   }
 });
 
-test('probeState(): unreadable meta repo path (no repos.yaml at all) degrades exactly like today\'s pre-p-09 behavior', () => {
+test('probeState(): unreadable meta repo path (no repos.yaml at all) degrades exactly like today\'s pre-p-09 behavior', async () => {
   const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-nofile-code-'));
   const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-nofile-meta-'));
   // No repos.yaml written at all in this metaRepo dir.
@@ -403,7 +416,7 @@ test('probeState(): unreadable meta repo path (no repos.yaml at all) degrades ex
   };
 
   try {
-    const state = probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
+    const state = await probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
     assert.equal(state.inMeta, false);
     assert.equal(state.metaEntry, null);
     assert.equal(state.hasBranding, false);
@@ -750,7 +763,7 @@ test('provision(): --no-brand (opts.noBrand) omits setup-branding from the plan 
 
 // --- probeState(): hasDevBranch -------------------------------------------
 
-test('probeState(): hasDevBranch is true when the branches list includes dev', () => {
+test('probeState(): hasDevBranch is true when the branches list includes dev', async () => {
   const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-dev-code-'));
   const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-dev-meta-'));
   const run = (cmd, args = []) => {
@@ -764,7 +777,7 @@ test('probeState(): hasDevBranch is true when the branches list includes dev', (
   };
 
   try {
-    const state = probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
+    const state = await probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
     assert.equal(state.hasDefaultBranch, true);
     assert.equal(state.hasDevBranch, true);
   } finally {
@@ -773,7 +786,7 @@ test('probeState(): hasDevBranch is true when the branches list includes dev', (
   }
 });
 
-test('probeState(): hasDevBranch is false when dev is absent from the branches list', () => {
+test('probeState(): hasDevBranch is false when dev is absent from the branches list', async () => {
   const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-nodev-code-'));
   const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-nodev-meta-'));
   const run = (cmd, args = []) => {
@@ -787,7 +800,7 @@ test('probeState(): hasDevBranch is false when dev is absent from the branches l
   };
 
   try {
-    const state = probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
+    const state = await probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
     assert.equal(state.hasDefaultBranch, true);
     assert.equal(state.hasDevBranch, false);
   } finally {
@@ -865,7 +878,7 @@ test('provision(): seed-dev-branch clones, branches dev off origin/main, and pus
 
 // --- probeState(): hasBranchPolicy -----------------------------------------
 
-test('probeState(): hasBranchPolicy is true when all four settings already match', () => {
+test('probeState(): hasBranchPolicy is true when all four settings already match', async () => {
   const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-policy-match-code-'));
   const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-policy-match-meta-'));
   const run = (cmd, args = []) => {
@@ -891,7 +904,7 @@ test('probeState(): hasBranchPolicy is true when all four settings already match
   };
 
   try {
-    const state = probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
+    const state = await probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
     assert.equal(state.hasBranchPolicy, true);
   } finally {
     fs.rmSync(codeRoot, { recursive: true, force: true });
@@ -899,7 +912,7 @@ test('probeState(): hasBranchPolicy is true when all four settings already match
   }
 });
 
-test('probeState(): hasBranchPolicy is false when a setting does not match (e.g. rebase merge still allowed)', () => {
+test('probeState(): hasBranchPolicy is false when a setting does not match (e.g. rebase merge still allowed)', async () => {
   const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-policy-mismatch-code-'));
   const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-policy-mismatch-meta-'));
   const run = (cmd, args = []) => {
@@ -925,7 +938,7 @@ test('probeState(): hasBranchPolicy is false when a setting does not match (e.g.
   };
 
   try {
-    const state = probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
+    const state = await probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
     assert.equal(state.hasBranchPolicy, false);
   } finally {
     fs.rmSync(codeRoot, { recursive: true, force: true });
@@ -1236,14 +1249,14 @@ test('provision(): configure-branch-policy scaffolds when only one of ci.yml/pro
 
 // --- probeState(): hasVisionScaffold ---------------------------------------
 
-test('probeState(): hasVisionScaffold is false when .pHive/project-profile.yaml is absent', () => {
+test('probeState(): hasVisionScaffold is false when .pHive/project-profile.yaml is absent', async () => {
   const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-vision-absent-code-'));
   const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-vision-absent-meta-'));
   fs.mkdirSync(path.join(codeRoot, 'newrepo', '.git'), { recursive: true });
   const run = () => ({ code: 0, stdout: '', stderr: '' });
 
   try {
-    const state = probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
+    const state = await probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
     assert.equal(state.hasLocalCheckout, true);
     assert.equal(state.hasVisionScaffold, false);
   } finally {
@@ -1252,7 +1265,7 @@ test('probeState(): hasVisionScaffold is false when .pHive/project-profile.yaml 
   }
 });
 
-test('probeState(): hasVisionScaffold is true when .pHive/project-profile.yaml already exists on disk', () => {
+test('probeState(): hasVisionScaffold is true when .pHive/project-profile.yaml already exists on disk', async () => {
   const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-vision-present-code-'));
   const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-vision-present-meta-'));
   const local = path.join(codeRoot, 'newrepo');
@@ -1262,7 +1275,7 @@ test('probeState(): hasVisionScaffold is true when .pHive/project-profile.yaml a
   const run = () => ({ code: 0, stdout: '', stderr: '' });
 
   try {
-    const state = probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
+    const state = await probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
     assert.equal(state.hasVisionScaffold, true);
   } finally {
     fs.rmSync(codeRoot, { recursive: true, force: true });
@@ -1530,7 +1543,11 @@ const FULLY_PROVISIONED_STATE = {
   // p-12: same "already satisfied by default" shape as hasGodsYamlEntry
   // above — the dedicated create-multica-project tests further down
   // override this back to false.
-  hasMulticaProject: true
+  hasMulticaProject: true,
+  // p-13: same "already satisfied by default" shape as hasGodsYamlEntry/
+  // hasMulticaProject above — the dedicated register-mnemosyne-scope tests
+  // further down override this back to false.
+  hasMnemosyneScope: true
 };
 
 test('planProvision: link-pantheon-repos entirely absent from the plan without --pantheon-home', () => {
@@ -1568,13 +1585,13 @@ test('planProvision: link-pantheon-repos is NOT planned on conflict (a stale rea
   assert.ok(!steps.includes('link-pantheon-repos'));
 });
 
-test('probeState(): pantheon link flags stay false and unprobed when --pantheon-home is not set', () => {
+test('probeState(): pantheon link flags stay false and unprobed when --pantheon-home is not set', async () => {
   const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-pantheon-unset-code-'));
   const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-pantheon-unset-meta-'));
   const run = () => ({ code: 0, stdout: '', stderr: '' });
 
   try {
-    const state = probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
+    const state = await probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
     assert.equal(state.hasPantheonLink, false);
     assert.equal(state.hasPantheonLinkConflict, false);
     assert.equal(state.pantheonLinkPath, null);
@@ -1584,7 +1601,7 @@ test('probeState(): pantheon link flags stay false and unprobed when --pantheon-
   }
 });
 
-test('probeState(): hasPantheonLink is true when the expected path is a symlink resolving to the local checkout', () => {
+test('probeState(): hasPantheonLink is true when the expected path is a symlink resolving to the local checkout', async () => {
   const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-pantheon-link-code-'));
   const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-pantheon-link-meta-'));
   const pantheonHome = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-pantheon-link-home-'));
@@ -1596,7 +1613,7 @@ test('probeState(): hasPantheonLink is true when the expected path is a symlink 
   const run = () => ({ code: 0, stdout: '', stderr: '' });
 
   try {
-    const state = probeState('mdostal/newrepo', { run, codeRoot, metaRepo, pantheonHome });
+    const state = await probeState('mdostal/newrepo', { run, codeRoot, metaRepo, pantheonHome, runHttp: fakeMnemosyneRunHttp });
     assert.equal(state.hasPantheonLink, true);
     assert.equal(state.hasPantheonLinkConflict, false);
     assert.equal(state.pantheonLinkPath, path.join(reposDir, 'newrepo'));
@@ -1607,7 +1624,7 @@ test('probeState(): hasPantheonLink is true when the expected path is a symlink 
   }
 });
 
-test('probeState(): hasPantheonLinkConflict is true when a real directory (not a symlink) already sits at the expected path', () => {
+test('probeState(): hasPantheonLinkConflict is true when a real directory (not a symlink) already sits at the expected path', async () => {
   const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-pantheon-conflict-code-'));
   const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-pantheon-conflict-meta-'));
   const pantheonHome = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-pantheon-conflict-home-'));
@@ -1619,7 +1636,7 @@ test('probeState(): hasPantheonLinkConflict is true when a real directory (not a
   const run = () => ({ code: 0, stdout: '', stderr: '' });
 
   try {
-    const state = probeState('mdostal/newrepo', { run, codeRoot, metaRepo, pantheonHome });
+    const state = await probeState('mdostal/newrepo', { run, codeRoot, metaRepo, pantheonHome, runHttp: fakeMnemosyneRunHttp });
     assert.equal(state.hasPantheonLink, false);
     assert.equal(state.hasPantheonLinkConflict, true);
   } finally {
@@ -1722,7 +1739,8 @@ test('provision(): link-pantheon-repos creates a real symlink into <pantheon-hom
       codeRoot,
       metaRepo,
       noBrand: true,
-      pantheonHome
+      pantheonHome,
+      runHttp: fakeMnemosyneRunHttp
     });
 
     assert.deepEqual(rep.plan.map((p) => p.step), ['fetch-local', 'link-pantheon-repos']);
@@ -1751,7 +1769,8 @@ test('provision(): link-pantheon-repos is not re-planned when the correct symlin
       codeRoot,
       metaRepo,
       noBrand: true,
-      pantheonHome
+      pantheonHome,
+      runHttp: fakeMnemosyneRunHttp
     });
 
     assert.deepEqual(rep.plan.map((p) => p.step), ['fetch-local']);
@@ -1778,7 +1797,8 @@ test('provision(): link-pantheon-repos is NOT planned when a real directory alre
       codeRoot,
       metaRepo,
       noBrand: true,
-      pantheonHome
+      pantheonHome,
+      runHttp: fakeMnemosyneRunHttp
     });
 
     assert.deepEqual(rep.plan.map((p) => p.step), ['fetch-local']);
@@ -1826,7 +1846,8 @@ test('provision(): link-pantheon-repos executor re-checks before symlinking and 
       codeRoot,
       metaRepo,
       noBrand: true,
-      pantheonHome
+      pantheonHome,
+      runHttp: fakeMnemosyneRunHttp
     });
 
     assert.deepEqual(rep.plan.map((p) => p.step), ['fetch-local', 'link-pantheon-repos']);
@@ -2032,7 +2053,8 @@ test('register-gods-yaml: already-registered on pantheon-v2 default branch at pr
       codeRoot,
       metaRepo,
       noBrand: true,
-      pantheonHome
+      pantheonHome,
+      runHttp: fakeMnemosyneRunHttp
     });
     // Same planning-time idempotency gate as link-pantheon-repos: probeState()
     // itself sees the entry is already there, so the step is never even
@@ -2123,7 +2145,8 @@ test('register-gods-yaml: executor\'s own defensive re-check skips when the entr
       codeRoot,
       metaRepo,
       noBrand: true,
-      pantheonHome
+      pantheonHome,
+      runHttp: fakeMnemosyneRunHttp
     });
     assert.deepEqual(rep.plan.map((p) => p.step), ['fetch-local', 'register-gods-yaml']);
     const result = rep.results.find((r) => r.step === 'register-gods-yaml');
@@ -2167,7 +2190,8 @@ test('register-gods-yaml: existing open PR for this repo\'s branch is adopted, n
       codeRoot,
       metaRepo,
       noBrand: true,
-      pantheonHome
+      pantheonHome,
+      runHttp: fakeMnemosyneRunHttp
     });
     const result = rep.results.find((r) => r.step === 'register-gods-yaml');
     assert.equal(result.ok, true, `expected register-gods-yaml to succeed, got ${JSON.stringify(result)}`);
@@ -2202,7 +2226,8 @@ test('register-gods-yaml: fresh registration -- branch/commit/push/PR-create seq
       codeRoot,
       metaRepo,
       noBrand: true,
-      pantheonHome
+      pantheonHome,
+      runHttp: fakeMnemosyneRunHttp
     });
     const result = rep.results.find((r) => r.step === 'register-gods-yaml');
     assert.equal(result.ok, true, `expected register-gods-yaml to succeed, got ${JSON.stringify(result)}`);
@@ -2255,7 +2280,8 @@ test('register-gods-yaml: missing pantheon-v2 checkout entirely -- clear, specif
       codeRoot,
       metaRepo,
       noBrand: true,
-      pantheonHome
+      pantheonHome,
+      runHttp: fakeMnemosyneRunHttp
     });
     const result = rep.results.find((r) => r.step === 'register-gods-yaml');
     assert.equal(result.ok, false);
@@ -2293,7 +2319,13 @@ test('probeState(): manifest-fallback -- when the live pantheon-v2 check is unav
     // Without any recorded status yet, the live check fails and there is no
     // fallback signal either -- hasGodsYamlEntry must be false (this proves
     // the fallback isn't just *always* true/dead code).
-    const stateBefore = probeState('mdostal/newrepo', { run, codeRoot, metaRepo, pantheonHome });
+    const stateBefore = await probeState('mdostal/newrepo', {
+      run,
+      codeRoot,
+      metaRepo,
+      pantheonHome,
+      runHttp: fakeMnemosyneRunHttp
+    });
     assert.equal(stateBefore.hasGodsYamlEntry, false);
 
     // Now record 'done' in the meta-manifest directly (as register-gods-yaml
@@ -2306,7 +2338,13 @@ test('probeState(): manifest-fallback -- when the live pantheon-v2 check is unav
       writeMetaEntry(cur, 'mdostal/newrepo', { items: { 'register-gods-yaml': 'done' } })
     );
 
-    const stateAfter = probeState('mdostal/newrepo', { run, codeRoot, metaRepo, pantheonHome });
+    const stateAfter = await probeState('mdostal/newrepo', {
+      run,
+      codeRoot,
+      metaRepo,
+      pantheonHome,
+      runHttp: fakeMnemosyneRunHttp
+    });
     assert.equal(
       stateAfter.hasGodsYamlEntry,
       true,
@@ -2320,7 +2358,8 @@ test('probeState(): manifest-fallback -- when the live pantheon-v2 check is unav
       codeRoot,
       metaRepo,
       noBrand: true,
-      pantheonHome
+      pantheonHome,
+      runHttp: fakeMnemosyneRunHttp
     });
     assert.ok(!rep.plan.some((p) => p.step === 'register-gods-yaml'));
   } finally {
@@ -2361,7 +2400,7 @@ test('planProvision: create-multica-project skipped when the project already exi
   assert.ok(!steps.includes('create-multica-project'));
 });
 
-test('probeState(): hasMulticaProject stays false and unprobed when --pantheon-home is not set', () => {
+test('probeState(): hasMulticaProject stays false and unprobed when --pantheon-home is not set', async () => {
   const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-multica-unset-code-'));
   const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-multica-unset-meta-'));
   const run = (cmd, args = []) => {
@@ -2372,7 +2411,7 @@ test('probeState(): hasMulticaProject stays false and unprobed when --pantheon-h
   };
 
   try {
-    const state = probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
+    const state = await probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
     assert.equal(state.hasMulticaProject, false);
   } finally {
     fs.rmSync(codeRoot, { recursive: true, force: true });
@@ -2380,7 +2419,7 @@ test('probeState(): hasMulticaProject stays false and unprobed when --pantheon-h
   }
 });
 
-test('probeState(): hasMulticaProject is true when `multica project list` includes this repo', () => {
+test('probeState(): hasMulticaProject is true when `multica project list` includes this repo', async () => {
   const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-multica-present-code-'));
   const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-multica-present-meta-'));
   const run = (cmd, args = []) => {
@@ -2391,11 +2430,12 @@ test('probeState(): hasMulticaProject is true when `multica project list` includ
   };
 
   try {
-    const state = probeState('mdostal/newrepo', {
+    const state = await probeState('mdostal/newrepo', {
       run,
       codeRoot,
       metaRepo,
-      pantheonHome: '/tmp/pantheon-home'
+      pantheonHome: '/tmp/pantheon-home',
+      runHttp: fakeMnemosyneRunHttp
     });
     assert.equal(state.hasMulticaProject, true);
   } finally {
@@ -2404,7 +2444,7 @@ test('probeState(): hasMulticaProject is true when `multica project list` includ
   }
 });
 
-test('probeState(): hasMulticaProject is false when `multica project list` does not include this repo', () => {
+test('probeState(): hasMulticaProject is false when `multica project list` does not include this repo', async () => {
   const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-multica-absent-code-'));
   const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-multica-absent-meta-'));
   const run = (cmd, args = []) => {
@@ -2415,11 +2455,12 @@ test('probeState(): hasMulticaProject is false when `multica project list` does 
   };
 
   try {
-    const state = probeState('mdostal/newrepo', {
+    const state = await probeState('mdostal/newrepo', {
       run,
       codeRoot,
       metaRepo,
-      pantheonHome: '/tmp/pantheon-home'
+      pantheonHome: '/tmp/pantheon-home',
+      runHttp: fakeMnemosyneRunHttp
     });
     assert.equal(state.hasMulticaProject, false);
   } finally {
@@ -2519,6 +2560,7 @@ test('provision(): create-multica-project uses the supplied --workspace for both
       metaRepo,
       noBrand: true,
       pantheonHome,
+      runHttp: fakeMnemosyneRunHttp,
       workspace: 'my-workspace'
     });
 
@@ -2556,7 +2598,8 @@ test('provision(): create-multica-project falls back to the existing --profile d
       codeRoot,
       metaRepo,
       noBrand: true,
-      pantheonHome
+      pantheonHome,
+      runHttp: fakeMnemosyneRunHttp
       // no --workspace, no --profile -> falls back to the 'dostal' default.
     });
 
@@ -2600,7 +2643,8 @@ test('provision(): create-multica-project is not (re-)planned when the project a
       codeRoot,
       metaRepo,
       noBrand: true,
-      pantheonHome
+      pantheonHome,
+      runHttp: fakeMnemosyneRunHttp
     });
 
     assert.deepEqual(rep.plan.map((p) => p.step), ['fetch-local']);
@@ -2627,7 +2671,8 @@ test('provision(): create-multica-project fresh creation records the project id 
       codeRoot,
       metaRepo,
       noBrand: true,
-      pantheonHome
+      pantheonHome,
+      runHttp: fakeMnemosyneRunHttp
     });
 
     const result = rep.results.find((r) => r.step === 'create-multica-project');
@@ -2661,7 +2706,8 @@ test('provision(): create-multica-project surfaces the real stderr on a multica 
       codeRoot,
       metaRepo,
       noBrand: true,
-      pantheonHome
+      pantheonHome,
+      runHttp: fakeMnemosyneRunHttp
     });
 
     const result = rep.results.find((r) => r.step === 'create-multica-project');
@@ -2691,7 +2737,13 @@ test('probeState(): manifest-fallback -- when the live `multica project list` ch
     // Without any recorded status yet, the live check fails and there is no
     // fallback signal either -- hasMulticaProject must be false (this proves
     // the fallback isn't just always true / dead code).
-    const stateBefore = probeState('mdostal/newrepo', { run, codeRoot, metaRepo, pantheonHome });
+    const stateBefore = await probeState('mdostal/newrepo', {
+      run,
+      codeRoot,
+      metaRepo,
+      pantheonHome,
+      runHttp: fakeMnemosyneRunHttp
+    });
     assert.equal(stateBefore.hasMulticaProject, false);
 
     // Now record 'done' in the meta-manifest directly (as create-multica-project
@@ -2704,7 +2756,13 @@ test('probeState(): manifest-fallback -- when the live `multica project list` ch
       writeMetaEntry(cur, 'mdostal/newrepo', { items: { 'create-multica-project': 'done' } })
     );
 
-    const stateAfter = probeState('mdostal/newrepo', { run, codeRoot, metaRepo, pantheonHome });
+    const stateAfter = await probeState('mdostal/newrepo', {
+      run,
+      codeRoot,
+      metaRepo,
+      pantheonHome,
+      runHttp: fakeMnemosyneRunHttp
+    });
     assert.equal(
       stateAfter.hasMulticaProject,
       true,
@@ -2718,10 +2776,419 @@ test('probeState(): manifest-fallback -- when the live `multica project list` ch
       codeRoot,
       metaRepo,
       noBrand: true,
-      pantheonHome
+      pantheonHome,
+      runHttp: fakeMnemosyneRunHttp
     });
     assert.ok(!rep.plan.some((p) => p.step === 'create-multica-project'));
   } finally {
     cleanupMulticaProjectWorld(world);
+  }
+});
+
+// --- planProvision / probeState / provision(): register-mnemosyne-scope ---
+// p-13: registers this repo as a Mnemosyne scope via POST /lanes -- Mnemosyne
+// has no CLI at all, so this is the first --pantheon-home-gated step whose
+// idempotency check goes over runHttp (a real HTTP GET) rather than the
+// injectable, synchronous `run`. Same --pantheon-home-gated shape as
+// link-pantheon-repos/register-gods-yaml/create-multica-project above: never
+// part of the default plan unless the operator opts in.
+
+test('planProvision: register-mnemosyne-scope entirely absent from the plan without --pantheon-home', () => {
+  const steps = planProvision(
+    { ...FULLY_PROVISIONED_STATE, hasMnemosyneScope: false },
+    { noBrand: true }
+  ).map((p) => p.step);
+  assert.deepEqual(steps, ['fetch-local']);
+  assert.ok(!steps.includes('register-mnemosyne-scope'));
+});
+
+test('planProvision: register-mnemosyne-scope planned when --pantheon-home is set and no scope exists yet', () => {
+  const steps = planProvision(
+    { ...FULLY_PROVISIONED_STATE, hasPantheonLink: true, hasMnemosyneScope: false },
+    { noBrand: true, pantheonHome: '/tmp/pantheon-home' }
+  ).map((p) => p.step);
+  assert.deepEqual(steps, ['fetch-local', 'register-mnemosyne-scope']);
+});
+
+test('planProvision: register-mnemosyne-scope skipped when the scope already exists (idempotent)', () => {
+  const steps = planProvision(
+    { ...FULLY_PROVISIONED_STATE, hasPantheonLink: true, hasMnemosyneScope: true },
+    { noBrand: true, pantheonHome: '/tmp/pantheon-home' }
+  ).map((p) => p.step);
+  assert.deepEqual(steps, ['fetch-local']);
+  assert.ok(!steps.includes('register-mnemosyne-scope'));
+});
+
+test('probeState(): hasMnemosyneScope stays false and unprobed (runHttp never called) when --pantheon-home is not set', async () => {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-mnemosyne-unset-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-mnemosyne-unset-meta-'));
+  const run = () => ({ code: 0, stdout: '', stderr: '' });
+  const runHttp = async () => {
+    throw new Error('runHttp must not be called without --pantheon-home');
+  };
+
+  try {
+    const state = await probeState('mdostal/newrepo', { run, runHttp, codeRoot, metaRepo });
+    assert.equal(state.hasMnemosyneScope, false);
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+test('probeState(): hasMnemosyneScope is true when the live GET /lanes/:repo check returns 200', async () => {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-mnemosyne-present-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-mnemosyne-present-meta-'));
+  const run = () => ({ code: 0, stdout: '', stderr: '' });
+  const getCalls = [];
+  const runHttp = async (method, url) => {
+    getCalls.push({ method, url });
+    return { code: 200, stdout: JSON.stringify({ id: 'scope-1', name: 'newrepo' }), stderr: '' };
+  };
+
+  try {
+    const state = await probeState('mdostal/newrepo', {
+      run,
+      runHttp,
+      codeRoot,
+      metaRepo,
+      pantheonHome: '/tmp/pantheon-home'
+    });
+    assert.equal(state.hasMnemosyneScope, true);
+    assert.equal(getCalls.length, 1);
+    assert.equal(getCalls[0].method, 'GET');
+    assert.match(getCalls[0].url, /\/lanes\/newrepo$/);
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+test('probeState(): hasMnemosyneScope is false when the live GET /lanes/:repo check returns 404', async () => {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-mnemosyne-absent-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-mnemosyne-absent-meta-'));
+  const run = () => ({ code: 0, stdout: '', stderr: '' });
+  const runHttp = async () => ({ code: 404, stdout: '', stderr: 'not found' });
+
+  try {
+    const state = await probeState('mdostal/newrepo', {
+      run,
+      runHttp,
+      codeRoot,
+      metaRepo,
+      pantheonHome: '/tmp/pantheon-home'
+    });
+    assert.equal(state.hasMnemosyneScope, false);
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+test('probeState(): manifest-fallback -- when the live GET /lanes/:repo check errors/times out, the meta-manifest recorded status is used instead', async () => {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-mnemosyne-fallback-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-mnemosyne-fallback-meta-'));
+  const run = () => ({ code: 0, stdout: '', stderr: '' });
+  // Simulated network error/timeout -- runHttp() itself never throws (see
+  // lib/exec.mjs), it resolves to code 1 with a stderr message instead.
+  const runHttp = async () => ({
+    code: 1,
+    stdout: '',
+    stderr: 'runHttp: request timed out after 10000ms'
+  });
+
+  try {
+    // Without any recorded status yet, the live check fails and there is no
+    // fallback signal either -- hasMnemosyneScope must be false (this proves
+    // the fallback isn't just always true / dead code).
+    const stateBefore = await probeState('mdostal/newrepo', {
+      run,
+      runHttp,
+      codeRoot,
+      metaRepo,
+      pantheonHome: '/tmp/pantheon-home'
+    });
+    assert.equal(stateBefore.hasMnemosyneScope, false);
+
+    // Now record 'done' in the meta-manifest directly (as
+    // register-mnemosyne-scope itself would after a real successful run)
+    // and re-probe with the same live-check-unavailable runHttp() -- this
+    // proves the manifest fallback is real, not dead code.
+    fs.writeFileSync(
+      path.join(metaRepo, 'repos.yaml'),
+      writeMetaEntry(
+        metaEntryYaml('mdostal/newrepo', { description: 'test repo' }),
+        'mdostal/newrepo',
+        { items: { 'register-mnemosyne-scope': 'done' } }
+      )
+    );
+
+    const stateAfter = await probeState('mdostal/newrepo', {
+      run,
+      runHttp,
+      codeRoot,
+      metaRepo,
+      pantheonHome: '/tmp/pantheon-home'
+    });
+    assert.equal(
+      stateAfter.hasMnemosyneScope,
+      true,
+      'manifest fallback must report the scope as already registered when the live check is unavailable'
+    );
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+/** Shared fake-world builder for the register-mnemosyne-scope execution tests
+ * below: repo/branches/policy/multica-repo-registry/meta/vision/pantheon-link/
+ * register-gods-yaml/create-multica-project are all already fully
+ * provisioned/pre-satisfied (same isolation pattern as
+ * setupMulticaProjectWorld above), so a provision() run isolates to exactly
+ * ['fetch-local', 'register-mnemosyne-scope'] once --pantheon-home is passed. */
+function setupMnemosyneScopeWorld() {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-p13-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-p13-meta-'));
+  const pantheonHome = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-p13-home-'));
+  const local = path.join(codeRoot, 'newrepo');
+  fs.mkdirSync(path.join(local, '.git'), { recursive: true });
+  fs.mkdirSync(path.join(local, '.pHive'), { recursive: true });
+  fs.writeFileSync(path.join(local, '.pHive', 'project-profile.yaml'), 'project_name: newrepo\n');
+  fs.writeFileSync(
+    path.join(metaRepo, 'repos.yaml'),
+    writeMetaEntry(metaEntryYaml('mdostal/newrepo', { description: 'test repo' }), 'mdostal/newrepo', {
+      items: { 'register-gods-yaml': 'done', 'create-multica-project': 'done' }
+    })
+  );
+  const reposDir = path.join(pantheonHome, 'pantheon-repos');
+  fs.mkdirSync(reposDir, { recursive: true });
+  fs.symlinkSync(local, path.join(reposDir, 'newrepo'));
+
+  return { codeRoot, metaRepo, pantheonHome, local };
+}
+
+function cleanupMnemosyneScopeWorld({ codeRoot, metaRepo, pantheonHome }) {
+  fs.rmSync(codeRoot, { recursive: true, force: true });
+  fs.rmSync(metaRepo, { recursive: true, force: true });
+  fs.rmSync(pantheonHome, { recursive: true, force: true });
+}
+
+/** Injected run(): canned answers for the host repo's own gh/multica probes
+ * (already fully provisioned, see setupMnemosyneScopeWorld) -- register-
+ * mnemosyne-scope itself never calls `run` at all (Mnemosyne has no CLI),
+ * only `runHttp`, exercised separately per test below. */
+function makeMnemosyneScopeRun() {
+  const calls = [];
+  const run = (cmd, args = []) => {
+    calls.push({ cmd, args });
+    if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
+      return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'api' && String(args[1]).includes('/branches')) {
+      return { code: 0, stdout: '[{"name":"main"},{"name":"dev"}]', stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'api' && args[1] === 'repos/mdostal/newrepo') {
+      return {
+        code: 0,
+        stdout: JSON.stringify({
+          allow_rebase_merge: false,
+          allow_squash_merge: false,
+          allow_merge_commit: true,
+          delete_branch_on_merge: false
+        }),
+        stderr: ''
+      };
+    }
+    if (cmd === 'multica' && args.includes('repo') && args.includes('list')) {
+      return { code: 0, stdout: JSON.stringify(['mdostal/newrepo']), stderr: '' };
+    }
+    if (cmd === 'multica' && args[0] === 'project' && args[1] === 'list') {
+      return { code: 0, stdout: JSON.stringify(['newrepo']), stderr: '' };
+    }
+    return { code: 0, stdout: '', stderr: '' };
+  };
+  return { run, calls };
+}
+
+test('provision(): register-mnemosyne-scope fresh registration issues the correct runHttp POST call (method/url/body) and records done', async () => {
+  const world = setupMnemosyneScopeWorld();
+  const { codeRoot, metaRepo, pantheonHome } = world;
+  const { run } = makeMnemosyneScopeRun();
+  const httpCalls = [];
+  const runHttp = async (method, url, opts) => {
+    httpCalls.push({ method, url, opts });
+    if (method === 'GET') return { code: 404, stdout: '', stderr: '' };
+    return { code: 201, stdout: JSON.stringify({ id: 'scope-42', name: 'newrepo' }), stderr: '' };
+  };
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      runHttp,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome
+    });
+
+    assert.deepEqual(rep.plan.map((p) => p.step), ['fetch-local', 'register-mnemosyne-scope']);
+    const result = rep.results.find((r) => r.step === 'register-mnemosyne-scope');
+    assert.equal(
+      result.ok,
+      true,
+      `expected register-mnemosyne-scope to succeed, got ${JSON.stringify(result)}`
+    );
+    assert.match(result.detail, /scope-42/);
+
+    const postCall = httpCalls.find((c) => c.method === 'POST');
+    assert.ok(postCall, 'expected a POST /lanes call');
+    assert.match(postCall.url, /\/lanes$/);
+    assert.deepEqual(postCall.opts.body, { name: 'newrepo', collection: 'newrepo' });
+
+    const metaText = fs.readFileSync(path.join(metaRepo, 'repos.yaml'), 'utf8');
+    assert.match(metaText, /register-mnemosyne-scope:\s*done/);
+  } finally {
+    cleanupMnemosyneScopeWorld(world);
+  }
+});
+
+test('provision(): register-mnemosyne-scope is not (re-)planned when the scope already exists (idempotent), and POST is never attempted', async () => {
+  const world = setupMnemosyneScopeWorld();
+  const { codeRoot, metaRepo, pantheonHome } = world;
+  const { run } = makeMnemosyneScopeRun();
+  let postCalled = false;
+  const runHttp = async (method) => {
+    if (method === 'POST') {
+      postCalled = true;
+      return { code: 201, stdout: JSON.stringify({ id: 'should-not-happen' }), stderr: '' };
+    }
+    return { code: 200, stdout: JSON.stringify({ id: 'scope-1', name: 'newrepo' }), stderr: '' };
+  };
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      runHttp,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome
+    });
+
+    assert.deepEqual(rep.plan.map((p) => p.step), ['fetch-local']);
+    assert.ok(!rep.results.some((r) => r.step === 'register-mnemosyne-scope'));
+    assert.equal(rep.state.hasMnemosyneScope, true);
+    assert.equal(postCalled, false, 'POST /lanes must never run once the scope already exists');
+  } finally {
+    cleanupMnemosyneScopeWorld(world);
+  }
+});
+
+test('provision(): register-mnemosyne-scope surfaces a clear ok:false error on a malformed POST response (no id/name field), never silently undefined', async () => {
+  const world = setupMnemosyneScopeWorld();
+  const { codeRoot, metaRepo, pantheonHome } = world;
+  const { run } = makeMnemosyneScopeRun();
+  const runHttp = async (method) => {
+    if (method === 'GET') return { code: 404, stdout: '', stderr: '' };
+    // 2xx, but the body carries neither an id nor a name -- a real
+    // Mnemosyne /lanes schema mismatch.
+    return { code: 201, stdout: JSON.stringify({ ok: true }), stderr: '' };
+  };
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      runHttp,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome
+    });
+
+    const result = rep.results.find((r) => r.step === 'register-mnemosyne-scope');
+    assert.equal(result.ok, false);
+    assert.notEqual(result.detail, undefined);
+    assert.match(result.detail, /schema mismatch/);
+
+    const metaText = fs.readFileSync(path.join(metaRepo, 'repos.yaml'), 'utf8');
+    assert.doesNotMatch(metaText, /register-mnemosyne-scope:\s*done/);
+  } finally {
+    cleanupMnemosyneScopeWorld(world);
+  }
+});
+
+test('provision(): register-mnemosyne-scope surfaces a clear ok:false error on a non-2xx POST response, never recorded as done', async () => {
+  const world = setupMnemosyneScopeWorld();
+  const { codeRoot, metaRepo, pantheonHome } = world;
+  const { run } = makeMnemosyneScopeRun();
+  const runHttp = async (method) => {
+    if (method === 'GET') return { code: 404, stdout: '', stderr: '' };
+    return { code: 500, stdout: '', stderr: 'mnemosyne: internal error' };
+  };
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      runHttp,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome
+    });
+
+    const result = rep.results.find((r) => r.step === 'register-mnemosyne-scope');
+    assert.equal(result.ok, false);
+    assert.match(result.detail, /internal error/);
+
+    const metaText = fs.readFileSync(path.join(metaRepo, 'repos.yaml'), 'utf8');
+    assert.doesNotMatch(metaText, /register-mnemosyne-scope:\s*done/);
+  } finally {
+    cleanupMnemosyneScopeWorld(world);
+  }
+});
+
+test('provision(): register-mnemosyne-scope -- MNEMOSYNE_API_KEY is sent as a bearer token and never leaks into a returned error', async () => {
+  const originalKey = process.env.MNEMOSYNE_API_KEY;
+  process.env.MNEMOSYNE_API_KEY = 'super-secret-mnemosyne-token';
+  const world = setupMnemosyneScopeWorld();
+  const { codeRoot, metaRepo, pantheonHome } = world;
+  const { run } = makeMnemosyneScopeRun();
+  let capturedHeaders;
+
+  try {
+    const runHttp = async (method, url, opts) => {
+      if (method === 'GET') return { code: 404, stdout: '', stderr: '' };
+      capturedHeaders = opts.headers;
+      return {
+        code: 500,
+        stdout: 'super-secret-mnemosyne-token leaked in body?',
+        stderr: 'super-secret-mnemosyne-token leaked in body?'
+      };
+    };
+
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      runHttp,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome
+    });
+
+    assert.equal(capturedHeaders.Authorization, 'Bearer super-secret-mnemosyne-token');
+    const result = rep.results.find((r) => r.step === 'register-mnemosyne-scope');
+    assert.equal(result.ok, false);
+    assert.ok(!result.detail.includes('super-secret-mnemosyne-token'));
+    assert.ok(!JSON.stringify(rep).includes('super-secret-mnemosyne-token'));
+  } finally {
+    if (originalKey === undefined) delete process.env.MNEMOSYNE_API_KEY;
+    else process.env.MNEMOSYNE_API_KEY = originalKey;
+    cleanupMnemosyneScopeWorld(world);
   }
 });

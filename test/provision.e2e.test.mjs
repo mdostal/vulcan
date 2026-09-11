@@ -191,7 +191,7 @@ test('probeState(): after a greenfield provision, all 8 checks are true', async 
   const metaRepo = mkTempMetaRepo();
 
   await provision(slug, { run, codeRoot, metaRepo, profile: 'test', noBrand: true });
-  const state = probeState(slug, { run, codeRoot, metaRepo, profile: 'test' });
+  const state = await probeState(slug, { run, codeRoot, metaRepo, profile: 'test' });
 
   assert.equal(state.repoExists, true);
   assert.equal(state.hasDefaultBranch, true);
@@ -230,7 +230,7 @@ test('provision(): re-running against a fully-provisioned world is idempotent (f
   assert.deepEqual(rerun.results, [{ step: 'fetch-local', ok: true, detail: 'fetched' }]);
 
   // Idempotent means no second create / seed / register / record.
-  const state = probeState(slug, { run, codeRoot, metaRepo, profile: 'test' });
+  const state = await probeState(slug, { run, codeRoot, metaRepo, profile: 'test' });
   assert.equal(world.multicaRepos.length, 1, 'register-multica must not run twice');
   const metaText = fs.readFileSync(state.metaFile, 'utf8');
   assert.equal(
@@ -339,7 +339,7 @@ test('provision(): a second run treats already-recorded items as done via the me
     return run(cmd, args);
   };
 
-  const state2 = probeState(slug, { run: crippledRun, codeRoot, metaRepo, profile: 'test' });
+  const state2 = await probeState(slug, { run: crippledRun, codeRoot, metaRepo, profile: 'test' });
   assert.equal(state2.hasDevBranch, true, 'manifest fallback must still report dev branch as done');
   assert.equal(state2.hasBranchPolicy, true, 'manifest fallback must still report branch policy as done');
   assert.equal(state2.hasBranding, true, 'manifest fallback must still report branding as already dispatched');

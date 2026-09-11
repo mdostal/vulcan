@@ -87,7 +87,7 @@ async function main() {
     }
     case 'status': {
       if (!pos[0]) die('status needs <owner/repo>');
-      out(probeState(pos[0], {}));
+      out(await probeState(pos[0], {}));
       break;
     }
     case 'kickoff': {
