@@ -1,0 +1,161 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { dispatchAndDefer } from '../lib/dispatch.mjs';
+
+const taskBrief = { title: 'Name the new service', body: 'Brainstorm 5 candidate names.' };
+const decisionSpec = {
+  decision_type: 'choose',
+  title: 'Pick a name for the new service',
+  options: ['placeholder']
+};
+
+test('dispatchAndDefer: full success returns ok:true with decisionId/decisionUrl/taskId', async () => {
+  const runCalls = [];
+  const runHttpCalls = [];
+
+  const fakeRun = (cmd, args) => {
+    runCalls.push({ cmd, args });
+    return { code: 0, stdout: JSON.stringify({ id: 'task-123' }), stderr: '' };
+  };
+  const fakeRunHttp = async (method, url, opts) => {
+    runHttpCalls.push({ method, url, opts });
+    return { code: 201, stdout: JSON.stringify({ id: 'dec-1', url: 'https://consus/d/1' }), stderr: '' };
+  };
+
+  const result = await dispatchAndDefer({
+    taskBrief,
+    decisionSpec,
+    run: fakeRun,
+    runHttp: fakeRunHttp
+  });
+
+  assert.deepEqual(result, {
+    ok: true,
+    decisionId: 'dec-1',
+    decisionUrl: 'https://consus/d/1',
+    taskId: 'task-123'
+  });
+
+  assert.equal(runCalls.length, 1);
+  assert.equal(runCalls[0].cmd, 'multica');
+  assert.deepEqual(runCalls[0].args, [
+    'issue',
+    'create',
+    '--title',
+    'Name the new service',
+    '--body',
+    'Brainstorm 5 candidate names.'
+  ]);
+
+  assert.equal(runHttpCalls.length, 1);
+  assert.equal(runHttpCalls[0].method, 'POST');
+  assert.match(runHttpCalls[0].url, /\/api\/decisions$/);
+  assert.equal(runHttpCalls[0].opts.body.decision_type, 'choose');
+  assert.equal(runHttpCalls[0].opts.body.task_id, 'task-123');
+});
+
+test('dispatchAndDefer: Multica dispatch failure short-circuits before any Consus call', async () => {
+  const fakeRun = () => ({ code: 1, stdout: '', stderr: 'multica: not authenticated' });
+  let runHttpCalled = false;
+  const fakeRunHttp = async () => {
+    runHttpCalled = true;
+    return { code: 201, stdout: '{}', stderr: '' };
+  };
+
+  const result = await dispatchAndDefer({
+    taskBrief,
+    decisionSpec,
+    run: fakeRun,
+    runHttp: fakeRunHttp
+  });
+
+  assert.equal(result.ok, false);
+  assert.equal(result.stage, 'dispatch');
+  assert.match(result.error, /not authenticated/);
+  assert.equal(result.taskId, undefined);
+  assert.equal(runHttpCalled, false, 'runHttp must never be called when the dispatch fails');
+});
+
+test('dispatchAndDefer: Consus failure after successful dispatch includes taskId', async () => {
+  const fakeRun = () => ({ code: 0, stdout: JSON.stringify({ id: 'task-999' }), stderr: '' });
+  const fakeRunHttp = async () => ({ code: 500, stdout: 'internal error', stderr: 'internal error' });
+
+  const result = await dispatchAndDefer({
+    taskBrief,
+    decisionSpec,
+    run: fakeRun,
+    runHttp: fakeRunHttp
+  });
+
+  assert.equal(result.ok, false);
+  assert.equal(result.stage, 'decision');
+  assert.equal(result.taskId, 'task-999');
+  assert.match(result.error, /internal error/);
+});
+
+test('dispatchAndDefer: malformed Consus response (missing id/url) is a schema-mismatch error, not silent undefined', async () => {
+  const fakeRun = () => ({ code: 0, stdout: JSON.stringify({ id: 'task-1' }), stderr: '' });
+  const fakeRunHttp = async () => ({
+    code: 200,
+    stdout: JSON.stringify({ status: 'created' }), // no id/url
+    stderr: ''
+  });
+
+  const result = await dispatchAndDefer({
+    taskBrief,
+    decisionSpec,
+    run: fakeRun,
+    runHttp: fakeRunHttp
+  });
+
+  assert.equal(result.ok, false);
+  assert.equal(result.stage, 'decision');
+  assert.equal(result.taskId, 'task-1');
+  assert.match(result.error, /schema mismatch/);
+  assert.equal(result.decisionId, undefined);
+  assert.equal(result.decisionUrl, undefined);
+});
+
+test('dispatchAndDefer: non-JSON Consus response body is also a schema-mismatch error', async () => {
+  const fakeRun = () => ({ code: 0, stdout: JSON.stringify({ id: 'task-2' }), stderr: '' });
+  const fakeRunHttp = async () => ({ code: 200, stdout: 'not json', stderr: '' });
+
+  const result = await dispatchAndDefer({
+    taskBrief,
+    decisionSpec,
+    run: fakeRun,
+    runHttp: fakeRunHttp
+  });
+
+  assert.equal(result.ok, false);
+  assert.equal(result.stage, 'decision');
+  assert.equal(result.taskId, 'task-2');
+  assert.match(result.error, /schema mismatch/);
+});
+
+test('dispatchAndDefer: CONSUS_API_KEY is sent as a bearer token and never leaks into an error', async () => {
+  const originalKey = process.env.CONSUS_API_KEY;
+  process.env.CONSUS_API_KEY = 'super-secret-token';
+  try {
+    const fakeRun = () => ({ code: 0, stdout: JSON.stringify({ id: 'task-3' }), stderr: '' });
+    let capturedHeaders;
+    const fakeRunHttp = async (method, url, opts) => {
+      capturedHeaders = opts.headers;
+      return { code: 500, stdout: 'super-secret-token leaked in body?', stderr: 'super-secret-token leaked in body?' };
+    };
+
+    const result = await dispatchAndDefer({
+      taskBrief,
+      decisionSpec,
+      run: fakeRun,
+      runHttp: fakeRunHttp
+    });
+
+    assert.equal(capturedHeaders.Authorization, 'Bearer super-secret-token');
+    assert.equal(result.ok, false);
+    assert.ok(!result.error.includes('super-secret-token'));
+  } finally {
+    if (originalKey === undefined) delete process.env.CONSUS_API_KEY;
+    else process.env.CONSUS_API_KEY = originalKey;
+  }
+});

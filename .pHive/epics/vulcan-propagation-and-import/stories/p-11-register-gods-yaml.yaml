@@ -1,0 +1,93 @@
+id: p-11-register-gods-yaml
+epic: vulcan-propagation-and-import
+title: Implement register-gods-yaml (cross-repo PR into pantheon-v2)
+status: complete
+complexity: high
+methodology: classic
+depends_on: [p-09-vulcan-memory-extend, p-03-resolve-name]
+
+description: |
+  Writes/patches a pantheon.gods.yaml entry for the newly-provisioned repo.
+  Per explicit operator decision, this opens a real PR against pantheon-v2
+  (branch, push, gh pr create) rather than committing directly or writing
+  locally-only — the biggest single story in this epic, a full cross-repo
+  branch+PR flow, not a local file write.
+
+acceptance_criteria:
+  - "Given a resolved repo name and --pantheon-home path, when register-gods-yaml runs, then a branch vulcan/register-<repo> is created in the pantheon-v2 checkout, gods.yaml is patched with a new entry, committed, pushed, and a PR is opened via gh pr create --repo <pantheon-v2-slug>"
+  - "Given an entry for this repo already exists in gods.yaml (on pantheon-v2's default branch), when register-gods-yaml runs, then it skips (idempotent) rather than opening a duplicate PR"
+  - "Given an open PR for vulcan/register-<repo> already exists, when register-gods-yaml re-runs, then it adopts the existing PR rather than creating a second one (same adopt-if-exists pattern used elsewhere in this ecosystem)"
+  - "Given the pantheon-v2 checkout path doesn't exist locally, when register-gods-yaml runs, then a clear error names the missing path rather than a raw git failure"
+
+steps:
+  - id: research
+    description: Confirm pantheon-v2's gods.yaml schema/shape and its existing branch/PR conventions for cross-repo changes
+    agent: researcher
+  - id: implement
+    description: |
+      Add 'register-gods-yaml' step: locates the pantheon-v2 checkout (via
+      --pantheon-home), checks the default branch's gods.yaml for an existing
+      entry (idempotency gate), branches, patches the YAML (js-yaml, matching
+      v1's existing dependency), commits, pushes, and opens a PR via gh pr
+      create. Adopt-if-exists check before creating (gh pr list --head
+      vulcan/register-<repo> --state open first).
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: |
+      Unit tests with injected fake run(): fresh registration opens a PR;
+      already-registered entry skips; existing open PR is adopted not
+      duplicated; missing pantheon-v2 path errors clearly.
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Review the idempotency/adopt-if-exists logic carefully — this is the highest-risk story in the epic for duplicate cross-repo side effects
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - file: lib/provision.mjs
+    change: Add register-gods-yaml to the step switch
+  - file: lib/gods-yaml.mjs
+    change: Create gods.yaml patch/read helpers (new file)
+  - file: test/provision.test.mjs
+    change: Extend with register-gods-yaml cases (fake pantheon-v2 checkout fixture)
+
+cross_cutting:
+  - concern: idempotency
+    action: "Read pantheon-v2's default-branch gods.yaml before branching; adopt-if-exists check before gh pr create, mirroring the existing promote.yml pattern this repo already uses"
+  - concern: rollback-safety
+    action: "A failed push/PR-create leaves the local pantheon-v2 checkout on the new branch with the patch committed but unpushed — the step must report this clearly so the operator can retry rather than silently losing the local commit"
+  - concern: secret-safety
+    action: "Uses ambient gh auth, same as v1's create-github-repo — no new credential handling introduced"
+
+metric:
+  applies: true
+  name: register_gods_yaml.duplicate_pr_rate
+  direction: down
+  unit: percentage
+  baseline: "unknown"
+  target: "0.00"
+  window: "first 10 real registrations"
+  source:
+    kind: manual
+    ref: "operator spot-check of pantheon-v2 open PRs"
+  verify_at: "p-15-import-mode"
+  owner: tester
+
+risks:
+  - severity: high
+    description: Highest-risk story in the epic — a bug in the idempotency/adopt-if-exists check could open duplicate PRs against a real, shared repo (pantheon-v2)
+    mitigation: Dedicated test coverage for the adopt-if-exists race (same pattern already proven in vulcan's own promote.yml); story implementation uses injected fakes only, no live PR creation during epic implementation
+
+references:
+  - path: .pHive/epics/vulcan-propagation-and-import/docs/structured-outline.md
+    relevant_excerpt: |
+      Q2: Does register-gods-yaml commit directly, open a PR, or
+      write-and-defer? A: Opens a real PR against pantheon-v2 (operator's
+      explicit choice this session). This makes it the epic's single largest
+      story.

@@ -1,7 +1,7 @@
 id: v-03-multica-integration
 epic: vulcan-v1-provisioning
 title: Implement Multica agent API integration
-status: pending
+status: complete
 complexity: medium
 methodology: classic
 depends_on: [v-01-project-scaffold]

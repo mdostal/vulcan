@@ -1,0 +1,82 @@
+id: p-13-register-mnemosyne-scope
+epic: vulcan-propagation-and-import
+title: Implement register-mnemosyne-scope provisioning step
+status: complete
+complexity: medium
+methodology: classic
+depends_on: [p-01-http-primitive, p-09-vulcan-memory-extend]
+
+description: |
+  Registers the new repo as a Mnemosyne scope via POST /lanes {name,
+  collection}, using runHttp (Mnemosyne has no CLI). The one genuinely new
+  execution primitive's real consumer alongside dispatch-and-defer's Consus
+  call.
+
+acceptance_criteria:
+  - "Given --pantheon-home is set, when register-mnemosyne-scope runs, then runHttp POSTs to MNEMOSYNE_URL/lanes with {name, collection} and a 2xx response records the scope in Vulcan's own memory"
+  - "Given the scope already exists (checked via a GET before POST), when register-mnemosyne-scope re-runs, then it skips (idempotent)"
+  - "Given Mnemosyne is unreachable (network error/timeout), when register-mnemosyne-scope runs, then a clear, non-crashing error is shown and the step is marked pending, not silently treated as done"
+
+steps:
+  - id: research
+    description: Confirm Mnemosyne's real POST /lanes and GET /lanes/:name response shapes
+    agent: researcher
+  - id: implement
+    description: |
+      Add 'register-mnemosyne-scope' step using runHttp for both the
+      existence-check GET and the creation POST. MNEMOSYNE_URL resolved from
+      env var, same pattern as CONSUS_URL in p-02.
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: Unit tests with injected fake runHttp(): fresh creation; already-exists skip; unreachable-service error path leaves status as pending not done
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Review response schema validation and error-path correctness
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - file: lib/provision.mjs
+    change: Add register-mnemosyne-scope to the step switch
+  - file: test/provision.test.mjs
+    change: Extend with register-mnemosyne-scope cases
+
+cross_cutting:
+  - concern: idempotency
+    action: "GET before POST to check existing scope"
+  - concern: api-contract-validation
+    action: "Validate the POST /lanes response has an id/name before marking done; treat schema mismatch as a clear error"
+  - concern: secret-safety
+    action: "Any Mnemosyne auth token loaded from env var only, redacted in error messages"
+
+metric:
+  applies: true
+  name: mnemosyne_scope.registration_success_rate
+  direction: up
+  unit: percentage
+  baseline: "0.00"
+  target: "0.90"
+  window: "first 10 --pantheon-home provision runs"
+  source:
+    kind: events
+    ref: ".pHive/metrics/events/mnemosyne-*.jsonl"
+  verify_at: "p-15-import-mode"
+  owner: tester
+
+risks:
+  - severity: low
+    description: Mnemosyne's /lanes API is young/may change shape
+    mitigation: runHttp isolates the raw call; schema-validation failure surfaces a clear error rather than crashing silently (structured-outline R-5)
+
+references:
+  - path: .pHive/epics/vulcan-propagation-and-import/docs/horizontal-plan.md
+    relevant_excerpt: |
+      register-mnemosyne-scope (Mnemosyne's POST /lanes)... Mnemosyne has no
+      CLI at all — it's a bespoke on-hive service reachable only by
+      curl/fetch.

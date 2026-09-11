@@ -1,7 +1,7 @@
 id: v-05-consus-integration
 epic: vulcan-v1-provisioning
 title: Implement Consus knowledge graph integration
-status: pending
+status: complete
 complexity: low
 methodology: classic
 depends_on: [v-01-project-scaffold]

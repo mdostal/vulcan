@@ -1,7 +1,7 @@
 id: v-06-standalone-skeleton
 epic: vulcan-v1-provisioning
 title: Create standalone-plugin skeleton template
-status: pending
+status: complete
 complexity: low
 methodology: classic
 depends_on: [v-01-project-scaffold]
