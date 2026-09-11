@@ -1,0 +1,66 @@
+id: w-02-workspace-cli
+epic: vulcan-workspace-adapters
+title: Implement vulcan workspace create/list/add-project/status commands
+status: complete
+complexity: medium
+methodology: classic
+depends_on: [w-01-workspace-storage]
+
+description: |
+  Exposes lib/workspace.mjs's storage layer as CLI subcommands, matching
+  bin/vulcan.mjs's existing subcommand-dispatch pattern (switch on cmd,
+  pos/flags/flagVal helpers, out()/die()).
+
+acceptance_criteria:
+  - "Given `vulcan workspace create acme --name Acme`, when it runs, then a new workspace is created and its entry printed as JSON"
+  - "Given `vulcan workspace list`, when it runs, then all workspaces are printed as a JSON array"
+  - "Given `vulcan workspace add-project acme mdostal/vulcan`, when it runs, then the repo is added to acme's projects list"
+  - "Given `vulcan workspace status acme`, when it runs, then the computed checklist (has_metadata/has_branding/has_vision/has_adapters) is printed"
+  - "Given a workspace id that doesn't exist, when add-project or status is called, then a clear error is shown (die()), not a crash"
+
+steps:
+  - id: implement
+    description: |
+      Add a `workspace` subcommand to bin/vulcan.mjs with sub-subcommands
+      create/list/add-project/status, each calling the corresponding
+      lib/workspace.mjs function and printing via the existing out()/die()
+      helpers. Update the usage() text.
+    agent: developer
+  - id: test
+    description: |
+      CLI-level tests (matching this project's existing test conventions —
+      either direct function-level tests against bin/vulcan.mjs's argv
+      parsing helpers if they're exported, or invoking the CLI as a
+      subprocess like verify's own tests do): each subcommand's happy path,
+      plus the not-found error path for add-project/status.
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Review CLI UX and error messages against the existing provision/status/verify command conventions
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - file: bin/vulcan.mjs
+    change: Add workspace subcommand group
+  - file: test/workspace-cli.test.mjs
+    change: Create CLI-level tests (new file)
+
+cross_cutting:
+  - concern: documentation
+    action: "README documents the new vulcan workspace ... commands alongside provision/status/verify/import"
+
+metric:
+  applies: false
+  justification: "CLI wrapper over w-01's already-tested storage layer — no independent logic to measure beyond what w-01's own tests cover."
+
+references:
+  - path: .pHive/epics/vulcan-workspace-adapters/docs/vertical-plan.md
+    relevant_excerpt: |
+      Slice 1: an operator can create a workspace, attach existing/imported
+      repos to it, and see its checklist status — entirely via the CLI, no
+      adapter or server required yet.

@@ -4,6 +4,28 @@ All notable changes to Vulcan are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **`vulcan-workspace-adapters` epic complete.** A new workspace entity above
+  individual repos (`lib/workspace.mjs` — metadata, a branding/vision
+  scaffold, a project list, a checklist) exposed via
+  `vulcan workspace create/list/add-project/status/sync`. A pluggable adapter
+  ABI (`lib/adapters/base.mjs`, mirroring the request/response shape of
+  Hive's own tracker-adapter module) with a real Multica adapter, a Pantheon
+  adapter supporting both direct request/response calls and periodic
+  reconcile-loop invocation (mirroring pantheon-v2's own
+  `god-project-reconciler.ts`), and interface-only Linear/Jira stubs proving
+  the seam without committing to untested third-party integration. A small
+  local Fastify API server (`server/`, `npm run dev:server`) exposes the same
+  full surface over HTTP — the foundation a follow-up dashboard front-end
+  epic (`vulcan-brand-and-dashboard`) will build against. Deliberately
+  backend-only and CLI/HTTP-testable throughout; no live external calls were
+  made during epic implementation.
+
+### Changed
+
+- Applies the epic's planned minor version bump (0.3.0 → 0.4.0).
+
 ## [0.3.0] - 2026-09-11
 
 ### Added
