@@ -1,7 +1,7 @@
 id: d-02-workspace-list-create-screen
 epic: vulcan-brand-and-dashboard
 title: Implement the workspace list/create screen
-status: pending
+status: complete
 complexity: medium
 methodology: classic
 depends_on: [d-01-frontend-scaffold]

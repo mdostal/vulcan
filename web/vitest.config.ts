@@ -9,16 +9,19 @@
 // available (see this story's tracking file) and keeps the root's already-
 // passing 30 vitest + 295 node:test suite completely untouched.
 //
-// `environment: 'node'` (not Consus's 'jsdom') because the only test file
-// today, api.test.ts, exercises plain fetch-wrapper functions with no DOM —
-// a future story adding real component tests can switch this to 'jsdom'
-// (plus @testing-library/react, a setupFiles entry, and the react() plugin
-// Consus's own vitest.config.ts wires in) when that's actually needed.
+// `environment: 'jsdom'` (switched from d-01's 'node') — d-02 adds the
+// first real component tests (web/src/screens/WorkspaceList.test.tsx, via
+// @testing-library/react), which need a DOM to render into. This is exactly
+// the switch d-01's own comment anticipated ("a future story adding real
+// component tests can switch this to 'jsdom'"). `setupFiles` wires in
+// @testing-library/jest-dom's matchers (toBeInTheDocument, etc.) globally so
+// individual test files don't each need to import it.
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
-    environment: 'node',
-    include: ['src/**/*.test.ts']
+    environment: 'jsdom',
+    include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
+    setupFiles: ['./src/test/setup.ts']
   }
 });
