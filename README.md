@@ -72,6 +72,41 @@ vulcan skill list [--user]
 vulcan mcp add <name> <command> [args...] [--scope project|user]
 ```
 
+### 3. Workspaces & Adapter Sync
+
+A workspace is a lightweight entity above individual repos — metadata, a
+branding/vision scaffold, and a list of projects — that can be synced out to
+external systems (Multica, Pantheon, and eventually Linear/Jira) through a
+pluggable adapter, without Vulcan hardcoding any one of them.
+
+```bash
+vulcan workspace create <id> --name <name> [--description "..."]
+vulcan workspace list
+vulcan workspace add-project <workspace-id> <owner/repo>
+vulcan workspace status <workspace-id>                 # metadata/branding/vision/adapters checklist
+vulcan workspace sync <workspace-id> --adapter <multica|pantheon|linear|jira|path/to/custom.mjs> \
+                                       [--pantheon-home <path>] [--workspace <multica-workspace>]
+```
+
+`sync` loads the named adapter, calls it once per project in the workspace,
+and continues past any single project's failure so one bad sync never blocks
+the rest — the per-project results are printed as JSON. Linear and Jira ship
+as interface-only stubs today (they answer `capabilities()` truthfully with
+zero supported methods and return a clear "not yet implemented" error for
+anything else) — a real third adapter is a drop-in against the same contract
+documented in `lib/adapters/base.mjs`.
+
+A small local API server mirrors this same surface over HTTP, for a future
+dashboard front-end to consume:
+
+```bash
+npm run dev:server   # starts on :4200 by default (PORT env var to override)
+```
+
+Routes: `POST /workspaces`, `GET /workspaces`, `GET /workspaces/:id`,
+`GET /workspaces/:id/status`, `POST /workspaces/:id/sync`,
+`GET /workspaces/:id/projects/:owner/:repo/status`.
+
 ## Contract
 
 Vulcan implements the Pantheon `BuilderContract`:
