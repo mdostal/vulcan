@@ -1,7 +1,7 @@
 id: w-05-pantheon-adapter
 epic: vulcan-workspace-adapters
 title: Implement the Pantheon adapter (request/response + reconcile)
-status: pending
+status: complete
 complexity: high
 methodology: classic
 depends_on: [w-03-adapter-abi]
