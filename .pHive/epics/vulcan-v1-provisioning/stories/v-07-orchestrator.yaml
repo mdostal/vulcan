@@ -1,7 +1,9 @@
 id: v-07-orchestrator
 epic: vulcan-v1-provisioning
 title: Implement step-based provisioning orchestrator
-status: complete
+status: shipped
+shipped_at: "2026-09-11T04:46:54.652Z"
+release_id: vulcan-v0.3.0
 complexity: high
 methodology: classic
 depends_on: [v-02-github-integration, v-03-multica-integration, v-04-file-integrations, v-05-consus-integration, v-06-standalone-skeleton]

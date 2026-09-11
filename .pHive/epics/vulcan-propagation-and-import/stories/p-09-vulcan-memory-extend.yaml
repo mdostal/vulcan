@@ -1,7 +1,9 @@
 id: p-09-vulcan-memory-extend
 epic: vulcan-propagation-and-import
 title: Extend Vulcan's own per-item status memory (meta-manifest)
-status: complete
+status: shipped
+shipped_at: "2026-09-11T04:46:54.652Z"
+release_id: vulcan-v0.3.0
 complexity: medium
 methodology: classic
 depends_on: [p-03-resolve-name, p-04-setup-branding, p-05-seed-dev-branch, p-06-configure-branch-policy, p-08-vulcan-kickoff-command]
