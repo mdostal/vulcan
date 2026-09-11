@@ -1,7 +1,7 @@
 id: d-07-adapter-sync-ui
 epic: vulcan-brand-and-dashboard
 title: Implement the adapter sync UI
-status: pending
+status: complete
 complexity: low
 methodology: classic
 depends_on: [d-04-workspace-detail-edit-screen]

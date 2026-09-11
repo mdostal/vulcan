@@ -6,6 +6,8 @@
 //     branding.primary_color, and the 4 vision fields
 //   - the read-only projects list
 //   - the checklist, each item visually distinguishable by status
+//   - (d-07) an adapter sync trigger + per-project result display — see
+//     SyncSection below
 //
 // Minimal-payload PATCH convention: each editable field is its own small
 // controlled <input>, independently "dirty-tracked" against the last-saved
@@ -28,14 +30,16 @@
 // left exactly as the operator typed it (never reset to the last-saved
 // value) and an inline error is shown next to that field — no silent
 // revert of unsaved work.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   getWorkspace,
   getWorkspaceStatus,
   patchWorkspace,
+  syncWorkspace,
   type Checklist,
   type ChecklistStatus,
+  type SyncResult,
   type Workspace
 } from '../api';
 
@@ -139,6 +143,128 @@ function EditableField({
       </button>
       {error && <p role="alert">{error}</p>}
     </div>
+  );
+}
+
+/** The 4 built-in adapters (lib/adapters/*.mjs, minus base.mjs and
+ *  pantheon-reconcile.mjs which aren't directly selectable "sync adapter"
+ *  names) — matching the exact set `vulcan workspace sync --adapter
+ *  <name>` accepts. */
+const ADAPTERS = ['multica', 'pantheon', 'linear', 'jira'] as const;
+
+/** d-07: adapter selector + sync trigger + per-project result display,
+ *  consuming the already-shipped POST /workspaces/:id/sync
+ *  (syncWorkspace() in api.ts) — the dashboard equivalent of `vulcan
+ *  workspace sync <id> --adapter <name> [--pantheon-home <path>]
+ *  [--workspace <name>]`.
+ *
+ *  Double-submit guard: `syncInFlightRef` (a ref, not state) is checked and
+ *  set SYNCHRONOUSLY at the very top of handleSync, before any state update
+ *  or async work starts. This is deliberate rather than relying on the
+ *  button's `disabled={syncing}` attribute alone: React state updates are
+ *  not applied synchronously mid-event-handler, so two click events fired
+ *  back-to-back (before a re-render lands `disabled` in the DOM) could
+ *  otherwise both read `syncing === false` and both call syncWorkspace().
+ *  A ref mutated in-line has no such gap — the second call's guard check
+ *  always observes the first call's write. Matches ProjectMap.tsx's own
+ *  ref-based (not state-based) race guard for the same reason (see that
+ *  file's header comment).
+ */
+function SyncSection({ workspaceId }: { workspaceId: string }) {
+  const [adapter, setAdapter] = useState<string>(ADAPTERS[0]);
+  const [pantheonHome, setPantheonHome] = useState('');
+  const [workspaceParam, setWorkspaceParam] = useState('');
+  const [syncing, setSyncing] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [syncResults, setSyncResults] = useState<SyncResult[] | null>(null);
+
+  const syncInFlightRef = useRef(false);
+
+  function handleSync() {
+    if (syncInFlightRef.current) return;
+    syncInFlightRef.current = true;
+    setSyncing(true);
+    setSyncError(null);
+
+    const extra = {
+      ...(pantheonHome ? { pantheonHome } : {}),
+      ...(workspaceParam ? { workspace: workspaceParam } : {})
+    };
+
+    syncWorkspace(workspaceId, adapter, extra)
+      .then((results) => {
+        setSyncResults(results);
+      })
+      .catch((err: unknown) => {
+        setSyncError(errorText(err));
+      })
+      .finally(() => {
+        syncInFlightRef.current = false;
+        setSyncing(false);
+      });
+  }
+
+  return (
+    <>
+      <h2>Adapter Sync</h2>
+      <div className="sync-controls">
+        <label htmlFor="sync-adapter">Adapter</label>
+        <select
+          id="sync-adapter"
+          data-testid="sync-adapter"
+          value={adapter}
+          onChange={(event) => setAdapter(event.target.value)}
+          disabled={syncing}
+        >
+          {ADAPTERS.map((name) => (
+            <option key={name} value={name}>
+              {name}
+            </option>
+          ))}
+        </select>
+
+        <label htmlFor="sync-pantheon-home">Pantheon home</label>
+        <input
+          id="sync-pantheon-home"
+          data-testid="sync-pantheon-home"
+          value={pantheonHome}
+          onChange={(event) => setPantheonHome(event.target.value)}
+          disabled={syncing}
+        />
+
+        <label htmlFor="sync-workspace">Multica workspace</label>
+        <input
+          id="sync-workspace"
+          data-testid="sync-workspace"
+          value={workspaceParam}
+          onChange={(event) => setWorkspaceParam(event.target.value)}
+          disabled={syncing}
+        />
+
+        <button type="button" onClick={handleSync} disabled={syncing} data-testid="sync-button">
+          {syncing ? 'Syncing…' : 'Sync'}
+        </button>
+        {syncing && <span data-testid="sync-in-progress">Sync in progress…</span>}
+      </div>
+
+      {syncError && (
+        <p role="alert" data-testid="sync-error">
+          Sync failed: {syncError}
+        </p>
+      )}
+
+      {syncResults && (
+        <ul data-testid="sync-results">
+          {syncResults.map((result) => (
+            <li key={result.repoSlug} data-testid={`sync-result-${result.repoSlug}`}>
+              <strong>{result.repoSlug}</strong>:{' '}
+              <span data-testid={`sync-result-status-${result.repoSlug}`}>{result.ok ? 'OK' : 'Failed'}</span>
+              {!result.ok && result.error && <span> — {result.error}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
 
@@ -287,6 +413,8 @@ export function WorkspaceDetail() {
               ))}
             </ul>
           )}
+
+          <SyncSection workspaceId={workspaceId} />
         </>
       )}
     </section>
