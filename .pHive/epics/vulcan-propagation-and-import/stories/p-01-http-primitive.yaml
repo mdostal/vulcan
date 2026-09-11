@@ -1,7 +1,7 @@
 id: p-01-http-primitive
 epic: vulcan-propagation-and-import
 title: Add runHttp() execution primitive
-status: pending
+status: complete
 complexity: low
 methodology: classic
 depends_on: []
