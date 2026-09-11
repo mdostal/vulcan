@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vulcan Brand Guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --primary: #C1440E;
+    --secondary: #3E6690;
+    --neutral: #3A3532;
+    --surface: #FAF7F2;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: #f5f5f5;
+    color: #1a1a1a;
+    margin: 0;
+    padding: 40px;
+  }
+  section {
+    background: white;
+    padding: 32px;
+    margin-bottom: 24px;
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    max-width: 1120px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  section + section { margin-top: 24px; }
+  h2 {
+    margin: 0 0 24px 0;
+    font-size: 14px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: #666;
+  }
+  h3 { margin: 0 0 8px 0; }
+  code {
+    font-family: 'SF Mono', Monaco, Consolas, monospace;
+    font-size: 12px;
+    background: #f0f0f0;
+    padding: 2px 6px;
+    border-radius: 3px;
+  }
+
+  /* ---- Section 1: Header ---- */
+  .brand-header {
+    max-width: 1120px;
+    margin: 0 auto 24px;
+    background: var(--neutral);
+    color: var(--surface);
+    padding: 56px 48px;
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+  .brand-header h1 {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 56px;
+    margin: 0 0 4px 0;
+    letter-spacing: -0.01em;
+  }
+  .brand-header .eyebrow {
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-weight: 600;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    font-size: 12px;
+    color: var(--primary);
+    margin: 0 0 16px 0;
+  }
+  .brand-header .personality-statement {
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 20px;
+    line-height: 1.5;
+    max-width: 760px;
+    margin: 0 0 16px 0;
+    color: var(--surface);
+  }
+  .brand-header .tone {
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 14px;
+    color: #cfc6bd;
+    margin: 0;
+  }
+  .brand-header .tone strong { color: var(--surface); font-weight: 600; }
+
+  /* ---- Section 2: Colors ---- */
+  .color-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 24px;
+  }
+  .color-card { border: 1px solid #eee; border-radius: 8px; overflow: hidden; }
+  .swatch { width: 100%; height: 140px; }
+  .color-info { padding: 16px; }
+  .color-info dl { margin: 12px 0; display: grid; grid-template-columns: 56px 1fr; row-gap: 4px; font-size: 13px; }
+  .color-info dt { color: #888; }
+  .color-info dd { margin: 0; }
+  .usage { font-size: 13px; color: #555; margin: 8px 0 0 0; }
+  .contrast-row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .contrast-badge {
+    font-family: -apple-system, sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 4px;
+    border: 1px solid #ddd;
+    background: #fafafa;
+  }
+  .contrast-badge.pass { color: #14693a; border-color: #b9e3c9; background: #eefbf3; }
+  .contrast-badge.large { color: #8a5a00; border-color: #ffe2ab; background: #fff8ea; }
+  .contrast-badge.fail { color: #a01313; border-color: #f3c2c2; background: #fdefef; }
+
+  /* ---- Section 3: Typography ---- */
+  .type-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
+  @media (max-width: 760px) { .type-grid { grid-template-columns: 1fr; } }
+  .type-column h3 { font-size: 40px; margin-bottom: 2px; }
+  .font-role { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: #999; margin: 0 0 24px 0; }
+  .weight-sample { display: flex; align-items: baseline; gap: 16px; padding: 12px 0; border-top: 1px solid #eee; }
+  .big-aa { font-size: 48px; line-height: 1; width: 74px; flex-shrink: 0; }
+  .weight-meta { flex: 1; }
+  .weight-label { font-size: 12px; color: #888; display: block; margin-bottom: 2px; }
+  .weight-usage { font-size: 11px; color: #aaa; display: block; margin-bottom: 4px; }
+  .sample { margin: 0; font-size: 15px; }
+  .scale-samples { margin-top: 24px; padding-top: 16px; border-top: 1px solid #eee; }
+  .scale-samples p { margin: 6px 0; }
+  .scale-label { font-size: 10px; color: #aaa; margin-right: 8px; font-family: monospace; }
+
+  /* ---- Section 4: Logos ---- */
+  .logo-fallback-notice {
+    font-size: 13px;
+    color: #8a5a00;
+    background: #fff8ea;
+    border: 1px solid #ffe2ab;
+    border-radius: 6px;
+    padding: 10px 14px;
+    margin-bottom: 24px;
+  }
+  .logo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 24px; }
+  .logo-card { border: 1px solid #eee; border-radius: 8px; overflow: hidden; }
+  .logo-card.selected { border: 2px solid var(--primary); }
+  .logo-card-head { padding: 12px 16px 0; display: flex; align-items: center; justify-content: space-between; }
+  .logo-card-head h3 { font-size: 15px; margin: 0; }
+  .selected-tag {
+    font-size: 10px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase;
+    color: white; background: var(--primary); padding: 2px 8px; border-radius: 999px;
+  }
+  .logo-display { display: flex; align-items: center; justify-content: center; padding: 28px 16px; margin-top: 12px; }
+  .concept-description { font-size: 13px; color: #555; padding: 12px 16px 16px; margin: 0; }
+  .logo-bg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-top: 16px; }
+  .logo-bg-card { border-radius: 8px; overflow: hidden; border: 1px solid #eee; }
+  .logo-bg-card .logo-display { padding: 24px 12px; margin-top: 0; }
+  .logo-bg-card .bg-label { font-size: 11px; text-align: center; padding: 8px; color: #666; border-top: 1px solid #eee; }
+
+  /* ---- Section 5: Spacing/Radius ---- */
+  .spacing-row, .radius-row { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 8px; }
+  .spacing-sample { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .spacing-sample .box { background: var(--primary); border-radius: 2px; }
+  .spacing-sample .label { font-size: 12px; color: #666; font-family: monospace; }
+  .radius-sample .box {
+    width: 96px; height: 64px; background: var(--secondary); color: white;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'IBM Plex Sans', sans-serif; font-size: 12px; font-weight: 600;
+  }
+  .radius-sample { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .radius-sample .label { font-size: 12px; color: #666; font-family: monospace; }
+
+  /* ---- Section 6: Context ---- */
+  .context-block { margin-bottom: 32px; }
+  .context-block:last-child { margin-bottom: 0; }
+  .context-block h3 { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: #999; margin-bottom: 16px; }
+  .example-buttons { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; }
+  .example-card {
+    background: var(--surface);
+    padding: 24px;
+    border-radius: 12px;
+    max-width: 380px;
+    border: 1px solid #eee;
+  }
+  .example-card h3 { text-transform: none; letter-spacing: 0; font-size: 18px; color: var(--neutral); margin-bottom: 8px; font-family: 'Space Grotesk', sans-serif; }
+  .example-card p { font-family: 'IBM Plex Sans', sans-serif; color: var(--neutral); font-size: 14px; line-height: 1.5; margin: 0 0 16px 0; }
+  .example-hero {
+    background: var(--neutral);
+    color: var(--surface);
+    padding: 48px 40px;
+    border-radius: 12px;
+  }
+  .example-hero .kicker { color: var(--primary); font-family: 'IBM Plex Sans', sans-serif; font-weight: 600; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; margin: 0 0 12px 0; }
+  .example-hero h3 { font-family: 'Space Grotesk', sans-serif; font-size: 32px; margin: 0 0 12px 0; }
+  .example-hero p { font-family: 'IBM Plex Sans', sans-serif; font-size: 15px; color: #cfc6bd; max-width: 520px; margin: 0 0 20px 0; }
+  .example-terminal {
+    background: #1c1a18; color: #e7c9a9; font-family: 'SF Mono', Monaco, Consolas, monospace;
+    font-size: 13px; padding: 16px 20px; border-radius: 8px; margin-top: 20px;
+  }
+  .example-terminal .muted { color: #8a8178; }
+  .example-terminal .ember { color: var(--primary); }
+  .status-row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+  .status-pill {
+    font-family: 'IBM Plex Sans', sans-serif; font-size: 12px; font-weight: 600;
+    padding: 6px 12px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .status-pill.ok { background: #eefbf3; color: #14693a; }
+  .status-pill.pending { background: #fff8ea; color: #8a5a00; }
+</style>
+</head>
+<body>
+
+  <header class="brand-header">
+    <p class="eyebrow">Pantheon · Builder God</p>
+    <h1>Vulcan</h1>
+    <p class="personality-statement">
+      Vulcan is the quiet certainty of a well-run forge: every repo comes out the other side
+      built to spec, fully wired, with nothing left half-finished or orphaned on the floor.
+    </p>
+    <p class="tone"><strong>Tone:</strong> deterministic, unflashy, exacting, dependable</p>
+  </header>
+
+  <section class="colors">
+    <h2>Colors</h2>
+    <div class="color-grid">
+
+      <article class="color-card">
+        <div class="swatch" style="background: #C1440E;"></div>
+        <div class="color-info">
+          <h3>Forge Ember</h3>
+          <dl>
+            <dt>HEX</dt><dd><code>#C1440E</code></dd>
+            <dt>RGB</dt><dd><code>rgb(193, 68, 14)</code></dd>
+            <dt>CMYK</dt><dd><code>cmyk(0, 65, 93, 24)</code></dd>
+            <dt>PMS</dt><dd><code>PMS 7578 C</code></dd>
+          </dl>
+          <p class="usage">Primary actions, CTAs, provisioning status highlights.</p>
+          <div class="contrast-row">
+            <span class="contrast-badge pass">vs white 5.12 — AA</span>
+            <span class="contrast-badge large">vs black 4.10 — AA Large</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="color-card">
+        <div class="swatch" style="background: #3E6690;"></div>
+        <div class="color-info">
+          <h3>Temper Steel</h3>
+          <dl>
+            <dt>HEX</dt><dd><code>#3E6690</code></dd>
+            <dt>RGB</dt><dd><code>rgb(62, 102, 144)</code></dd>
+            <dt>CMYK</dt><dd><code>cmyk(57, 29, 0, 44)</code></dd>
+            <dt>PMS</dt><dd><code>PMS 5405 C</code></dd>
+          </dl>
+          <p class="usage">Secondary actions, links, informational accents — the cooled-metal counterweight to the ember.</p>
+          <div class="contrast-row">
+            <span class="contrast-badge pass">vs white 5.99 — AA</span>
+            <span class="contrast-badge large">vs black 3.51 — AA Large</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="color-card">
+        <div class="swatch" style="background: #3A3532;"></div>
+        <div class="color-info">
+          <h3>Anvil Charcoal</h3>
+          <dl>
+            <dt>HEX</dt><dd><code>#3A3532</code></dd>
+            <dt>RGB</dt><dd><code>rgb(58, 53, 50)</code></dd>
+            <dt>CMYK</dt><dd><code>cmyk(0, 9, 14, 77)</code></dd>
+            <dt>PMS</dt><dd><code>PMS 4995 C</code></dd>
+          </dl>
+          <p class="usage">Body text, secondary content, iron-dark UI chrome.</p>
+          <div class="contrast-row">
+            <span class="contrast-badge pass">vs white 12.10 — AAA</span>
+            <span class="contrast-badge fail">vs black 1.74 — Fail (expected: near-black text color)</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="color-card">
+        <div class="swatch" style="background: #FAF7F2; border: 1px solid #eee;"></div>
+        <div class="color-info">
+          <h3>Ash Parchment</h3>
+          <dl>
+            <dt>HEX</dt><dd><code>#FAF7F2</code></dd>
+            <dt>RGB</dt><dd><code>rgb(250, 247, 242)</code></dd>
+            <dt>CMYK</dt><dd><code>cmyk(0, 1, 3, 2)</code></dd>
+            <dt>PMS</dt><dd><code>PMS 9180 C</code></dd>
+          </dl>
+          <p class="usage">Backgrounds, cards, containers — the pale ash-and-limestone surface a forge is built on.</p>
+          <div class="contrast-row">
+            <span class="contrast-badge fail">vs white 1.07 — Fail (expected: near-white background color)</span>
+            <span class="contrast-badge pass">vs black 19.65 — AAA</span>
+          </div>
+        </div>
+      </article>
+
+    </div>
+  </section>
+
+  <section class="typography">
+    <h2>Typography</h2>
+    <div class="type-grid">
+
+      <article class="type-column">
+        <h3 style="font-family: 'Space Grotesk', sans-serif;">Space Grotesk</h3>
+        <p class="font-role">Display / Headings — heading_font</p>
+
+        <div class="weight-sample" style="font-family: 'Space Grotesk', sans-serif; font-weight: 400;">
+          <span class="big-aa">Aa</span>
+          <div class="weight-meta">
+            <span class="weight-label">Regular 400</span>
+            <span class="weight-usage">Body text, captions, terminal output</span>
+            <p class="sample">The quick brown fox jumps over the lazy dog</p>
+          </div>
+        </div>
+        <div class="weight-sample" style="font-family: 'Space Grotesk', sans-serif; font-weight: 500;">
+          <span class="big-aa">Aa</span>
+          <div class="weight-meta">
+            <span class="weight-label">Medium 500</span>
+            <span class="weight-usage">Labels, nav items, command flags</span>
+            <p class="sample">The quick brown fox jumps over the lazy dog</p>
+          </div>
+        </div>
+        <div class="weight-sample" style="font-family: 'Space Grotesk', sans-serif; font-weight: 600;">
+          <span class="big-aa">Aa</span>
+          <div class="weight-meta">
+            <span class="weight-label">SemiBold 600</span>
+            <span class="weight-usage">Subheadings, status labels, table headers</span>
+            <p class="sample">The quick brown fox jumps over the lazy dog</p>
+          </div>
+        </div>
+        <div class="weight-sample" style="font-family: 'Space Grotesk', sans-serif; font-weight: 700;">
+          <span class="big-aa">Aa</span>
+          <div class="weight-meta">
+            <span class="weight-label">Bold 700</span>
+            <span class="weight-usage">Headings, hero statements, CTAs</span>
+            <p class="sample">The quick brown fox jumps over the lazy dog</p>
+          </div>
+        </div>
+
+        <div class="scale-samples">
+          <p style="font-family: 'Space Grotesk', sans-serif; font-size: 48px;"><span class="scale-label">48</span>Provision</p>
+          <p style="font-family: 'Space Grotesk', sans-serif; font-size: 32px;"><span class="scale-label">32</span>Provision</p>
+          <p style="font-family: 'Space Grotesk', sans-serif; font-size: 24px;"><span class="scale-label">24</span>Provision</p>
+          <p style="font-family: 'Space Grotesk', sans-serif; font-size: 20px;"><span class="scale-label">20</span>Provision</p>
+          <p style="font-family: 'Space Grotesk', sans-serif; font-size: 16px;"><span class="scale-label">16</span>Provision</p>
+          <p style="font-family: 'Space Grotesk', sans-serif; font-size: 14px;"><span class="scale-label">14</span>Provision</p>
+          <p style="font-family: 'Space Grotesk', sans-serif; font-size: 12px;"><span class="scale-label">12</span>Provision</p>
+        </div>
+      </article>
+
+      <article class="type-column">
+        <h3 style="font-family: 'IBM Plex Sans', sans-serif;">IBM Plex Sans</h3>
+        <p class="font-role">Reading / UI text — body_font</p>
+
+        <div class="weight-sample" style="font-family: 'IBM Plex Sans', sans-serif; font-weight: 400;">
+          <span class="big-aa">Aa</span>
+          <div class="weight-meta">
+            <span class="weight-label">Regular 400</span>
+            <span class="weight-usage">Body text, captions, terminal output</span>
+            <p class="sample">The quick brown fox jumps over the lazy dog</p>
+          </div>
+        </div>
+        <div class="weight-sample" style="font-family: 'IBM Plex Sans', sans-serif; font-weight: 500;">
+          <span class="big-aa">Aa</span>
+          <div class="weight-meta">
+            <span class="weight-label">Medium 500</span>
+            <span class="weight-usage">Labels, nav items, command flags</span>
+            <p class="sample">The quick brown fox jumps over the lazy dog</p>
+          </div>
+        </div>
+        <div class="weight-sample" style="font-family: 'IBM Plex Sans', sans-serif; font-weight: 600;">
+          <span class="big-aa">Aa</span>
+          <div class="weight-meta">
+            <span class="weight-label">SemiBold 600</span>
+            <span class="weight-usage">Subheadings, status labels, table headers</span>
+            <p class="sample">The quick brown fox jumps over the lazy dog</p>
+          </div>
+        </div>
+        <div class="weight-sample" style="font-family: 'IBM Plex Sans', sans-serif; font-weight: 700;">
+          <span class="big-aa">Aa</span>
+          <div class="weight-meta">
+            <span class="weight-label">Bold 700</span>
+            <span class="weight-usage">Headings, hero statements, CTAs</span>
+            <p class="sample">The quick brown fox jumps over the lazy dog</p>
+          </div>
+        </div>
+
+        <div class="scale-samples">
+          <p style="font-family: 'IBM Plex Sans', sans-serif; font-size: 48px;"><span class="scale-label">48</span>vulcan status</p>
+          <p style="font-family: 'IBM Plex Sans', sans-serif; font-size: 32px;"><span class="scale-label">32</span>vulcan status</p>
+          <p style="font-family: 'IBM Plex Sans', sans-serif; font-size: 24px;"><span class="scale-label">24</span>vulcan status</p>
+          <p style="font-family: 'IBM Plex Sans', sans-serif; font-size: 20px;"><span class="scale-label">20</span>vulcan status</p>
+          <p style="font-family: 'IBM Plex Sans', sans-serif; font-size: 16px;"><span class="scale-label">16</span>vulcan status</p>
+          <p style="font-family: 'IBM Plex Sans', sans-serif; font-size: 14px;"><span class="scale-label">14</span>vulcan status</p>
+          <p style="font-family: 'IBM Plex Sans', sans-serif; font-size: 12px;"><span class="scale-label">12</span>vulcan status</p>
+        </div>
+      </article>
+
+    </div>
+  </section>
+
+  <section class="logos">
+    <h2>Logo Concepts</h2>
+    <p class="logo-fallback-notice">
+      Inline SVG fallback — install the openai-image MCP and re-run /brand-system for image-backed exploration via /logo-exploration.
+    </p>
+
+    <div class="logo-grid">
+
+      <!-- Concept 1: Pure Wordmark -->
+      <article class="logo-card">
+        <div class="logo-card-head"><h3>Concept 1: Pure Wordmark</h3></div>
+        <div class="logo-display" style="background: #FAF7F2;">
+          <svg viewBox="0 0 260 80" width="260" height="80">
+            <text x="130" y="48" text-anchor="middle" font-family="Space Grotesk" font-weight="700" font-size="38" letter-spacing="2" fill="#3A3532">VULCAN</text>
+            <rect x="62" y="58" width="136" height="4" fill="#C1440E"></rect>
+          </svg>
+        </div>
+        <p class="concept-description">Set in Space Grotesk Bold with a single ember-colored seam underscoring the name — no icon, just a disciplined wordmark.</p>
+      </article>
+
+      <!-- Concept 2: Wordmark + Symbol (SELECTED) -->
+      <article class="logo-card selected">
+        <div class="logo-card-head"><h3>Concept 2: Wordmark + Symbol</h3><span class="selected-tag">Selected — docs site</span></div>
+        <div class="logo-display" style="background: #3A3532;">
+          <svg viewBox="0 0 260 80" width="260" height="80">
+            <g transform="translate(18,18)">
+              <rect x="0" y="0" width="32" height="14" rx="2" fill="#C1440E"></rect>
+              <rect x="11" y="12" width="10" height="34" rx="2" fill="#C1440E"></rect>
+            </g>
+            <text x="66" y="50" text-anchor="start" font-family="Space Grotesk" font-weight="700" font-size="32" letter-spacing="0.5" fill="#FAF7F2">VULCAN</text>
+          </svg>
+        </div>
+        <p class="concept-description">A struck-hammer glyph (head + haft, T-shaped, no ornament) paired with the wordmark — reads at hero size and shrinks cleanly to a favicon-scale mark.</p>
+      </article>
+
+      <!-- Concept 3: Monogram -->
+      <article class="logo-card">
+        <div class="logo-card-head"><h3>Concept 3: Monogram</h3></div>
+        <div class="logo-display" style="background: #FAF7F2;">
+          <svg viewBox="0 0 120 120" width="120" height="120">
+            <circle cx="60" cy="60" r="54" fill="none" stroke="#C1440E" stroke-width="3"></circle>
+            <text x="60" y="80" text-anchor="middle" font-family="Space Grotesk" font-weight="700" font-size="64" fill="#C1440E">V</text>
+          </svg>
+        </div>
+        <p class="concept-description">A single struck "V" lettermark ringed by a thin circle, like a maker's stamp pressed into cooling metal — for avatars and compact placements.</p>
+      </article>
+
+      <!-- Concept 4: Abstract Mark + Text -->
+      <article class="logo-card">
+        <div class="logo-card-head"><h3>Concept 4: Abstract Mark + Text</h3></div>
+        <div class="logo-display" style="background: #FAF7F2;">
+          <svg viewBox="0 0 260 80" width="260" height="80">
+            <g transform="translate(34,40)">
+              <polygon points="0,-24 15,0 0,24 -15,0" fill="#3E6690"></polygon>
+              <polygon points="0,-24 15,0 0,0" fill="#C1440E"></polygon>
+            </g>
+            <text x="66" y="50" text-anchor="start" font-family="Space Grotesk" font-weight="600" font-size="30" letter-spacing="0.5" fill="#3A3532">VULCAN</text>
+          </svg>
+        </div>
+        <p class="concept-description">A faceted spark — one half ember, one half tempered steel — as the abstract mark: heat meeting a cooled, finished result, set beside the wordmark.</p>
+      </article>
+
+      <!-- Concept 5: Badge / Enclosed -->
+      <article class="logo-card">
+        <div class="logo-card-head"><h3>Concept 5: Badge / Enclosed</h3></div>
+        <div class="logo-display" style="background: #3A3532;">
+          <svg viewBox="0 0 120 120" width="120" height="120">
+            <polygon points="60,6 108,33 108,87 60,114 12,87 12,33" fill="none" stroke="#C1440E" stroke-width="3"></polygon>
+            <text x="60" y="70" text-anchor="middle" font-family="Space Grotesk" font-weight="700" font-size="42" fill="#FAF7F2">V</text>
+            <text x="60" y="96" text-anchor="middle" font-family="IBM Plex Sans" font-weight="600" font-size="9" letter-spacing="2" fill="#3E6690">BUILDER</text>
+          </svg>
+        </div>
+        <p class="concept-description">A hexagonal maker's-mark badge — the "V" struck inside a hex plate, "BUILDER" run beneath in steel — for CI badges, GitHub org avatars, and stamps of provenance.</p>
+      </article>
+
+    </div>
+
+    <h3 style="margin-top: 32px;">Background Variants — Concept 2 (Wordmark + Symbol)</h3>
+    <p class="concept-description" style="padding-left:0;">The selected mark validated against all four brand color backgrounds, to confirm it holds up wherever it lands.</p>
+    <div class="logo-bg-grid">
+
+      <div class="logo-bg-card">
+        <div class="logo-display" style="background: #FAF7F2;">
+          <svg viewBox="0 0 220 68" width="220" height="68">
+            <g transform="translate(14,15)"><rect x="0" y="0" width="27" height="12" rx="2" fill="#C1440E"></rect><rect x="9" y="10" width="9" height="29" rx="2" fill="#C1440E"></rect></g>
+            <text x="56" y="42" font-family="Space Grotesk" font-weight="700" font-size="27" fill="#3A3532">VULCAN</text>
+          </svg>
+        </div>
+        <div class="bg-label">On Ash Parchment (surface)</div>
+      </div>
+
+      <div class="logo-bg-card">
+        <div class="logo-display" style="background: #3A3532;">
+          <svg viewBox="0 0 220 68" width="220" height="68">
+            <g transform="translate(14,15)"><rect x="0" y="0" width="27" height="12" rx="2" fill="#C1440E"></rect><rect x="9" y="10" width="9" height="29" rx="2" fill="#C1440E"></rect></g>
+            <text x="56" y="42" font-family="Space Grotesk" font-weight="700" font-size="27" fill="#FAF7F2">VULCAN</text>
+          </svg>
+        </div>
+        <div class="bg-label">On Anvil Charcoal (neutral)</div>
+      </div>
+
+      <div class="logo-bg-card">
+        <div class="logo-display" style="background: #C1440E;">
+          <svg viewBox="0 0 220 68" width="220" height="68">
+            <g transform="translate(14,15)"><rect x="0" y="0" width="27" height="12" rx="2" fill="#3A3532"></rect><rect x="9" y="10" width="9" height="29" rx="2" fill="#3A3532"></rect></g>
+            <text x="56" y="42" font-family="Space Grotesk" font-weight="700" font-size="27" fill="#FAF7F2">VULCAN</text>
+          </svg>
+        </div>
+        <div class="bg-label">On Forge Ember (primary)</div>
+      </div>
+
+      <div class="logo-bg-card">
+        <div class="logo-display" style="background: #3E6690;">
+          <svg viewBox="0 0 220 68" width="220" height="68">
+            <g transform="translate(14,15)"><rect x="0" y="0" width="27" height="12" rx="2" fill="#FAF7F2"></rect><rect x="9" y="10" width="9" height="29" rx="2" fill="#FAF7F2"></rect></g>
+            <text x="56" y="42" font-family="Space Grotesk" font-weight="700" font-size="27" fill="#FAF7F2">VULCAN</text>
+          </svg>
+        </div>
+        <div class="bg-label">On Temper Steel (secondary)</div>
+      </div>
+
+    </div>
+  </section>
+
+  <section class="spacing">
+    <h2>Spacing Scale (base 4px)</h2>
+    <div class="spacing-row">
+      <div class="spacing-sample"><div class="box" style="width: 4px; height: 4px;"></div><span class="label">4</span></div>
+      <div class="spacing-sample"><div class="box" style="width: 8px; height: 8px;"></div><span class="label">8</span></div>
+      <div class="spacing-sample"><div class="box" style="width: 12px; height: 12px;"></div><span class="label">12</span></div>
+      <div class="spacing-sample"><div class="box" style="width: 16px; height: 16px;"></div><span class="label">16</span></div>
+      <div class="spacing-sample"><div class="box" style="width: 24px; height: 24px;"></div><span class="label">24</span></div>
+      <div class="spacing-sample"><div class="box" style="width: 32px; height: 32px;"></div><span class="label">32</span></div>
+      <div class="spacing-sample"><div class="box" style="width: 48px; height: 48px;"></div><span class="label">48</span></div>
+      <div class="spacing-sample"><div class="box" style="width: 64px; height: 64px;"></div><span class="label">64</span></div>
+    </div>
+
+    <h2 style="margin-top: 40px;">Border Radius</h2>
+    <div class="radius-row">
+      <div class="radius-sample"><div class="box" style="border-radius: 2px;">small</div><span class="label">2px</span></div>
+      <div class="radius-sample"><div class="box" style="border-radius: 6px;">medium</div><span class="label">6px</span></div>
+      <div class="radius-sample"><div class="box" style="border-radius: 12px;">large</div><span class="label">12px</span></div>
+      <div class="radius-sample"><div class="box" style="border-radius: 9999px;">full</div><span class="label">9999px</span></div>
+    </div>
+  </section>
+
+  <section class="context">
+    <h2>Brand in Context</h2>
+
+    <div class="context-block">
+      <h3>Buttons</h3>
+      <div class="example-buttons">
+        <button style="background: #C1440E; color: #FAF7F2; padding: 12px 24px; font-family: 'IBM Plex Sans', sans-serif; font-weight: 600; border: none; border-radius: 6px; font-size: 14px;">
+          Provision Repo
+        </button>
+        <button style="background: transparent; color: #C1440E; padding: 12px 24px; font-family: 'IBM Plex Sans', sans-serif; font-weight: 600; border: 2px solid #C1440E; border-radius: 6px; font-size: 14px;">
+          View Status
+        </button>
+        <button style="background: #3E6690; color: #FAF7F2; padding: 12px 24px; font-family: 'IBM Plex Sans', sans-serif; font-weight: 600; border: none; border-radius: 6px; font-size: 14px;">
+          Sync Workspace
+        </button>
+      </div>
+      <div class="status-row">
+        <span class="status-pill ok">● provisioned</span>
+        <span class="status-pill pending">● pending</span>
+      </div>
+    </div>
+
+    <div class="context-block">
+      <h3>Card</h3>
+      <div class="example-card">
+        <h3>mdostal/my-new-repo</h3>
+        <p>Default branch seeded, dev branch created, registered in Multica, meta manifest updated. Nothing left orphaned.</p>
+        <button style="background: #C1440E; color: #FAF7F2; padding: 10px 20px; font-family: 'IBM Plex Sans', sans-serif; font-weight: 600; border: none; border-radius: 6px; font-size: 13px;">
+          Verify Build
+        </button>
+      </div>
+    </div>
+
+    <div class="context-block">
+      <h3>Hero Section</h3>
+      <div class="example-hero">
+        <p class="kicker">Pantheon · Builder God</p>
+        <h3>The swarm grows without the manual ritual.</h3>
+        <p>Vulcan provisions repos, wires workspaces, and installs the skills, tools, and MCPs a project needs — idempotently, every time.</p>
+        <div class="example-terminal">
+          <span class="muted">$</span> <span class="ember">vulcan</span> provision mdostal/my-new-repo<br>
+          <span class="muted">✓ repo exists · ✓ dev branch seeded · ✓ registered in multica</span>
+        </div>
+      </div>
+    </div>
+
+  </section>
+
+</body>
+</html>

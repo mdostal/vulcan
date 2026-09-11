@@ -1,0 +1,80 @@
+id: d-01-frontend-scaffold
+epic: vulcan-brand-and-dashboard
+title: Scaffold the React/Vite front-end
+status: complete
+complexity: medium
+methodology: classic
+depends_on: []
+
+description: |
+  Vulcan's first front-end code, ever. React 18 + Vite + TypeScript,
+  mirroring sibling god Consus's actual config files (the only fully-built
+  React+Vite+Tauri example in this ecosystem) rather than inventing new
+  tooling choices. Includes a thin, typed API client wrapping the
+  already-shipped server/ endpoints.
+
+acceptance_criteria:
+  - "Given a fresh checkout, when `npm run dev:web` runs, then a Vite dev server starts and serves a placeholder page"
+  - "Given the API client module, when it calls listWorkspaces(), then it fetches GET /workspaces from the configured base URL (default http://localhost:4200, overridable via VITE_API_URL) and returns typed results"
+  - "Given `npm run build:web`, when it runs, then a production build completes with no TypeScript errors"
+
+steps:
+  - id: research
+    description: Read sibling god Consus's web/package.json, vite.config.ts, tsconfig.json in full as the direct config pattern to mirror
+    agent: researcher
+  - id: implement
+    description: |
+      Create web/ as a new sub-package: package.json (react, react-dom,
+      vite, typescript, @vitejs/plugin-react), vite.config.ts, tsconfig.json
+      mirroring Consus's shape. Create web/src/api.ts: typed fetch wrappers
+      for every server/ endpoint that exists today (GET/POST /workspaces,
+      GET /workspaces/:id, GET /workspaces/:id/status, POST
+      /workspaces/:id/sync, GET /workspaces/:id/projects/:owner/:repo/status)
+      — read server/index.mjs's actual route shapes to get the types right,
+      not guessed. Add root package.json scripts: dev:web, build:web.
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: |
+      Unit tests for web/src/api.ts (vitest, since this project already uses
+      vitest for src/**/*.ts — check whether web/ should share the root
+      vitest config or have its own; your call, document it) using a fake
+      global.fetch, matching the pattern lib/exec.mjs's runHttp tests already
+      established for this codebase. Cover each API client function's
+      request shape and response parsing.
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Review that web/'s config genuinely mirrors Consus's rather than diverging into new tooling choices
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push to feat/vulcan-brand-and-dashboard
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - file: web/package.json
+    change: Create front-end sub-package (new)
+  - file: web/vite.config.ts
+    change: Create Vite config (new)
+  - file: web/tsconfig.json
+    change: Create TS config (new)
+  - file: web/src/api.ts
+    change: Create typed API client (new)
+  - file: package.json
+    change: Add dev:web/build:web scripts
+
+cross_cutting:
+  - concern: documentation
+    action: "README documents how to run the dashboard in dev (npm run dev:server + npm run dev:web)"
+
+metric:
+  applies: false
+  justification: "Tooling scaffold with no independent runtime behavior beyond what its own build/test commands already verify."
+
+references:
+  - path: .pHive/epics/vulcan-brand-and-dashboard/docs/structured-outline.md
+    relevant_excerpt: |
+      API client (layer 1): a single web/src/api.ts module, typed thin
+      wrappers per endpoint, base URL from import.meta.env.VITE_API_URL.

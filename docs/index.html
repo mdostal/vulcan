@@ -4,16 +4,43 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Vulcan - The Pantheon Builder</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles.css">
     <script type="module">
         import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
-        mermaid.initialize({ startOnLoad: true, theme: 'dark' });
+        mermaid.initialize({
+            startOnLoad: true,
+            theme: 'base',
+            themeVariables: {
+                primaryColor: '#C1440E',
+                primaryTextColor: '#FAF7F2',
+                primaryBorderColor: '#3E6690',
+                lineColor: '#3E6690',
+                secondaryColor: '#3E6690',
+                tertiaryColor: '#2f2925',
+                background: '#211d1b',
+                mainBkg: '#2f2925',
+                textColor: '#FAF7F2',
+                fontFamily: 'IBM Plex Sans, sans-serif'
+            }
+        });
     </script>
 </head>
 <body>
     <header class="hero">
         <div class="container">
-            <h1>Vulcan 🌋</h1>
+            <h1>
+                <svg class="brand-mark" viewBox="0 0 340 90" width="340" height="90" role="img" aria-labelledby="vulcan-logo-title">
+                    <title id="vulcan-logo-title">Vulcan</title>
+                    <g transform="translate(16,18)">
+                        <rect x="0" y="0" width="38" height="17" rx="2" fill="#C1440E"></rect>
+                        <rect x="13" y="15" width="13" height="40" rx="2" fill="#C1440E"></rect>
+                    </g>
+                    <text x="78" y="62" font-family="Space Grotesk, sans-serif" font-weight="700" font-size="50" letter-spacing="0.5" fill="#FAF7F2">VULCAN</text>
+                </svg>
+            </h1>
             <p class="tagline">The Pantheon's Builder God</p>
             <p class="description">
                 Vulcan provisions and maintains the repos, workspaces, and capabilities of the Pantheon. 

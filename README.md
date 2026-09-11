@@ -107,6 +107,27 @@ Routes: `POST /workspaces`, `GET /workspaces`, `GET /workspaces/:id`,
 `GET /workspaces/:id/status`, `POST /workspaces/:id/sync`,
 `GET /workspaces/:id/projects/:owner/:repo/status`.
 
+### 4. Desktop App (Tauri)
+
+Vulcan's dashboard (`web/`) and its API server (`server/index.mjs`) also ship
+as a native desktop app, wrapped with [Tauri](https://tauri.app) — matching
+every other Pantheon god's distribution pattern (none of them ship as a
+public web host). `server/index.mjs` runs as a local sidecar process the
+Tauri shell spawns on launch (`node server/index.mjs`, via the shell
+plugin — see `src-tauri/src/lib.rs`'s module doc comment for exactly why)
+and kills again on quit.
+
+```bash
+npm run tauri dev             # opens the desktop window, web/ dev server + sidecar both live
+npm run tauri build            # release bundle
+npm run tauri build -- --debug # unoptimized build, much faster, still a real launchable bundle
+```
+
+This requires a local Rust/Cargo toolchain (and, on macOS, the Xcode command
+line tools — `xcode-select -p` should print a path) in addition to Node.
+Scaffold + a working dev/build loop is this story's whole scope — a signed
+release/distribution pipeline is an explicit fast-follow, not yet shipped.
+
 ## Contract
 
 Vulcan implements the Pantheon `BuilderContract`:

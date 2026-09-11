@@ -1,0 +1,66 @@
+id: d-04-workspace-detail-edit-screen
+epic: vulcan-brand-and-dashboard
+title: Implement the workspace detail/edit screen
+status: complete
+complexity: medium
+methodology: classic
+depends_on: [d-02-workspace-list-create-screen, d-03-server-patch-routes]
+
+description: |
+  An operator can now view and edit a workspace's metadata/branding/vision
+  fields and see its project list/checklist through the dashboard, not just
+  the CLI.
+
+acceptance_criteria:
+  - "Given a workspace exists, when its detail screen loads, then metadata/branding/vision/projects/checklist are all displayed"
+  - "Given the description field is edited and saved, when the save succeeds, then PATCH /workspaces/:id is called with only the changed field, and the screen reflects the update without a full reload"
+  - "Given a save fails (e.g. network error), when it happens, then a clear error is shown and the form retains the operator's unsaved edits (not silently reverted)"
+  - "Given the workspace's checklist, when displayed, then each item's status (done/missing/pending-decision) is visually distinct, not just plain text"
+
+steps:
+  - id: implement
+    description: |
+      Add web/src/api.ts's patchWorkspace() wrapper (calling the new PATCH
+      route from d-03). Create web/src/screens/WorkspaceDetail.tsx: fetches
+      via getWorkspace()+getWorkspaceStatus(), renders editable
+      metadata/branding/vision fields plus a read-only project list and
+      checklist display, wires save actions to patchWorkspace(). Add routing
+      from the list screen (d-02) to this detail screen.
+    agent: developer
+  - id: test
+    description: |
+      Component tests mocking api.ts: full field display; edit-and-save
+      happy path (assert PATCH called with only the changed field, matching
+      d-03's partial-merge contract); save failure preserves unsaved edits;
+      checklist visual states.
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Review that saves send minimal PATCH payloads (not the whole entry) matching d-03's partial-merge design
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - file: web/src/screens/WorkspaceDetail.tsx
+    change: Create the workspace detail/edit screen (new)
+  - file: web/src/api.ts
+    change: Add patchWorkspace() and getWorkspaceStatus() wrappers
+  - file: web/src/App.tsx
+    change: Wire routing to the detail screen
+
+cross_cutting: []
+
+metric:
+  applies: false
+  justification: "UI screen wrapping d-03's already-tested PATCH semantics; component tests verify the wiring directly."
+
+references:
+  - path: .pHive/epics/vulcan-brand-and-dashboard/docs/vertical-plan.md
+    relevant_excerpt: |
+      Slice 2: an operator can view and edit a workspace's metadata/
+      branding/vision fields and its defaults/config through the dashboard,
+      not just the CLI.
