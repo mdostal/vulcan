@@ -1,7 +1,7 @@
 id: p-11-register-gods-yaml
 epic: vulcan-propagation-and-import
 title: Implement register-gods-yaml (cross-repo PR into pantheon-v2)
-status: pending
+status: complete
 complexity: high
 methodology: classic
 depends_on: [p-09-vulcan-memory-extend, p-03-resolve-name]

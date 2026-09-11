@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import yaml from 'js-yaml';
 import {
   normalizeSlug,
@@ -15,9 +16,14 @@ import {
   provision,
   probeState,
   CANONICAL_WORKFLOWS_DIR,
-  visionScaffoldYaml
+  visionScaffoldYaml,
+  pantheonV2CheckoutPath,
+  GODS_YAML_RELPATH,
+  checkGodsYamlRegistered
 } from '../lib/provision.mjs';
 import { writeMetaEntry } from '../lib/meta-manifest.mjs';
+import { run as execRun } from '../lib/exec.mjs';
+import { readGodsYaml, hasGodEntry } from '../lib/gods-yaml.mjs';
 
 /** A fake run() that fails any test that reaches it — no-name/invalid-name
  * paths must never shell out to git/gh/multica. */
@@ -1516,7 +1522,11 @@ const FULLY_PROVISIONED_STATE = {
   hasLocalCheckout: true,
   hasVisionScaffold: true,
   inMulticaRegistry: true,
-  inMeta: true
+  inMeta: true,
+  // p-11: kept 'already satisfied' by default so the link-pantheon-repos-only
+  // tests below stay isolated to exactly that step; the dedicated
+  // register-gods-yaml tests further down override this back to false.
+  hasGodsYamlEntry: true
 };
 
 test('planProvision: link-pantheon-repos entirely absent from the plan without --pantheon-home', () => {
@@ -1629,9 +1639,17 @@ function setupPantheonLinkWorld() {
   fs.mkdirSync(path.join(local, '.git'), { recursive: true });
   fs.mkdirSync(path.join(local, '.pHive'), { recursive: true });
   fs.writeFileSync(path.join(local, '.pHive', 'project-profile.yaml'), 'project_name: newrepo\n');
+  // p-11: also pre-record register-gods-yaml as already 'done' so these
+  // link-pantheon-repos-focused tests stay isolated to exactly that step
+  // (register-gods-yaml is --pantheon-home-gated the same way, and would
+  // otherwise also get planned here as a second, unrelated Pantheon-layer
+  // step -- see the dedicated register-gods-yaml tests below for its own
+  // coverage).
   fs.writeFileSync(
     path.join(metaRepo, 'repos.yaml'),
-    metaEntryYaml('mdostal/newrepo', { description: 'test repo' })
+    writeMetaEntry(metaEntryYaml('mdostal/newrepo', { description: 'test repo' }), 'mdostal/newrepo', {
+      items: { 'register-gods-yaml': 'done' }
+    })
   );
 
   const run = (cmd, args = []) => {
@@ -1828,5 +1846,480 @@ test('provision(): link-pantheon-repos executor re-checks before symlinking and 
     );
   } finally {
     cleanupPantheonLinkWorld(world);
+  }
+});
+
+// --- planProvision / probeState / provision(): register-gods-yaml ---------
+// p-11: the epic's single highest-risk step -- a REAL cross-repo PR into
+// pantheon-v2 (branch + push + `gh pr create`), --pantheon-home-gated same
+// as link-pantheon-repos. Real local git plumbing (a real bare "origin" repo
+// + a real working clone) is used for the git-command-heavy parts below --
+// only `gh` (pr list/create) is faked, since that's the one real network
+// boundary this step crosses. No real network/GitHub calls anywhere here.
+
+test('planProvision: register-gods-yaml entirely absent from the plan without --pantheon-home', () => {
+  const steps = planProvision(
+    { ...FULLY_PROVISIONED_STATE, hasPantheonLink: true, hasGodsYamlEntry: false },
+    { noBrand: true }
+  ).map((p) => p.step);
+  assert.deepEqual(steps, ['fetch-local']);
+  assert.ok(!steps.includes('register-gods-yaml'));
+});
+
+test('planProvision: register-gods-yaml planned when --pantheon-home is set and no entry exists yet', () => {
+  const steps = planProvision(
+    { ...FULLY_PROVISIONED_STATE, hasPantheonLink: true, hasGodsYamlEntry: false },
+    { noBrand: true, pantheonHome: '/tmp/pantheon-home' }
+  ).map((p) => p.step);
+  assert.deepEqual(steps, ['fetch-local', 'register-gods-yaml']);
+});
+
+test('planProvision: register-gods-yaml skipped when the entry is already registered (idempotent)', () => {
+  const steps = planProvision(
+    { ...FULLY_PROVISIONED_STATE, hasPantheonLink: true, hasGodsYamlEntry: true },
+    { noBrand: true, pantheonHome: '/tmp/pantheon-home' }
+  ).map((p) => p.step);
+  assert.deepEqual(steps, ['fetch-local']);
+  assert.ok(!steps.includes('register-gods-yaml'));
+});
+
+/** A real local git "cross-repo" world for register-gods-yaml: an actual
+ * bare repo (a local filesystem path is a perfectly valid git remote --
+ * never touches the network) seeded with an optional initial
+ * pantheon.gods.yaml on `main`, then a real working clone at the EXACT path
+ * register-gods-yaml expects: pantheonV2CheckoutPath(pantheonHome). */
+function setupPantheonV2Checkout(pantheonHome, { initialGodsYaml } = {}) {
+  const bareDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-p11-origin-'));
+  // -b main on the bare repo itself too: without it, the bare repo's own
+  // HEAD symref stays on whatever init.defaultBranch's ambient default is
+  // (often 'master'), which never gets a branch pushed to it -- every clone
+  // of it then warns "remote HEAD refers to nonexistent ref" and checks out
+  // nothing, which breaks any later clone-then-push-to-main flow (as a
+  // concurrent-registration simulation below does).
+  execFileSync('git', ['init', '--quiet', '--bare', '-b', 'main', bareDir]);
+
+  const seedDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-p11-seed-'));
+  execFileSync('git', ['init', '--quiet', '-b', 'main', seedDir]);
+  execFileSync('git', ['-C', seedDir, 'config', 'user.email', 'test@vulcan.local']);
+  execFileSync('git', ['-C', seedDir, 'config', 'user.name', 'Vulcan Test']);
+  fs.writeFileSync(
+    path.join(seedDir, GODS_YAML_RELPATH),
+    initialGodsYaml !== undefined ? initialGodsYaml : 'gods: []\n'
+  );
+  execFileSync('git', ['-C', seedDir, 'add', '-A']);
+  execFileSync('git', ['-C', seedDir, 'commit', '--quiet', '-m', 'seed pantheon-v2']);
+  execFileSync('git', ['-C', seedDir, 'remote', 'add', 'origin', bareDir]);
+  execFileSync('git', ['-C', seedDir, 'push', '--quiet', '-u', 'origin', 'main']);
+  fs.rmSync(seedDir, { recursive: true, force: true });
+
+  const pantheonV2Path = pantheonV2CheckoutPath(pantheonHome);
+  fs.mkdirSync(path.dirname(pantheonV2Path), { recursive: true });
+  execFileSync('git', ['clone', '--quiet', bareDir, pantheonV2Path]);
+  execFileSync('git', ['-C', pantheonV2Path, 'config', 'user.email', 'test@vulcan.local']);
+  execFileSync('git', ['-C', pantheonV2Path, 'config', 'user.name', 'Vulcan Test']);
+
+  return { bareDir, pantheonV2Path };
+}
+
+/** The host repo's own world (unrelated to pantheon-v2): already fully
+ * provisioned so a provision() run isolates to just
+ * ['fetch-local', 'register-gods-yaml'] -- same isolation pattern as
+ * setupPantheonLinkWorld() above, plus a pre-existing correct
+ * pantheon-repos symlink so link-pantheon-repos doesn't also get planned. */
+function setupGodsYamlHostWorld(pantheonHome) {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-p11-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-p11-meta-'));
+  const local = path.join(codeRoot, 'newrepo');
+  fs.mkdirSync(path.join(local, '.git'), { recursive: true });
+  fs.mkdirSync(path.join(local, '.pHive'), { recursive: true });
+  fs.writeFileSync(path.join(local, '.pHive', 'project-profile.yaml'), 'project_name: newrepo\n');
+  fs.writeFileSync(
+    path.join(metaRepo, 'repos.yaml'),
+    metaEntryYaml('mdostal/newrepo', { description: 'test repo' })
+  );
+  const reposDir = path.join(pantheonHome, 'pantheon-repos');
+  fs.mkdirSync(reposDir, { recursive: true });
+  fs.symlinkSync(local, path.join(reposDir, 'newrepo'));
+  return { codeRoot, metaRepo, local };
+}
+
+/** Injected run(): real git for anything targeting pantheon-v2's checkout
+ * (`git -C <pantheonV2Path> ...`), canned answers for the host repo's own
+ * gh/multica probes (already fully provisioned, see setupGodsYamlHostWorld),
+ * and a controllable fake for `gh pr list`/`gh pr create` -- the one real
+ * network boundary register-gods-yaml crosses. */
+function makeGodsYamlRun({ pantheonV2Path, prList = () => [], prCreateUrl, onCall } = {}) {
+  const calls = [];
+  const run = (cmd, args = [], opts = {}) => {
+    calls.push({ cmd, args });
+    if (onCall) onCall(cmd, args);
+    if (cmd === 'git' && args[0] === '-C' && args[1] === pantheonV2Path) {
+      return execRun(cmd, args, opts);
+    }
+    if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
+      return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'api' && String(args[1]).includes('/branches')) {
+      return { code: 0, stdout: '[{"name":"main"},{"name":"dev"}]', stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'api' && args[1] === 'repos/mdostal/newrepo') {
+      return {
+        code: 0,
+        stdout: JSON.stringify({
+          allow_rebase_merge: false,
+          allow_squash_merge: false,
+          allow_merge_commit: true,
+          delete_branch_on_merge: false
+        }),
+        stderr: ''
+      };
+    }
+    if (cmd === 'gh' && args[0] === 'pr' && args[1] === 'list') {
+      return { code: 0, stdout: JSON.stringify(prList(args)), stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'pr' && args[1] === 'create') {
+      return {
+        code: 0,
+        stdout: `${prCreateUrl || 'https://github.com/mdostal/pantheon-v2/pull/7'}\n`,
+        stderr: ''
+      };
+    }
+    if (cmd === 'multica' && args.includes('list')) {
+      return { code: 0, stdout: JSON.stringify(['mdostal/newrepo']), stderr: '' };
+    }
+    if (cmd === 'git') {
+      return { code: 0, stdout: '', stderr: '' };
+    }
+    return { code: 0, stdout: '', stderr: '' };
+  };
+  return { run, calls };
+}
+
+function cleanupGodsYamlWorld({ codeRoot, metaRepo, pantheonHome, bareDir }) {
+  fs.rmSync(codeRoot, { recursive: true, force: true });
+  fs.rmSync(metaRepo, { recursive: true, force: true });
+  fs.rmSync(pantheonHome, { recursive: true, force: true });
+  if (bareDir) fs.rmSync(bareDir, { recursive: true, force: true });
+}
+
+test('register-gods-yaml: already-registered on pantheon-v2 default branch at probe time -- entirely absent from the plan (idempotent), no PR attempted', async () => {
+  const pantheonHome = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-p11-home-'));
+  const { codeRoot, metaRepo } = setupGodsYamlHostWorld(pantheonHome);
+  const { bareDir, pantheonV2Path } = setupPantheonV2Checkout(pantheonHome, {
+    initialGodsYaml: 'gods:\n  - name: newrepo\n    url: git@github.com:mdostal/newrepo.git\n'
+  });
+  let prListCalled = false;
+  let prCreateCalled = false;
+  const { run } = makeGodsYamlRun({
+    pantheonV2Path,
+    prList: () => {
+      prListCalled = true;
+      return [];
+    },
+    onCall: (cmd, args) => {
+      if (cmd === 'gh' && args[0] === 'pr' && args[1] === 'create') prCreateCalled = true;
+    }
+  });
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome
+    });
+    // Same planning-time idempotency gate as link-pantheon-repos: probeState()
+    // itself sees the entry is already there, so the step is never even
+    // planned (not planned-then-skipped-at-runtime).
+    assert.deepEqual(rep.plan.map((p) => p.step), ['fetch-local']);
+    assert.ok(!rep.results.some((r) => r.step === 'register-gods-yaml'));
+    assert.equal(rep.state.hasGodsYamlEntry, true);
+    assert.equal(prListCalled, false, 'the adopt-if-exists check must never run once already registered');
+    assert.equal(prCreateCalled, false, 'gh pr create must never be called when already registered');
+
+    // gods.yaml on pantheon-v2's default branch is untouched -- no new
+    // branch/commit was ever created.
+    const branches = execFileSync('git', ['-C', pantheonV2Path, 'branch', '--list'], {
+      encoding: 'utf8'
+    });
+    assert.ok(!branches.includes('vulcan/register-newrepo'));
+  } finally {
+    cleanupGodsYamlWorld({ codeRoot, metaRepo, pantheonHome, bareDir });
+  }
+});
+
+test('register-gods-yaml: executor\'s own defensive re-check skips when the entry is registered concurrently, mid-run', async () => {
+  const pantheonHome = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-p11-home-'));
+  const { codeRoot, metaRepo } = setupGodsYamlHostWorld(pantheonHome);
+  // Starts WITHOUT the entry, so probeState() plans register-gods-yaml --
+  // same setup as a fresh registration.
+  const { bareDir, pantheonV2Path } = setupPantheonV2Checkout(pantheonHome);
+
+  // Simulate another process registering this repo on pantheon-v2 in the
+  // window between probeState() (which saw no entry, so the step got
+  // planned) and the step's own turn in the switch -- right on the SECOND
+  // `git -C <pantheonV2Path> fetch origin main` call (the first is
+  // probeState()'s own live check; the second is the executor's own
+  // defensive re-check at the top of its case). Proves the re-check inside
+  // the executor itself -- not just planProvision()'s own gate -- is what
+  // catches a registration that landed after this run started, same pattern
+  // as the link-pantheon-repos "appears mid-run" test above.
+  let fetchCount = 0;
+  let prListCalled = false;
+  let prCreateCalled = false;
+  const { run } = makeGodsYamlRun({
+    pantheonV2Path,
+    prList: () => {
+      prListCalled = true;
+      return [];
+    },
+    onCall: (cmd, args) => {
+      if (cmd === 'gh' && args[0] === 'pr' && args[1] === 'create') prCreateCalled = true;
+      if (
+        cmd === 'git' &&
+        args[0] === '-C' &&
+        args[1] === pantheonV2Path &&
+        args[2] === 'fetch' &&
+        args[3] === 'origin'
+      ) {
+        fetchCount += 1;
+        if (fetchCount === 2) {
+          const concurrentClone = fs.mkdtempSync(
+            path.join(os.tmpdir(), 'vulcan-p11-concurrent-')
+          );
+          execFileSync('git', ['clone', '--quiet', bareDir, concurrentClone]);
+          execFileSync('git', ['-C', concurrentClone, 'config', 'user.email', 'test@vulcan.local']);
+          execFileSync('git', ['-C', concurrentClone, 'config', 'user.name', 'Vulcan Test']);
+          fs.writeFileSync(
+            path.join(concurrentClone, GODS_YAML_RELPATH),
+            'gods:\n  - name: newrepo\n    url: git@github.com:mdostal/newrepo.git\n'
+          );
+          execFileSync('git', ['-C', concurrentClone, 'add', '-A']);
+          execFileSync('git', [
+            '-C',
+            concurrentClone,
+            'commit',
+            '--quiet',
+            '-m',
+            'concurrently registered by someone else'
+          ]);
+          execFileSync('git', ['-C', concurrentClone, 'push', '--quiet', 'origin', 'main']);
+          fs.rmSync(concurrentClone, { recursive: true, force: true });
+        }
+      }
+    }
+  });
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome
+    });
+    assert.deepEqual(rep.plan.map((p) => p.step), ['fetch-local', 'register-gods-yaml']);
+    const result = rep.results.find((r) => r.step === 'register-gods-yaml');
+    assert.equal(result.ok, true, `expected register-gods-yaml to succeed, got ${JSON.stringify(result)}`);
+    assert.match(result.detail, /already registered/);
+    assert.equal(prListCalled, false, 'must never reach the adopt-if-exists check once already registered');
+    assert.equal(prCreateCalled, false, 'gh pr create must never be called once already registered');
+
+    const branchesOnOrigin = execFileSync('git', ['-C', bareDir, 'branch', '--list'], {
+      encoding: 'utf8'
+    });
+    assert.ok(
+      !branchesOnOrigin.includes('vulcan/register-newrepo'),
+      'no registration branch must ever be created once the concurrent registration is detected'
+    );
+  } finally {
+    cleanupGodsYamlWorld({ codeRoot, metaRepo, pantheonHome, bareDir });
+  }
+});
+
+test('register-gods-yaml: existing open PR for this repo\'s branch is adopted, not duplicated', async () => {
+  const pantheonHome = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-p11-home-'));
+  const { codeRoot, metaRepo } = setupGodsYamlHostWorld(pantheonHome);
+  const { bareDir, pantheonV2Path } = setupPantheonV2Checkout(pantheonHome);
+  let prCreateCalled = false;
+  const { run } = makeGodsYamlRun({
+    pantheonV2Path,
+    prList: (args) => {
+      assert.ok(args.includes('vulcan/register-newrepo'), 'must query this repo\'s own branch name');
+      return [{ url: 'https://github.com/mdostal/pantheon-v2/pull/99', number: 99 }];
+    },
+    onCall: (cmd, args) => {
+      if (cmd === 'gh' && args[0] === 'pr' && args[1] === 'create') prCreateCalled = true;
+    }
+  });
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome
+    });
+    const result = rep.results.find((r) => r.step === 'register-gods-yaml');
+    assert.equal(result.ok, true, `expected register-gods-yaml to succeed, got ${JSON.stringify(result)}`);
+    assert.match(result.detail, /adopted/);
+    assert.match(result.detail, /pull\/99/);
+    assert.equal(prCreateCalled, false, 'gh pr create must never be called when an open PR is adopted');
+  } finally {
+    cleanupGodsYamlWorld({ codeRoot, metaRepo, pantheonHome, bareDir });
+  }
+});
+
+test('register-gods-yaml: fresh registration -- branch/commit/push/PR-create sequence with expected content', async () => {
+  const pantheonHome = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-p11-home-'));
+  const { codeRoot, metaRepo } = setupGodsYamlHostWorld(pantheonHome);
+  const { bareDir, pantheonV2Path } = setupPantheonV2Checkout(pantheonHome, {
+    initialGodsYaml: 'gods:\n  - name: other-repo\n    url: git@github.com:mdostal/other-repo.git\n'
+  });
+  let prCreateArgs = null;
+  const { run } = makeGodsYamlRun({
+    pantheonV2Path,
+    prList: () => [],
+    prCreateUrl: 'https://github.com/mdostal/pantheon-v2/pull/7',
+    onCall: (cmd, args) => {
+      if (cmd === 'gh' && args[0] === 'pr' && args[1] === 'create') prCreateArgs = args;
+    }
+  });
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome
+    });
+    const result = rep.results.find((r) => r.step === 'register-gods-yaml');
+    assert.equal(result.ok, true, `expected register-gods-yaml to succeed, got ${JSON.stringify(result)}`);
+    assert.match(result.detail, /pull\/7/);
+
+    // A real branch was pushed to the real bare "origin" repo, off main,
+    // with gods.yaml patched to include both the pre-existing and the new entry.
+    const branchesOnOrigin = execFileSync('git', ['-C', bareDir, 'branch', '--list'], {
+      encoding: 'utf8'
+    });
+    assert.ok(branchesOnOrigin.includes('vulcan/register-newrepo'));
+
+    const patchedText = execFileSync(
+      'git',
+      ['-C', bareDir, 'show', 'vulcan/register-newrepo:pantheon.gods.yaml'],
+      { encoding: 'utf8' }
+    );
+    const parsed = readGodsYaml(patchedText);
+    assert.equal(hasGodEntry(parsed, 'other-repo'), true, 'pre-existing entry must be preserved');
+    assert.equal(hasGodEntry(parsed, 'newrepo'), true, 'new entry must be added');
+    const newEntry = parsed.gods.find((e) => e.name === 'newrepo');
+    assert.equal(newEntry.url, 'git@github.com:mdostal/newrepo.git');
+
+    // gh pr create used the real branch/base/repo.
+    assert.ok(prCreateArgs);
+    assert.ok(prCreateArgs.includes('--repo'));
+    assert.ok(prCreateArgs.includes('--base'));
+    assert.ok(prCreateArgs.includes('main'));
+    assert.ok(prCreateArgs.includes('--head'));
+    assert.ok(prCreateArgs.includes('vulcan/register-newrepo'));
+
+    // Meta-manifest records 'done' for this item.
+    const metaText = fs.readFileSync(path.join(metaRepo, 'repos.yaml'), 'utf8');
+    assert.match(metaText, /register-gods-yaml:\s*done/);
+  } finally {
+    cleanupGodsYamlWorld({ codeRoot, metaRepo, pantheonHome, bareDir });
+  }
+});
+
+test('register-gods-yaml: missing pantheon-v2 checkout entirely -- clear, specific error naming the expected path', async () => {
+  const pantheonHome = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-p11-home-'));
+  const { codeRoot, metaRepo } = setupGodsYamlHostWorld(pantheonHome);
+  // Deliberately never call setupPantheonV2Checkout() -- <pantheonHome>/pantheon-v2 doesn't exist.
+  const { run } = makeGodsYamlRun({ pantheonV2Path: pantheonV2CheckoutPath(pantheonHome) });
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome
+    });
+    const result = rep.results.find((r) => r.step === 'register-gods-yaml');
+    assert.equal(result.ok, false);
+    assert.match(result.detail, /pantheon-v2 checkout not found/);
+    assert.ok(
+      result.detail.includes(pantheonV2CheckoutPath(pantheonHome)),
+      'error must name the exact expected path, not a raw git stderr blob'
+    );
+    assert.doesNotMatch(result.detail, /fatal:|exit status/, 'must not be a raw git error');
+  } finally {
+    cleanupGodsYamlWorld({ codeRoot, metaRepo, pantheonHome });
+  }
+});
+
+test('checkGodsYamlRegistered: missing checkout returns a clear ok:false error naming the path', () => {
+  const pantheonHome = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-p11-direct-home-'));
+  try {
+    const pantheonV2Path = pantheonV2CheckoutPath(pantheonHome);
+    const result = checkGodsYamlRegistered(() => ({ code: 1, stdout: '', stderr: '' }), pantheonV2Path, 'newrepo');
+    assert.equal(result.ok, false);
+    assert.ok(result.error.includes(pantheonV2Path));
+  } finally {
+    fs.rmSync(pantheonHome, { recursive: true, force: true });
+  }
+});
+
+test('probeState(): manifest-fallback -- when the live pantheon-v2 check is unavailable, the meta-manifest recorded status is used instead', async () => {
+  const pantheonHome = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-p11-fallback-home-'));
+  const { codeRoot, metaRepo } = setupGodsYamlHostWorld(pantheonHome);
+  // No pantheon-v2 checkout at all -- the live check is unavailable, same
+  // as a real "pantheon-v2 checkout missing/git failing" condition.
+  const run = () => ({ code: 0, stdout: '', stderr: '' });
+
+  try {
+    // Without any recorded status yet, the live check fails and there is no
+    // fallback signal either -- hasGodsYamlEntry must be false (this proves
+    // the fallback isn't just *always* true/dead code).
+    const stateBefore = probeState('mdostal/newrepo', { run, codeRoot, metaRepo, pantheonHome });
+    assert.equal(stateBefore.hasGodsYamlEntry, false);
+
+    // Now record 'done' in the meta-manifest directly (as register-gods-yaml
+    // itself would after a real successful run) and re-probe with the same
+    // live-check-unavailable run() -- this proves the manifest fallback is
+    // real, not dead code.
+    const cur = fs.readFileSync(path.join(metaRepo, 'repos.yaml'), 'utf8');
+    fs.writeFileSync(
+      path.join(metaRepo, 'repos.yaml'),
+      writeMetaEntry(cur, 'mdostal/newrepo', { items: { 'register-gods-yaml': 'done' } })
+    );
+
+    const stateAfter = probeState('mdostal/newrepo', { run, codeRoot, metaRepo, pantheonHome });
+    assert.equal(
+      stateAfter.hasGodsYamlEntry,
+      true,
+      'manifest fallback must report the item as already registered when the live check is unavailable'
+    );
+
+    // And provision() must not re-plan (let alone re-attempt) register-gods-yaml.
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome
+    });
+    assert.ok(!rep.plan.some((p) => p.step === 'register-gods-yaml'));
+  } finally {
+    cleanupGodsYamlWorld({ codeRoot, metaRepo, pantheonHome });
   }
 });
