@@ -1,7 +1,9 @@
 id: p-13-register-mnemosyne-scope
 epic: vulcan-propagation-and-import
 title: Implement register-mnemosyne-scope provisioning step
-status: complete
+status: shipped
+shipped_at: "2026-09-11T04:46:54.652Z"
+release_id: vulcan-v0.3.0
 complexity: medium
 methodology: classic
 depends_on: [p-01-http-primitive, p-09-vulcan-memory-extend]

@@ -1,7 +1,9 @@
 id: p-15-import-mode
 epic: vulcan-propagation-and-import
 title: Implement `vulcan import` command with verify-only preview
-status: complete
+status: shipped
+shipped_at: "2026-09-11T04:46:54.652Z"
+release_id: vulcan-v0.3.0
 complexity: high
 methodology: classic
 depends_on: [p-10-link-pantheon-repos, p-11-register-gods-yaml, p-12-create-multica-project, p-13-register-mnemosyne-scope, p-14-create-dispatch-agent]
