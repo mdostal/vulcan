@@ -20,8 +20,10 @@ import {
   getWorkspace,
   addProjectToWorkspace,
   computeWorkspaceChecklist,
+  setWorkspaceChecklistField,
   DEFAULT_WORKSPACES_FILE
 } from '../lib/workspace.mjs';
+import { loadAdapter } from '../lib/adapters/base.mjs';
 import readline from 'node:readline/promises';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -74,6 +76,12 @@ Usage:
   vulcan workspace add-project <workspace-id> <repo-slug>
                    add a repo to a workspace's projects list (idempotent)
   vulcan workspace status <workspace-id> show the workspace's onboarding checklist
+  vulcan workspace sync   <workspace-id> --adapter <name> [--pantheon-home <path>] [--workspace <multica-workspace-name>]
+                   syncs every project in the workspace to the named adapter (built-in name,
+                   e.g. multica/pantheon/linear/jira, or a filesystem path to a custom module)
+                   via that adapter's syncProject method, one call per project; a per-project
+                   failure is caught and reported without stopping the rest. On at least one
+                   success, marks the workspace's checklist.has_adapters as 'done'.
   vulcan skill install <src-dir> [--user] [--name X]
   vulcan skill list [--user]
   vulcan mcp add <name> <command> [args...] [--scope project|user]
@@ -238,8 +246,69 @@ async function main() {
           break;
         }
         out(computeWorkspaceChecklist(entry));
+      } else if (sub === 'sync') {
+        const id = pos[1];
+        if (!id) die('workspace sync needs <workspace-id>');
+        const adapterName = flagVal('--adapter');
+        if (!adapterName) die('workspace sync needs --adapter <name>');
+
+        const current = readWorkspacesFile();
+        const entry = getWorkspace(current, id);
+        if (!entry) {
+          die(`workspace sync: no workspace with id "${id}"`);
+          break;
+        }
+
+        // Let loadAdapter's own clear AdapterError (unknown built-in name,
+        // not a filesystem path either) surface via die() unwrapped -- see
+        // lib/adapters/base.mjs's resolveAdapterPath for the message it
+        // already produces.
+        let adapter;
+        try {
+          adapter = await loadAdapter(adapterName);
+        } catch (e) {
+          die(e.message);
+          break;
+        }
+
+        // Passed through as-needed params to whichever adapter is loaded --
+        // pantheon.mjs's syncProject requires pantheonHome, multica.mjs's
+        // requires workspace (its own --workspace, resolving a *Multica*
+        // workspace name, distinct from the <workspace-id> positional arg
+        // above); an adapter that doesn't need a given param simply ignores
+        // it (see each adapter's own requireParam calls).
+        const pantheonHome = flagVal('--pantheon-home') || process.env.VULCAN_PANTHEON_HOME;
+        const multicaWorkspace = flagVal('--workspace');
+        const extraParams = {
+          ...(pantheonHome ? { pantheonHome } : {}),
+          ...(multicaWorkspace ? { workspace: multicaWorkspace } : {})
+        };
+
+        const projects = Array.isArray(entry.projects) ? entry.projects : [];
+        const results = [];
+        for (const repoSlug of projects) {
+          try {
+            const result = await adapter.dispatch({
+              method: 'syncProject',
+              params: { workspaceId: id, repoSlug, ...extraParams }
+            });
+            results.push({ repoSlug, ok: true, result });
+          } catch (e) {
+            // Continue-past-failure: one project's AdapterError must never
+            // stop the rest from being attempted (same philosophy as
+            // lib/adapters/pantheon-reconcile.mjs's runReconcile()).
+            results.push({ repoSlug, ok: false, error: e.message });
+          }
+        }
+
+        if (results.some((r) => r.ok)) {
+          const next = setWorkspaceChecklistField(current, id, 'has_adapters', 'done');
+          writeWorkspacesFile(next);
+        }
+
+        out(results);
       } else {
-        die('workspace <create|list|add-project|status>');
+        die('workspace <create|list|add-project|status|sync>');
       }
       break;
     }

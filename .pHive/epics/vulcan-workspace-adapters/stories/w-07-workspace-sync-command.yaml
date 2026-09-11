@@ -1,7 +1,7 @@
 id: w-07-workspace-sync-command
 epic: vulcan-workspace-adapters
 title: Wire vulcan workspace sync to the adapter loader
-status: pending
+status: complete
 complexity: medium
 methodology: classic
 depends_on: [w-02-workspace-cli, w-03-adapter-abi]
