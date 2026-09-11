@@ -1,7 +1,7 @@
 id: d-01-frontend-scaffold
 epic: vulcan-brand-and-dashboard
 title: Scaffold the React/Vite front-end
-status: pending
+status: complete
 complexity: medium
 methodology: classic
 depends_on: []
