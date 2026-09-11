@@ -1,7 +1,7 @@
 id: w-06-linear-jira-stubs
 epic: vulcan-workspace-adapters
 title: Implement Linear/Jira interface-only stub adapters
-status: pending
+status: complete
 complexity: low
 methodology: classic
 depends_on: [w-03-adapter-abi]
