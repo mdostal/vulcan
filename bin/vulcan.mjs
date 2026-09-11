@@ -37,8 +37,10 @@ function usage() {
   console.log(`vulcan — Pantheon Builder god
 
 Usage:
-  vulcan provision [<owner/repo>] [--name <owner/repo>] [--public] [--no-seed] [--kickoff] [--no-brand] [--description "..."] [--dry]
+  vulcan provision [<owner/repo>] [--name <owner/repo>] [--public] [--no-seed] [--kickoff] [--no-brand] [--description "..."] [--pantheon-home <path>] [--dry]
                    (with neither <owner/repo> nor --name, dispatches a naming decision instead of provisioning)
+                   (--pantheon-home <path>, or VULCAN_PANTHEON_HOME, opts into the Pantheon-integration
+                    layer: link-pantheon-repos symlinks the checkout into <path>/pantheon-repos/<repo>)
   vulcan status    <owner/repo>
   vulcan kickoff   <owner/repo>          interactively fill in north_star (goal/audience/scale/pain_points)
   vulcan verify    <god>                 confirm provisioned god bindings
@@ -66,7 +68,12 @@ async function main() {
         kickoff: flags.has('--kickoff'),
         noBrand: flags.has('--no-brand'),
         dry: flags.has('--dry'),
-        description: flagVal('--description') || ''
+        description: flagVal('--description') || '',
+        // Pantheon-integration layer, opt-in only: --pantheon-home (falling
+        // back to VULCAN_PANTHEON_HOME) is the single switch that turns on
+        // link-pantheon-repos and everything downstream of it in this
+        // epic. Never part of the default plan otherwise.
+        pantheonHome: flagVal('--pantheon-home') || process.env.VULCAN_PANTHEON_HOME
       });
       out(rep);
       break;

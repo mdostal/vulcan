@@ -1,7 +1,7 @@
 id: p-10-link-pantheon-repos
 epic: vulcan-propagation-and-import
 title: Implement link-pantheon-repos provisioning step
-status: pending
+status: complete
 complexity: low
 methodology: classic
 depends_on: [p-09-vulcan-memory-extend]

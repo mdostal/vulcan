@@ -1502,3 +1502,331 @@ test('provision(): running setup-vision twice in a row is idempotent -- the seco
     fs.rmSync(metaRepo, { recursive: true, force: true });
   }
 });
+
+// --- planProvision / probeState / provision(): link-pantheon-repos --------
+// p-10: the first step of the Pantheon-integration layer. NEVER part of the
+// default plan -- only runs when the operator opts in via --pantheon-home
+// (opts.pantheonHome).
+
+const FULLY_PROVISIONED_STATE = {
+  repoExists: true,
+  hasDefaultBranch: true,
+  hasDevBranch: true,
+  hasBranchPolicy: true,
+  hasLocalCheckout: true,
+  hasVisionScaffold: true,
+  inMulticaRegistry: true,
+  inMeta: true
+};
+
+test('planProvision: link-pantheon-repos entirely absent from the plan without --pantheon-home', () => {
+  const steps = planProvision(
+    { ...FULLY_PROVISIONED_STATE, hasPantheonLink: false, hasPantheonLinkConflict: false },
+    { noBrand: true }
+  ).map((p) => p.step);
+  assert.deepEqual(steps, ['fetch-local']);
+  assert.ok(!steps.includes('link-pantheon-repos'));
+});
+
+test('planProvision: link-pantheon-repos planned when --pantheon-home is set and no link exists yet', () => {
+  const steps = planProvision(
+    { ...FULLY_PROVISIONED_STATE, hasPantheonLink: false, hasPantheonLinkConflict: false },
+    { noBrand: true, pantheonHome: '/tmp/pantheon-home' }
+  ).map((p) => p.step);
+  assert.deepEqual(steps, ['fetch-local', 'link-pantheon-repos']);
+});
+
+test('planProvision: link-pantheon-repos skipped when the correct symlink already exists (idempotent)', () => {
+  const steps = planProvision(
+    { ...FULLY_PROVISIONED_STATE, hasPantheonLink: true, hasPantheonLinkConflict: false },
+    { noBrand: true, pantheonHome: '/tmp/pantheon-home' }
+  ).map((p) => p.step);
+  assert.deepEqual(steps, ['fetch-local']);
+  assert.ok(!steps.includes('link-pantheon-repos'));
+});
+
+test('planProvision: link-pantheon-repos is NOT planned on conflict (a stale real path) -- surfaces as an execution-time error instead', () => {
+  const steps = planProvision(
+    { ...FULLY_PROVISIONED_STATE, hasPantheonLink: false, hasPantheonLinkConflict: true },
+    { noBrand: true, pantheonHome: '/tmp/pantheon-home' }
+  ).map((p) => p.step);
+  assert.deepEqual(steps, ['fetch-local']);
+  assert.ok(!steps.includes('link-pantheon-repos'));
+});
+
+test('probeState(): pantheon link flags stay false and unprobed when --pantheon-home is not set', () => {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-pantheon-unset-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-pantheon-unset-meta-'));
+  const run = () => ({ code: 0, stdout: '', stderr: '' });
+
+  try {
+    const state = probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
+    assert.equal(state.hasPantheonLink, false);
+    assert.equal(state.hasPantheonLinkConflict, false);
+    assert.equal(state.pantheonLinkPath, null);
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+test('probeState(): hasPantheonLink is true when the expected path is a symlink resolving to the local checkout', () => {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-pantheon-link-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-pantheon-link-meta-'));
+  const pantheonHome = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-pantheon-link-home-'));
+  const local = path.join(codeRoot, 'newrepo');
+  fs.mkdirSync(local, { recursive: true });
+  const reposDir = path.join(pantheonHome, 'pantheon-repos');
+  fs.mkdirSync(reposDir, { recursive: true });
+  fs.symlinkSync(local, path.join(reposDir, 'newrepo'));
+  const run = () => ({ code: 0, stdout: '', stderr: '' });
+
+  try {
+    const state = probeState('mdostal/newrepo', { run, codeRoot, metaRepo, pantheonHome });
+    assert.equal(state.hasPantheonLink, true);
+    assert.equal(state.hasPantheonLinkConflict, false);
+    assert.equal(state.pantheonLinkPath, path.join(reposDir, 'newrepo'));
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+    fs.rmSync(pantheonHome, { recursive: true, force: true });
+  }
+});
+
+test('probeState(): hasPantheonLinkConflict is true when a real directory (not a symlink) already sits at the expected path', () => {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-pantheon-conflict-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-pantheon-conflict-meta-'));
+  const pantheonHome = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-pantheon-conflict-home-'));
+  const local = path.join(codeRoot, 'newrepo');
+  fs.mkdirSync(local, { recursive: true });
+  const reposDir = path.join(pantheonHome, 'pantheon-repos');
+  // A stale REAL directory, not a symlink -- the exact guard case.
+  fs.mkdirSync(path.join(reposDir, 'newrepo'), { recursive: true });
+  const run = () => ({ code: 0, stdout: '', stderr: '' });
+
+  try {
+    const state = probeState('mdostal/newrepo', { run, codeRoot, metaRepo, pantheonHome });
+    assert.equal(state.hasPantheonLink, false);
+    assert.equal(state.hasPantheonLinkConflict, true);
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+    fs.rmSync(pantheonHome, { recursive: true, force: true });
+  }
+});
+
+/** Shared fake-world builder for the link-pantheon-repos execution tests
+ * below: repo/branches/policy/multica/meta/vision are all already fully
+ * provisioned, so the plan isolates to ['fetch-local'] (plus
+ * 'link-pantheon-repos' once --pantheon-home is passed in) -- same
+ * isolation pattern as setupConfigureBranchPolicyWorld/setupSetupVisionWorld
+ * above. Also mints a fresh, empty --pantheon-home temp dir per test. */
+function setupPantheonLinkWorld() {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-provision-pantheon-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-provision-pantheon-meta-'));
+  const pantheonHome = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-provision-pantheon-home-'));
+  const local = path.join(codeRoot, 'newrepo');
+  fs.mkdirSync(path.join(local, '.git'), { recursive: true });
+  fs.mkdirSync(path.join(local, '.pHive'), { recursive: true });
+  fs.writeFileSync(path.join(local, '.pHive', 'project-profile.yaml'), 'project_name: newrepo\n');
+  fs.writeFileSync(
+    path.join(metaRepo, 'repos.yaml'),
+    metaEntryYaml('mdostal/newrepo', { description: 'test repo' })
+  );
+
+  const run = (cmd, args = []) => {
+    if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
+      return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'api' && args[1] === 'repos/mdostal/newrepo/branches') {
+      return { code: 0, stdout: '[{"name":"main"},{"name":"dev"}]', stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'api' && args[1] === 'repos/mdostal/newrepo') {
+      return {
+        code: 0,
+        stdout: JSON.stringify({
+          allow_rebase_merge: false,
+          allow_squash_merge: false,
+          allow_merge_commit: true,
+          delete_branch_on_merge: false
+        }),
+        stderr: ''
+      };
+    }
+    if (cmd === 'multica' && args.includes('list')) {
+      return { code: 0, stdout: JSON.stringify(['mdostal/newrepo']), stderr: '' };
+    }
+    return { code: 0, stdout: '', stderr: '' };
+  };
+
+  return { codeRoot, metaRepo, pantheonHome, local, run };
+}
+
+function cleanupPantheonLinkWorld({ codeRoot, metaRepo, pantheonHome }) {
+  fs.rmSync(codeRoot, { recursive: true, force: true });
+  fs.rmSync(metaRepo, { recursive: true, force: true });
+  fs.rmSync(pantheonHome, { recursive: true, force: true });
+}
+
+test('provision(): link-pantheon-repos is entirely absent from the plan without --pantheon-home', async () => {
+  const world = setupPantheonLinkWorld();
+  const { codeRoot, metaRepo, run } = world;
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true
+      // no pantheonHome passed
+    });
+    assert.deepEqual(rep.plan.map((p) => p.step), ['fetch-local']);
+    assert.ok(!rep.plan.some((p) => p.step === 'link-pantheon-repos'));
+    assert.ok(!rep.results.some((r) => r.step === 'link-pantheon-repos'));
+  } finally {
+    cleanupPantheonLinkWorld(world);
+  }
+});
+
+test('provision(): link-pantheon-repos creates a real symlink into <pantheon-home>/pantheon-repos when --pantheon-home is set', async () => {
+  const world = setupPantheonLinkWorld();
+  const { codeRoot, metaRepo, pantheonHome, local, run } = world;
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome
+    });
+
+    assert.deepEqual(rep.plan.map((p) => p.step), ['fetch-local', 'link-pantheon-repos']);
+    const linkResult = rep.results.find((r) => r.step === 'link-pantheon-repos');
+    assert.equal(linkResult.ok, true, `expected link-pantheon-repos to succeed, got ${JSON.stringify(linkResult)}`);
+
+    const expectedLink = path.join(pantheonHome, 'pantheon-repos', 'newrepo');
+    assert.equal(fs.lstatSync(expectedLink).isSymbolicLink(), true);
+    assert.equal(fs.readlinkSync(expectedLink), local);
+  } finally {
+    cleanupPantheonLinkWorld(world);
+  }
+});
+
+test('provision(): link-pantheon-repos is not re-planned when the correct symlink already exists (idempotent)', async () => {
+  const world = setupPantheonLinkWorld();
+  const { codeRoot, metaRepo, pantheonHome, local, run } = world;
+  const reposDir = path.join(pantheonHome, 'pantheon-repos');
+  fs.mkdirSync(reposDir, { recursive: true });
+  fs.symlinkSync(local, path.join(reposDir, 'newrepo'));
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome
+    });
+
+    assert.deepEqual(rep.plan.map((p) => p.step), ['fetch-local']);
+    assert.ok(!rep.results.some((r) => r.step === 'link-pantheon-repos'));
+    assert.equal(rep.state.hasPantheonLink, true);
+  } finally {
+    cleanupPantheonLinkWorld(world);
+  }
+});
+
+test('provision(): link-pantheon-repos is NOT planned when a real directory already sits at the target path (conflict), and it is left untouched', async () => {
+  const world = setupPantheonLinkWorld();
+  const { codeRoot, metaRepo, pantheonHome, run } = world;
+  const reposDir = path.join(pantheonHome, 'pantheon-repos');
+  const linkPath = path.join(reposDir, 'newrepo');
+  // Stale real directory, not a symlink.
+  fs.mkdirSync(linkPath, { recursive: true });
+  fs.writeFileSync(path.join(linkPath, 'stale-real-file.txt'), 'pre-existing real content\n');
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome
+    });
+
+    assert.deepEqual(rep.plan.map((p) => p.step), ['fetch-local']);
+    assert.ok(!rep.plan.some((p) => p.step === 'link-pantheon-repos'));
+    assert.equal(rep.state.hasPantheonLinkConflict, true);
+
+    // Untouched -- still the pre-existing real directory and its content.
+    const st = fs.lstatSync(linkPath);
+    assert.equal(st.isSymbolicLink(), false);
+    assert.equal(st.isDirectory(), true);
+    assert.equal(
+      fs.readFileSync(path.join(linkPath, 'stale-real-file.txt'), 'utf8'),
+      'pre-existing real content\n'
+    );
+  } finally {
+    cleanupPantheonLinkWorld(world);
+  }
+});
+
+test('provision(): link-pantheon-repos executor re-checks before symlinking and refuses to touch a conflicting real directory that appears mid-run (defensive re-check)', async () => {
+  const world = setupPantheonLinkWorld();
+  const { codeRoot, metaRepo, pantheonHome, run: baseRun } = world;
+  const reposDir = path.join(pantheonHome, 'pantheon-repos');
+  const linkPath = path.join(reposDir, 'newrepo');
+
+  // Simulate something else creating a real (non-symlink) directory at the
+  // target path in between probeState() (which saw nothing there, so
+  // link-pantheon-repos got planned) and the step's own turn in the switch
+  // -- right when fetch-local, the step immediately before it in this plan,
+  // runs. Proves the defensive re-check inside the executor itself -- not
+  // just planProvision()'s own gate -- is what guards the real
+  // fs.symlinkSync call from ever firing against a conflicting path.
+  const run = (cmd, args = []) => {
+    if (cmd === 'git' && args.includes('fetch')) {
+      fs.mkdirSync(linkPath, { recursive: true });
+      fs.writeFileSync(path.join(linkPath, 'stale-real-file.txt'), 'not a symlink target\n');
+    }
+    return baseRun(cmd, args);
+  };
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome
+    });
+
+    assert.deepEqual(rep.plan.map((p) => p.step), ['fetch-local', 'link-pantheon-repos']);
+    const linkResult = rep.results.find((r) => r.step === 'link-pantheon-repos');
+    assert.equal(linkResult.ok, false, 'expected link-pantheon-repos to fail its defensive re-check');
+    assert.match(linkResult.detail, /refusing to touch/);
+    assert.match(
+      linkResult.detail,
+      new RegExp(linkPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
+      'error must name the exact conflicting path'
+    );
+
+    // Never deleted/overwritten -- still a real directory with its stale
+    // file, never turned into (or replaced by) a symlink.
+    const st = fs.lstatSync(linkPath);
+    assert.equal(st.isSymbolicLink(), false);
+    assert.equal(st.isDirectory(), true);
+    assert.equal(
+      fs.readFileSync(path.join(linkPath, 'stale-real-file.txt'), 'utf8'),
+      'not a symlink target\n'
+    );
+  } finally {
+    cleanupPantheonLinkWorld(world);
+  }
+});
