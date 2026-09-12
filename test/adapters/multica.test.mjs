@@ -53,8 +53,8 @@ test('createWorkspace: resolves the workspace to a real uuid, then runs `multica
   );
 
   assert.deepEqual(calls, [
-    { cmd: 'multica', args: ['workspace', 'list', '--output', 'json'] },
-    { cmd: 'multica', args: ['project', 'create', '--workspace-id', 'ws-resolved-1', '--title', 'newrepo'] }
+    { cmd: 'multica', args: ['workspace', 'list', '--output', 'json', '--profile', 'dostal'] },
+    { cmd: 'multica', args: ['project', 'create', '--workspace-id', 'ws-resolved-1', '--title', 'newrepo', '--profile', 'dostal'] }
   ]);
   assert.deepEqual(result, { ok: true, projectId: 'proj-42' });
 });
@@ -89,8 +89,8 @@ test('getWorkspace: resolves the workspace to a real uuid, then runs `multica pr
   );
 
   assert.deepEqual(calls, [
-    { cmd: 'multica', args: ['workspace', 'list', '--output', 'json'] },
-    { cmd: 'multica', args: ['project', 'list', '--workspace-id', 'ws-resolved-1', '--output', 'json'] }
+    { cmd: 'multica', args: ['workspace', 'list', '--output', 'json', '--profile', 'dostal'] },
+    { cmd: 'multica', args: ['project', 'list', '--workspace-id', 'ws-resolved-1', '--output', 'json', '--profile', 'dostal'] }
   ]);
   assert.deepEqual(result, { id: 'proj-42', name: 'newrepo' });
 });
@@ -133,7 +133,7 @@ test('syncProject: skips creation and reports alreadyExists:true when a project 
   assert.deepEqual(result, { ok: true, alreadyExists: true, projectId: 'proj-42' });
   assert.equal(calls.filter((c) => c.args[1] === 'create').length, 0);
   const listCall = calls.find((c) => c.args[0] === 'project' && c.args[1] === 'list');
-  assert.deepEqual(listCall.args, ['project', 'list', '--workspace-id', 'ws-resolved-1', '--output', 'json']);
+  assert.deepEqual(listCall.args, ['project', 'list', '--workspace-id', 'ws-resolved-1', '--output', 'json', '--profile', 'dostal']);
 });
 
 test('syncProject: creates a fresh project and reports alreadyExists:false when none exists yet', async () => {
@@ -160,7 +160,7 @@ test('syncProject: creates a fresh project and reports alreadyExists:false when 
 
   assert.deepEqual(result, { ok: true, alreadyExists: false, projectId: 'proj-99' });
   const createCall = calls.find((c) => c.args[1] === 'create');
-  assert.deepEqual(createCall.args, ['project', 'create', '--workspace-id', 'ws-resolved-1', '--title', 'newrepo']);
+  assert.deepEqual(createCall.args, ['project', 'create', '--workspace-id', 'ws-resolved-1', '--title', 'newrepo', '--profile', 'dostal']);
 });
 
 // --- CLI failures: real stderr surfaced, never swallowed --------------------

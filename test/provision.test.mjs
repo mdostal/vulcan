@@ -2611,12 +2611,12 @@ test('provision(): create-multica-project uses the supplied --workspace for both
     // per-command flag; --workspace 'my-workspace' resolves to the real
     // workspace uuid via `multica workspace list` first, then targets it
     // through the actual global --workspace-id flag.
-    assert.deepEqual(listCall.args, ['project', 'list', '--workspace-id', 'ws-1', '--output', 'json']);
+    assert.deepEqual(listCall.args, ['project', 'list', '--workspace-id', 'ws-1', '--output', 'json', '--profile', 'dostal']);
 
     const createCall = calls.find(
       (c) => c.cmd === 'multica' && c.args[0] === 'project' && c.args[1] === 'create'
     );
-    assert.deepEqual(createCall.args, ['project', 'create', '--workspace-id', 'ws-1', '--title', 'newrepo']);
+    assert.deepEqual(createCall.args, ['project', 'create', '--workspace-id', 'ws-1', '--title', 'newrepo', '--profile', 'dostal']);
   } finally {
     cleanupMulticaProjectWorld(world);
   }
@@ -2650,12 +2650,12 @@ test('provision(): create-multica-project passes no --workspace-id at all when -
     const listCall = calls.find(
       (c) => c.cmd === 'multica' && c.args[0] === 'project' && c.args[1] === 'list'
     );
-    assert.deepEqual(listCall.args, ['project', 'list', '--output', 'json']);
+    assert.deepEqual(listCall.args, ['project', 'list', '--output', 'json', '--profile', 'dostal']);
 
     const createCall = calls.find(
       (c) => c.cmd === 'multica' && c.args[0] === 'project' && c.args[1] === 'create'
     );
-    assert.deepEqual(createCall.args, ['project', 'create', '--title', 'newrepo']);
+    assert.deepEqual(createCall.args, ['project', 'create', '--title', 'newrepo', '--profile', 'dostal']);
   } finally {
     cleanupMulticaProjectWorld(world);
   }
@@ -3592,7 +3592,7 @@ test('provision(): create-dispatch-agent derives instructions from the reference
     const getCall = calls.find(
       (c) => c.cmd === 'multica' && c.args[0] === 'agent' && c.args[1] === 'get'
     );
-    assert.deepEqual(getCall.args, ['agent', 'get', 'auriga-build']);
+    assert.deepEqual(getCall.args, ['agent', 'get', 'auriga-build', '--profile', 'dostal']);
 
     const createCall = calls.find(
       (c) => c.cmd === 'multica' && c.args[0] === 'agent' && c.args[1] === 'create'
@@ -3704,7 +3704,7 @@ test('provision(): create-dispatch-agent uses opts.referenceAgent when supplied,
     const getCall = calls.find(
       (c) => c.cmd === 'multica' && c.args[0] === 'agent' && c.args[1] === 'get'
     );
-    assert.deepEqual(getCall.args, ['agent', 'get', 'consus-build']);
+    assert.deepEqual(getCall.args, ['agent', 'get', 'consus-build', '--profile', 'dostal']);
 
     const createCall = calls.find(
       (c) => c.cmd === 'multica' && c.args[0] === 'agent' && c.args[1] === 'create'

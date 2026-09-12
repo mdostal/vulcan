@@ -14,9 +14,9 @@ test('resolveWorkspaceId: undefined/empty input resolves ok with no id, and neve
   assert.deepEqual(resolveWorkspaceId(run, ''), { ok: true, id: undefined });
 });
 
-test('resolveWorkspaceId: matches by slug (case-insensitive)', () => {
+test('resolveWorkspaceId: matches by slug (case-insensitive), and defaults --profile dostal', () => {
   const run = (cmd, args) => {
-    assert.deepEqual(args, ['workspace', 'list', '--output', 'json']);
+    assert.deepEqual(args, ['workspace', 'list', '--output', 'json', '--profile', 'dostal']);
     return { code: 0, stdout: JSON.stringify([{ id: 'ws-1', slug: 'firefly-events', name: 'Firefly Events' }]), stderr: '' };
   };
   assert.deepEqual(resolveWorkspaceId(run, 'Firefly-Events'), { ok: true, id: 'ws-1' });
