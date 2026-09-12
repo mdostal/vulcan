@@ -8,6 +8,19 @@ import assert from 'node:assert/strict';
 import { dispatch, ABI_VERSION, SUPPORTED_METHODS } from '../../lib/adapters/multica.mjs';
 import { AdapterError, AUTH_FAILURE, INTERNAL_ERROR, OPERATION_UNSUPPORTED } from '../../lib/adapters/base.mjs';
 
+// REAL CLI SHAPE (fixed 2026-09-12, Firefly Events onboarding): `--workspace
+// <name>` is not a real flag on `multica project list`/`create` at all
+// (confirmed via the real CLI's own --help) -- workspace targeting is the
+// GLOBAL --workspace-id flag, and it requires a real uuid, not a name/slug.
+// So every params.workspace value below ("dostal") now resolves through a
+// `multica workspace list` call first; this fake response is that
+// resolution's answer for every test in this file, matching the fixed
+// resolveWorkspaceId() in lib/multica-workspace.mjs.
+const WORKSPACE_LIST_RESPONSE = { code: 0, stdout: JSON.stringify([{ id: 'ws-resolved-1', slug: 'dostal', name: 'dostal' }]), stderr: '' };
+function isWorkspaceListCall(args) {
+  return args[0] === 'workspace' && args[1] === 'list';
+}
+
 // --- capabilities --------------------------------------------------------
 
 test('capabilities(): resolves the ABI-shaped response, no reconcile_capable flag', async () => {
@@ -26,10 +39,11 @@ test('capabilities(): resolves the ABI-shaped response, no reconcile_capable fla
 
 // --- createWorkspace -------------------------------------------------------
 
-test('createWorkspace: runs `multica project create --workspace <ws> <name>` and parses a JSON project id', async () => {
+test('createWorkspace: resolves the workspace to a real uuid, then runs `multica project create --workspace-id <uuid> --title <name>` and parses a JSON project id', async () => {
   const calls = [];
   const run = (cmd, args) => {
     calls.push({ cmd, args });
+    if (isWorkspaceListCall(args)) return WORKSPACE_LIST_RESPONSE;
     return { code: 0, stdout: JSON.stringify({ id: 'proj-42' }), stderr: '' };
   };
 
@@ -38,12 +52,18 @@ test('createWorkspace: runs `multica project create --workspace <ws> <name>` and
     { run }
   );
 
-  assert.deepEqual(calls, [{ cmd: 'multica', args: ['project', 'create', '--workspace', 'dostal', 'newrepo'] }]);
+  assert.deepEqual(calls, [
+    { cmd: 'multica', args: ['workspace', 'list', '--output', 'json'] },
+    { cmd: 'multica', args: ['project', 'create', '--workspace-id', 'ws-resolved-1', '--title', 'newrepo'] }
+  ]);
   assert.deepEqual(result, { ok: true, projectId: 'proj-42' });
 });
 
 test('createWorkspace: falls back to raw trimmed stdout when the response is not JSON', async () => {
-  const run = () => ({ code: 0, stdout: '  proj-raw-id  \n', stderr: '' });
+  const run = (cmd, args) => {
+    if (isWorkspaceListCall(args)) return WORKSPACE_LIST_RESPONSE;
+    return { code: 0, stdout: '  proj-raw-id  \n', stderr: '' };
+  };
 
   const result = await dispatch(
     { method: 'createWorkspace', params: { name: 'newrepo', workspace: 'dostal' } },
@@ -55,10 +75,11 @@ test('createWorkspace: falls back to raw trimmed stdout when the response is not
 
 // --- getWorkspace ----------------------------------------------------------
 
-test('getWorkspace: runs `multica project list --workspace <ws> --output json` and returns the matching entry', async () => {
+test('getWorkspace: resolves the workspace to a real uuid, then runs `multica project list --workspace-id <uuid> --output json` and returns the matching entry', async () => {
   const calls = [];
   const run = (cmd, args) => {
     calls.push({ cmd, args });
+    if (isWorkspaceListCall(args)) return WORKSPACE_LIST_RESPONSE;
     return { code: 0, stdout: JSON.stringify([{ id: 'proj-1', name: 'other' }, { id: 'proj-42', name: 'newrepo' }]), stderr: '' };
   };
 
@@ -67,12 +88,18 @@ test('getWorkspace: runs `multica project list --workspace <ws> --output json` a
     { run }
   );
 
-  assert.deepEqual(calls, [{ cmd: 'multica', args: ['project', 'list', '--workspace', 'dostal', '--output', 'json'] }]);
+  assert.deepEqual(calls, [
+    { cmd: 'multica', args: ['workspace', 'list', '--output', 'json'] },
+    { cmd: 'multica', args: ['project', 'list', '--workspace-id', 'ws-resolved-1', '--output', 'json'] }
+  ]);
   assert.deepEqual(result, { id: 'proj-42', name: 'newrepo' });
 });
 
 test('getWorkspace: returns null when no project matches', async () => {
-  const run = () => ({ code: 0, stdout: JSON.stringify(['other-repo']), stderr: '' });
+  const run = (cmd, args) => {
+    if (isWorkspaceListCall(args)) return WORKSPACE_LIST_RESPONSE;
+    return { code: 0, stdout: JSON.stringify(['other-repo']), stderr: '' };
+  };
 
   const result = await dispatch(
     { method: 'getWorkspace', params: { workspace: 'dostal', name: 'newrepo' } },
@@ -88,6 +115,7 @@ test('syncProject: skips creation and reports alreadyExists:true when a project 
   const calls = [];
   const run = (cmd, args) => {
     calls.push({ cmd, args });
+    if (isWorkspaceListCall(args)) return WORKSPACE_LIST_RESPONSE;
     if (args[0] === 'project' && args[1] === 'create') {
       throw new Error('multica project create must never be called when the project already exists');
     }
@@ -104,13 +132,15 @@ test('syncProject: skips creation and reports alreadyExists:true when a project 
 
   assert.deepEqual(result, { ok: true, alreadyExists: true, projectId: 'proj-42' });
   assert.equal(calls.filter((c) => c.args[1] === 'create').length, 0);
-  assert.deepEqual(calls[0].args, ['project', 'list', '--workspace', 'dostal', '--output', 'json']);
+  const listCall = calls.find((c) => c.args[0] === 'project' && c.args[1] === 'list');
+  assert.deepEqual(listCall.args, ['project', 'list', '--workspace-id', 'ws-resolved-1', '--output', 'json']);
 });
 
 test('syncProject: creates a fresh project and reports alreadyExists:false when none exists yet', async () => {
   const calls = [];
   const run = (cmd, args) => {
     calls.push({ cmd, args });
+    if (isWorkspaceListCall(args)) return WORKSPACE_LIST_RESPONSE;
     if (args[0] === 'project' && args[1] === 'list') {
       return { code: 0, stdout: JSON.stringify([]), stderr: '' };
     }
@@ -130,7 +160,7 @@ test('syncProject: creates a fresh project and reports alreadyExists:false when 
 
   assert.deepEqual(result, { ok: true, alreadyExists: false, projectId: 'proj-99' });
   const createCall = calls.find((c) => c.args[1] === 'create');
-  assert.deepEqual(createCall.args, ['project', 'create', '--workspace', 'dostal', 'newrepo']);
+  assert.deepEqual(createCall.args, ['project', 'create', '--workspace-id', 'ws-resolved-1', '--title', 'newrepo']);
 });
 
 // --- CLI failures: real stderr surfaced, never swallowed --------------------

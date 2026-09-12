@@ -2551,6 +2551,14 @@ function makeMulticaProjectRun({ projectList = () => [], createResponse } = {}) 
       // must match on inclusion rather than position.
       return { code: 0, stdout: JSON.stringify(['mdostal/newrepo']), stderr: '' };
     }
+    if (cmd === 'multica' && args[0] === 'workspace' && args[1] === 'list') {
+      // resolveWorkspaceId's real-CLI-shaped lookup -- name/slug/id -> uuid.
+      return {
+        code: 0,
+        stdout: JSON.stringify([{ id: 'ws-1', slug: 'my-workspace', name: 'My Workspace' }]),
+        stderr: ''
+      };
+    }
     if (cmd === 'multica' && args[0] === 'project' && args[1] === 'list') {
       return { code: 0, stdout: JSON.stringify(projectList(args)), stderr: '' };
     }
@@ -2599,18 +2607,22 @@ test('provision(): create-multica-project uses the supplied --workspace for both
     const listCall = calls.find(
       (c) => c.cmd === 'multica' && c.args[0] === 'project' && c.args[1] === 'list'
     );
-    assert.deepEqual(listCall.args, ['project', 'list', '--workspace', 'my-workspace', '--output', 'json']);
+    // Real CLI shape (fixed 2026-09-12): --workspace doesn't exist as a
+    // per-command flag; --workspace 'my-workspace' resolves to the real
+    // workspace uuid via `multica workspace list` first, then targets it
+    // through the actual global --workspace-id flag.
+    assert.deepEqual(listCall.args, ['project', 'list', '--workspace-id', 'ws-1', '--output', 'json']);
 
     const createCall = calls.find(
       (c) => c.cmd === 'multica' && c.args[0] === 'project' && c.args[1] === 'create'
     );
-    assert.deepEqual(createCall.args, ['project', 'create', '--workspace', 'my-workspace', 'newrepo']);
+    assert.deepEqual(createCall.args, ['project', 'create', '--workspace-id', 'ws-1', '--title', 'newrepo']);
   } finally {
     cleanupMulticaProjectWorld(world);
   }
 });
 
-test('provision(): create-multica-project falls back to the existing --profile default when --workspace is not supplied', async () => {
+test('provision(): create-multica-project passes no --workspace-id at all when --workspace is not supplied (lets the CLI use the profile\'s own stored default)', async () => {
   const world = setupMulticaProjectWorld();
   const { codeRoot, metaRepo, pantheonHome } = world;
   const { run, calls } = makeMulticaProjectRun({ projectList: () => [] });
@@ -2624,7 +2636,8 @@ test('provision(): create-multica-project falls back to the existing --profile d
       noBrand: true,
       pantheonHome,
       runHttp: fakeMnemosyneRunHttp
-      // no --workspace, no --profile -> falls back to the 'dostal' default.
+      // no --workspace supplied -> no --workspace-id flag at all; the CLI
+      // uses whatever workspace the 'dostal' profile has stored as default.
     });
 
     const result = rep.results.find((r) => r.step === 'create-multica-project');
@@ -2637,12 +2650,12 @@ test('provision(): create-multica-project falls back to the existing --profile d
     const listCall = calls.find(
       (c) => c.cmd === 'multica' && c.args[0] === 'project' && c.args[1] === 'list'
     );
-    assert.deepEqual(listCall.args, ['project', 'list', '--workspace', 'dostal', '--output', 'json']);
+    assert.deepEqual(listCall.args, ['project', 'list', '--output', 'json']);
 
     const createCall = calls.find(
       (c) => c.cmd === 'multica' && c.args[0] === 'project' && c.args[1] === 'create'
     );
-    assert.deepEqual(createCall.args, ['project', 'create', '--workspace', 'dostal', 'newrepo']);
+    assert.deepEqual(createCall.args, ['project', 'create', '--title', 'newrepo']);
   } finally {
     cleanupMulticaProjectWorld(world);
   }
@@ -3584,12 +3597,15 @@ test('provision(): create-dispatch-agent derives instructions from the reference
     const createCall = calls.find(
       (c) => c.cmd === 'multica' && c.args[0] === 'agent' && c.args[1] === 'create'
     );
+    // Real CLI shape (fixed 2026-09-12): no --workspace flag (none supplied
+    // here, so no --workspace-id either -- the CLI uses the profile's own
+    // default), and --name (not a bare positional) for the agent's name.
     assert.deepEqual(
-      createCall.args.slice(0, 5),
-      ['agent', 'create', '--workspace', 'dostal', 'newrepo-build']
+      createCall.args.slice(0, 4),
+      ['agent', 'create', '--name', 'newrepo-build']
     );
-    assert.equal(createCall.args[5], '--instructions');
-    const substituted = createCall.args[6];
+    assert.equal(createCall.args[4], '--instructions');
+    const substituted = createCall.args[5];
 
     // Whole-word occurrences (both cases) substituted correctly.
     assert.ok(substituted.includes('You are an Newrepo build agent for mdostal/newrepo.'));
