@@ -1,0 +1,78 @@
+name: Deploy project page
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/index.html'
+      - 'docs/styles.css'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Only one Pages deploy at a time; never cancel an in-flight deploy.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - name: Install MkDocs Material
+        run: |
+          if [ -f requirements.txt ]; then
+            pip install -r requirements.txt
+          else
+            pip install mkdocs-material
+          fi
+
+      - name: Assemble full gh-pages tree
+        run: |
+          # Stash project page files before mkdocs build so they don't get
+          # mixed into site/ and overwrite the processed index.md output.
+          cp docs/index.html /tmp/page-index.html
+          cp docs/styles.css /tmp/page-styles.css
+          rm docs/index.html docs/styles.css
+
+          mkdocs build
+
+          # Restore working tree
+          cp /tmp/page-index.html docs/index.html
+          cp /tmp/page-styles.css docs/styles.css
+
+          # Build final artifact:
+          #   root/        → project page (docs/index.html + styles.css)
+          #   root/docs/   → MkDocs output (site/)
+          mkdir -p _site/docs
+          touch _site/.nojekyll
+          cp /tmp/page-index.html _site/index.html
+          cp /tmp/page-styles.css _site/styles.css
+          cp -r site/. _site/docs/
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
