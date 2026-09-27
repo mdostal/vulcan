@@ -1,0 +1,21 @@
+/* Vulcan brand palette
+   Forge Ember  #C1440E  — primary action color
+   Temper Steel #3E6690  — secondary / links
+   Anvil Charcoal #3A3532 — dark surface tone
+*/
+
+:root {
+  --md-primary-fg-color:        #C1440E;
+  --md-primary-fg-color--light: #d9623a;
+  --md-primary-fg-color--dark:  #9b340b;
+  --md-accent-fg-color:         #3E6690;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-primary-fg-color:        #C1440E;
+  --md-primary-fg-color--light: #d9623a;
+  --md-primary-fg-color--dark:  #9b340b;
+  --md-accent-fg-color:         #3E6690;
+  --md-default-bg-color:        #1e1c1b;
+  --md-code-bg-color:           #2a2724;
+}

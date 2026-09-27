@@ -1,6 +1,7 @@
 node_modules/
 dist/
 coverage/
+site/
 .pHive/dag-outputs/
 .pHive/interrupts/
 .pHive/agent-complete/
