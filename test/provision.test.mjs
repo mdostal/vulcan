@@ -3628,7 +3628,8 @@ function makeDispatchAgentRun({ agentList = () => [], getResponse, createRespons
             code: 0,
             stdout: JSON.stringify({
               instructions:
-                'You are an Auriga build agent for mdostal/auriga. Run /hive:execute for auriga tasks.'
+                'You are an Auriga build agent for mdostal/auriga. Run /hive:execute for auriga tasks.',
+              runtime_id: 'rt-reference'
             }),
             stderr: ''
           };
@@ -3655,7 +3656,7 @@ test('provision(): create-dispatch-agent derives instructions from the reference
     agentList: () => [],
     getResponse: () => ({
       code: 0,
-      stdout: JSON.stringify({ instructions: referenceInstructions }),
+      stdout: JSON.stringify({ instructions: referenceInstructions, runtime_id: 'rt-reference' }),
       stderr: ''
     }),
     createResponse: () => ({ code: 0, stdout: JSON.stringify({ id: 'agent-42' }), stderr: '' })
@@ -3692,11 +3693,11 @@ test('provision(): create-dispatch-agent derives instructions from the reference
     // here, so no --workspace-id either -- the CLI uses the profile's own
     // default), and --name (not a bare positional) for the agent's name.
     assert.deepEqual(
-      createCall.args.slice(0, 4),
-      ['agent', 'create', '--name', 'newrepo-build']
+      createCall.args.slice(0, 6),
+      ['agent', 'create', '--name', 'newrepo-build', '--runtime-id', 'rt-reference']
     );
-    assert.equal(createCall.args[4], '--instructions');
-    const substituted = createCall.args[5];
+    assert.equal(createCall.args[6], '--instructions');
+    const substituted = createCall.args[7];
 
     // Whole-word occurrences (both cases) substituted correctly.
     assert.ok(substituted.includes('You are an Newrepo build agent for mdostal/newrepo.'));
@@ -3739,7 +3740,9 @@ test('provision(): create-dispatch-agent falls back to raw stdout as the instruc
       metaRepo,
       noBrand: true,
       pantheonHome,
-      runHttp: fakeMnemosyneRunHttp
+      runHttp: fakeMnemosyneRunHttp,
+      // Non-JSON reference output carries no runtime_id, so supply one.
+      runtimeId: 'rt-flag'
     });
 
     const result = rep.results.find((r) => r.step === 'create-dispatch-agent');
@@ -3767,7 +3770,10 @@ test('provision(): create-dispatch-agent uses opts.referenceAgent when supplied,
     agentList: () => [],
     getResponse: () => ({
       code: 0,
-      stdout: JSON.stringify({ instructions: 'You are a Consus dev agent for mdostal/consus.' }),
+      stdout: JSON.stringify({
+        instructions: 'You are a Consus dev agent for mdostal/consus.',
+        runtime_id: 'rt-consus'
+      }),
       stderr: ''
     }),
     createResponse: () => ({ code: 0, stdout: JSON.stringify({ id: 'agent-99' }), stderr: '' })
@@ -3923,6 +3929,151 @@ test('provision(): create-dispatch-agent is not (re-)planned when the dispatch a
   } finally {
     cleanupDispatchAgentWorld(world);
   }
+});
+
+// --- create-dispatch-agent: --runtime-id resolution (PANT-892) -----------
+// `multica agent create` requires --runtime-id. Order: opts.runtimeId (the
+// --runtime-id flag), VULCAN_RUNTIME_ID, then the reference agent's own
+// runtime_id. None resolved -> ok:false naming both, and no create call.
+
+const RUNTIME_REF_INSTRUCTIONS = 'You are an Auriga build agent for mdostal/auriga.';
+
+async function runDispatchWithRuntime({ getStdout, provisionOpts = {} }) {
+  const world = setupDispatchAgentWorld();
+  const { codeRoot, metaRepo, pantheonHome } = world;
+  const { run, calls } = makeDispatchAgentRun({
+    agentList: () => [],
+    getResponse: () => ({ code: 0, stdout: getStdout, stderr: '' })
+  });
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome,
+      runHttp: fakeMnemosyneRunHttp,
+      ...provisionOpts
+    });
+    const metaText = fs.readFileSync(path.join(metaRepo, 'repos.yaml'), 'utf8');
+    return { rep, calls, metaText };
+  } finally {
+    cleanupDispatchAgentWorld(world);
+  }
+}
+
+const agentCreateCalls = (calls) =>
+  calls.filter((c) => c.cmd === 'multica' && c.args[0] === 'agent' && c.args[1] === 'create');
+
+test('provision(): create-dispatch-agent passes the --runtime-id flag value, overriding env and the reference agent', async () => {
+  const { rep, calls } = await runDispatchWithRuntime({
+    getStdout: JSON.stringify({ instructions: RUNTIME_REF_INSTRUCTIONS, runtime_id: 'rt-reference' }),
+    provisionOpts: { runtimeId: 'rt-flag', env: { VULCAN_RUNTIME_ID: 'rt-env' } }
+  });
+  const result = rep.results.find((r) => r.step === 'create-dispatch-agent');
+  assert.equal(result.ok, true, JSON.stringify(result));
+  const creates = agentCreateCalls(calls);
+  assert.equal(creates.length, 1);
+  assert.deepEqual(creates[0].args, [
+    'agent',
+    'create',
+    '--name',
+    'newrepo-build',
+    '--runtime-id',
+    'rt-flag',
+    '--instructions',
+    'You are an Newrepo build agent for mdostal/newrepo.',
+    '--profile',
+    'dostal'
+  ]);
+});
+
+test('provision(): create-dispatch-agent falls back to VULCAN_RUNTIME_ID when no flag is given', async () => {
+  const { rep, calls } = await runDispatchWithRuntime({
+    getStdout: JSON.stringify({ instructions: RUNTIME_REF_INSTRUCTIONS, runtime_id: 'rt-reference' }),
+    provisionOpts: { env: { VULCAN_RUNTIME_ID: 'rt-env' } }
+  });
+  assert.equal(rep.results.find((r) => r.step === 'create-dispatch-agent').ok, true);
+  assert.deepEqual(agentCreateCalls(calls)[0].args, [
+    'agent',
+    'create',
+    '--name',
+    'newrepo-build',
+    '--runtime-id',
+    'rt-env',
+    '--instructions',
+    'You are an Newrepo build agent for mdostal/newrepo.',
+    '--profile',
+    'dostal'
+  ]);
+});
+
+test("provision(): create-dispatch-agent uses the reference agent's runtime_id when neither flag nor env is set", async () => {
+  const { rep, calls } = await runDispatchWithRuntime({
+    getStdout: JSON.stringify({ instructions: RUNTIME_REF_INSTRUCTIONS, runtime_id: 'rt-reference' }),
+    provisionOpts: { env: {} }
+  });
+  const result = rep.results.find((r) => r.step === 'create-dispatch-agent');
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.match(result.detail, /runtime rt-reference from reference-agent/);
+  assert.deepEqual(agentCreateCalls(calls)[0].args, [
+    'agent',
+    'create',
+    '--name',
+    'newrepo-build',
+    '--runtime-id',
+    'rt-reference',
+    '--instructions',
+    'You are an Newrepo build agent for mdostal/newrepo.',
+    '--profile',
+    'dostal'
+  ]);
+});
+
+test('provision(): create-dispatch-agent fails with an actionable error and never calls agent create when no runtime id resolves', async () => {
+  const { rep, calls, metaText } = await runDispatchWithRuntime({
+    getStdout: JSON.stringify({ instructions: RUNTIME_REF_INSTRUCTIONS }),
+    provisionOpts: { env: {} }
+  });
+  const result = rep.results.find((r) => r.step === 'create-dispatch-agent');
+  assert.equal(result.ok, false);
+  assert.match(result.detail, /--runtime-id <id>/);
+  assert.match(result.detail, /VULCAN_RUNTIME_ID/);
+  assert.equal(agentCreateCalls(calls).length, 0, 'no invalid agent create call may be sent');
+  assert.doesNotMatch(metaText, /create-dispatch-agent:\s*done/);
+});
+
+test('provision() --dry: the create-dispatch-agent plan entry shows the resolved runtime id', async () => {
+  const fromRef = await runDispatchWithRuntime({
+    getStdout: JSON.stringify({ instructions: RUNTIME_REF_INSTRUCTIONS, runtime_id: 'rt-reference' }),
+    provisionOpts: { dry: true, env: {} }
+  });
+  const refEntry = fromRef.rep.plan.find((p) => p.step === 'create-dispatch-agent');
+  assert.equal(refEntry.runtimeId, 'rt-reference');
+  assert.equal(refEntry.runtimeSource, 'reference-agent');
+  assert.equal(fromRef.rep.results, undefined);
+  assert.equal(agentCreateCalls(fromRef.calls).length, 0);
+
+  const fromFlag = await runDispatchWithRuntime({
+    getStdout: JSON.stringify({ instructions: RUNTIME_REF_INSTRUCTIONS, runtime_id: 'rt-reference' }),
+    provisionOpts: { dry: true, runtimeId: 'rt-flag', env: {} }
+  });
+  const flagEntry = fromFlag.rep.plan.find((p) => p.step === 'create-dispatch-agent');
+  assert.equal(flagEntry.runtimeId, 'rt-flag');
+  assert.equal(flagEntry.runtimeSource, 'flag');
+  assert.ok(
+    !fromFlag.calls.some((c) => c.cmd === 'multica' && c.args[0] === 'agent' && c.args[1] === 'get'),
+    'an explicit runtime id needs no reference-agent lookup in dry mode'
+  );
+
+  const none = await runDispatchWithRuntime({
+    getStdout: JSON.stringify({ instructions: RUNTIME_REF_INSTRUCTIONS }),
+    provisionOpts: { dry: true, env: {} }
+  });
+  const noneEntry = none.rep.plan.find((p) => p.step === 'create-dispatch-agent');
+  assert.equal(noneEntry.runtimeId, undefined);
+  assert.match(noneEntry.runtimeError, /--runtime-id <id>.*VULCAN_RUNTIME_ID/);
 });
 
 // --- p-15: `vulcan import` mode --------------------------------------------
