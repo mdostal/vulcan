@@ -67,5 +67,6 @@ nav:
       - mcp: commands/mcp.md
   - Architecture: architecture.md
   - Workspace Adapters: adapters.md
+  - Vision: vision.md
   - North Star: north-star.md
   - Contributing: contributing.md

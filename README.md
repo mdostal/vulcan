@@ -1,6 +1,6 @@
 # Vulcan 🌋
 
-[![Build Status](https://img.shields.io/github/actions/workflow/status/mdostal/vulcan/ci.yml?branch=main)](https://github.com/mdostal/vulcan/actions)
+[![Build Status](https://img.shields.io/github/actions/workflow/status/mdostal/vulcan/ci.yml?branch=dev)](https://github.com/mdostal/vulcan/actions)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![OSS Lifecycle](https://img.shields.io/badge/OSS%20Lifecycle-Active-success)](#support)
 
@@ -130,9 +130,24 @@ release/distribution pipeline is an explicit fast-follow, not yet shipped.
 
 ## Contract
 
-Vulcan implements the Pantheon `BuilderContract`:
-`provision(repo) · verify(repo) · status(repo) · installSkill() · addMcp() · maintain() · teardown()`
-It can be cleanly swapped with other implementations as needed.
+Vulcan implements the Pantheon `BuilderContract` and can be cleanly swapped with other implementations as needed.
+
+**Implemented:**
+
+| Method | CLI | Code |
+| --- | --- | --- |
+| `provision(repo)` | `vulcan provision`, `vulcan import` | `lib/provision.mjs` |
+| `verify(repo)` | `vulcan verify` | `lib/provision.mjs` |
+| `status(repo)` | `vulcan status` | `probeState()` in `lib/provision.mjs` |
+| `installSkill()` | `vulcan skill install` | `lib/capabilities.mjs` |
+| `addMcp()` | `vulcan mcp add` | `lib/capabilities.mjs` |
+
+**Planned (not yet implemented):**
+
+- `maintain()`: re-check and repair already provisioned repos. `vulcan drift-check` reports drift today but doesn't fix it.
+- `teardown()`: deprovision a repo cleanly.
+
+See [VISION.md](./VISION.md) for the current state and roadmap.
 
 ## Support & OSS
 
