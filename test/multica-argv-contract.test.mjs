@@ -32,7 +32,6 @@ const PROFILE = 'contract-profile';
  * When the fix lands the todo check starts passing; delete its entry here so
  * it becomes a hard gate. */
 const KNOWN_VIOLATIONS = {
-  'issue create': 'PANT-891: dispatchAndDefer passes nonexistent --body and drops --profile',
   'agent create': 'PANT-892: create-dispatch-agent never passes the required --runtime-id'
 };
 
@@ -221,9 +220,8 @@ const SCENARIOS = [
   },
   {
     name: 'provision(): no name -> resolve-name dispatches via dispatchAndDefer',
-    // PANT-891 adds --profile forwarding here; until then dispatchAndDefer
-    // has no profile to forward, so only flag validity is checked.
-    requiresProfile: false,
+    // PANT-891: provision() forwards its profile into dispatchAndDefer.
+    requiresProfile: true,
     async record() {
       const rec = makeRecordingRun(EMPTY_MULTICA_WORLD);
       await provision(undefined, { run: rec.run, runHttp: fakeRunHttp, profile: PROFILE });
