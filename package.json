@@ -8,17 +8,19 @@
     "vulcan": "./bin/vulcan.mjs"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "lint": "eslint \"src/**/*.ts\"",
+    "build": "tsc -p tsconfig.json && npm run build:web",
+    "lint": "eslint \"src/**/*.ts\" \"bin/**/*.mjs\" \"lib/**/*.mjs\" \"server/**/*.mjs\"",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run --passWithNoTests && node --test test/*.test.mjs test/adapters/*.test.mjs test/server/*.test.mjs test/tauri-config.test.mjs",
+    "test": "npm run lint && vitest run --passWithNoTests && node --test test/*.test.mjs test/adapters/*.test.mjs test/server/*.test.mjs test/tauri-config.test.mjs && npm run test:web",
+    "test:web": "npm run web:install && npm --prefix web test",
     "provision": "node bin/vulcan.mjs provision",
     "status": "node bin/vulcan.mjs status",
     "verify": "node bin/vulcan.mjs verify",
     "dev:server": "node server/index.mjs",
     "dev:web": "npm --prefix web run dev",
-    "build:web": "npm --prefix web run build",
+    "web:install": "npm --prefix web ci --no-audit --no-fund",
+    "build:web": "npm run web:install && npm --prefix web run build",
     "tauri": "tauri"
   },
   "engines": {
