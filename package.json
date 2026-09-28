@@ -8,11 +8,11 @@
     "vulcan": "./bin/vulcan.mjs"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json && npm run build:web",
-    "lint": "eslint \"src/**/*.ts\" \"bin/**/*.mjs\" \"lib/**/*.mjs\" \"server/**/*.mjs\"",
+    "build": "npm run build:web",
+    "lint": "eslint \"bin/**/*.mjs\" \"lib/**/*.mjs\" \"server/**/*.mjs\"",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "npm run lint && vitest run --passWithNoTests && node --test test/*.test.mjs test/adapters/*.test.mjs test/server/*.test.mjs test/tauri-config.test.mjs && npm run test:web",
+    "test": "npm run lint && node --test test/*.test.mjs test/adapters/*.test.mjs test/server/*.test.mjs test/tauri-config.test.mjs && npm run test:web",
     "test:web": "npm run web:install && npm --prefix web test",
     "provision": "node bin/vulcan.mjs provision",
     "status": "node bin/vulcan.mjs status",
@@ -27,28 +27,20 @@
     "node": ">=20"
   },
   "dependencies": {
-    "@octokit/rest": "^21.0.0",
-    "commander": "^12.1.0",
     "cosmiconfig": "^9.0.0",
     "fastify": "^5.12.4",
     "inquirer": "^14.0.2",
     "js-yaml": "^4.1.0",
-    "node-fetch": "^3.3.2",
-    "pino": "^9.0.0"
+    "node-fetch": "^3.3.2"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@tauri-apps/cli": "^2.11.4",
     "@tauri-apps/plugin-shell": "^2.3.6",
-    "@types/js-yaml": "^4.0.9",
-    "@types/node": "^20.0.0",
-    "@typescript-eslint/eslint-plugin": "^8.0.0",
-    "@typescript-eslint/parser": "^8.0.0",
-    "eslint": "^8.57.1",
-    "eslint-config-prettier": "^9.1.0",
+    "eslint": "^9.39.5",
+    "globals": "^17.12.0",
     "husky": "^9.0.0",
     "lint-staged": "^15.0.0",
-    "prettier": "^3.0.0",
-    "typescript": "^5.5.4",
-    "vitest": "^4.1.10"
+    "prettier": "^3.0.0"
   }
 }

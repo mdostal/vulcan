@@ -421,7 +421,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const port = Number(process.env.PORT) || 4200;
   const app = buildServer();
   app.listen({ port }).then(() => {
-    // eslint-disable-next-line no-console
     console.log(`vulcan server listening on :${port} (workspaces: ${DEFAULT_WORKSPACES_FILE})`);
   });
 }

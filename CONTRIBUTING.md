@@ -6,18 +6,19 @@ First off, thank you for considering contributing to Vulcan!
 
 1. Clone the repository
 2. Install dependencies: `npm install`
-3. Run tests: `npm test` — this is exactly what CI runs after `npm run build`. It lints `src/`, `bin/`, `lib/` and `server/`, runs the root vitest + `node --test` suites, then installs `web/` deps and runs the dashboard's vitest suite. `npm run build` also builds `web/`.
+3. Run tests: `npm test` — this is exactly what CI runs after `npm run build`. It lints `bin/`, `lib/` and `server/` (ESLint, `eslint.config.mjs`), runs the `node --test` suites, then installs `web/` deps and runs the dashboard's vitest suite. `npm run build` builds `web/`.
 
 ## Project Structure
 - `bin/` - CLI entrypoints
-- `src/` - Core logic and provisioning strategies
+- `lib/` - Core logic and provisioning strategies
+- `server/` - Fastify API server for the dashboard
 - `docs/` - Documentation and GitHub Pages site
 - `test/` - Unit and integration tests
 
 ## Branching and PRs
 - Work on `dev` branch or a feature branch targeting `dev`. 
 - `main` is protected and updated only on releases.
-- Follow the existing code style (use `.prettierrc` and `eslint`).
+- Follow the existing code style (use `.prettierrc`; `npm run lint` for ESLint).
 - Ensure all tests pass. We enforce local CI per PR.
 
 ## Toggles & A/B Metrics
