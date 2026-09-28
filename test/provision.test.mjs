@@ -55,18 +55,28 @@ function makeFakeDispatch() {
   return { run, runHttp, runCalls, runHttpCalls };
 }
 
-/** A fake runHttp() that answers Mnemosyne's GET /lanes/:repo existence
- * check (register-mnemosyne-scope's idempotency probe) with 200 (scope
- * already registered) for every call. Used by tests that exercise a
+/** A fake runHttp() that answers Mnemosyne's GET /scopes existence check
+ * (register-mnemosyne-scope's idempotency probe) with 200 and a `scopes` map
+ * that already contains every repo name these tests probe. Used by tests that exercise a
  * DIFFERENT --pantheon-home-gated step and want register-mnemosyne-scope
  * pre-satisfied/out of their plan -- same "isolate to exactly one step"
  * pattern as the meta-manifest pre-recorded 'done' items used elsewhere in
  * this suite (e.g. setupPantheonLinkWorld's 'register-gods-yaml': 'done'). */
 const fakeMnemosyneRunHttp = async () => ({
   code: 200,
-  stdout: JSON.stringify({ id: 'scope-1', name: 'newrepo' }),
+  stdout: JSON.stringify({
+    scopes: { newrepo: 'repo_newrepo', auriga: 'repo_auriga', vulcan: 'repo_vulcan', other: 'repo_other', x: 'repo_x' }
+  }),
   stderr: ''
 });
+
+/** A GET /scopes response body whose `scopes` map holds exactly `names`. */
+function scopesBody(...names) {
+  return JSON.stringify({
+    god: 'mnemosyne',
+    scopes: Object.fromEntries(names.map((n) => [n, `repo_${n}`]))
+  });
+}
 
 test('normalizeSlug strips git url forms', () => {
   assert.equal(normalizeSlug('git@github.com:mdostal/money-lab.git'), 'mdostal/money-lab');
@@ -2880,14 +2890,14 @@ test('probeState(): hasMnemosyneScope stays false and unprobed (runHttp never ca
   }
 });
 
-test('probeState(): hasMnemosyneScope is true when the live GET /lanes/:repo check returns 200', async () => {
+test('probeState(): hasMnemosyneScope is true when the repo is a key under the live GET /scopes response', async () => {
   const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-mnemosyne-present-code-'));
   const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-mnemosyne-present-meta-'));
   const run = () => ({ code: 0, stdout: '', stderr: '' });
   const getCalls = [];
   const runHttp = async (method, url) => {
     getCalls.push({ method, url });
-    return { code: 200, stdout: JSON.stringify({ id: 'scope-1', name: 'newrepo' }), stderr: '' };
+    return { code: 200, stdout: scopesBody('top', 'newrepo'), stderr: '' };
   };
 
   try {
@@ -2901,20 +2911,27 @@ test('probeState(): hasMnemosyneScope is true when the live GET /lanes/:repo che
     assert.equal(state.hasMnemosyneScope, true);
     assert.equal(getCalls.length, 1);
     assert.equal(getCalls[0].method, 'GET');
-    assert.match(getCalls[0].url, /\/lanes\/newrepo$/);
+    assert.match(getCalls[0].url, /\/scopes$/);
   } finally {
     fs.rmSync(codeRoot, { recursive: true, force: true });
     fs.rmSync(metaRepo, { recursive: true, force: true });
   }
 });
 
-test('probeState(): hasMnemosyneScope is false when the live GET /lanes/:repo check returns 404', async () => {
+test('probeState(): hasMnemosyneScope is false when the repo is absent from the live GET /scopes response', async () => {
   const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-mnemosyne-absent-code-'));
   const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-mnemosyne-absent-meta-'));
   const run = () => ({ code: 0, stdout: '', stderr: '' });
-  const runHttp = async () => ({ code: 404, stdout: '', stderr: 'not found' });
+  const runHttp = async () => ({ code: 200, stdout: scopesBody('top', 'vulcan'), stderr: '' });
 
   try {
+    // A stale manifest 'done' must NOT override a live, authoritative answer.
+    fs.writeFileSync(
+      path.join(metaRepo, 'repos.yaml'),
+      writeMetaEntry(metaEntryYaml('mdostal/newrepo', { description: 'test repo' }), 'mdostal/newrepo', {
+        items: { 'register-mnemosyne-scope': 'done' }
+      })
+    );
     const state = await probeState('mdostal/newrepo', {
       run,
       runHttp,
@@ -2929,7 +2946,7 @@ test('probeState(): hasMnemosyneScope is false when the live GET /lanes/:repo ch
   }
 });
 
-test('probeState(): manifest-fallback -- when the live GET /lanes/:repo check errors/times out, the meta-manifest recorded status is used instead', async () => {
+test('probeState(): manifest-fallback -- when the live GET /scopes check errors/times out, the meta-manifest recorded status is used instead', async () => {
   const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-mnemosyne-fallback-code-'));
   const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-mnemosyne-fallback-meta-'));
   const run = () => ({ code: 0, stdout: '', stderr: '' });
@@ -3071,7 +3088,7 @@ test('provision(): register-mnemosyne-scope fresh registration issues the correc
   const httpCalls = [];
   const runHttp = async (method, url, opts) => {
     httpCalls.push({ method, url, opts });
-    if (method === 'GET') return { code: 404, stdout: '', stderr: '' };
+    if (method === 'GET') return { code: 200, stdout: scopesBody('top'), stderr: '' };
     return { code: 201, stdout: JSON.stringify({ id: 'scope-42', name: 'newrepo' }), stderr: '' };
   };
 
@@ -3117,7 +3134,7 @@ test('provision(): register-mnemosyne-scope is not (re-)planned when the scope a
       postCalled = true;
       return { code: 201, stdout: JSON.stringify({ id: 'should-not-happen' }), stderr: '' };
     }
-    return { code: 200, stdout: JSON.stringify({ id: 'scope-1', name: 'newrepo' }), stderr: '' };
+    return { code: 200, stdout: scopesBody('top', 'newrepo'), stderr: '' };
   };
 
   try {
@@ -3145,7 +3162,7 @@ test('provision(): register-mnemosyne-scope surfaces a clear ok:false error on a
   const { codeRoot, metaRepo, pantheonHome } = world;
   const { run } = makeMnemosyneScopeRun();
   const runHttp = async (method) => {
-    if (method === 'GET') return { code: 404, stdout: '', stderr: '' };
+    if (method === 'GET') return { code: 200, stdout: scopesBody('top'), stderr: '' };
     // 2xx, but the body carries neither an id nor a name -- a real
     // Mnemosyne /lanes schema mismatch.
     return { code: 201, stdout: JSON.stringify({ ok: true }), stderr: '' };
@@ -3179,7 +3196,7 @@ test('provision(): register-mnemosyne-scope surfaces a clear ok:false error on a
   const { codeRoot, metaRepo, pantheonHome } = world;
   const { run } = makeMnemosyneScopeRun();
   const runHttp = async (method) => {
-    if (method === 'GET') return { code: 404, stdout: '', stderr: '' };
+    if (method === 'GET') return { code: 200, stdout: scopesBody('top'), stderr: '' };
     return { code: 500, stdout: '', stderr: 'mnemosyne: internal error' };
   };
 
@@ -3215,7 +3232,7 @@ test('provision(): register-mnemosyne-scope -- MNEMOSYNE_API_KEY is sent as a be
 
   try {
     const runHttp = async (method, url, opts) => {
-      if (method === 'GET') return { code: 404, stdout: '', stderr: '' };
+      if (method === 'GET') return { code: 200, stdout: scopesBody('top'), stderr: '' };
       capturedHeaders = opts.headers;
       return {
         code: 500,
@@ -3243,6 +3260,73 @@ test('provision(): register-mnemosyne-scope -- MNEMOSYNE_API_KEY is sent as a be
     if (originalKey === undefined) delete process.env.MNEMOSYNE_API_KEY;
     else process.env.MNEMOSYNE_API_KEY = originalKey;
     cleanupMnemosyneScopeWorld(world);
+  }
+});
+
+test('provision(): register-mnemosyne-scope treats a 409 "already exists" POST /lanes response as a successful no-op and records done', async () => {
+  const world = setupMnemosyneScopeWorld();
+  const { codeRoot, metaRepo, pantheonHome } = world;
+  const { run } = makeMnemosyneScopeRun();
+  const runHttp = async (method) => {
+    // Live probe unavailable -> manifest fallback says not done -> step is
+    // planned, but Mnemosyne already has the lane (add-only POST -> 409).
+    if (method === 'GET') return { code: 1, stdout: '', stderr: 'runHttp: request failed (TypeError)' };
+    return {
+      code: 409,
+      stdout: JSON.stringify({
+        error: "lane 'newrepo' already exists in config.toml — add-only, refusing to overwrite",
+        route: 'POST /lanes'
+      }),
+      stderr: ''
+    };
+  };
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      runHttp,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome
+    });
+
+    assert.deepEqual(rep.plan.map((p) => p.step), ['fetch-local', 'register-mnemosyne-scope']);
+    const result = rep.results.find((r) => r.step === 'register-mnemosyne-scope');
+    assert.equal(result.ok, true, `expected a 409 to be a no-op success, got ${JSON.stringify(result)}`);
+    assert.match(result.detail, /already registered/);
+
+    const metaText = fs.readFileSync(path.join(metaRepo, 'repos.yaml'), 'utf8');
+    assert.match(metaText, /register-mnemosyne-scope:\s*done/);
+  } finally {
+    cleanupMnemosyneScopeWorld(world);
+  }
+});
+
+test('probeState(): Mnemosyne probe defaults to http://localhost:8477 and honors MNEMOSYNE_URL', async () => {
+  const originalUrl = process.env.MNEMOSYNE_URL;
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-mnemosyne-url-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-mnemosyne-url-meta-'));
+  const run = () => ({ code: 0, stdout: '', stderr: '' });
+  const urls = [];
+  const runHttp = async (method, url) => {
+    urls.push(url);
+    return { code: 200, stdout: scopesBody('newrepo'), stderr: '' };
+  };
+  const opts = { run, runHttp, codeRoot, metaRepo, pantheonHome: '/tmp/pantheon-home' };
+
+  try {
+    delete process.env.MNEMOSYNE_URL;
+    await probeState('mdostal/newrepo', opts);
+    process.env.MNEMOSYNE_URL = 'http://mnemosyne:9999';
+    await probeState('mdostal/newrepo', opts);
+    assert.deepEqual(urls, ['http://localhost:8477/scopes', 'http://mnemosyne:9999/scopes']);
+  } finally {
+    if (originalUrl === undefined) delete process.env.MNEMOSYNE_URL;
+    else process.env.MNEMOSYNE_URL = originalUrl;
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
   }
 });
 

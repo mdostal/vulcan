@@ -21,6 +21,9 @@ First off, thank you for considering contributing to Vulcan!
 - Follow the existing code style (use `.prettierrc`).
 - Ensure all tests pass. We enforce local CI per PR.
 
+## Calling the `multica` CLI
+`test/multica-argv-contract.test.mjs` checks every `multica` argv Vulcan builds against `test/fixtures/multica-cli-flags.json`, a snapshot of the real CLI's `--help` pages. If you shell out to a new `multica` subcommand, add it to `COMMANDS` in `scripts/refresh-multica-flags.mjs`, then regenerate the fixture with `node scripts/refresh-multica-flags.mjs` (this needs a real `multica` on PATH). Pass `--check` to see whether the fixture is stale.
+
 ## Toggles & A/B Metrics
 Currently, Vulcan relies on local execution context. In the future, feature toggles and A/B metrics will be evaluated. Follow the standard Pantheon toggle guidelines for new features.
 
