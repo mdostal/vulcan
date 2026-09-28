@@ -492,6 +492,11 @@ function makeMutationGuardRun(world) {
       }
       return { code: 0, stdout: JSON.stringify(world.multicaRepos || []), stderr: '' };
     }
+    // Read-only: dry/verify-only resolves create-dispatch-agent's runtime id
+    // from the reference agent (PANT-892).
+    if (cmd === 'multica' && args[0] === 'agent' && args[1] === 'get') {
+      return { code: 0, stdout: JSON.stringify(world.referenceAgent || {}), stderr: '' };
+    }
     throw new Error(
       `MUTATION ATTEMPTED (or unrecognized call) under verifyOnly: ${cmd} ${JSON.stringify(args)}`
     );
