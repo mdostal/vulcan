@@ -455,7 +455,7 @@ test('provision(): import mode default (noSeed + noSeedDev) never seeds branches
  * A fake run()/runHttp() pair that answers ONLY the exact read-only command
  * shapes probeState() is known to issue (gh repo view; gh api .../branches
  * and repos/:slug WITHOUT -X; multica repo/project/agent list; GET
- * /lanes/:repo) and THROWS for anything else -- in particular every known
+ * /scopes) and THROWS for anything else -- in particular every known
  * MUTATING shape (repo create, any git push/clone/commit, a PATCH/-X gh
  * call, multica project/agent create, a POST body). Used to prove
  * opts.verifyOnly genuinely never reaches a single one of those, across the
@@ -502,8 +502,8 @@ function makeMutationGuardRun(world) {
   };
   const runHttp = async (method, url) => {
     calls.push({ cmd: 'runHttp', args: [method, url] });
-    if (method === 'GET' && url.includes('/lanes/')) {
-      return { code: 404, stdout: '', stderr: '' };
+    if (method === 'GET' && url.endsWith('/scopes')) {
+      return { code: 200, stdout: JSON.stringify({ scopes: {} }), stderr: '' };
     }
     throw new Error(
       `MUTATION ATTEMPTED (or unrecognized call) via runHttp under verifyOnly: ${method} ${url}`
