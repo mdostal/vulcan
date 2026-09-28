@@ -74,4 +74,4 @@ vulcan mcp add my-server node ./my-mcp-server/index.js --scope project
 npm test
 ```
 
-Vulcan has two test suites: a Vitest suite for TypeScript (`src/`) and a Node `--test` suite for the MJS modules (`test/`). Both run with `npm test`.
+This runs the Node `--test` suites for the MJS modules in `test/`.

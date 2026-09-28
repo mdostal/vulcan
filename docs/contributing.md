@@ -32,27 +32,19 @@ npm link
 npm test
 ```
 
-This runs both test suites:
+This runs the Node `--test` suites for the MJS modules in `test/`. All tests use an injected `run()` function — no real `gh`, `git`, or `multica` calls. You do not need a GitHub account or internet connection to run the test suite.
 
-1. **Vitest** — TypeScript tests in `src/`
-2. **Node `--test`** — MJS module tests in `test/`
-
-All tests use an injected `run()` function — no real `gh`, `git`, or `multica` calls. You do not need a GitHub account or internet connection to run the test suite.
-
-**Run only one suite:**
+**Run a single file:**
 
 ```bash
-# Vitest only
-npx vitest run
-
-# Node --test only
-node --test test/*.test.mjs test/adapters/*.test.mjs test/server/*.test.mjs test/tauri-config.test.mjs
+node --test test/provision.test.mjs
 ```
 
-**Lint and format:**
+The `web/` dashboard has its own Vitest suite: `npm --prefix web test`.
+
+**Format:**
 
 ```bash
-npm run lint         # ESLint on src/
 npm run format:check # Prettier check
 npm run format       # Prettier fix
 ```
@@ -61,7 +53,6 @@ npm run format       # Prettier fix
 
 ```
 bin/           CLI entrypoint (vulcan.mjs)
-src/           TypeScript modules (drift-check, verify, CLI types)
 lib/           Core MJS modules
   adapters/    WorkspaceAdapter implementations (base, multica, pantheon, …)
   provision.mjs        Repo provisioning (Planner + Runner)

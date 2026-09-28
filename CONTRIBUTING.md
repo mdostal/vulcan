@@ -10,14 +10,15 @@ First off, thank you for considering contributing to Vulcan!
 
 ## Project Structure
 - `bin/` - CLI entrypoints
-- `src/` - Core logic and provisioning strategies
+- `lib/` - Core logic and provisioning strategies
+- `server/` - Fastify API server for the dashboard
 - `docs/` - Documentation and GitHub Pages site
 - `test/` - Unit and integration tests
 
 ## Branching and PRs
 - Work on `dev` branch or a feature branch targeting `dev`. 
 - `main` is protected and updated only on releases.
-- Follow the existing code style (use `.prettierrc` and `eslint`).
+- Follow the existing code style (use `.prettierrc`).
 - Ensure all tests pass. We enforce local CI per PR.
 
 ## Toggles & A/B Metrics
