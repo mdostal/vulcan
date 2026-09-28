@@ -119,9 +119,4 @@ The Tauri shell spawns `server/index.mjs` as a sidecar process on launch and kil
 
 ## Test strategy
 
-Vulcan has two test layers:
-
-1. **Vitest** (`src/**/*.test.ts`) — TypeScript unit tests for the `src/` modules (CLI drift-check, verify)
-2. **Node `--test`** (`test/*.test.mjs`) — unit tests for the MJS library modules, using injected `run()` to avoid real network calls
-
-Run both with `npm test`. CI is local (no GitHub Actions required for local development), enforced via `husky` pre-commit hooks.
+Vulcan's tests are Node `--test` suites (`test/**/*.test.mjs`) for the MJS library modules, using injected `run()` to avoid real network calls. Run them with `npm test`. The `web/` dashboard has its own Vitest suite (`npm --prefix web test`). CI is local (no GitHub Actions required for local development), enforced via `husky` pre-commit hooks.
