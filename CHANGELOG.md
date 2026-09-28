@@ -6,6 +6,11 @@ All notable changes to Vulcan are documented in this file.
 
 ### Added
 
+- **Run log + `vulcan metrics` (PANT-897).** `provision`, `import`, `verify` and
+  `skill install` each append one redacted JSON line (per-step ok/duration/detail)
+  to `${VULCAN_HOME:-~/.vulcan}/runs.jsonl`; `vulcan metrics [--since] [--json]`
+  reports run count, success rate, p50/p95 Time-To-Ready and ranked step failures.
+  See `docs/metrics.md`.
 - **`vulcan-brand-and-dashboard` epic (d-01 through d-09).** Vulcan's first
   front-end: a React 18 + Vite dashboard (`web/`) consuming the already-shipped
   local API server, with screens for workspace list/create, workspace

@@ -227,7 +227,11 @@ test('provision(): re-running against a fully-provisioned world is idempotent (f
     rerun.plan.map((p) => p.step),
     ['fetch-local']
   );
-  assert.deepEqual(rerun.results, [{ step: 'fetch-local', ok: true, detail: 'fetched' }]);
+  assert.deepEqual(
+    rerun.results.map(({ duration_ms, ...r }) => r),
+    [{ step: 'fetch-local', ok: true, detail: 'fetched' }]
+  );
+  assert.equal(typeof rerun.results[0].duration_ms, 'number');
 
   // Idempotent means no second create / seed / register / record.
   const state = await probeState(slug, { run, codeRoot, metaRepo, profile: 'test' });

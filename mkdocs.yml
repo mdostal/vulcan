@@ -65,6 +65,7 @@ nav:
       - verify: commands/verify.md
       - skill: commands/skill.md
       - mcp: commands/mcp.md
+  - Metrics: metrics.md
   - Architecture: architecture.md
   - Workspace Adapters: adapters.md
   - Vision: vision.md
