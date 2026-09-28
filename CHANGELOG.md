@@ -30,6 +30,15 @@ All notable changes to Vulcan are documented in this file.
 
 - Applies the epic's planned minor version bump (0.4.0 → 0.5.0).
 
+### Fixed
+
+- **`register-mnemosyne-scope` now matches the deployed Mnemosyne (PANT-894).**
+  The existence probe reads `GET /scopes` (Mnemosyne has no `GET /lanes/:name`
+  route, so the old probe always 404'd and re-POSTed), a `409` from the
+  add-only `POST /lanes` is recorded as an idempotent no-op success, and
+  `MNEMOSYNE_URL` now defaults to `http://localhost:8477` (Mnemosyne's real
+  port) instead of `:4100`.
+
 ## [0.4.0] - 2026-09-11
 
 ### Added
