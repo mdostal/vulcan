@@ -43,15 +43,63 @@ test('dispatchAndDefer: full success returns ok:true with decisionId/decisionUrl
     'create',
     '--title',
     'Name the new service',
-    '--body',
+    '--description',
     'Brainstorm 5 candidate names.'
   ]);
+  assert.ok(!runCalls[0].args.includes('--body'), '--body is not a multica issue create flag');
 
   assert.equal(runHttpCalls.length, 1);
   assert.equal(runHttpCalls[0].method, 'POST');
   assert.match(runHttpCalls[0].url, /\/api\/decisions$/);
   assert.equal(runHttpCalls[0].opts.body.decision_type, 'choose');
   assert.equal(runHttpCalls[0].opts.body.task_id, 'task-123');
+});
+
+test('dispatchAndDefer: forwards --workspace-id and --profile, never --body, and keeps multi-line bodies intact', async () => {
+  const runCalls = [];
+  const fakeRun = (cmd, args) => {
+    runCalls.push({ cmd, args });
+    return { code: 0, stdout: JSON.stringify({ id: 'task-7' }), stderr: '' };
+  };
+  const fakeRunHttp = async () => ({ code: 201, stdout: JSON.stringify({ id: 'd', url: 'u' }), stderr: '' });
+  const body = 'Line one.\nLine two.';
+
+  const result = await dispatchAndDefer({
+    taskBrief: { title: 'Branding for mdostal/x', description: body },
+    decisionSpec,
+    profile: 'dostal',
+    workspaceId: 'ws-uuid-1',
+    run: fakeRun,
+    runHttp: fakeRunHttp
+  });
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(runCalls[0].args, [
+    'issue',
+    'create',
+    '--workspace-id',
+    'ws-uuid-1',
+    '--title',
+    'Branding for mdostal/x',
+    '--description',
+    body,
+    '--profile',
+    'dostal'
+  ]);
+  assert.ok(!runCalls[0].args.includes('--body'));
+});
+
+test('dispatchAndDefer: no body means no --description flag at all', async () => {
+  const runCalls = [];
+  const fakeRun = (cmd, args) => {
+    runCalls.push({ cmd, args });
+    return { code: 0, stdout: JSON.stringify({ id: 'task-8' }), stderr: '' };
+  };
+  const fakeRunHttp = async () => ({ code: 201, stdout: JSON.stringify({ id: 'd', url: 'u' }), stderr: '' });
+
+  await dispatchAndDefer({ taskBrief: { title: 'T' }, decisionSpec, run: fakeRun, runHttp: fakeRunHttp });
+
+  assert.deepEqual(runCalls[0].args, ['issue', 'create', '--title', 'T']);
 });
 
 test('dispatchAndDefer: Multica dispatch failure short-circuits before any Consus call', async () => {

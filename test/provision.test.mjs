@@ -528,6 +528,11 @@ test('provision(): no name supplied -> plan is exactly resolve-name, dispatches,
   assert.equal(runCalls.length, 1);
   assert.equal(runCalls[0].cmd, 'multica');
   assert.deepEqual(runCalls[0].args.slice(0, 2), ['issue', 'create']);
+  // PANT-891: the real CLI flag is --description (never --body), and the
+  // dispatch targets the same --profile as every other provision call.
+  assert.ok(runCalls[0].args.includes('--description'));
+  assert.ok(!runCalls[0].args.includes('--body'));
+  assert.deepEqual(runCalls[0].args.slice(-2), ['--profile', 'dostal']);
   assert.equal(runHttpCalls.length, 1);
   assert.match(runHttpCalls[0].url, /\/api\/decisions$/);
 });
@@ -704,6 +709,8 @@ test('provision(): setup-branding dispatches a brand-system task with the expect
     assert.ok(issueCall, 'expected a multica issue create call for setup-branding');
     assert.deepEqual(issueCall.args.slice(0, 2), ['issue', 'create']);
     assert.match(issueCall.args.join(' '), /Branding for mdostal\/newrepo/);
+    assert.ok(!issueCall.args.includes('--body'));
+    assert.deepEqual(issueCall.args.slice(-2), ['--profile', 'dostal']);
 
     assert.equal(runHttpCalls.length, 1);
     assert.match(runHttpCalls[0].url, /\/api\/decisions$/);
