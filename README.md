@@ -72,6 +72,8 @@ vulcan skill list [--user]
 vulcan mcp add <name> <command> [args...] [--scope project|user]
 ```
 
+Every `provision`, `import`, `verify` and `skill install` run is appended to a local run log (`${VULCAN_HOME:-~/.vulcan}/runs.jsonl`); `vulcan metrics [--since <iso>] [--json]` summarizes it (success rate, p50/p95 Time-To-Ready, ranked step failures). See [Metrics](docs/metrics.md).
+
 ### 3. Workspaces & Adapter Sync
 
 A workspace is a lightweight entity above individual repos — metadata, a

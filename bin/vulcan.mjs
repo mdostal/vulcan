@@ -8,6 +8,7 @@
 //   vulcan skill list               list installed skills
 //   vulcan mcp add <name> <cmd..>   add an MCP server (opt-in driver)
 //   vulcan workspace create|list|add-project|status   manage workspaces.yaml
+//   vulcan metrics                  summarize the local run log (TTR, success rate)
 //
 // Provisioning shells out to gh / git / multica; all of it is idempotent.
 import { provision, probeState, verify, localPathFor, parseSlug } from '../lib/provision.mjs';
@@ -24,6 +25,7 @@ import {
   DEFAULT_WORKSPACES_FILE
 } from '../lib/workspace.mjs';
 import { syncWorkspaceProjects } from '../lib/workspace-sync.mjs';
+import { withRunLog, readRuns, summarizeRuns, formatSummary } from '../lib/runlog.mjs';
 import readline from 'node:readline/promises';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -85,6 +87,10 @@ Usage:
   vulcan skill install <src-dir> [--user] [--name X]
   vulcan skill list [--user]
   vulcan mcp add <name> <command> [args...] [--scope project|user]
+  vulcan metrics [--since <iso>] [--json]
+                   summarize the local run log (\${VULCAN_HOME:-~/.vulcan}/runs.jsonl) that every
+                   provision/import/verify/skill install run appends to: run count, success rate,
+                   p50/p95 Time-To-Ready of successful provisions, per-step failure counts.
 
 Provision makes a repo whose build stories LAND: repo exists, has a default
 branch, has a local checkout, is in the Multica registry, and is in the meta manifest.`);
@@ -97,25 +103,31 @@ async function main() {
       // --name, Vulcan dispatches a naming decision instead of requiring one
       // up front. Re-invoke with --name <chosen> (or the positional slug)
       // once the operator has a resolved name.
-      const rep = await provision(pos[0], {
-        name: flagVal('--name'),
-        public: flags.has('--public'),
-        noSeed: flags.has('--no-seed'),
-        kickoff: flags.has('--kickoff'),
-        noBrand: flags.has('--no-brand'),
-        dry: flags.has('--dry'),
-        description: flagVal('--description') || '',
-        // Pantheon-integration layer, opt-in only: --pantheon-home (falling
-        // back to VULCAN_PANTHEON_HOME) is the single switch that turns on
-        // link-pantheon-repos and everything downstream of it in this
-        // epic. Never part of the default plan otherwise.
-        pantheonHome: flagVal('--pantheon-home') || process.env.VULCAN_PANTHEON_HOME,
-        // Narrow, explicit override of the existing --profile default (falls
-        // back to it when absent) — future-proofs create-multica-project for
-        // either outcome of the still-open pant-124 workspace-hierarchy
-        // decision, without inventing new hierarchy semantics here.
-        workspace: flagVal('--workspace')
-      });
+      const rep = await withRunLog(
+        'provision',
+        flagVal('--name') || pos[0],
+        () =>
+          provision(pos[0], {
+            name: flagVal('--name'),
+            public: flags.has('--public'),
+            noSeed: flags.has('--no-seed'),
+            kickoff: flags.has('--kickoff'),
+            noBrand: flags.has('--no-brand'),
+            dry: flags.has('--dry'),
+            description: flagVal('--description') || '',
+            // Pantheon-integration layer, opt-in only: --pantheon-home (falling
+            // back to VULCAN_PANTHEON_HOME) is the single switch that turns on
+            // link-pantheon-repos and everything downstream of it in this
+            // epic. Never part of the default plan otherwise.
+            pantheonHome: flagVal('--pantheon-home') || process.env.VULCAN_PANTHEON_HOME,
+            // Narrow, explicit override of the existing --profile default (falls
+            // back to it when absent) — future-proofs create-multica-project for
+            // either outcome of the still-open pant-124 workspace-hierarchy
+            // decision, without inventing new hierarchy semantics here.
+            workspace: flagVal('--workspace')
+          }),
+        provisionRecord
+      );
       out(rep);
       break;
     }
@@ -127,22 +139,28 @@ async function main() {
       const nameCandidate = flagVal('--name') || pos[0];
       if (!nameCandidate) die('import needs <owner/repo> (or --name)');
       const verifyOnly = flags.has('--verify-only');
-      const rep = await provision(pos[0], {
-        name: flagVal('--name'),
-        public: flags.has('--public'),
-        // p-15: --no-seed/--no-seed-dev are the DEFAULT for import (not
-        // opt-in) — an already-existing repo has real branches/history, so
-        // seeding it is actively wrong unless the operator explicitly opts
-        // back in via --seed/--seed-dev.
-        noSeed: !flags.has('--seed'),
-        noSeedDev: !flags.has('--seed-dev'),
-        kickoff: flags.has('--kickoff'),
-        noBrand: flags.has('--no-brand'),
-        verifyOnly,
-        description: flagVal('--description') || '',
-        pantheonHome: flagVal('--pantheon-home') || process.env.VULCAN_PANTHEON_HOME,
-        workspace: flagVal('--workspace')
-      });
+      const rep = await withRunLog(
+        'import',
+        nameCandidate,
+        () =>
+          provision(pos[0], {
+            name: flagVal('--name'),
+            public: flags.has('--public'),
+            // p-15: --no-seed/--no-seed-dev are the DEFAULT for import (not
+            // opt-in) — an already-existing repo has real branches/history, so
+            // seeding it is actively wrong unless the operator explicitly opts
+            // back in via --seed/--seed-dev.
+            noSeed: !flags.has('--seed'),
+            noSeedDev: !flags.has('--seed-dev'),
+            kickoff: flags.has('--kickoff'),
+            noBrand: flags.has('--no-brand'),
+            verifyOnly,
+            description: flagVal('--description') || '',
+            pantheonHome: flagVal('--pantheon-home') || process.env.VULCAN_PANTHEON_HOME,
+            workspace: flagVal('--workspace')
+          }),
+        provisionRecord
+      );
       if (verifyOnly) {
         // provision() already short-circuited before its executor loop (see
         // opts.verifyOnly in lib/provision.mjs) — `rep` here is just
@@ -187,9 +205,23 @@ async function main() {
     }
     case 'verify': {
       if (!pos[0]) die('verify needs <god|owner/repo>');
-      const rep = pos[0].includes('/')
-        ? verify(pos[0])
-        : verifyProvisionBindings(pos[0], bindingOpts());
+      const rep = await withRunLog(
+        'verify',
+        pos[0],
+        () =>
+          pos[0].includes('/') ? verify(pos[0]) : verifyProvisionBindings(pos[0], bindingOpts()),
+        (r) => ({
+          ok: r.ok,
+          // repo smoke-test reports `steps`; god-binding verify reports `checks`
+          steps: r.steps
+            ? r.steps
+            : (r.checks || []).map((c) => ({
+                step: `${c.kind}:${c.id}`,
+                ok: c.ok,
+                detail: c.message
+              }))
+        })
+      );
       out(rep);
       if (!rep.ok) process.exitCode = 1;
       break;
@@ -303,11 +335,22 @@ async function main() {
       const sub = pos[0];
       if (sub === 'install') {
         if (!pos[1]) die('skill install needs <src-dir>');
+        const t0 = Date.now();
         out(
-          installSkill(pos[1], {
-            scope: flags.has('--user') ? 'user' : 'project',
-            name: flagVal('--name')
-          })
+          await withRunLog(
+            'skill-install',
+            flagVal('--name') || path.basename(path.resolve(pos[1])),
+            () =>
+              installSkill(pos[1], {
+                scope: flags.has('--user') ? 'user' : 'project',
+                name: flagVal('--name')
+              }),
+            (r) => ({
+              repo: r.name,
+              ok: r.ok,
+              steps: [{ step: 'install', ok: r.ok, detail: r.detail, duration_ms: Date.now() - t0 }]
+            })
+          )
         );
       } else if (sub === 'list') {
         out(listSkills({ scope: flags.has('--user') ? 'user' : 'project' }));
@@ -320,6 +363,19 @@ async function main() {
         if (!name || !command) die('mcp add needs <name> <command> [args...]');
         out(addMcp({ name, command, args, scope: flagVal('--scope') || 'project' }));
       } else die('mcp add ...');
+      break;
+    }
+    case 'metrics': {
+      // Local file only -- no network, no polling.
+      let summary;
+      try {
+        summary = summarizeRuns(readRuns(), { since: flagVal('--since') });
+      } catch (e) {
+        die(e.message);
+        break;
+      }
+      if (flags.has('--json')) out(summary);
+      else console.log(formatSummary(summary));
       break;
     }
     case 'help':
@@ -351,6 +407,18 @@ function readWorkspacesFile() {
 function writeWorkspacesFile(text) {
   fs.mkdirSync(path.dirname(DEFAULT_WORKSPACES_FILE), { recursive: true });
   fs.writeFileSync(DEFAULT_WORKSPACES_FILE, text);
+}
+
+// Run-log record for provision/import: a dry / --verify-only run executes
+// nothing, so it's flagged `dry` and excluded from metrics.
+function provisionRecord(r) {
+  const steps = r.results || [];
+  return {
+    repo: r.slug,
+    dry: !!r.dry,
+    ok: !r.dry && steps.every((s) => s.ok),
+    steps
+  };
 }
 
 function bindingOpts() {
