@@ -31,9 +31,7 @@ const PROFILE = 'contract-profile';
  * matching checks run as node:test `todo` (reported, not failing the suite).
  * When the fix lands the todo check starts passing; delete its entry here so
  * it becomes a hard gate. */
-const KNOWN_VIOLATIONS = {
-  'agent create': 'PANT-892: create-dispatch-agent never passes the required --runtime-id'
-};
+const KNOWN_VIOLATIONS = {};
 
 function lookupFlag(table, token) {
   if (token.startsWith('--')) {
@@ -140,7 +138,10 @@ const EMPTY_MULTICA_WORLD = {
   'project list': () => [],
   'project create': () => ({ id: 'proj-1' }),
   'agent list': () => [],
-  'agent get': () => ({ instructions: 'You are an Auriga build agent for mdostal/auriga.' }),
+  'agent get': () => ({
+    runtime_id: 'rt-1',
+    instructions: 'You are an Auriga build agent for mdostal/auriga.'
+  }),
   'agent create': () => ({ id: 'agent-1' }),
   'issue create': () => ({ id: 'task-1' })
 };
