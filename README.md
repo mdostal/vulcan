@@ -59,7 +59,7 @@ The `provision` command ensures:
 1. GitHub repo exists.
 2. Default branch is seeded (to allow PRs).
 3. `dev` integration branch is seeded off the default branch.
-4. Local checkout is ready.
+4. Local checkout is ready, at `<code-root>/<repo>`. The code root defaults to `~/Documents/work/dostal/code`; set `--code-root <dir>` or `VULCAN_CODE_ROOT` to use another (an existing checkout there is reused, never re-cloned). The meta manifest repo follows it (`<code-root>/Dostal-Pantheon-Hive-v1`) unless `--meta-repo` / `VULCAN_META_REPO` says otherwise.
 5. The repo's merge-button settings are set to the `dev`/`main` convention (PRs into `dev`, merge commits — not rebase or squash — with `dev`→`main` PRs as the release gate), and the canonical `ci.yml`/`promote.yml` workflow files are scaffolded into the checkout if missing. This is a `gh api repos/:owner/:repo -X PATCH` on the repo's default/allowed merge behavior — **not** a branch-protection rule (a separate, heavier GitHub API) — so it sets what the merge button defaults to, not a hard technical block.
 6. Repo is registered in Multica (`multica repo add`).
 7. Repo is added to the meta manifest.

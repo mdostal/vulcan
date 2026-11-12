@@ -11,7 +11,15 @@
 //   vulcan metrics                  summarize the local run log (TTR, success rate)
 //
 // Provisioning shells out to gh / git / multica; all of it is idempotent.
-import { provision, probeState, verify, localPathFor, parseSlug } from '../lib/provision.mjs';
+import {
+  provision,
+  probeState,
+  verify,
+  localPathFor,
+  parseSlug,
+  resolvePaths
+} from '../lib/provision.mjs';
+import { parseArgs } from '../lib/cli-args.mjs';
 import { installSkill, listSkills, addMcp } from '../lib/capabilities.mjs';
 import { checkProvisionDrift, verifyProvisionBindings } from '../lib/bindings.mjs';
 import { runKickoff } from '../lib/kickoff.mjs';
@@ -33,12 +41,11 @@ import path from 'node:path';
 const argv = process.argv.slice(2);
 const cmd = argv[0];
 const rest = argv.slice(1);
-const flags = new Set(rest.filter((a) => a.startsWith('--')));
-const pos = rest.filter((a) => !a.startsWith('--'));
-const flagVal = (name) => {
-  const i = rest.indexOf(name);
-  return i >= 0 ? rest[i + 1] : undefined;
-};
+const { flags, pos, flagVal } = parseArgs(rest);
+// --code-root/--meta-repo (or VULCAN_CODE_ROOT/VULCAN_META_REPO): where local
+// checkouts and the meta repo live, so import reuses an existing checkout.
+const paths = () =>
+  resolvePaths({ codeRoot: flagVal('--code-root'), metaRepo: flagVal('--meta-repo') });
 
 function out(obj) {
   console.log(JSON.stringify(obj, null, 2));
@@ -60,6 +67,11 @@ Usage:
                     e.g. create-multica-project's per-god project; falls back to --profile when absent)
                    (--runtime-id <id>, or VULCAN_RUNTIME_ID, sets create-dispatch-agent's Multica runtime;
                     defaults to the reference agent's runtime, and the step fails if none resolves)
+  Path options (provision/import/status/kickoff):
+                   --code-root <dir>  (or VULCAN_CODE_ROOT) parent dir of local checkouts; an existing
+                                      <dir>/<repo> checkout is reused, never re-cloned.
+                                      Default ~/Documents/work/dostal/code
+                   --meta-repo <dir>  (or VULCAN_META_REPO) meta manifest repo; default <code-root>/Dostal-Pantheon-Hive-v1
   vulcan import    <owner/repo> [--seed] [--seed-dev] [--verify-only] [--report-path <path>] [...same flags as provision]
                    brings an ALREADY-EXISTING repo up to the same end state as provision, reusing
                    the identical gap-detection (probeState/planProvision) -- with two import-only
@@ -110,6 +122,7 @@ async function main() {
         flagVal('--name') || pos[0],
         () =>
           provision(pos[0], {
+            ...paths(),
             name: flagVal('--name'),
             public: flags.has('--public'),
             noSeed: flags.has('--no-seed'),
@@ -149,6 +162,7 @@ async function main() {
         nameCandidate,
         () =>
           provision(pos[0], {
+            ...paths(),
             name: flagVal('--name'),
             public: flags.has('--public'),
             // p-15: --no-seed/--no-seed-dev are the DEFAULT for import (not
@@ -186,13 +200,13 @@ async function main() {
     }
     case 'status': {
       if (!pos[0]) die('status needs <owner/repo>');
-      out(await probeState(pos[0], {}));
+      out(await probeState(pos[0], paths()));
       break;
     }
     case 'kickoff': {
       if (!pos[0]) die('kickoff needs <owner/repo>');
       const { repo } = parseSlug(pos[0]);
-      const local = localPathFor(repo);
+      const local = localPathFor(repo, paths().codeRoot);
       const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
       const prompt = async (question, currentValue) => {
         const suffix =
