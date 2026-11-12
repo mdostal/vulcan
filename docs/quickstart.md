@@ -32,7 +32,7 @@ This single command:
 1. Creates `mdostal/my-new-god` on GitHub (if it doesn't exist)
 2. Seeds a `main` branch with an initial commit
 3. Creates a `dev` integration branch off `main`
-4. Clones the repo to `~/Documents/work/dostal/code/my-new-god`
+4. Clones the repo to `~/Documents/work/dostal/code/my-new-god` (or reuses an existing checkout there; move the root with `--code-root <dir>` or `VULCAN_CODE_ROOT`, e.g. `/pantheon/code` on dragon)
 5. Configures the repo's merge-button behavior (merge commits, `dev`→`main` release gate)
 6. Scaffolds `ci.yml` and `promote.yml` workflow stubs if missing
 7. Registers the repo in Multica (`multica repo add`)
