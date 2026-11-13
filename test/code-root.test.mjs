@@ -6,6 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { sandboxEnv } from './helpers/sandbox-env.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -109,12 +110,10 @@ for (const via of ['flag', 'env']) {
     fs.mkdirSync(checkout, { recursive: true });
     execFileSync('git', ['init', '-q', checkout]);
     const report = path.join(sandbox, 'report.json');
-    const env = {
-      ...process.env,
-      HOME: home,
+    const env = sandboxEnv(home, {
       PATH: `${bin}:${process.env.PATH}`,
       VULCAN_HOME: path.join(sandbox, 'vh')
-    };
+    });
     const args = ['import', 'mdostal/fama', '--verify-only', '--report-path', report];
     if (via === 'flag') args.splice(1, 0, '--code-root', codeRoot);
     else env.VULCAN_CODE_ROOT = codeRoot;

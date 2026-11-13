@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { sandboxEnv } from './helpers/sandbox-env.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -255,7 +256,7 @@ test('CLI: skill install appends to $VULCAN_HOME/runs.jsonl and `vulcan metrics`
   const src = path.join(home, 'my-skill');
   fs.mkdirSync(src);
   fs.writeFileSync(path.join(src, 'SKILL.md'), '# my skill\n');
-  const env = { ...process.env, HOME: home, VULCAN_HOME: vulcanHome };
+  const env = sandboxEnv(home, { VULCAN_HOME: vulcanHome });
   const opts = { cwd: home, env, encoding: 'utf8' };
 
   execFileSync('node', [BIN, 'skill', 'install', src], opts);

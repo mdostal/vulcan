@@ -18,6 +18,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { sandboxEnv } from './helpers/sandbox-env.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -38,7 +39,7 @@ function makeSandboxHome() {
  * .stderr/.stdout) on a non-zero exit, for the error-path tests to inspect. */
 function runCli(args, home, extraEnv = {}) {
   const stdout = execFileSync(process.execPath, [BIN, ...args], {
-    env: { ...process.env, HOME: home, ...extraEnv },
+    env: sandboxEnv(home, extraEnv),
     encoding: 'utf8'
   });
   return JSON.parse(stdout);
@@ -47,7 +48,7 @@ function runCli(args, home, extraEnv = {}) {
 function runCliExpectFailure(args, home, extraEnv = {}) {
   try {
     execFileSync(process.execPath, [BIN, ...args], {
-      env: { ...process.env, HOME: home, ...extraEnv },
+      env: sandboxEnv(home, extraEnv),
       encoding: 'utf8'
     });
     assert.fail(`expected "vulcan ${args.join(' ')}" to exit non-zero`);
@@ -66,10 +67,7 @@ test('workspace sync: happy path syncs every project via the fake adapter and ma
   const results = runCli(['workspace', 'sync', 'acme', '--adapter', FAKE_ADAPTER], home);
 
   assert.equal(results.length, 2);
-  assert.deepEqual(
-    results.map((r) => r.repoSlug).sort(),
-    ['acme/gadgets', 'acme/widgets']
-  );
+  assert.deepEqual(results.map((r) => r.repoSlug).sort(), ['acme/gadgets', 'acme/widgets']);
   for (const r of results) {
     assert.equal(r.ok, true);
     assert.equal(r.result.ok, true);
@@ -106,12 +104,15 @@ test('workspace sync: partial failure -- one bad project does not stop the other
   assert.equal(checklist.has_adapters, 'done');
 });
 
-test('workspace sync: unknown adapter name surfaces loadAdapter\'s own clear error, not a generic crash', () => {
+test("workspace sync: unknown adapter name surfaces loadAdapter's own clear error, not a generic crash", () => {
   const home = makeSandboxHome();
   runCli(['workspace', 'create', 'acme', '--name', 'Acme Co'], home);
   runCli(['workspace', 'add-project', 'acme', 'acme/widgets'], home);
 
-  const err = runCliExpectFailure(['workspace', 'sync', 'acme', '--adapter', 'not-a-real-adapter'], home);
+  const err = runCliExpectFailure(
+    ['workspace', 'sync', 'acme', '--adapter', 'not-a-real-adapter'],
+    home
+  );
 
   assert.notEqual(err.status, 0);
   assert.match(err.stderr, /vulcan:.*not-a-real-adapter.*not a built-in adapter/);
