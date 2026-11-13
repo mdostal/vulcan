@@ -49,7 +49,10 @@ test('resolvePaths: the workspaces file follows the meta repo unless VULCAN_WORK
   );
   const env = { VULCAN_CODE_ROOT: '/pantheon/code', VULCAN_WORKSPACES_FILE: '/elsewhere/ws.yaml' };
   assert.equal(resolvePaths({ env }).workspacesFile, '/elsewhere/ws.yaml');
-  assert.equal(resolvePaths({ workspacesFile: '/flag/ws.yaml', env }).workspacesFile, '/flag/ws.yaml');
+  assert.equal(
+    resolvePaths({ workspacesFile: '/flag/ws.yaml', env }).workspacesFile,
+    '/flag/ws.yaml'
+  );
 });
 
 test('resolvePaths: a relative code root is resolved to an absolute path', () => {

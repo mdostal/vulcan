@@ -66,7 +66,11 @@ test('buildServer: VULCAN_WORKSPACES_FILE overrides the workspaces file alone', 
   t.after(() => app.close());
   assert.equal(app.vulcanPaths.workspacesFile, file);
   assert.equal(app.vulcanPaths.metaRepo, path.join(dir, META_REPO_NAME));
-  const res = await app.inject({ method: 'POST', url: '/workspaces', payload: { id: 'w1', name: 'W1' } });
+  const res = await app.inject({
+    method: 'POST',
+    url: '/workspaces',
+    payload: { id: 'w1', name: 'W1' }
+  });
   assert.equal(res.statusCode, 201);
   assert.match(fs.readFileSync(file, 'utf8'), /id: w1/);
 });
@@ -88,7 +92,11 @@ test('buildServer: explicit opts still win over env vars (test seam)', async (t)
 test('startServer: binds 127.0.0.1 explicitly and logs the resolved paths', async (t) => {
   const root = tmpRoot();
   const lines = [];
-  const app = await startServer({ port: 0, env: { VULCAN_CODE_ROOT: root }, log: (l) => lines.push(l) });
+  const app = await startServer({
+    port: 0,
+    env: { VULCAN_CODE_ROOT: root },
+    log: (l) => lines.push(l)
+  });
   t.after(() => app.close());
   const addr = app.server.address();
   assert.equal(addr.address, '127.0.0.1');
@@ -96,7 +104,10 @@ test('startServer: binds 127.0.0.1 explicitly and logs the resolved paths', asyn
   assert.match(lines[0], new RegExp(`127\\.0\\.0\\.1:${addr.port}`));
   assert.ok(lines[0].includes(`code root: ${root}`), lines[0]);
   assert.ok(lines[0].includes(`meta repo: ${path.join(root, META_REPO_NAME)}`), lines[0]);
-  assert.ok(lines[0].includes(`workspaces: ${path.join(root, META_REPO_NAME, 'workspaces.yaml')}`), lines[0]);
+  assert.ok(
+    lines[0].includes(`workspaces: ${path.join(root, META_REPO_NAME, 'workspaces.yaml')}`),
+    lines[0]
+  );
 });
 
 test('buildServer: project status probes the checkout and meta repo under the env paths', async (t) => {
@@ -112,7 +123,10 @@ test('buildServer: project status probes the checkout and meta repo under the en
     probeStateOpts: { run: notFound, runHttp: async () => ({ code: 1, stdout: '', stderr: '' }) }
   });
   t.after(() => app.close());
-  const res = await app.inject({ method: 'GET', url: '/workspaces/ws/projects/mdostal/fama/status' });
+  const res = await app.inject({
+    method: 'GET',
+    url: '/workspaces/ws/projects/mdostal/fama/status'
+  });
   assert.equal(res.statusCode, 200, res.body);
   const body = res.json();
   assert.equal(body.local, path.join(root, 'fama'));
