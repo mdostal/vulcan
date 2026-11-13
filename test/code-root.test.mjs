@@ -30,11 +30,26 @@ test('resolvePaths: VULCAN_CODE_ROOT moves the code root and the default meta re
 
 test('resolvePaths: flags win over env vars; VULCAN_META_REPO overrides the meta repo alone', () => {
   const env = { VULCAN_CODE_ROOT: '/env/code', VULCAN_META_REPO: '/env/meta' };
-  assert.deepEqual(resolvePaths({ env }), { codeRoot: '/env/code', metaRepo: '/env/meta' });
+  assert.deepEqual(resolvePaths({ env }), {
+    codeRoot: '/env/code',
+    metaRepo: '/env/meta',
+    workspacesFile: '/env/meta/workspaces.yaml'
+  });
   assert.deepEqual(resolvePaths({ codeRoot: '/flag/code', metaRepo: '/flag/meta', env }), {
     codeRoot: '/flag/code',
-    metaRepo: '/flag/meta'
+    metaRepo: '/flag/meta',
+    workspacesFile: '/flag/meta/workspaces.yaml'
   });
+});
+
+test('resolvePaths: the workspaces file follows the meta repo unless VULCAN_WORKSPACES_FILE overrides it', () => {
+  assert.equal(
+    resolvePaths({ env: { VULCAN_CODE_ROOT: '/pantheon/code' } }).workspacesFile,
+    path.join('/pantheon/code', META_REPO_NAME, 'workspaces.yaml')
+  );
+  const env = { VULCAN_CODE_ROOT: '/pantheon/code', VULCAN_WORKSPACES_FILE: '/elsewhere/ws.yaml' };
+  assert.equal(resolvePaths({ env }).workspacesFile, '/elsewhere/ws.yaml');
+  assert.equal(resolvePaths({ workspacesFile: '/flag/ws.yaml', env }).workspacesFile, '/flag/ws.yaml');
 });
 
 test('resolvePaths: a relative code root is resolved to an absolute path', () => {

@@ -17,11 +17,10 @@ import {
   getWorkspace,
   computeWorkspaceChecklist,
   setWorkspaceChecklistField,
-  patchWorkspace,
-  DEFAULT_WORKSPACES_FILE
+  patchWorkspace
 } from '../lib/workspace.mjs';
 import { syncWorkspaceProjects } from '../lib/workspace-sync.mjs';
-import { probeState, localPathFor, DEFAULT_CODE_ROOT, VISION_SCAFFOLD_RELPATH } from '../lib/provision.mjs';
+import { probeState, localPathFor, resolvePaths, VISION_SCAFFOLD_RELPATH } from '../lib/provision.mjs';
 
 // hive.config.yaml lives at this project's own repo root — there's no
 // existing constant for it (grep confirms no other module reads this file
@@ -61,10 +60,15 @@ function atomicWriteFileSync(filePath, text) {
  * called, per Fastify's own recommended testing pattern — callers (tests,
  * the CLI entrypoint below) use `app.inject()` or `app.listen()` themselves.
  *
- * `opts.workspacesFile` overrides which file every route reads/writes,
- * defaulting to lib/workspace.mjs's own DEFAULT_WORKSPACES_FILE — the same
- * real-path-under-the-operator's-home constant bin/vulcan.mjs's `workspace`
- * subcommand group reads/writes. A direct opts override (rather than
+ * Paths (PANT-1316): the code root, meta repo and workspaces file are
+ * resolved via lib/provision.mjs's resolvePaths() — the same resolver
+ * bin/vulcan.mjs uses — so VULCAN_CODE_ROOT, VULCAN_META_REPO and
+ * VULCAN_WORKSPACES_FILE move them (dragon: VULCAN_CODE_ROOT=/pantheon/code).
+ * `opts.env` (default process.env) is the env read; `opts.codeRoot`,
+ * `opts.metaRepo` and `opts.workspacesFile` win over it. The resolved
+ * triple is exposed as `app.vulcanPaths`.
+ *
+ * `opts.workspacesFile` overrides which file every route reads/writes. A direct opts override (rather than
  * bin/vulcan.mjs's sandboxed-HOME-env-var approach, see
  * test/workspace-cli.test.mjs's header comment) is the simpler seam for
  * HTTP-level tests: it lets each test point the whole app at its own
@@ -75,25 +79,28 @@ function atomicWriteFileSync(filePath, text) {
  * into every probeState() call (see lib/provision.mjs), so a test can pass
  * `{ run, codeRoot, metaRepo }` the exact same way test/provision.test.mjs's
  * own probeState() tests inject a fake `run()` — no real gh/git/multica
- * shell-out needed in tests. Defaults to `{}` (probeState()'s own real
- * defaultRun/defaultRunHttp/DEFAULT_CODE_ROOT/DEFAULT_META_REPO), matching
- * `vulcan status <owner/repo>`'s own unopinionated `probeState(pos[0], {})`
- * call in bin/vulcan.mjs.
+ * shell-out needed in tests. The resolved codeRoot/metaRepo are passed by
+ * default, and anything in opts.probeStateOpts wins over them.
  *
  * `opts.codeRoot` overrides the root local checkouts are resolved under for
  * GET/PATCH /projects/:owner/:repo/profile (see lib/provision.mjs's
- * localPathFor/DEFAULT_CODE_ROOT, reused here rather than reimplemented),
- * defaulting to that same DEFAULT_CODE_ROOT. `opts.hiveConfigPath` overrides
+ * localPathFor, reused here rather than reimplemented). `opts.hiveConfigPath` overrides
  * which file GET/PATCH /config read/write, defaulting to
  * DEFAULT_HIVE_CONFIG_PATH above. Both follow the exact same
  * injectable-opts-for-test-isolation pattern as opts.workspacesFile.
  */
 export function buildServer(opts = {}) {
-  const workspacesFile = opts.workspacesFile || DEFAULT_WORKSPACES_FILE;
-  const probeStateOpts = opts.probeStateOpts || {};
-  const codeRoot = opts.codeRoot || DEFAULT_CODE_ROOT;
+  const paths = resolvePaths({
+    codeRoot: opts.codeRoot,
+    metaRepo: opts.metaRepo,
+    workspacesFile: opts.workspacesFile,
+    env: opts.env || process.env
+  });
+  const { codeRoot, metaRepo, workspacesFile } = paths;
+  const probeStateOpts = { codeRoot, metaRepo, ...(opts.probeStateOpts || {}) };
   const hiveConfigPath = opts.hiveConfigPath || DEFAULT_HIVE_CONFIG_PATH;
   const app = Fastify({ logger: false });
+  app.decorate('vulcanPaths', paths);
 
   // Top-level error handler: any unexpected thrown error (i.e. anything not
   // already handled by a route's own try/catch below) becomes a clean JSON
@@ -417,10 +424,33 @@ export function buildServer(opts = {}) {
 // brief — 4200 sits well clear of both, plus this project's own tooling
 // (vitest, etc.), so `npm run dev:server` never collides with a sibling
 // god's dev instance running alongside it. Override with PORT=<n> as usual.
+//
+// HOST: always 127.0.0.1 (PANT-1316). This is a local, unauthenticated API
+// that reads and writes files under the code root, so it must never listen
+// on every interface (Fastify's default host is localhost, which can resolve
+// to ::1 only on some boxes). The dashboard's default base URL matches.
+export const SERVER_HOST = '127.0.0.1';
+
+/**
+ * Build the app, bind it to 127.0.0.1:`port`, and log one line with the
+ * resolved code root / meta repo / workspaces file, so a wrong env is
+ * visible at startup. Resolves to the listening app.
+ */
+export async function startServer({ port = 4200, env = process.env, log = console.log, ...opts } = {}) {
+  const app = buildServer({ ...opts, env });
+  await app.listen({ port, host: SERVER_HOST });
+  const { port: bound } = app.server.address();
+  const { codeRoot, metaRepo, workspacesFile } = app.vulcanPaths;
+  log(
+    `vulcan server listening on ${SERVER_HOST}:${bound} ` +
+      `(code root: ${codeRoot}, meta repo: ${metaRepo}, workspaces: ${workspacesFile})`
+  );
+  return app;
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const port = Number(process.env.PORT) || 4200;
-  const app = buildServer();
-  app.listen({ port }).then(() => {
-    console.log(`vulcan server listening on :${port} (workspaces: ${DEFAULT_WORKSPACES_FILE})`);
+  startServer({ port: Number(process.env.PORT) || 4200 }).catch((err) => {
+    console.error(err);
+    process.exit(1);
   });
 }
