@@ -98,3 +98,23 @@ test('startServer: binds 127.0.0.1 explicitly and logs the resolved paths', asyn
   assert.ok(lines[0].includes(`meta repo: ${path.join(root, META_REPO_NAME)}`), lines[0]);
   assert.ok(lines[0].includes(`workspaces: ${path.join(root, META_REPO_NAME, 'workspaces.yaml')}`), lines[0]);
 });
+
+test('buildServer: project status probes the checkout and meta repo under the env paths', async (t) => {
+  const root = tmpRoot();
+  const meta = tmpRoot();
+  const notFound = () => ({ code: 1, stdout: '', stderr: 'not found' });
+  fs.writeFileSync(
+    path.join(meta, 'workspaces.yaml'),
+    yaml.dump({ workspaces: [{ id: 'ws', name: 'WS', projects: ['mdostal/fama'] }] })
+  );
+  const app = buildServer({
+    env: { VULCAN_CODE_ROOT: root, VULCAN_META_REPO: meta },
+    probeStateOpts: { run: notFound, runHttp: async () => ({ code: 1, stdout: '', stderr: '' }) }
+  });
+  t.after(() => app.close());
+  const res = await app.inject({ method: 'GET', url: '/workspaces/ws/projects/mdostal/fama/status' });
+  assert.equal(res.statusCode, 200, res.body);
+  const body = res.json();
+  assert.equal(body.local, path.join(root, 'fama'));
+  assert.ok(body.metaFile.startsWith(meta + path.sep), body.metaFile);
+});

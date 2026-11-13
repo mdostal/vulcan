@@ -29,8 +29,7 @@ import {
   getWorkspace,
   addProjectToWorkspace,
   computeWorkspaceChecklist,
-  setWorkspaceChecklistField,
-  DEFAULT_WORKSPACES_FILE
+  setWorkspaceChecklistField
 } from '../lib/workspace.mjs';
 import { syncWorkspaceProjects } from '../lib/workspace-sync.mjs';
 import { withRunLog, readRuns, summarizeRuns, formatSummary } from '../lib/runlog.mjs';
@@ -419,16 +418,19 @@ async function main() {
 // write the resulting text back unconditionally (createWorkspace/
 // addProjectToWorkspace are themselves degrade-safe/idempotent, including
 // addProjectToWorkspace returning the input text UNCHANGED on a dedup hit).
+// The file itself comes from resolvePaths() (VULCAN_WORKSPACES_FILE >
+// --meta-repo/VULCAN_META_REPO > --code-root/VULCAN_CODE_ROOT), PANT-1316.
 function readWorkspacesFile() {
   try {
-    return fs.readFileSync(DEFAULT_WORKSPACES_FILE, 'utf8');
+    return fs.readFileSync(paths().workspacesFile, 'utf8');
   } catch {
     return '';
   }
 }
 function writeWorkspacesFile(text) {
-  fs.mkdirSync(path.dirname(DEFAULT_WORKSPACES_FILE), { recursive: true });
-  fs.writeFileSync(DEFAULT_WORKSPACES_FILE, text);
+  const file = paths().workspacesFile;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text);
 }
 
 // Run-log record for provision/import: a dry / --verify-only run executes

@@ -40,9 +40,19 @@ function workspacesFilePath(home) {
 /** Run the real CLI as a subprocess against a sandboxed HOME. Returns parsed
  * JSON stdout on success; throws the raw execFileSync error (with .status/
  * .stderr/.stdout) on a non-zero exit, for the error-path tests to inspect. */
+// Strip the host's VULCAN_* path overrides (dragon sets VULCAN_CODE_ROOT) so
+// the sandboxed HOME alone decides where workspaces.yaml lives.
+function sandboxEnv(home, extra = {}) {
+  const env = { ...process.env, HOME: home, ...extra };
+  for (const k of ['VULCAN_CODE_ROOT', 'VULCAN_META_REPO', 'VULCAN_WORKSPACES_FILE']) {
+    if (!(k in extra)) delete env[k];
+  }
+  return env;
+}
+
 function runCli(args, home) {
   const stdout = execFileSync(process.execPath, [BIN, ...args], {
-    env: { ...process.env, HOME: home },
+    env: sandboxEnv(home),
     encoding: 'utf8'
   });
   return JSON.parse(stdout);
@@ -51,7 +61,7 @@ function runCli(args, home) {
 function runCliExpectFailure(args, home) {
   try {
     execFileSync(process.execPath, [BIN, ...args], {
-      env: { ...process.env, HOME: home },
+      env: sandboxEnv(home),
       encoding: 'utf8'
     });
     assert.fail(`expected "vulcan ${args.join(' ')}" to exit non-zero`);
@@ -142,4 +152,21 @@ test('workspace status: unknown workspace id fails cleanly (non-zero exit, clear
   assert.notEqual(err.status, 0);
   assert.match(err.stderr, /vulcan:.*no workspace with id "nope"/);
   assert.doesNotMatch(err.stderr, /at Object|at Module|\.mjs:\d+:\d+/);
+});
+
+test('vulcan workspace honors VULCAN_CODE_ROOT and VULCAN_WORKSPACES_FILE (PANT-1316)', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-ws-env-home-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-ws-env-root-'));
+  const run = (args, extra) =>
+    execFileSync(process.execPath, [BIN, ...args], { env: sandboxEnv(home, extra), encoding: 'utf8' });
+
+  run(['workspace', 'create', 'w-root', '--name', 'W'], { VULCAN_CODE_ROOT: root });
+  const underRoot = path.join(root, 'Dostal-Pantheon-Hive-v1', 'workspaces.yaml');
+  assert.match(fs.readFileSync(underRoot, 'utf8'), /id: w-root/);
+  assert.equal(fs.existsSync(workspacesFilePath(home)), false);
+
+  const custom = path.join(root, 'custom.yaml');
+  run(['workspace', 'create', 'w-file', '--name', 'W'], { VULCAN_CODE_ROOT: root, VULCAN_WORKSPACES_FILE: custom });
+  assert.match(fs.readFileSync(custom, 'utf8'), /id: w-file/);
+  assert.doesNotMatch(fs.readFileSync(underRoot, 'utf8'), /w-file/);
 });
