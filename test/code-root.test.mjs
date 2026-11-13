@@ -6,6 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { sandboxEnv } from './helpers/sandbox-env.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -30,11 +31,29 @@ test('resolvePaths: VULCAN_CODE_ROOT moves the code root and the default meta re
 
 test('resolvePaths: flags win over env vars; VULCAN_META_REPO overrides the meta repo alone', () => {
   const env = { VULCAN_CODE_ROOT: '/env/code', VULCAN_META_REPO: '/env/meta' };
-  assert.deepEqual(resolvePaths({ env }), { codeRoot: '/env/code', metaRepo: '/env/meta' });
+  assert.deepEqual(resolvePaths({ env }), {
+    codeRoot: '/env/code',
+    metaRepo: '/env/meta',
+    workspacesFile: '/env/meta/workspaces.yaml'
+  });
   assert.deepEqual(resolvePaths({ codeRoot: '/flag/code', metaRepo: '/flag/meta', env }), {
     codeRoot: '/flag/code',
-    metaRepo: '/flag/meta'
+    metaRepo: '/flag/meta',
+    workspacesFile: '/flag/meta/workspaces.yaml'
   });
+});
+
+test('resolvePaths: the workspaces file follows the meta repo unless VULCAN_WORKSPACES_FILE overrides it', () => {
+  assert.equal(
+    resolvePaths({ env: { VULCAN_CODE_ROOT: '/pantheon/code' } }).workspacesFile,
+    path.join('/pantheon/code', META_REPO_NAME, 'workspaces.yaml')
+  );
+  const env = { VULCAN_CODE_ROOT: '/pantheon/code', VULCAN_WORKSPACES_FILE: '/elsewhere/ws.yaml' };
+  assert.equal(resolvePaths({ env }).workspacesFile, '/elsewhere/ws.yaml');
+  assert.equal(
+    resolvePaths({ workspacesFile: '/flag/ws.yaml', env }).workspacesFile,
+    '/flag/ws.yaml'
+  );
 });
 
 test('resolvePaths: a relative code root is resolved to an absolute path', () => {
@@ -91,12 +110,10 @@ for (const via of ['flag', 'env']) {
     fs.mkdirSync(checkout, { recursive: true });
     execFileSync('git', ['init', '-q', checkout]);
     const report = path.join(sandbox, 'report.json');
-    const env = {
-      ...process.env,
-      HOME: home,
+    const env = sandboxEnv(home, {
       PATH: `${bin}:${process.env.PATH}`,
       VULCAN_HOME: path.join(sandbox, 'vh')
-    };
+    });
     const args = ['import', 'mdostal/fama', '--verify-only', '--report-path', report];
     if (via === 'flag') args.splice(1, 0, '--code-root', codeRoot);
     else env.VULCAN_CODE_ROOT = codeRoot;

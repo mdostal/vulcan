@@ -58,7 +58,7 @@ describe('listWorkspaces', () => {
 
     const result = await listWorkspaces();
 
-    expect(capturedUrl).toBe('http://localhost:4200/workspaces');
+    expect(capturedUrl).toBe('http://127.0.0.1:4200/workspaces');
     expect(capturedInit).toBeUndefined();
     expect(result).toEqual([WORKSPACE]);
   });
@@ -81,7 +81,7 @@ describe('createWorkspace', () => {
 
     const result = await createWorkspace('acme', 'Acme', 'desc');
 
-    expect(capturedUrl).toBe('http://localhost:4200/workspaces');
+    expect(capturedUrl).toBe('http://127.0.0.1:4200/workspaces');
     expect(capturedInit?.method).toBe('POST');
     expect((capturedInit?.headers as Record<string, string>)['Content-Type']).toBe('application/json');
     expect(capturedInit?.body).toBe(JSON.stringify({ id: 'acme', name: 'Acme', description: 'desc' }));
@@ -116,7 +116,7 @@ describe('getWorkspace', () => {
 
     const result = await getWorkspace('acme');
 
-    expect(capturedUrl).toBe('http://localhost:4200/workspaces/acme');
+    expect(capturedUrl).toBe('http://127.0.0.1:4200/workspaces/acme');
     expect(result).toEqual(WORKSPACE);
   });
 
@@ -135,7 +135,7 @@ describe('getWorkspace', () => {
 
     await getWorkspace('a/b');
 
-    expect(capturedUrl).toBe('http://localhost:4200/workspaces/a%2Fb');
+    expect(capturedUrl).toBe('http://127.0.0.1:4200/workspaces/a%2Fb');
   });
 
   it('still throws on a non-404 non-2xx response', async () => {
@@ -160,7 +160,7 @@ describe('getWorkspaceStatus', () => {
 
     const result = await getWorkspaceStatus('acme');
 
-    expect(capturedUrl).toBe('http://localhost:4200/workspaces/acme/status');
+    expect(capturedUrl).toBe('http://127.0.0.1:4200/workspaces/acme/status');
     expect(result).toEqual(checklist);
   });
 
@@ -186,7 +186,7 @@ describe('syncWorkspace', () => {
 
     const result = await syncWorkspace('acme', 'jira', { pantheonHome: '/home/p', workspace: 'ws1' });
 
-    expect(capturedUrl).toBe('http://localhost:4200/workspaces/acme/sync');
+    expect(capturedUrl).toBe('http://127.0.0.1:4200/workspaces/acme/sync');
     expect(capturedInit?.method).toBe('POST');
     expect((capturedInit?.headers as Record<string, string>)['Content-Type']).toBe('application/json');
     expect(capturedInit?.body).toBe(
@@ -226,7 +226,7 @@ describe('patchWorkspace', () => {
 
     const result = await patchWorkspace('acme', { metadata: { description: 'new desc' } });
 
-    expect(capturedUrl).toBe('http://localhost:4200/workspaces/acme');
+    expect(capturedUrl).toBe('http://127.0.0.1:4200/workspaces/acme');
     expect(capturedInit?.method).toBe('PATCH');
     expect((capturedInit?.headers as Record<string, string>)['Content-Type']).toBe('application/json');
     expect(capturedInit?.body).toBe(JSON.stringify({ metadata: { description: 'new desc' } }));
@@ -275,7 +275,7 @@ describe('getProjectStatus', () => {
 
     const result = await getProjectStatus('acme', 'acme', 'repo');
 
-    expect(capturedUrl).toBe('http://localhost:4200/workspaces/acme/projects/acme/repo/status');
+    expect(capturedUrl).toBe('http://127.0.0.1:4200/workspaces/acme/projects/acme/repo/status');
     expect(result).toEqual(status);
   });
 
@@ -310,7 +310,7 @@ describe('getConfig', () => {
 
     const result = await getConfig();
 
-    expect(capturedUrl).toBe('http://localhost:4200/config');
+    expect(capturedUrl).toBe('http://127.0.0.1:4200/config');
     expect(result).toEqual(HIVE_CONFIG);
   });
 
@@ -339,7 +339,7 @@ describe('patchConfig', () => {
 
     const result = await patchConfig({ metrics: { enabled: false } });
 
-    expect(capturedUrl).toBe('http://localhost:4200/config');
+    expect(capturedUrl).toBe('http://127.0.0.1:4200/config');
     expect(capturedInit?.method).toBe('PATCH');
     expect((capturedInit?.headers as Record<string, string>)['Content-Type']).toBe('application/json');
     expect(capturedInit?.body).toBe(JSON.stringify({ metrics: { enabled: false } }));

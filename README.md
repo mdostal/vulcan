@@ -102,12 +102,19 @@ A small local API server mirrors this same surface over HTTP, for a future
 dashboard front-end to consume:
 
 ```bash
-npm run dev:server   # starts on :4200 by default (PORT env var to override)
+npm run dev:server   # binds 127.0.0.1:4200 by default (PORT env var to override)
 ```
 
 Routes: `POST /workspaces`, `GET /workspaces`, `GET /workspaces/:id`,
 `GET /workspaces/:id/status`, `POST /workspaces/:id/sync`,
 `GET /workspaces/:id/projects/:owner/:repo/status`.
+
+The server resolves its paths the same way the CLI does: `VULCAN_CODE_ROOT`
+(checkouts), `VULCAN_META_REPO` (default `<code-root>/Dostal-Pantheon-Hive-v1`)
+and `VULCAN_WORKSPACES_FILE` (default `<meta-repo>/workspaces.yaml`). The
+startup log line prints all three, e.g.
+`VULCAN_CODE_ROOT=/pantheon/code npm run dev:server` on dragon. The `vulcan
+workspace` commands also read `VULCAN_WORKSPACES_FILE`.
 
 ### 4. Desktop App (Tauri)
 

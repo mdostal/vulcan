@@ -7,12 +7,14 @@
 // computeWorkspaceChecklist, lib/workspace-sync.mjs's syncWorkspaceProjects,
 // lib/provision.mjs's probeState) — not guessed.
 //
-// Base URL: `import.meta.env.VITE_API_URL ?? 'http://localhost:4200'`,
+// Base URL: `import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:4200'`,
 // matching server/index.mjs's own default PORT (4200) for its `npm run
-// dev:server` entrypoint. Overridable per-environment via a `.env`'s
+// dev:server` entrypoint, which binds 127.0.0.1 explicitly (PANT-1316) —
+// so the default uses the IPv4 literal, not `localhost` (which may resolve
+// to ::1 first). Overridable per-environment via a `.env`'s
 // VITE_API_URL, Vite's standard mechanism (see web/src/vite-env.d.ts).
 
-const BASE_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:4200';
+const BASE_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://127.0.0.1:4200';
 
 // ---------------------------------------------------------------------
 // Types — mirroring lib/workspace.mjs's createWorkspace() entry shape and
