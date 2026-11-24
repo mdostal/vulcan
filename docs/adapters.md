@@ -67,7 +67,7 @@ vulcan workspace sync my-ws --adapter multica --workspace my-multica-workspace
 
 ### Pantheon (`pantheon`)
 
-Syncs workspace projects into the Pantheon god registry (`pantheon.gods.yaml`). Updates the `local:` field and workspace metadata.
+Syncs workspace projects into the Pantheon god registry (`pantheon.gods.yaml`). A project with no entry gets one through a PR to pantheon-v2: the entry is appended as text at the end of the `gods:` list (the file's comments and formatting are untouched) in the registry schema (`name`, `repo`, `local`, `role` placeholder, `phase`, `shape`, `working_branch`, `multica_agent`, `multica_project`). `provision`/`import` take `--phase` (default `building`) and `--shape` (default `service`) for that entry.
 
 ```bash
 vulcan workspace sync my-ws --adapter pantheon --pantheon-home ~/code/pantheon-v2

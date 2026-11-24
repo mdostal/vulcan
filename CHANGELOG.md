@@ -37,6 +37,16 @@ All notable changes to Vulcan are documented in this file.
 
 ### Fixed
 
+- **`register-gods-yaml` no longer corrupts `pantheon.gods.yaml` (PANT-1310).**
+  It used to re-dump the whole file with `yaml.dump`, deleting every comment,
+  and appended a `{ name, url }` entry that god-project-reconciler skipped (no
+  `repo`/`phase`). It now splices the new entry into the end of the `gods:`
+  block as text and leaves every other byte alone, and writes the registry
+  schema: `name`, `repo` (owner/name), `local`, a `role` placeholder, `phase`
+  (`--phase`, default `building`), `shape` (`--shape`, default `service`),
+  `working_branch: dev`, `multica_agent: null`, `multica_project: null`. An
+  entry whose `repo` matches the slug also counts as already registered.
+
 - **`register-mnemosyne-scope` now matches the deployed Mnemosyne (PANT-894).**
   The existence probe reads `GET /scopes` (Mnemosyne has no `GET /lanes/:name`
   route, so the old probe always 404'd and re-POSTed), a `409` from the

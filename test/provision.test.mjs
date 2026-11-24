@@ -27,6 +27,16 @@ import {
 import { writeMetaEntry } from '../lib/meta-manifest.mjs';
 import { run as execRun } from '../lib/exec.mjs';
 import { readGodsYaml, hasGodEntry } from '../lib/gods-yaml.mjs';
+import { fileURLToPath } from 'node:url';
+
+// PANT-1310: commented registry fixture (same layout as pantheon-v2's real
+// pantheon.gods.yaml) and the exact text register-gods-yaml must produce.
+const GODS_FIXTURES = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
+const COMMENTED_GODS_YAML = fs.readFileSync(path.join(GODS_FIXTURES, 'pantheon.gods.yaml'), 'utf8');
+const COMMENTED_GODS_YAML_WITH_NEWREPO = fs.readFileSync(
+  path.join(GODS_FIXTURES, 'pantheon.gods.with-newrepo.yaml'),
+  'utf8'
+);
 
 /** A fake run() that fails any test that reaches it — no-name/invalid-name
  * paths must never shell out to git/gh/multica. */
@@ -2241,7 +2251,7 @@ test('register-gods-yaml: fresh registration -- branch/commit/push/PR-create seq
   const pantheonHome = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-p11-home-'));
   const { codeRoot, metaRepo } = setupGodsYamlHostWorld(pantheonHome);
   const { bareDir, pantheonV2Path } = setupPantheonV2Checkout(pantheonHome, {
-    initialGodsYaml: 'gods:\n  - name: other-repo\n    url: git@github.com:mdostal/other-repo.git\n'
+    initialGodsYaml: COMMENTED_GODS_YAML
   });
   let prCreateArgs = null;
   const { run } = makeGodsYamlRun({
@@ -2279,11 +2289,17 @@ test('register-gods-yaml: fresh registration -- branch/commit/push/PR-create seq
       ['-C', bareDir, 'show', 'vulcan/register-newrepo:pantheon.gods.yaml'],
       { encoding: 'utf8' }
     );
+    // PANT-1310: the file is patched as text -- every comment and every
+    // existing line is byte-for-byte intact, and the new entry is in the
+    // registry schema (repo/phase present, no url) so god-project-reconciler
+    // can act on it.
+    assert.equal(patchedText, COMMENTED_GODS_YAML_WITH_NEWREPO);
     const parsed = readGodsYaml(patchedText);
-    assert.equal(hasGodEntry(parsed, 'other-repo'), true, 'pre-existing entry must be preserved');
-    assert.equal(hasGodEntry(parsed, 'newrepo'), true, 'new entry must be added');
+    assert.equal(hasGodEntry(parsed, 'heimdall'), true, 'pre-existing entry must be preserved');
     const newEntry = parsed.gods.find((e) => e.name === 'newrepo');
-    assert.equal(newEntry.url, 'git@github.com:mdostal/newrepo.git');
+    assert.equal(newEntry.repo, 'mdostal/newrepo');
+    assert.equal(newEntry.phase, 'building');
+    assert.equal(newEntry.url, undefined);
 
     // gh pr create used the real branch/base/repo.
     assert.ok(prCreateArgs);

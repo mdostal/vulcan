@@ -20,6 +20,12 @@ import { dispatch, ABI_VERSION, SUPPORTED_METHODS } from '../../lib/adapters/pan
 import { AdapterError, AUTH_FAILURE, INTERNAL_ERROR, OPERATION_UNSUPPORTED } from '../../lib/adapters/base.mjs';
 import { pantheonV2CheckoutPath, GODS_YAML_RELPATH } from '../../lib/provision.mjs';
 import { readGodsYaml, hasGodEntry } from '../../lib/gods-yaml.mjs';
+import { fileURLToPath } from 'node:url';
+
+const COMMENTED_GODS_YAML = fs.readFileSync(
+  path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'fixtures', 'pantheon.gods.yaml'),
+  'utf8'
+);
 import { run as execRun } from '../../lib/exec.mjs';
 
 // --- fixture helpers (mirrors test/provision.test.mjs's own
@@ -111,7 +117,7 @@ test('capabilities(): resolves the ABI-shaped response WITH reconcile_capable:tr
 test('createWorkspace: fresh registration -- branch/commit/push/PR-create sequence, matching register-gods-yaml\'s own proven behavior', async () => {
   const pantheonHome = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-pantheon-adapter-home-'));
   const { bareDir, pantheonV2Path } = setupPantheonV2Checkout(pantheonHome, {
-    initialGodsYaml: 'gods:\n  - name: other-repo\n    url: git@github.com:mdostal/other-repo.git\n'
+    initialGodsYaml: COMMENTED_GODS_YAML
   });
   let prCreateArgs = null;
   const { run } = makeFakeRun({
@@ -125,7 +131,7 @@ test('createWorkspace: fresh registration -- branch/commit/push/PR-create sequen
 
   try {
     const result = await dispatch(
-      { method: 'createWorkspace', params: { name: 'newrepo', pantheonHome, repoSlug: 'mdostal/newrepo' } },
+      { method: 'createWorkspace', params: { name: 'newrepo', pantheonHome, repoSlug: 'mdostal/newrepo', phase: 'spec', shape: 'runner' } },
       { run }
     );
     assert.deepEqual(result, {
@@ -145,8 +151,15 @@ test('createWorkspace: fresh registration -- branch/commit/push/PR-create sequen
       { encoding: 'utf8' }
     );
     const parsed = readGodsYaml(patchedText);
-    assert.equal(hasGodEntry(parsed, 'other-repo'), true, 'pre-existing entry must be preserved');
+    assert.equal(hasGodEntry(parsed, 'heimdall'), true, 'pre-existing entry must be preserved');
     assert.equal(hasGodEntry(parsed, 'newrepo'), true, 'new entry must be added');
+    // PANT-1310: comments survive, and phase/shape params reach the entry.
+    assert.ok(patchedText.startsWith(COMMENTED_GODS_YAML.split('\n# Runner registry')[0]));
+    assert.ok(patchedText.includes('# Runner registry (L1, PANT-706)'));
+    const newEntry = parsed.gods.find((e) => e.name === 'newrepo');
+    assert.equal(newEntry.repo, 'mdostal/newrepo');
+    assert.equal(newEntry.phase, 'spec');
+    assert.equal(newEntry.shape, 'runner');
 
     assert.ok(prCreateArgs);
     assert.ok(prCreateArgs.includes('--base'));
