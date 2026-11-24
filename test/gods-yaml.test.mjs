@@ -61,7 +61,7 @@ test('hasGodEntry: false against an empty/garbage parsed structure', () => {
 
 // --- buildGodEntry -----------------------------------------------------------
 
-test('buildGodEntry: registry schema, in the file\'s key order, with defaults', () => {
+test("buildGodEntry: registry schema, in the file's key order, with defaults", () => {
   assert.deepEqual(NEWREPO, {
     name: 'newrepo',
     repo: 'mdostal/newrepo',
@@ -80,8 +80,14 @@ test('buildGodEntry: phase/shape flags are honored and validated', () => {
   const e = buildGodEntry({ slug: 'a/b', repo: 'b', phase: 'spec', shape: 'runner' });
   assert.equal(e.phase, 'spec');
   assert.equal(e.shape, 'runner');
-  assert.throws(() => buildGodEntry({ slug: 'a/b', repo: 'b', phase: 'shipping' }), /invalid god phase/);
-  assert.throws(() => buildGodEntry({ slug: 'a/b', repo: 'b', shape: 'daemon' }), /invalid god shape/);
+  assert.throws(
+    () => buildGodEntry({ slug: 'a/b', repo: 'b', phase: 'shipping' }),
+    /invalid god phase/
+  );
+  assert.throws(
+    () => buildGodEntry({ slug: 'a/b', repo: 'b', shape: 'daemon' }),
+    /invalid god shape/
+  );
   assert.throws(() => buildGodEntry({ repo: 'b' }), /slug/);
 });
 
@@ -129,11 +135,17 @@ test('appendGodEntryText: gods: is the last key -- entry appended at the end, tr
 
 test('appendGodEntryText: empty text, missing gods key, `gods: []`, empty `gods:` block', () => {
   const entry = buildGodEntry({ slug: 'o/b', repo: 'b' });
-  for (const text of ['', 'version: 1\n', 'version: 1\ngods: []   # none yet\nrunners: []\n', 'gods:\nrunners: []\n']) {
+  for (const text of [
+    '',
+    'version: 1\n',
+    'version: 1\ngods: []   # none yet\nrunners: []\n',
+    'gods:\nrunners: []\n'
+  ]) {
     const out = appendGodEntryText(text, entry);
     const parsed = readGodsYaml(out);
     assert.deepEqual(parsed.gods, [entry], `for input ${JSON.stringify(text)}`);
-    if (text.includes('# none yet')) assert.match(out, /^gods:   # none yet$/m, 'inline comment kept');
+    if (text.includes('# none yet'))
+      assert.match(out, /^gods:   # none yet$/m, 'inline comment kept');
   }
 });
 
@@ -150,7 +162,10 @@ test('appendGodEntryText: copies the existing item indent', () => {
 });
 
 test('appendGodEntryText: preserves CRLF line endings', () => {
-  const out = appendGodEntryText('gods:\r\n  - name: a\r\n', buildGodEntry({ slug: 'o/b', repo: 'b' }));
+  const out = appendGodEntryText(
+    'gods:\r\n  - name: a\r\n',
+    buildGodEntry({ slug: 'o/b', repo: 'b' })
+  );
   assert.equal(out.replace(/\r\n/g, '').includes('\n'), false, 'no bare LF introduced');
   assert.equal(readGodsYaml(out).gods.length, 2);
 });
