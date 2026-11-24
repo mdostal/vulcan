@@ -1,6 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readGodsYaml, hasGodEntry, addGodEntry, serializeGodsYaml } from '../lib/gods-yaml.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  readGodsYaml,
+  hasGodEntry,
+  buildGodEntry,
+  appendGodEntryText,
+  ROLE_PLACEHOLDER
+} from '../lib/gods-yaml.mjs';
+
+const FIXTURES = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
+const COMMENTED = fs.readFileSync(path.join(FIXTURES, 'pantheon.gods.yaml'), 'utf8');
+const COMMENTED_WITH_NEWREPO = fs.readFileSync(
+  path.join(FIXTURES, 'pantheon.gods.with-newrepo.yaml'),
+  'utf8'
+);
+const NEWREPO = buildGodEntry({ slug: 'mdostal/newrepo', repo: 'newrepo' });
 
 // --- readGodsYaml ------------------------------------------------------------
 
@@ -11,85 +28,136 @@ test('readGodsYaml: empty/missing text parses to an empty gods list', () => {
 });
 
 test('readGodsYaml: canonical `gods:`-wrapped list shape', () => {
-  const text = 'gods:\n  - name: vulcan\n    url: git@github.com:mdostal/vulcan.git\n';
-  const parsed = readGodsYaml(text);
-  assert.deepEqual(parsed, {
-    gods: [{ name: 'vulcan', url: 'git@github.com:mdostal/vulcan.git' }]
-  });
+  const parsed = readGodsYaml('gods:\n  - name: vulcan\n    repo: mdostal/vulcan\n');
+  assert.deepEqual(parsed, { gods: [{ name: 'vulcan', repo: 'mdostal/vulcan' }] });
 });
 
 test('readGodsYaml: tolerates a bare top-level list defensively', () => {
-  const text = '- name: vulcan\n  url: git@github.com:mdostal/vulcan.git\n';
-  const parsed = readGodsYaml(text);
-  assert.deepEqual(parsed, {
-    gods: [{ name: 'vulcan', url: 'git@github.com:mdostal/vulcan.git' }]
-  });
+  const parsed = readGodsYaml('- name: vulcan\n  repo: mdostal/vulcan\n');
+  assert.deepEqual(parsed, { gods: [{ name: 'vulcan', repo: 'mdostal/vulcan' }] });
 });
 
 // --- hasGodEntry ---------------------------------------------------------
 
 test('hasGodEntry: true when a matching name exists, false otherwise', () => {
-  const parsed = readGodsYaml('gods:\n  - name: vulcan\n    url: x\n');
-  assert.equal(hasGodEntry(parsed, 'vulcan'), true);
-  assert.equal(hasGodEntry(parsed, 'other-repo'), false);
+  const parsed = readGodsYaml(COMMENTED);
+  assert.equal(hasGodEntry(parsed, 'heimdall'), true);
+  assert.equal(hasGodEntry(parsed, 'newrepo'), false);
+});
+
+test('hasGodEntry: also matches an entry whose repo is the owner/name slug', () => {
+  const parsed = readGodsYaml('gods:\n  - name: Fama\n    repo: mdostal/fama\n');
+  assert.equal(hasGodEntry(parsed, 'fama'), false, 'name alone does not match');
+  assert.equal(hasGodEntry(parsed, 'fama', 'mdostal/fama'), true);
+  assert.equal(hasGodEntry(parsed, 'fama', 'other/fama'), false);
 });
 
 test('hasGodEntry: false against an empty/garbage parsed structure', () => {
   assert.equal(hasGodEntry({ gods: [] }, 'vulcan'), false);
   assert.equal(hasGodEntry({}, 'vulcan'), false);
   assert.equal(hasGodEntry(null, 'vulcan'), false);
-  assert.equal(hasGodEntry(undefined, 'vulcan'), false);
+  assert.equal(hasGodEntry(undefined, 'vulcan', 'mdostal/vulcan'), false);
 });
 
-// --- addGodEntry -----------------------------------------------------------
+// --- buildGodEntry -----------------------------------------------------------
 
-test('addGodEntry: returns a NEW structure with the entry appended, does not mutate the input', () => {
-  const before = readGodsYaml('gods:\n  - name: existing-repo\n    url: git@github.com:x/existing-repo.git\n');
-  const beforeSnapshot = JSON.parse(JSON.stringify(before));
-
-  const after = addGodEntry(before, { name: 'vulcan', url: 'git@github.com:mdostal/vulcan.git' });
-
-  assert.deepEqual(before, beforeSnapshot, 'input structure must be untouched');
-  assert.notEqual(after, before, 'must return a new object, not the same reference');
-  assert.notEqual(after.gods, before.gods, 'must return a new gods array, not the same reference');
-  assert.equal(after.gods.length, 2);
-  assert.deepEqual(after.gods[1], { name: 'vulcan', url: 'git@github.com:mdostal/vulcan.git' });
-  assert.equal(hasGodEntry(after, 'vulcan'), true);
-  assert.equal(hasGodEntry(before, 'vulcan'), false, 'original structure must still be missing the new entry');
-});
-
-test('addGodEntry: works against an empty/garbage parsed structure (starts a fresh list)', () => {
-  const after = addGodEntry({ gods: [] }, { name: 'vulcan', url: 'x' });
-  assert.deepEqual(after.gods, [{ name: 'vulcan', url: 'x' }]);
-});
-
-// --- serializeGodsYaml / round-trip -----------------------------------------
-
-test('serializeGodsYaml: round-trips through readGodsYaml', () => {
-  const parsed = addGodEntry(readGodsYaml(''), {
-    name: 'vulcan',
-    url: 'git@github.com:mdostal/vulcan.git',
-    branch: 'main'
+test('buildGodEntry: registry schema, in the file\'s key order, with defaults', () => {
+  assert.deepEqual(NEWREPO, {
+    name: 'newrepo',
+    repo: 'mdostal/newrepo',
+    local: 'newrepo',
+    role: ROLE_PLACEHOLDER,
+    phase: 'building',
+    shape: 'service',
+    working_branch: 'dev',
+    multica_agent: null,
+    multica_project: null
   });
-  const text = serializeGodsYaml(parsed);
-  assert.match(text, /gods:/);
-  assert.match(text, /name: vulcan/);
-
-  const reparsed = readGodsYaml(text);
-  assert.deepEqual(reparsed, parsed);
-  assert.equal(hasGodEntry(reparsed, 'vulcan'), true);
+  assert.equal('url' in NEWREPO, false, 'url is not a registry field');
 });
 
-test('full round trip: parse -> hasGodEntry(false) -> addGodEntry -> serialize -> reparse -> hasGodEntry(true)', () => {
-  const originalText = 'gods:\n  - name: other-repo\n    url: git@github.com:x/other-repo.git\n';
-  const parsed = readGodsYaml(originalText);
-  assert.equal(hasGodEntry(parsed, 'vulcan'), false);
+test('buildGodEntry: phase/shape flags are honored and validated', () => {
+  const e = buildGodEntry({ slug: 'a/b', repo: 'b', phase: 'spec', shape: 'runner' });
+  assert.equal(e.phase, 'spec');
+  assert.equal(e.shape, 'runner');
+  assert.throws(() => buildGodEntry({ slug: 'a/b', repo: 'b', phase: 'shipping' }), /invalid god phase/);
+  assert.throws(() => buildGodEntry({ slug: 'a/b', repo: 'b', shape: 'daemon' }), /invalid god shape/);
+  assert.throws(() => buildGodEntry({ repo: 'b' }), /slug/);
+});
 
-  const patched = addGodEntry(parsed, { name: 'vulcan', url: 'git@github.com:mdostal/vulcan.git' });
-  const text = serializeGodsYaml(patched);
-  const reparsed = readGodsYaml(text);
+// --- appendGodEntryText ------------------------------------------------------
 
-  assert.equal(hasGodEntry(reparsed, 'other-repo'), true);
-  assert.equal(hasGodEntry(reparsed, 'vulcan'), true);
-  assert.equal(reparsed.gods.length, 2);
+test('appendGodEntryText: commented registry -- output equals the golden fixture byte-for-byte', () => {
+  assert.equal(appendGodEntryText(COMMENTED, NEWREPO), COMMENTED_WITH_NEWREPO);
+});
+
+test('appendGodEntryText: every original line survives, in order, and only the entry is added', () => {
+  const before = COMMENTED.split('\n');
+  const after = appendGodEntryText(COMMENTED, NEWREPO).split('\n');
+  // Every comment line of the original is still there.
+  for (const line of before.filter((l) => l.trim().startsWith('#'))) {
+    assert.ok(after.includes(line), `comment lost: ${line}`);
+  }
+  // The entry lands inside gods:, after the last god and before the
+  // runners: comment block; cutting its 9 lines (plus the blank separator it
+  // brought) gives back the original exactly.
+  const entryAt = after.indexOf('  - name: newrepo');
+  assert.ok(entryAt > after.indexOf('  - name: proteus'));
+  assert.ok(entryAt < after.findIndex((l) => l.startsWith('# Runner registry')));
+  assert.equal(after[entryAt + 8], '    multica_project: null');
+  assert.deepEqual([...after.slice(0, entryAt), ...after.slice(entryAt + 10)], before);
+  // And the parsed document is the original plus exactly this entry.
+  const parsedBefore = readGodsYaml(COMMENTED);
+  const parsedAfter = readGodsYaml(after.join('\n'));
+  assert.deepEqual(parsedAfter.gods, [...parsedBefore.gods, NEWREPO]);
+  assert.deepEqual(parsedAfter.runners, parsedBefore.runners);
+  assert.deepEqual(parsedAfter.host, parsedBefore.host);
+});
+
+test('appendGodEntryText: gods: is the last key -- entry appended at the end, trailing comment kept after it', () => {
+  const text = '# header\ngods:\n  - name: a\n    repo: o/a\n# trailing note\n';
+  assert.equal(
+    appendGodEntryText(text, buildGodEntry({ slug: 'o/b', repo: 'b' })),
+    '# header\ngods:\n  - name: a\n    repo: o/a\n' +
+      '  - name: b\n    repo: o/b\n    local: b\n' +
+      `    role: "${ROLE_PLACEHOLDER}"\n` +
+      '    phase: building\n    shape: service\n    working_branch: dev\n' +
+      '    multica_agent: null\n    multica_project: null\n' +
+      '# trailing note\n'
+  );
+});
+
+test('appendGodEntryText: empty text, missing gods key, `gods: []`, empty `gods:` block', () => {
+  const entry = buildGodEntry({ slug: 'o/b', repo: 'b' });
+  for (const text of ['', 'version: 1\n', 'version: 1\ngods: []   # none yet\nrunners: []\n', 'gods:\nrunners: []\n']) {
+    const out = appendGodEntryText(text, entry);
+    const parsed = readGodsYaml(out);
+    assert.deepEqual(parsed.gods, [entry], `for input ${JSON.stringify(text)}`);
+    if (text.includes('# none yet')) assert.match(out, /^gods:   # none yet$/m, 'inline comment kept');
+  }
+});
+
+test('appendGodEntryText: bare top-level list', () => {
+  const entry = buildGodEntry({ slug: 'o/b', repo: 'b' });
+  const out = appendGodEntryText('# list\n- name: a\n', entry);
+  assert.match(out, /^# list\n- name: a\n- name: b\n/);
+  assert.deepEqual(readGodsYaml(out).gods, [{ name: 'a' }, entry]);
+});
+
+test('appendGodEntryText: copies the existing item indent', () => {
+  const out = appendGodEntryText('gods:\n- name: a\n', buildGodEntry({ slug: 'o/b', repo: 'b' }));
+  assert.match(out, /^- name: b\n {2}repo: o\/b$/m);
+});
+
+test('appendGodEntryText: preserves CRLF line endings', () => {
+  const out = appendGodEntryText('gods:\r\n  - name: a\r\n', buildGodEntry({ slug: 'o/b', repo: 'b' }));
+  assert.equal(out.replace(/\r\n/g, '').includes('\n'), false, 'no bare LF introduced');
+  assert.equal(readGodsYaml(out).gods.length, 2);
+});
+
+test('appendGodEntryText: refuses an inline flow gods list rather than guessing', () => {
+  assert.throws(
+    () => appendGodEntryText('gods: [{name: a}]\n', buildGodEntry({ slug: 'o/b', repo: 'b' })),
+    /unsupported inline 'gods:'/
+  );
 });
