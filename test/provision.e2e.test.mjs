@@ -14,6 +14,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { provision, probeState, verify } from '../lib/provision.mjs';
+import { mkMulticaHome } from './helpers/multica-home.mjs';
+
+// The host may set VULCAN_MULTICA_PROFILE; these tests pin the profile themselves.
+delete process.env.VULCAN_MULTICA_PROFILE;
+
+const MULTICA_HOME = mkMulticaHome('test');
 
 /**
  * A stateful fake for git/gh/multica. Every call is recorded (for sequence
@@ -141,7 +147,7 @@ test('provision(): greenfield repo runs create -> seed -> clone -> register -> r
   // plumbing (create/seed/clone/register/record-meta); setup-branding's own
   // dispatchAndDefer() call (and its Consus runHttp() leg) is covered by
   // test/provision.test.mjs's dedicated setup-branding tests instead.
-  const rep = await provision(slug, { run, codeRoot, metaRepo, profile: 'test', noBrand: true });
+  const rep = await provision(slug, { run, codeRoot, metaRepo, profile: 'test', multicaHome: MULTICA_HOME, noBrand: true });
 
   assert.deepEqual(
     rep.plan.map((p) => p.step),
@@ -213,8 +219,8 @@ test('probeState(): after a greenfield provision, all 8 checks are true', async 
   const codeRoot = mkTempCodeRoot();
   const metaRepo = mkTempMetaRepo();
 
-  await provision(slug, { run, codeRoot, metaRepo, profile: 'test', noBrand: true });
-  const state = await probeState(slug, { run, codeRoot, metaRepo, profile: 'test' });
+  await provision(slug, { run, codeRoot, metaRepo, profile: 'test', multicaHome: MULTICA_HOME, noBrand: true });
+  const state = await probeState(slug, { run, codeRoot, metaRepo, profile: 'test', multicaHome: MULTICA_HOME });
 
   assert.equal(state.repoExists, true);
   assert.equal(state.hasDefaultBranch, true);
@@ -243,8 +249,8 @@ test('provision(): re-running against a fully-provisioned world is idempotent (f
   const codeRoot = mkTempCodeRoot();
   const metaRepo = mkTempMetaRepo();
 
-  await provision(slug, { run, codeRoot, metaRepo, profile: 'test', noBrand: true });
-  const rerun = await provision(slug, { run, codeRoot, metaRepo, profile: 'test', noBrand: true });
+  await provision(slug, { run, codeRoot, metaRepo, profile: 'test', multicaHome: MULTICA_HOME, noBrand: true });
+  const rerun = await provision(slug, { run, codeRoot, metaRepo, profile: 'test', multicaHome: MULTICA_HOME, noBrand: true });
 
   assert.deepEqual(
     rerun.plan.map((p) => p.step),
@@ -257,7 +263,7 @@ test('provision(): re-running against a fully-provisioned world is idempotent (f
   assert.equal(typeof rerun.results[0].duration_ms, 'number');
 
   // Idempotent means no second create / seed / register / record.
-  const state = await probeState(slug, { run, codeRoot, metaRepo, profile: 'test' });
+  const state = await probeState(slug, { run, codeRoot, metaRepo, profile: 'test', multicaHome: MULTICA_HOME });
   assert.equal(world.multicaRepos.length, 1, 'register-multica must not run twice');
   const metaText = fs.readFileSync(state.metaFile, 'utf8');
   assert.equal(
@@ -299,7 +305,7 @@ test('provision(): p-09 records done/pending-decision status for every executed 
   const codeRoot = mkTempCodeRoot();
   const metaRepo = mkTempMetaRepo();
 
-  const rep = await provision(slug, { run, runHttp, codeRoot, metaRepo, profile: 'test' });
+  const rep = await provision(slug, { run, runHttp, codeRoot, metaRepo, profile: 'test', multicaHome: MULTICA_HOME });
   assert.ok(
     rep.results.every((r) => r.ok === true),
     `expected every step ok, got ${JSON.stringify(rep.results)}`
@@ -349,7 +355,7 @@ test('provision(): a second run treats already-recorded items as done via the me
 
   // First run: fully provisions the repo, including recording done/
   // pending-decision status for every tracked item (proven by the test above).
-  await provision(slug, { run, runHttp, codeRoot, metaRepo, profile: 'test' });
+  await provision(slug, { run, runHttp, codeRoot, metaRepo, profile: 'test', multicaHome: MULTICA_HOME });
 
   // Second run: the live gh signals for hasDevBranch and hasBranchPolicy are
   // now simulated as UNAVAILABLE (a transient API outage) — if the
@@ -366,7 +372,7 @@ test('provision(): a second run treats already-recorded items as done via the me
     return run(cmd, args);
   };
 
-  const state2 = await probeState(slug, { run: crippledRun, codeRoot, metaRepo, profile: 'test' });
+  const state2 = await probeState(slug, { run: crippledRun, codeRoot, metaRepo, profile: 'test', multicaHome: MULTICA_HOME });
   assert.equal(state2.hasDevBranch, true, 'manifest fallback must still report dev branch as done');
   assert.equal(state2.hasBranchPolicy, true, 'manifest fallback must still report branch policy as done');
   assert.equal(state2.hasBranding, true, 'manifest fallback must still report branding as already dispatched');
@@ -376,7 +382,7 @@ test('provision(): a second run treats already-recorded items as done via the me
     runHttp,
     codeRoot,
     metaRepo,
-    profile: 'test',
+    profile: 'test', multicaHome: MULTICA_HOME,
     noSeed: true // isolate this assertion to the dev-branch/policy/branding fallback, not seed-default-branch churn
   });
   assert.deepEqual(
@@ -443,7 +449,7 @@ test('provision(): import mode default (noSeed + noSeedDev) never seeds branches
     run,
     codeRoot,
     metaRepo,
-    profile: 'test',
+    profile: 'test', multicaHome: MULTICA_HOME,
     noBrand: true,
     // The exact opts `vulcan import` passes by default.
     noSeed: true,
@@ -569,7 +575,7 @@ test('provision(): --verify-only computes a real, non-empty plan across every ch
     runHttp,
     codeRoot,
     metaRepo,
-    profile: 'test',
+    profile: 'test', multicaHome: MULTICA_HOME,
     verifyOnly: true,
     pantheonHome
   });
@@ -663,7 +669,7 @@ test('provision(): record-meta writes the url with its owner and repos.yaml ends
   const codeRoot = mkTempCodeRoot();
   const metaRepo = mkTempMetaRepo();
 
-  const rep = await provision(slug, { run: baseRun, codeRoot, metaRepo, profile: 'test', noBrand: true });
+  const rep = await provision(slug, { run: baseRun, codeRoot, metaRepo, profile: 'test', multicaHome: MULTICA_HOME, noBrand: true });
   assert.ok(
     rep.results.every((r) => r.ok),
     JSON.stringify(rep.results)
@@ -692,7 +698,7 @@ test('provision(): a repos.yaml without a trailing newline does not get the new 
     'repos:\n  - name: other\n    url: git@github.com:mdostal/other.git\n    branch: main\n    work_in: true'
   );
 
-  await provision(slug, { run: baseRun, codeRoot, metaRepo, profile: 'test', noBrand: true, noSeedDev: true });
+  await provision(slug, { run: baseRun, codeRoot, metaRepo, profile: 'test', multicaHome: MULTICA_HOME, noBrand: true, noSeedDev: true });
 
   const metaText = fs.readFileSync(path.join(metaRepo, 'repos.yaml'), 'utf8');
   assert.match(metaText, /^ {4}work_in: true\n {2}- name: fama\n {4}url: git@github\.com:mdostal\/fama\.git$/m);
@@ -714,7 +720,7 @@ test('provision(): commits repos.yaml in the meta repo and says so in the report
     run: withRealMetaGit(baseRun, metaRepo),
     codeRoot,
     metaRepo,
-    profile: 'test',
+    profile: 'test', multicaHome: MULTICA_HOME,
     noBrand: true
   });
 
@@ -746,7 +752,7 @@ test('provision(): when the meta repo is not a git repo the report says repos.ya
   const codeRoot = mkTempCodeRoot();
   const metaRepo = mkTempMetaRepo();
 
-  const rep = await provision(slug, { run: baseRun, codeRoot, metaRepo, profile: 'test', noBrand: true });
+  const rep = await provision(slug, { run: baseRun, codeRoot, metaRepo, profile: 'test', multicaHome: MULTICA_HOME, noBrand: true });
 
   assert.equal(rep.meta.changed, true);
   assert.equal(rep.meta.committed, false);
@@ -771,7 +777,7 @@ test('provision(): a failed git commit is reported as NOT committed, with the re
     return withRealMetaGit(baseRun, metaRepo)(cmd, args, opts);
   };
 
-  const rep = await provision(slug, { run, codeRoot, metaRepo, profile: 'test', noBrand: true });
+  const rep = await provision(slug, { run, codeRoot, metaRepo, profile: 'test', multicaHome: MULTICA_HOME, noBrand: true });
 
   assert.equal(rep.meta.committed, false);
   assert.match(rep.meta.detail, /NOT committed/);
@@ -789,9 +795,9 @@ test('provision(): a run that leaves repos.yaml unchanged makes no commit and re
   const metaRepo = mkGitMetaRepo();
   const run = withRealMetaGit(baseRun, metaRepo);
 
-  await provision(slug, { run, codeRoot, metaRepo, profile: 'test', noBrand: true });
+  await provision(slug, { run, codeRoot, metaRepo, profile: 'test', multicaHome: MULTICA_HOME, noBrand: true });
   const headBefore = realGit(metaRepo, ['rev-parse', 'HEAD']).stdout;
-  const rerun = await provision(slug, { run, codeRoot, metaRepo, profile: 'test', noBrand: true });
+  const rerun = await provision(slug, { run, codeRoot, metaRepo, profile: 'test', multicaHome: MULTICA_HOME, noBrand: true });
 
   assert.equal(rerun.meta.changed, false);
   assert.equal(rerun.meta.committed, false);
@@ -814,7 +820,7 @@ test('provision(): a repos.yaml that git ignores is reported as NOT committed (P
     run: withRealMetaGit(baseRun, metaRepo),
     codeRoot,
     metaRepo,
-    profile: 'test',
+    profile: 'test', multicaHome: MULTICA_HOME,
     noBrand: true
   });
 

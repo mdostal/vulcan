@@ -14,5 +14,7 @@ export const VULCAN_PATH_ENV_VARS = Object.freeze([
 export function sandboxEnv(home, extra = {}) {
   const env = { ...process.env, HOME: home };
   for (const k of VULCAN_PATH_ENV_VARS) delete env[k];
+  // Same for the host's Multica profile (PANT-1312).
+  delete env.VULCAN_MULTICA_PROFILE;
   return { ...env, ...extra };
 }

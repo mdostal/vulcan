@@ -19,6 +19,10 @@ import { resolveWorkspaceId } from '../lib/multica-workspace.mjs';
 import { dispatch as multicaAdapter } from '../lib/adapters/multica.mjs';
 import { writeMetaEntry } from '../lib/meta-manifest.mjs';
 import { parseHelpFlags, COMMANDS } from '../scripts/refresh-multica-flags.mjs';
+import { mkMulticaHome } from './helpers/multica-home.mjs';
+
+// The host may set VULCAN_MULTICA_PROFILE; these tests pin the profile themselves.
+delete process.env.VULCAN_MULTICA_PROFILE;
 
 const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = JSON.parse(
@@ -26,6 +30,7 @@ const FIXTURE = JSON.parse(
 );
 
 const PROFILE = 'contract-profile';
+const MULTICA_HOME = mkMulticaHome(PROFILE);
 
 /** Known contract violations on `dev`, each owned by a sibling ticket. The
  * matching checks run as node:test `todo` (reported, not failing the suite).
@@ -215,6 +220,7 @@ const SCENARIOS = [
           metaRepo: world.metaRepo,
           pantheonHome: world.pantheonHome,
           profile: PROFILE,
+          multicaHome: MULTICA_HOME,
           workspace: 'my-workspace',
           description: 'test repo',
           noBrand: true
@@ -235,7 +241,7 @@ const SCENARIOS = [
     requiresProfile: true,
     async record() {
       const rec = makeRecordingRun(EMPTY_MULTICA_WORLD);
-      await provision(undefined, { run: rec.run, runHttp: fakeRunHttp, profile: PROFILE });
+      await provision(undefined, { run: rec.run, runHttp: fakeRunHttp, profile: PROFILE, multicaHome: MULTICA_HOME });
       return rec.multicaCalls();
     }
   },
