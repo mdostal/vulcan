@@ -65,23 +65,13 @@ test('workspaceIdArgs: a real id -> the actual global flag pair', () => {
 // --profile / VULCAN_MULTICA_PROFILE, defaults to the CLI's own config (no
 // --profile flag at all), and a named profile that doesn't exist throws.
 import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
+import { mkMulticaHome } from './helpers/multica-home.mjs';
 import {
   profileArgs,
   resolveProfile,
   assertMulticaProfile,
   MULTICA_PROFILE_ENV
 } from '../lib/multica-workspace.mjs';
-
-function mkMulticaHome(...profiles) {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-multica-home-'));
-  for (const p of profiles) {
-    fs.mkdirSync(path.join(home, 'profiles', p), { recursive: true });
-    fs.writeFileSync(path.join(home, 'profiles', p, 'config.json'), '{}');
-  }
-  return home;
-}
 
 test('profileArgs: no profile -> no --profile flag (the CLI default config)', () => {
   assert.deepEqual(profileArgs(), []);

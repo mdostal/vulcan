@@ -28,6 +28,9 @@ import { writeMetaEntry } from '../lib/meta-manifest.mjs';
 import { run as execRun } from '../lib/exec.mjs';
 import { readGodsYaml, hasGodEntry } from '../lib/gods-yaml.mjs';
 import { fileURLToPath } from 'node:url';
+import { mkMulticaHome } from './helpers/multica-home.mjs';
+
+const MULTICA_HOME = mkMulticaHome('test');
 
 // PANT-1310: commented registry fixture (same layout as pantheon-v2's real
 // pantheon.gods.yaml) and the exact text register-gods-yaml must produce.
@@ -539,10 +542,11 @@ test('provision(): no name supplied -> plan is exactly resolve-name, dispatches,
   assert.equal(runCalls[0].cmd, 'multica');
   assert.deepEqual(runCalls[0].args.slice(0, 2), ['issue', 'create']);
   // PANT-891: the real CLI flag is --description (never --body), and the
-  // dispatch targets the same --profile as every other provision call.
+  // dispatch targets the same --profile as every other provision call --
+  // none here, so the CLI's default config (PANT-1312).
   assert.ok(runCalls[0].args.includes('--description'));
   assert.ok(!runCalls[0].args.includes('--body'));
-  assert.deepEqual(runCalls[0].args.slice(-2), ['--profile', 'dostal']);
+  assert.ok(!runCalls[0].args.includes('--profile'));
   assert.equal(runHttpCalls.length, 1);
   assert.match(runHttpCalls[0].url, /\/api\/decisions$/);
 });
@@ -720,7 +724,7 @@ test('provision(): setup-branding dispatches a brand-system task with the expect
     assert.deepEqual(issueCall.args.slice(0, 2), ['issue', 'create']);
     assert.match(issueCall.args.join(' '), /Branding for mdostal\/newrepo/);
     assert.ok(!issueCall.args.includes('--body'));
-    assert.deepEqual(issueCall.args.slice(-2), ['--profile', 'dostal']);
+    assert.ok(!issueCall.args.includes('--profile'));
 
     assert.equal(runHttpCalls.length, 1);
     assert.match(runHttpCalls[0].url, /\/api\/decisions$/);
@@ -2579,9 +2583,9 @@ function makeMulticaProjectRun({ projectList = () => [], createResponse } = {}) 
       };
     }
     if (cmd === 'multica' && args.includes('repo') && args.includes('list')) {
-      // register-multica's inMulticaRegistry check: `multica --profile <p> repo
-      // list --output json` -- args[0] is '--profile', not 'repo', so this
-      // must match on inclusion rather than position.
+      // register-multica's inMulticaRegistry check: `multica [--profile <p>]
+      // repo list --output json` -- args[0] is '--profile' when a profile is
+      // set, so this must match on inclusion rather than position.
       return { code: 0, stdout: JSON.stringify(['mdostal/newrepo']), stderr: '' };
     }
     if (cmd === 'multica' && args[0] === 'workspace' && args[1] === 'list') {
@@ -2644,12 +2648,12 @@ test('provision(): create-multica-project uses the supplied --workspace for both
     // per-command flag; --workspace 'my-workspace' resolves to the real
     // workspace uuid via `multica workspace list` first, then targets it
     // through the actual global --workspace-id flag.
-    assert.deepEqual(listCall.args, ['project', 'list', '--workspace-id', 'ws-1', '--output', 'json', '--profile', 'dostal']);
+    assert.deepEqual(listCall.args, ['project', 'list', '--workspace-id', 'ws-1', '--output', 'json']);
 
     const createCall = calls.find(
       (c) => c.cmd === 'multica' && c.args[0] === 'project' && c.args[1] === 'create'
     );
-    assert.deepEqual(createCall.args, ['project', 'create', '--workspace-id', 'ws-1', '--title', 'newrepo', '--profile', 'dostal']);
+    assert.deepEqual(createCall.args, ['project', 'create', '--workspace-id', 'ws-1', '--title', 'newrepo']);
   } finally {
     cleanupMulticaProjectWorld(world);
   }
@@ -2670,7 +2674,7 @@ test('provision(): create-multica-project passes no --workspace-id at all when -
       pantheonHome,
       runHttp: fakeMnemosyneRunHttp
       // no --workspace supplied -> no --workspace-id flag at all; the CLI
-      // uses whatever workspace the 'dostal' profile has stored as default.
+      // uses whatever workspace the CLI's default config has stored.
     });
 
     const result = rep.results.find((r) => r.step === 'create-multica-project');
@@ -2683,12 +2687,12 @@ test('provision(): create-multica-project passes no --workspace-id at all when -
     const listCall = calls.find(
       (c) => c.cmd === 'multica' && c.args[0] === 'project' && c.args[1] === 'list'
     );
-    assert.deepEqual(listCall.args, ['project', 'list', '--output', 'json', '--profile', 'dostal']);
+    assert.deepEqual(listCall.args, ['project', 'list', '--output', 'json']);
 
     const createCall = calls.find(
       (c) => c.cmd === 'multica' && c.args[0] === 'project' && c.args[1] === 'create'
     );
-    assert.deepEqual(createCall.args, ['project', 'create', '--title', 'newrepo', '--profile', 'dostal']);
+    assert.deepEqual(createCall.args, ['project', 'create', '--title', 'newrepo']);
   } finally {
     cleanupMulticaProjectWorld(world);
   }
@@ -3700,7 +3704,7 @@ test('provision(): create-dispatch-agent derives instructions from the reference
     const getCall = calls.find(
       (c) => c.cmd === 'multica' && c.args[0] === 'agent' && c.args[1] === 'get'
     );
-    assert.deepEqual(getCall.args, ['agent', 'get', 'auriga-build', '--profile', 'dostal']);
+    assert.deepEqual(getCall.args, ['agent', 'get', 'auriga-build']);
 
     const createCall = calls.find(
       (c) => c.cmd === 'multica' && c.args[0] === 'agent' && c.args[1] === 'create'
@@ -3817,7 +3821,7 @@ test('provision(): create-dispatch-agent uses opts.referenceAgent when supplied,
     const getCall = calls.find(
       (c) => c.cmd === 'multica' && c.args[0] === 'agent' && c.args[1] === 'get'
     );
-    assert.deepEqual(getCall.args, ['agent', 'get', 'consus-build', '--profile', 'dostal']);
+    assert.deepEqual(getCall.args, ['agent', 'get', 'consus-build']);
 
     const createCall = calls.find(
       (c) => c.cmd === 'multica' && c.args[0] === 'agent' && c.args[1] === 'create'
@@ -3999,9 +4003,7 @@ test('provision(): create-dispatch-agent passes the --runtime-id flag value, ove
     '--runtime-id',
     'rt-flag',
     '--instructions',
-    'You are an Newrepo build agent for mdostal/newrepo.',
-    '--profile',
-    'dostal'
+    'You are an Newrepo build agent for mdostal/newrepo.'
   ]);
 });
 
@@ -4019,9 +4021,7 @@ test('provision(): create-dispatch-agent falls back to VULCAN_RUNTIME_ID when no
     '--runtime-id',
     'rt-env',
     '--instructions',
-    'You are an Newrepo build agent for mdostal/newrepo.',
-    '--profile',
-    'dostal'
+    'You are an Newrepo build agent for mdostal/newrepo.'
   ]);
 });
 
@@ -4041,9 +4041,7 @@ test("provision(): create-dispatch-agent uses the reference agent's runtime_id w
     '--runtime-id',
     'rt-reference',
     '--instructions',
-    'You are an Newrepo build agent for mdostal/newrepo.',
-    '--profile',
-    'dostal'
+    'You are an Newrepo build agent for mdostal/newrepo.'
   ]);
 });
 
@@ -4261,7 +4259,7 @@ test('provision(): opts.verifyOnly returns dry:true + verifyOnly:true alongside 
       run,
       codeRoot,
       metaRepo,
-      profile: 'test',
+      profile: 'test', multicaHome: MULTICA_HOME,
       verifyOnly: true,
       // import-mode defaults, just like `vulcan import` would pass them —
       // verifyOnly must short-circuit before any of this even matters.
