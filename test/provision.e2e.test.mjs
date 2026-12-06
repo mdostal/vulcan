@@ -66,6 +66,10 @@ function makeFakeRun(world) {
       world.repoExists = true;
       return { code: 0, stdout: `https://github.com/${args[2]}\n`, stderr: '' };
     }
+    if (cmd === 'gh' && args[0] === 'pr' && args[1] === 'list') {
+      // configure-branch-policy's adopt-if-exists check: no scaffold PR open.
+      return { code: 0, stdout: '[]', stderr: '' };
+    }
     if (cmd === 'gh' && args[0] === 'pr' && args[1] === 'create') {
       return { code: 0, stdout: `https://github.com/${world.slug}/pull/42\n`, stderr: '' };
     }
@@ -87,6 +91,10 @@ function makeFakeRun(world) {
       const dest = args[args.length - 1];
       fs.mkdirSync(path.join(dest, '.git'), { recursive: true });
       return { code: 0, stdout: `Cloning into '${dest}'...\n`, stderr: '' };
+    }
+    if (cmd === 'git' && args.includes('ls-remote')) {
+      // No vulcan/scaffold-ci-workflows branch on the remote yet.
+      return { code: 2, stdout: '', stderr: '' };
     }
     if (cmd === 'git' && args.includes('push') && args.includes('main')) {
       world.hasDefaultBranch = true;
@@ -157,20 +165,34 @@ test('provision(): greenfield repo runs create -> seed -> clone -> register -> r
   );
 
   // The recorded command sequence must actually reflect
-  // create -> seed(push main) -> seed-dev(clone, push dev) -> clone-local -> register.
-  // (seed-dev-branch clones its own throwaway temp checkout, distinct from
-  // the clone-local step's checkout at the code root — both surface as
-  // 'clone' below since they're both plain `git clone` invocations.)
+  // create -> seed(push main) -> seed-dev(clone, push dev) -> clone-local ->
+  // CI scaffold(clone dev, push its branch, open a PR) -> register.
+  // (seed-dev-branch and the CI scaffold each clone their own throwaway temp
+  // checkout, distinct from the clone-local step's checkout at the code root
+  // — all three surface as 'clone' below since they're plain `git clone`s.)
   const kind = (c) => {
     if (c.cmd === 'gh' && c.args[0] === 'repo' && c.args[1] === 'create') return 'create';
     if (c.cmd === 'git' && c.args.includes('push') && c.args.includes('main')) return 'seed-push';
     if (c.cmd === 'git' && c.args.includes('push') && c.args.includes('dev')) return 'dev-push';
+    if (c.cmd === 'git' && c.args.includes('push') && c.args.includes('vulcan/scaffold-ci-workflows'))
+      return 'scaffold-push';
+    if (c.cmd === 'gh' && c.args[0] === 'pr' && c.args[1] === 'create') return 'scaffold-pr';
     if (c.cmd === 'git' && c.args[0] === 'clone') return 'clone';
     if (c.cmd === 'multica' && c.args.includes('add')) return 'register';
     return null;
   };
   const sequence = calls.map(kind).filter(Boolean);
-  assert.deepEqual(sequence, ['create', 'seed-push', 'clone', 'dev-push', 'clone', 'register']);
+  assert.deepEqual(sequence, [
+    'create',
+    'seed-push',
+    'clone',
+    'dev-push',
+    'clone',
+    'clone',
+    'scaffold-push',
+    'scaffold-pr',
+    'register'
+  ]);
 
   fs.rmSync(codeRoot, { recursive: true, force: true });
   fs.rmSync(metaRepo, { recursive: true, force: true });
