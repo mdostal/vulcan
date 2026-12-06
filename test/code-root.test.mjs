@@ -132,3 +132,83 @@ for (const via of ['flag', 'env']) {
     assert.equal(fs.existsSync(path.join(home, 'Documents')), false);
   });
 }
+
+// PANT-1313: --reference-agent reaches create-dispatch-agent, and a reference
+// agent NAME is resolved through `multica agent list` -- the fake multica
+// below rejects `agent get <name>` exactly like the real CLI does.
+const FAKE_REF_ID = '7545f9ad-41da-4bd9-9674-f0dc223236b9';
+
+function fakeMulticaWithAgents(dir, logFile) {
+  fakeBin(dir);
+  fs.writeFileSync(
+    path.join(dir, 'multica'),
+    `#!/bin/sh
+echo "$*" >> "${logFile}"
+case "$1 $2" in
+  "agent list") echo '[{"id":"${FAKE_REF_ID}","name":"consus-dev","archived_at":null}]' ;;
+  "agent get")
+    if [ "$3" = "${FAKE_REF_ID}" ]; then
+      echo '{"id":"${FAKE_REF_ID}","name":"consus-dev","runtime_id":"rt-consus","instructions":"x"}'
+    else
+      echo "Invalid request: invalid agent id" >&2
+      exit 1
+    fi ;;
+  *) echo '[]' ;;
+esac
+exit 0
+`,
+    { mode: 0o755 }
+  );
+}
+
+test('CLI import --verify-only --reference-agent <name> resolves the name to an id before `multica agent get`', () => {
+  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-ref-agent-'));
+  const home = path.join(sandbox, 'home');
+  const codeRoot = path.join(sandbox, 'code');
+  const bin = path.join(sandbox, 'bin');
+  const log = path.join(sandbox, 'multica.log');
+  fs.mkdirSync(home);
+  fs.mkdirSync(path.join(sandbox, 'pantheon'));
+  fakeMulticaWithAgents(bin, log);
+  const checkout = path.join(codeRoot, 'fama');
+  fs.mkdirSync(checkout, { recursive: true });
+  execFileSync('git', ['init', '-q', checkout]);
+  const report = path.join(sandbox, 'report.json');
+  const env = sandboxEnv(home, {
+    PATH: `${bin}:${process.env.PATH}`,
+    VULCAN_HOME: path.join(sandbox, 'vh')
+  });
+  delete env.VULCAN_RUNTIME_ID;
+  const out = JSON.parse(
+    execFileSync(
+      process.execPath,
+      [
+        BIN,
+        'import',
+        'mdostal/fama',
+        '--verify-only',
+        '--code-root',
+        codeRoot,
+        '--pantheon-home',
+        path.join(sandbox, 'pantheon'),
+        '--reference-agent',
+        'consus-dev',
+        '--report-path',
+        report
+      ],
+      { env, encoding: 'utf8' }
+    )
+  );
+  // The flag's value is not a positional (it would become the repo slug).
+  assert.equal(out.slug, 'mdostal/fama');
+  const entry = out.plan.find((s) => s.step === 'create-dispatch-agent');
+  assert.ok(entry, `plan must include create-dispatch-agent: ${JSON.stringify(out.plan)}`);
+  assert.equal(entry.runtimeId, 'rt-consus', JSON.stringify(entry));
+  assert.equal(entry.runtimeSource, 'reference-agent');
+  const gets = fs
+    .readFileSync(log, 'utf8')
+    .split('\n')
+    .filter((l) => l.startsWith('agent get '));
+  assert.equal(gets.length, 1);
+  assert.ok(gets[0].startsWith(`agent get ${FAKE_REF_ID}`), gets[0]);
+});
