@@ -36,7 +36,7 @@ This single command:
 5. Configures the repo's merge-button behavior (merge commits, `dev`→`main` release gate)
 6. Scaffolds `ci.yml` and `promote.yml` workflow stubs if missing
 7. Registers the repo in Multica (`multica repo add`)
-8. Records it in the meta manifest (`repos.yaml`)
+8. Records it in the meta manifest (`repos.yaml`) and commits that file in the meta repo (local commit, not pushed); the report says so, or says `repos.yaml is NOT committed: <why>`
 
 ## Check a repo's state
 

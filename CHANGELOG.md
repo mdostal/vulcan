@@ -37,6 +37,17 @@ All notable changes to Vulcan are documented in this file.
 
 ### Fixed
 
+- **`record-meta` writes the repo url with its owner, and `repos.yaml` is
+  committed or reported (PANT-1315).** A status write from an earlier step
+  (`seed-dev-branch`) created the `repos.yaml` entry as
+  `url: git@github.com:<repo>.git`; the url is now always
+  `git@github.com:<owner>/<repo>.git`. The file always ends with one newline
+  (item statuses added to the last entry used to land after a blank line and
+  drop it). After its last write, `provision`/`import` commits `repos.yaml`
+  in the meta repo (that file only, local commit, not pushed) and reports the
+  outcome as `meta: { file, changed, committed, detail }` and on the
+  `record-meta` step; when it can't commit, the detail says
+  `repos.yaml is NOT committed: <why>`.
 - **`register-gods-yaml` no longer corrupts `pantheon.gods.yaml` (PANT-1310).**
   It used to re-dump the whole file with `yaml.dump`, deleting every comment,
   and appended a `{ name, url }` entry that god-project-reconciler skipped (no
