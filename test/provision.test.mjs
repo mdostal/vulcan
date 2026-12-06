@@ -16,6 +16,7 @@ import {
   provision,
   probeState,
   CANONICAL_WORKFLOWS_DIR,
+  CI_SCAFFOLD_BRANCH,
   visionScaffoldYaml,
   pantheonV2CheckoutPath,
   GODS_YAML_RELPATH,
@@ -990,7 +991,12 @@ test('probeState(): hasBranchPolicy is false when a setting does not match (e.g.
  * branch policy, so the plan isolates to ['fetch-local', 'configure-branch-policy']
  * (same isolation pattern as the setup-branding tests above). The vision
  * scaffold is pre-seeded too, so setup-vision never joins this plan. */
-function setupConfigureBranchPolicyWorld({ patchResponse } = {}) {
+function setupConfigureBranchPolicyWorld({
+  patchResponse,
+  devFiles = {},
+  prListResponse,
+  prCreateResponse
+} = {}) {
   const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-provision-policy-code-'));
   const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-provision-policy-meta-'));
   const local = path.join(codeRoot, 'newrepo');
@@ -1004,7 +1010,25 @@ function setupConfigureBranchPolicyWorld({ patchResponse } = {}) {
 
   const gitCalls = [];
   const ghApiCalls = [];
+  const ghCalls = [];
+  // What the scaffold's temp clone looked like: where it was, and the
+  // workflow files in it at commit time.
+  const world = { cloneDir: null, committedFiles: null };
+  const readWorkflows = (dir) => {
+    const out = {};
+    const wf = path.join(dir, '.github', 'workflows');
+    if (!fs.existsSync(wf)) return out;
+    for (const name of fs.readdirSync(wf).sort()) {
+      out[`.github/workflows/${name}`] = fs.readFileSync(path.join(wf, name), 'utf8');
+    }
+    return out;
+  };
   const run = (cmd, args = []) => {
+    if (cmd === 'gh' && args[0] === 'pr') {
+      ghCalls.push(args);
+      if (args[1] === 'list') return prListResponse || { code: 0, stdout: '[]', stderr: '' };
+      if (args[1] === 'create') return prCreateResponse || { code: 0, stdout: '', stderr: '' };
+    }
     if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
       return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
     }
@@ -1033,12 +1057,26 @@ function setupConfigureBranchPolicyWorld({ patchResponse } = {}) {
     }
     if (cmd === 'git') {
       gitCalls.push(args);
+      if (args[0] === 'clone') {
+        // Simulate the clone of the working branch: materialise devFiles.
+        world.cloneDir = args[args.length - 1];
+        for (const [rel, text] of Object.entries(devFiles)) {
+          const dst = path.join(world.cloneDir, rel);
+          fs.mkdirSync(path.dirname(dst), { recursive: true });
+          fs.writeFileSync(dst, text);
+        }
+      }
+      if (args.includes('commit') && world.cloneDir) {
+        world.committedFiles = readWorkflows(world.cloneDir);
+      }
+      // No scaffold branch on the remote yet.
+      if (args.includes('ls-remote')) return { code: 2, stdout: '', stderr: '' };
       return { code: 0, stdout: '', stderr: '' };
     }
     return { code: 0, stdout: '', stderr: '' };
   };
 
-  return { codeRoot, metaRepo, local, run, gitCalls, ghApiCalls };
+  return { codeRoot, metaRepo, local, run, gitCalls, ghApiCalls, ghCalls, world };
 }
 
 test('provision(): configure-branch-policy issues the exact PATCH command with all four -f flags', async () => {
@@ -1161,9 +1199,19 @@ test('provision(): a non-permission PATCH failure is reported as-is (not mislabe
 });
 
 // --- provision(): configure-branch-policy CI workflow scaffold ------------
+// PANT-1314: the scaffold lands on the working branch (dev) through a temp
+// clone, a `vulcan/scaffold-ci-workflows` branch and a PR. The caller's
+// checkout (whatever branch it is on) is never written to or committed in.
 
-test('provision(): configure-branch-policy scaffolds ci.yml/promote.yml into the target checkout when absent', async () => {
-  const { codeRoot, metaRepo, local, run, gitCalls } = setupConfigureBranchPolicyWorld();
+test('provision(): configure-branch-policy scaffolds ci.yml/promote.yml on a branch off dev and opens a PR into dev', async () => {
+  const { codeRoot, metaRepo, local, run, gitCalls, ghCalls, world } =
+    setupConfigureBranchPolicyWorld({
+      prCreateResponse: {
+        code: 0,
+        stdout: 'https://github.com/mdostal/newrepo/pull/7\n',
+        stderr: ''
+      }
+    });
 
   try {
     const rep = await provision(undefined, {
@@ -1177,54 +1225,60 @@ test('provision(): configure-branch-policy scaffolds ci.yml/promote.yml into the
     const policyResult = rep.results.find((r) => r.step === 'configure-branch-policy');
     assert.equal(policyResult.ok, true);
     assert.match(policyResult.detail, /scaffolded/);
+    assert.match(policyResult.detail, /https:\/\/github\.com\/mdostal\/newrepo\/pull\/7/);
 
-    const ciDst = path.join(local, '.github', 'workflows', 'ci.yml');
-    const promoteDst = path.join(local, '.github', 'workflows', 'promote.yml');
-    assert.ok(fs.existsSync(ciDst), 'expected ci.yml to be copied into the target checkout');
-    assert.ok(fs.existsSync(promoteDst), 'expected promote.yml to be copied into the target checkout');
-    assert.equal(
-      fs.readFileSync(ciDst, 'utf8'),
-      fs.readFileSync(path.join(CANONICAL_WORKFLOWS_DIR, 'ci.yml'), 'utf8'),
-      "copied ci.yml must match this repo's own canonical pattern"
-    );
-    assert.equal(
-      fs.readFileSync(promoteDst, 'utf8'),
-      fs.readFileSync(path.join(CANONICAL_WORKFLOWS_DIR, 'promote.yml'), 'utf8'),
-      "copied promote.yml must match this repo's own canonical pattern"
-    );
+    // A temp clone of the working branch, never the caller's checkout.
+    const clone = gitCalls.find((a) => a[0] === 'clone');
+    assert.ok(clone, 'expected a git clone for the scaffold');
+    assert.equal(clone[clone.indexOf('--branch') + 1], 'dev');
+    assert.ok(clone.includes(sshUrl('mdostal/newrepo')));
+    assert.ok(world.cloneDir && world.cloneDir !== local);
+    assert.ok(!world.cloneDir.startsWith(codeRoot), 'the scaffold clone must live outside the code root');
 
-    // Staged, committed, and pushed via the injected run() — not left uncommitted.
+    // The caller's checkout gets no files and no add/commit/push/checkout.
+    assert.ok(!fs.existsSync(path.join(local, '.github')), 'caller checkout must not be written to');
+    const inCaller = gitCalls.filter((a) => a[0] === '-C' && a[1] === local).map((a) => a[2]);
+    assert.deepEqual(inCaller, ['fetch'], 'only fetch-local may run git in the caller checkout');
+
+    // Both canonical files were committed on the scaffold branch.
+    assert.deepEqual(world.committedFiles, {
+      '.github/workflows/ci.yml': fs.readFileSync(path.join(CANONICAL_WORKFLOWS_DIR, 'ci.yml'), 'utf8'),
+      '.github/workflows/promote.yml': fs.readFileSync(
+        path.join(CANONICAL_WORKFLOWS_DIR, 'promote.yml'),
+        'utf8'
+      )
+    });
+    const inClone = gitCalls.filter((a) => a[0] === '-C' && a[1] === world.cloneDir);
     assert.ok(
-      gitCalls.some(
-        (a) =>
-          a.includes('add') &&
-          a.includes('.github/workflows/ci.yml') &&
-          a.includes('.github/workflows/promote.yml')
-      ),
-      'expected a git add of both scaffolded workflow files'
+      inClone.some((a) => a[2] === 'checkout' && a.includes(CI_SCAFFOLD_BRANCH)),
+      'expected the scaffold branch to be created in the temp clone'
     );
-    assert.ok(
-      gitCalls.some((a) => a.includes('commit')),
-      'expected a git commit of the scaffolded workflow files'
-    );
-    assert.ok(
-      gitCalls.some((a) => a.includes('push')),
-      'expected a git push of the scaffold commit'
-    );
+    const push = inClone.find((a) => a[2] === 'push');
+    assert.ok(push && push.includes(CI_SCAFFOLD_BRANCH), 'expected a push of the scaffold branch');
+    assert.ok(!push.includes('dev'), 'must not push straight to dev');
+
+    // PR opened against dev from the scaffold branch.
+    const prCreate = ghCalls.find((a) => a[0] === 'pr' && a[1] === 'create');
+    assert.ok(prCreate, 'expected gh pr create');
+    assert.equal(prCreate[prCreate.indexOf('--repo') + 1], 'mdostal/newrepo');
+    assert.equal(prCreate[prCreate.indexOf('--base') + 1], 'dev');
+    assert.equal(prCreate[prCreate.indexOf('--head') + 1], CI_SCAFFOLD_BRANCH);
+
+    // The temp clone is cleaned up.
+    assert.ok(!fs.existsSync(world.cloneDir), 'temp clone must be removed');
   } finally {
     fs.rmSync(codeRoot, { recursive: true, force: true });
     fs.rmSync(metaRepo, { recursive: true, force: true });
   }
 });
 
-test('provision(): configure-branch-policy does NOT touch the checkout when ci.yml/promote.yml are already present', async () => {
-  const { codeRoot, metaRepo, local, run, gitCalls } = setupConfigureBranchPolicyWorld();
-
-  // Pre-seed the target checkout with its own workflow files (already scaffolded).
-  const workflowsDir = path.join(local, '.github', 'workflows');
-  fs.mkdirSync(workflowsDir, { recursive: true });
-  fs.writeFileSync(path.join(workflowsDir, 'ci.yml'), 'name: pre-existing CI\n');
-  fs.writeFileSync(path.join(workflowsDir, 'promote.yml'), 'name: pre-existing promote\n');
+test('provision(): configure-branch-policy does nothing when dev already has ci.yml/promote.yml', async () => {
+  const { codeRoot, metaRepo, local, run, gitCalls, ghCalls } = setupConfigureBranchPolicyWorld({
+    devFiles: {
+      '.github/workflows/ci.yml': 'name: pre-existing CI\n',
+      '.github/workflows/promote.yml': 'name: pre-existing promote\n'
+    }
+  });
 
   try {
     const rep = await provision(undefined, {
@@ -1239,17 +1293,69 @@ test('provision(): configure-branch-policy does NOT touch the checkout when ci.y
     assert.equal(policyResult.ok, true);
     assert.match(policyResult.detail, /already present/);
 
-    // Untouched — still the pre-existing content, not overwritten by the canonical copy.
-    assert.equal(fs.readFileSync(path.join(workflowsDir, 'ci.yml'), 'utf8'), 'name: pre-existing CI\n');
-    assert.equal(
-      fs.readFileSync(path.join(workflowsDir, 'promote.yml'), 'utf8'),
-      'name: pre-existing promote\n'
-    );
+    assert.ok(!gitCalls.some((a) => a.includes('commit') || a.includes('push')));
+    assert.ok(!ghCalls.some((a) => a[0] === 'pr' && a[1] === 'create'));
+    assert.ok(!fs.existsSync(path.join(local, '.github')));
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
 
-    // No git add/commit/push of workflow files when nothing needed scaffolding.
-    assert.ok(
-      !gitCalls.some((a) => a.includes('.github/workflows/ci.yml')),
-      'must not stage workflow files when they already exist'
+test('provision(): configure-branch-policy decides from dev, not from the caller checkout', async () => {
+  // The caller's branch already carries the workflow files (the fama case
+  // after 9e28b6b), but dev does not: the scaffold is still owed to dev.
+  const { codeRoot, metaRepo, local, run, ghCalls } = setupConfigureBranchPolicyWorld();
+  const workflowsDir = path.join(local, '.github', 'workflows');
+  fs.mkdirSync(workflowsDir, { recursive: true });
+  fs.writeFileSync(path.join(workflowsDir, 'ci.yml'), 'name: caller CI\n');
+  fs.writeFileSync(path.join(workflowsDir, 'promote.yml'), 'name: caller promote\n');
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true
+    });
+
+    const policyResult = rep.results.find((r) => r.step === 'configure-branch-policy');
+    assert.match(policyResult.detail, /scaffolded/);
+    assert.ok(ghCalls.some((a) => a[0] === 'pr' && a[1] === 'create'));
+    assert.equal(fs.readFileSync(path.join(workflowsDir, 'ci.yml'), 'utf8'), 'name: caller CI\n');
+    assert.equal(fs.readFileSync(path.join(workflowsDir, 'promote.yml'), 'utf8'), 'name: caller promote\n');
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+test('provision(): configure-branch-policy adds only the missing workflow file and keeps the one dev already has', async () => {
+  const { codeRoot, metaRepo, run, gitCalls, world } = setupConfigureBranchPolicyWorld({
+    devFiles: { '.github/workflows/ci.yml': 'name: pre-existing CI\n' }
+  });
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true
+    });
+
+    const policyResult = rep.results.find((r) => r.step === 'configure-branch-policy');
+    assert.equal(policyResult.ok, true);
+    assert.match(policyResult.detail, /scaffolded promote\.yml/);
+
+    const add = gitCalls.find((a) => a[2] === 'add');
+    assert.ok(add.includes('.github/workflows/promote.yml'));
+    assert.ok(!add.includes('.github/workflows/ci.yml'), 'must not restage the file dev already has');
+    assert.equal(world.committedFiles['.github/workflows/ci.yml'], 'name: pre-existing CI\n');
+    assert.equal(
+      world.committedFiles['.github/workflows/promote.yml'],
+      fs.readFileSync(path.join(CANONICAL_WORKFLOWS_DIR, 'promote.yml'), 'utf8')
     );
   } finally {
     fs.rmSync(codeRoot, { recursive: true, force: true });
@@ -1257,13 +1363,145 @@ test('provision(): configure-branch-policy does NOT touch the checkout when ci.y
   }
 });
 
-test('provision(): configure-branch-policy scaffolds when only one of ci.yml/promote.yml is missing', async () => {
-  const { codeRoot, metaRepo, local, run } = setupConfigureBranchPolicyWorld();
+test('provision(): configure-branch-policy adopts an already-open scaffold PR instead of opening a second one', async () => {
+  const { codeRoot, metaRepo, run, gitCalls, ghCalls } = setupConfigureBranchPolicyWorld({
+    prListResponse: {
+      code: 0,
+      stdout: JSON.stringify([{ url: 'https://github.com/mdostal/newrepo/pull/3', number: 3 }]),
+      stderr: ''
+    }
+  });
 
-  // Only ci.yml present — promote.yml is still missing, so scaffolding must still run.
-  const workflowsDir = path.join(local, '.github', 'workflows');
-  fs.mkdirSync(workflowsDir, { recursive: true });
-  fs.writeFileSync(path.join(workflowsDir, 'ci.yml'), 'name: pre-existing CI\n');
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true
+    });
+
+    const policyResult = rep.results.find((r) => r.step === 'configure-branch-policy');
+    assert.equal(policyResult.ok, true);
+    assert.match(policyResult.detail, /pull\/3/);
+    assert.ok(!gitCalls.some((a) => a[0] === 'clone'));
+    assert.ok(!ghCalls.some((a) => a[0] === 'pr' && a[1] === 'create'));
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+test('provision(): configure-branch-policy reports a pushed scaffold branch whose PR could not be opened', async () => {
+  const { codeRoot, metaRepo, run } = setupConfigureBranchPolicyWorld({
+    prCreateResponse: { code: 1, stdout: '', stderr: 'GraphQL: was submitted too quickly' }
+  });
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true
+    });
+
+    const policyResult = rep.results.find((r) => r.step === 'configure-branch-policy');
+    assert.match(policyResult.detail, /workflow scaffold failed/);
+    assert.match(policyResult.detail, new RegExp(CI_SCAFFOLD_BRANCH));
+    assert.match(policyResult.detail, /submitted too quickly/);
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+test('provision(): configure-branch-policy leaves a real caller checkout on feat/fama exactly as it was (real git)', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-provision-policy-real-'));
+  const codeRoot = path.join(root, 'code');
+  const metaRepo = path.join(root, 'meta');
+  const bare = path.join(root, 'origin.git');
+  const local = path.join(codeRoot, 'newrepo');
+  fs.mkdirSync(codeRoot, { recursive: true });
+  fs.mkdirSync(metaRepo, { recursive: true });
+  fs.writeFileSync(
+    path.join(metaRepo, 'repos.yaml'),
+    metaEntryYaml('mdostal/newrepo', { description: 'test repo' })
+  );
+
+  const gitEnv = {
+    GIT_AUTHOR_NAME: 'Vulcan Test',
+    GIT_AUTHOR_EMAIL: 'test@vulcan.local',
+    GIT_COMMITTER_NAME: 'Vulcan Test',
+    GIT_COMMITTER_EMAIL: 'test@vulcan.local'
+  };
+  const git = (...args) => {
+    const r = execRun('git', args, { env: gitEnv });
+    assert.equal(r.code, 0, `git ${args.join(' ')}: ${r.stderr}`);
+    return r.stdout.trim();
+  };
+
+  // origin: main, dev (off main) and feat/fama (one commit ahead of dev).
+  git('init', '--quiet', '--bare', '-b', 'main', bare);
+  git('clone', '--quiet', bare, local);
+  git('-C', local, 'checkout', '--quiet', '-b', 'main');
+  fs.mkdirSync(path.join(local, '.pHive'), { recursive: true });
+  fs.writeFileSync(path.join(local, '.pHive', 'project-profile.yaml'), 'project_name: newrepo\n');
+  fs.writeFileSync(path.join(local, 'README.md'), '# newrepo\n');
+  git('-C', local, 'add', '-A');
+  git('-C', local, 'commit', '--quiet', '-m', 'seed');
+  git('-C', local, 'push', '--quiet', '-u', 'origin', 'main');
+  git('-C', local, 'checkout', '--quiet', '-b', 'dev');
+  git('-C', local, 'push', '--quiet', '-u', 'origin', 'dev');
+  git('-C', local, 'checkout', '--quiet', '-b', 'feat/fama');
+  fs.writeFileSync(path.join(local, 'feature.txt'), 'feature work\n');
+  git('-C', local, 'add', '-A');
+  git('-C', local, 'commit', '--quiet', '-m', 'feature work');
+  git('-C', local, 'push', '--quiet', '-u', 'origin', 'feat/fama');
+  // In-flight work the step must not disturb: one modified, one untracked file.
+  fs.writeFileSync(path.join(local, 'feature.txt'), 'feature work, edited\n');
+  fs.writeFileSync(path.join(local, 'scratch.txt'), 'untracked\n');
+
+  const callerState = () => ({
+    branch: git('-C', local, 'rev-parse', '--abbrev-ref', 'HEAD'),
+    head: git('-C', local, 'rev-parse', 'HEAD'),
+    status: git('-C', local, 'status', '--porcelain'),
+    localBranches: git('-C', local, 'branch', '--format=%(refname:short)')
+  });
+  const before = callerState();
+  const devBefore = git('-C', bare, 'rev-parse', 'refs/heads/dev');
+  const featBefore = git('-C', bare, 'rev-parse', 'refs/heads/feat/fama');
+
+  const ghCalls = [];
+  const url = sshUrl('mdostal/newrepo');
+  const run = (cmd, args = [], opts = {}) => {
+    if (cmd === 'git') {
+      return execRun(
+        'git',
+        args.map((a) => (a === url ? bare : a)),
+        { ...opts, env: { ...(opts.env || {}), ...gitEnv } }
+      );
+    }
+    if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
+      return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'api' && args[1] === 'repos/mdostal/newrepo/branches') {
+      return { code: 0, stdout: '[{"name":"main"},{"name":"dev"}]', stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'api' && args[1] === 'repos/mdostal/newrepo' && !args.includes('-X')) {
+      return { code: 0, stdout: JSON.stringify({ allow_rebase_merge: true }), stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'pr') {
+      ghCalls.push(args);
+      return args[1] === 'list'
+        ? { code: 0, stdout: '[]', stderr: '' }
+        : { code: 0, stdout: 'https://github.com/mdostal/newrepo/pull/1\n', stderr: '' };
+    }
+    if (cmd === 'multica' && args.includes('list')) {
+      return { code: 0, stdout: JSON.stringify(['mdostal/newrepo']), stderr: '' };
+    }
+    return { code: 0, stdout: '', stderr: '' };
+  };
 
   try {
     const rep = await provision(undefined, {
@@ -1277,10 +1515,32 @@ test('provision(): configure-branch-policy scaffolds when only one of ci.yml/pro
     const policyResult = rep.results.find((r) => r.step === 'configure-branch-policy');
     assert.equal(policyResult.ok, true);
     assert.match(policyResult.detail, /scaffolded/);
-    assert.ok(fs.existsSync(path.join(workflowsDir, 'promote.yml')), 'expected promote.yml to be added');
+
+    // Caller's checkout and branch are left as they were.
+    assert.deepEqual(callerState(), before);
+    assert.ok(!fs.existsSync(path.join(local, '.github')));
+
+    // Neither the caller's branch nor dev moved on the remote.
+    assert.equal(git('-C', bare, 'rev-parse', 'refs/heads/feat/fama'), featBefore);
+    assert.equal(git('-C', bare, 'rev-parse', 'refs/heads/dev'), devBefore);
+
+    // The scaffold is one commit on top of dev, on its own branch, with both files.
+    const ref = `refs/heads/${CI_SCAFFOLD_BRANCH}`;
+    assert.equal(git('-C', bare, 'rev-parse', `${ref}^`), devBefore);
+    assert.deepEqual(
+      git('-C', bare, 'diff', '--name-only', devBefore, ref).split('\n').sort(),
+      ['.github/workflows/ci.yml', '.github/workflows/promote.yml']
+    );
+    assert.equal(
+      execRun('git', ['-C', bare, 'show', `${ref}:.github/workflows/ci.yml`]).stdout,
+      fs.readFileSync(path.join(CANONICAL_WORKFLOWS_DIR, 'ci.yml'), 'utf8')
+    );
+
+    const prCreate = ghCalls.find((a) => a[1] === 'create');
+    assert.equal(prCreate[prCreate.indexOf('--base') + 1], 'dev');
+    assert.equal(prCreate[prCreate.indexOf('--head') + 1], CI_SCAFFOLD_BRANCH);
   } finally {
-    fs.rmSync(codeRoot, { recursive: true, force: true });
-    fs.rmSync(metaRepo, { recursive: true, force: true });
+    fs.rmSync(root, { recursive: true, force: true });
   }
 });
 
@@ -3613,7 +3873,26 @@ function cleanupDispatchAgentWorld({ codeRoot, metaRepo, pantheonHome }) {
  * (already fully provisioned, see setupDispatchAgentWorld), plus
  * controllable fakes for `multica agent list`/`multica agent get`/`multica
  * agent create` -- the surfaces these tests actually exercise. */
-function makeDispatchAgentRun({ agentList = () => [], getResponse, createResponse } = {}) {
+const AURIGA_BUILD_ID = '84c1c48c-1425-49d9-8dc4-e841f2034654';
+const CONSUS_BUILD_ID = 'f77456c3-ec31-4490-8f38-099624ce9384';
+const CONSUS_DEV_ID = '0b6f7f0e-52a1-4c55-9d3b-7a1f0c2e9a11';
+/** The reference agents the fake `multica agent list` always reports, in the
+ * real CLI's row shape. `agentList` adds rows on top (e.g. the repo's own
+ * dispatch agent); `agentListResponse` replaces the whole answer. */
+const REFERENCE_ROSTER = [
+  { id: AURIGA_BUILD_ID, name: 'auriga-build', archived_at: null },
+  { id: CONSUS_BUILD_ID, name: 'consus-build', archived_at: null },
+  { id: CONSUS_DEV_ID, name: 'consus-dev', archived_at: null }
+];
+const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+function makeDispatchAgentRun({
+  agentList = () => [],
+  agentListResponse,
+  getResponse,
+  createResponse,
+  updateResponse
+} = {}) {
   const calls = [];
   const run = (cmd, args = []) => {
     calls.push({ cmd, args });
@@ -3642,9 +3921,18 @@ function makeDispatchAgentRun({ agentList = () => [], getResponse, createRespons
       return { code: 0, stdout: JSON.stringify(['newrepo']), stderr: '' };
     }
     if (cmd === 'multica' && args[0] === 'agent' && args[1] === 'list') {
-      return { code: 0, stdout: JSON.stringify(agentList(args)), stderr: '' };
+      if (agentListResponse) return agentListResponse(args);
+      return {
+        code: 0,
+        stdout: JSON.stringify([...REFERENCE_ROSTER, ...agentList(args)]),
+        stderr: ''
+      };
     }
     if (cmd === 'multica' && args[0] === 'agent' && args[1] === 'get') {
+      // The real CLI: `agent get` takes an id only (PANT-1313).
+      if (!UUID_SHAPE.test(String(args[2]))) {
+        return { code: 1, stdout: '', stderr: 'Invalid request: invalid agent id' };
+      }
       return getResponse
         ? getResponse(args)
         : {
@@ -3661,6 +3949,11 @@ function makeDispatchAgentRun({ agentList = () => [], getResponse, createRespons
       return createResponse
         ? createResponse(args)
         : { code: 0, stdout: JSON.stringify({ id: 'agent-1' }), stderr: '' };
+    }
+    if (cmd === 'multica' && args[0] === 'agent' && args[1] === 'update') {
+      return updateResponse
+        ? updateResponse(args)
+        : { code: 0, stdout: JSON.stringify({ id: args[2] }), stderr: '' };
     }
     return { code: 0, stdout: '', stderr: '' };
   };
@@ -3707,7 +4000,9 @@ test('provision(): create-dispatch-agent derives instructions from the reference
     const getCall = calls.find(
       (c) => c.cmd === 'multica' && c.args[0] === 'agent' && c.args[1] === 'get'
     );
-    assert.deepEqual(getCall.args, ['agent', 'get', 'auriga-build']);
+    // The reference agent's NAME is resolved to its id first: `multica
+    // agent get` takes an id only (PANT-1313).
+    assert.deepEqual(getCall.args, ['agent', 'get', AURIGA_BUILD_ID]);
 
     const createCall = calls.find(
       (c) => c.cmd === 'multica' && c.args[0] === 'agent' && c.args[1] === 'create'
@@ -3824,7 +4119,7 @@ test('provision(): create-dispatch-agent uses opts.referenceAgent when supplied,
     const getCall = calls.find(
       (c) => c.cmd === 'multica' && c.args[0] === 'agent' && c.args[1] === 'get'
     );
-    assert.deepEqual(getCall.args, ['agent', 'get', 'consus-build']);
+    assert.deepEqual(getCall.args, ['agent', 'get', CONSUS_BUILD_ID]);
 
     const createCall = calls.find(
       (c) => c.cmd === 'multica' && c.args[0] === 'agent' && c.args[1] === 'create'
@@ -3914,7 +4209,7 @@ test('provision(): create-dispatch-agent is not (re-)planned when the dispatch a
   let getCalled = false;
   let createCalled = false;
   const { run } = makeDispatchAgentRun({
-    agentList: () => ['newrepo-build'],
+    agentList: () => [{ id: 'a1b2c3d4-0000-4000-8000-000000000001', name: 'newrepo-build' }],
     getResponse: () => {
       getCalled = true;
       return { code: 0, stdout: JSON.stringify({ instructions: 'irrelevant' }), stderr: '' };
@@ -3952,6 +4247,268 @@ test('provision(): create-dispatch-agent is not (re-)planned when the dispatch a
   } finally {
     cleanupDispatchAgentWorld(world);
   }
+});
+
+// --- create-dispatch-agent: reference lookup by name + own identity (PANT-1313)
+// `multica agent get` takes an id, so the reference agent's name is resolved
+// through `multica agent list` first. The reference agent's instructions carry
+// its own identity line and "Pantheon-Agent" commit trailer; the new agent's
+// id only exists after `agent create`, so the step then rewrites both to the
+// new agent's own name and id with `multica agent update`.
+
+const NEW_AGENT_ID = '6af6bd24-f817-4ba1-aa99-3e27e727d6a0';
+
+/** The real identity paragraph every Pantheon build agent carries. */
+const identityNote = (name, id) =>
+  `Standing identity note: you are the Multica agent "${name}" (id ${id}). To keep ` +
+  `agent-driven work distinguishable, add this exact trailer line to the body of every git ` +
+  `commit you make: "Pantheon-Agent: ${name} (${id})". Do this for every commit.`;
+
+async function runDispatchIdentity({ runOpts = {}, provisionOpts = {} } = {}) {
+  const world = setupDispatchAgentWorld();
+  const { codeRoot, metaRepo, pantheonHome } = world;
+  const { run, calls } = makeDispatchAgentRun({
+    createResponse: () => ({ code: 0, stdout: JSON.stringify({ id: NEW_AGENT_ID }), stderr: '' }),
+    ...runOpts
+  });
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome,
+      runHttp: fakeMnemosyneRunHttp,
+      ...provisionOpts
+    });
+    const metaText = fs.readFileSync(path.join(metaRepo, 'repos.yaml'), 'utf8');
+    const agentCalls = (verb) =>
+      calls.filter((c) => c.cmd === 'multica' && c.args[0] === 'agent' && c.args[1] === verb);
+    return {
+      rep,
+      calls,
+      metaText,
+      agentCalls,
+      result: rep.results?.find((r) => r.step === 'create-dispatch-agent')
+    };
+  } finally {
+    cleanupDispatchAgentWorld(world);
+  }
+}
+
+const instructionsArg = (call) => call.args[call.args.indexOf('--instructions') + 1];
+
+test('provision(): create-dispatch-agent never passes the reference agent NAME to `multica agent get`', async () => {
+  const { result, agentCalls } = await runDispatchIdentity();
+  assert.equal(result.ok, true, JSON.stringify(result));
+  const gets = agentCalls('get');
+  assert.equal(gets.length, 1);
+  assert.equal(gets[0].args[2], AURIGA_BUILD_ID);
+});
+
+test('provision(): create-dispatch-agent fails with the known agent names when the reference agent is not in `multica agent list`', async () => {
+  const { result, agentCalls, metaText } = await runDispatchIdentity({
+    provisionOpts: { referenceAgent: 'nosuch-build' }
+  });
+  assert.equal(result.ok, false);
+  assert.match(result.detail, /reference agent "nosuch-build" not found/);
+  assert.match(result.detail, /auriga-build/, 'the error lists the agents that do exist');
+  assert.match(result.detail, /--reference-agent/);
+  assert.equal(agentCalls('get').length, 0);
+  assert.equal(agentCalls('create').length, 0);
+  assert.doesNotMatch(metaText, /create-dispatch-agent:\s*done/);
+});
+
+test('provision(): create-dispatch-agent skips archived agents and refuses an ambiguous reference name', async () => {
+  const archived = await runDispatchIdentity({
+    runOpts: {
+      agentListResponse: () => ({
+        code: 0,
+        stdout: JSON.stringify([
+          { id: AURIGA_BUILD_ID, name: 'auriga-build', archived_at: '2026-10-01T00:00:00Z' }
+        ]),
+        stderr: ''
+      })
+    }
+  });
+  assert.equal(archived.result.ok, false);
+  assert.match(archived.result.detail, /reference agent "auriga-build" not found/);
+
+  const twins = await runDispatchIdentity({
+    runOpts: {
+      agentListResponse: () => ({
+        code: 0,
+        stdout: JSON.stringify([
+          { id: AURIGA_BUILD_ID, name: 'auriga-build' },
+          { id: CONSUS_BUILD_ID, name: 'auriga-build' }
+        ]),
+        stderr: ''
+      })
+    }
+  });
+  assert.equal(twins.result.ok, false);
+  assert.match(twins.result.detail, /2 agents are named "auriga-build"/);
+  assert.match(twins.result.detail, new RegExp(AURIGA_BUILD_ID));
+  assert.equal(twins.agentCalls('create').length, 0);
+});
+
+test('provision(): create-dispatch-agent surfaces a failing `multica agent list` instead of guessing an id', async () => {
+  let listCalls = 0;
+  const { result, agentCalls } = await runDispatchIdentity({
+    runOpts: {
+      // The probe's own list (first call) answers; the step's lookup fails.
+      agentListResponse: () =>
+        ++listCalls === 1
+          ? { code: 0, stdout: JSON.stringify(REFERENCE_ROSTER), stderr: '' }
+          : { code: 1, stdout: '', stderr: 'multica: connection refused' }
+    }
+  });
+  assert.equal(result.ok, false);
+  assert.match(result.detail, /multica agent list/);
+  assert.match(result.detail, /connection refused/);
+  assert.equal(agentCalls('get').length, 0);
+  assert.equal(agentCalls('create').length, 0);
+});
+
+test('provision(): create-dispatch-agent accepts a reference agent id as-is and takes the name from `agent get`', async () => {
+  const { result, agentCalls } = await runDispatchIdentity({
+    runOpts: {
+      // Not in the roster at all: an id needs no list lookup.
+      agentListResponse: () => ({ code: 0, stdout: '[]', stderr: '' }),
+      getResponse: () => ({
+        code: 0,
+        stdout: JSON.stringify({
+          id: CONSUS_BUILD_ID,
+          name: 'consus-build',
+          instructions: `You are a Consus build agent for mdostal/consus.\n${identityNote('consus-build', CONSUS_BUILD_ID)}`,
+          runtime_id: 'rt-consus'
+        }),
+        stderr: ''
+      })
+    },
+    provisionOpts: { referenceAgent: CONSUS_BUILD_ID }
+  });
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.equal(agentCalls('get')[0].args[2], CONSUS_BUILD_ID);
+  const final = instructionsArg(agentCalls('update')[0]);
+  // Repo name derived from the fetched agent's name, not from the id.
+  assert.ok(final.includes('You are a Newrepo build agent for mdostal/newrepo.'));
+  assert.ok(final.includes(identityNote('newrepo-build', NEW_AGENT_ID)));
+});
+
+test("provision(): create-dispatch-agent rewrites the identity line and Pantheon-Agent trailer to the new agent's own name and id", async () => {
+  const reference =
+    `You are an Auriga build agent for mdostal/auriga.\n\n` +
+    `${identityNote('auriga-build', AURIGA_BUILD_ID)}\n- Run /hive:execute for auriga tasks.`;
+  const { result, agentCalls, metaText } = await runDispatchIdentity({
+    runOpts: {
+      getResponse: () => ({
+        code: 0,
+        stdout: JSON.stringify({
+          id: AURIGA_BUILD_ID,
+          name: 'auriga-build',
+          instructions: reference,
+          runtime_id: 'rt-reference'
+        }),
+        stderr: ''
+      })
+    }
+  });
+  assert.equal(result.ok, true, JSON.stringify(result));
+
+  // The id does not exist before create, so the create call must not carry
+  // the reference agent's id (a commit trailer crediting another agent).
+  const creates = agentCalls('create');
+  assert.equal(creates.length, 1);
+  assert.ok(!instructionsArg(creates[0]).includes(AURIGA_BUILD_ID));
+
+  const updates = agentCalls('update');
+  assert.equal(updates.length, 1);
+  assert.deepEqual(updates[0].args.slice(0, 4), ['agent', 'update', NEW_AGENT_ID, '--instructions']);
+  assert.deepEqual(updates[0].args.slice(5), []);
+  const final = instructionsArg(updates[0]);
+  assert.equal(
+    final,
+    `You are an Newrepo build agent for mdostal/newrepo.\n\n` +
+      `${identityNote('newrepo-build', NEW_AGENT_ID)}\n- Run /hive:execute for newrepo tasks.`
+  );
+  assert.ok(!final.includes(AURIGA_BUILD_ID));
+  assert.ok(!final.includes('auriga-build'));
+
+  assert.match(result.detail, new RegExp(`identity set to newrepo-build \\(${NEW_AGENT_ID}\\)`));
+  assert.match(metaText, /create-dispatch-agent:\s*done/);
+});
+
+test('provision(): create-dispatch-agent names the new agent <repo>-build in its identity even when the reference agent is not a *-build agent', async () => {
+  const { result, agentCalls } = await runDispatchIdentity({
+    runOpts: {
+      getResponse: () => ({
+        code: 0,
+        stdout: JSON.stringify({
+          id: CONSUS_DEV_ID,
+          name: 'consus-dev',
+          instructions: identityNote('consus-dev', CONSUS_DEV_ID),
+          runtime_id: 'rt-consus'
+        }),
+        stderr: ''
+      })
+    },
+    provisionOpts: { referenceAgent: 'consus-dev' }
+  });
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.equal(agentCalls('get')[0].args[2], CONSUS_DEV_ID);
+  assert.equal(instructionsArg(agentCalls('update')[0]), identityNote('newrepo-build', NEW_AGENT_ID));
+});
+
+test('provision(): create-dispatch-agent sends no `agent update` when the reference instructions carry no agent id', async () => {
+  const { result, agentCalls } = await runDispatchIdentity();
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.equal(agentCalls('create').length, 1);
+  assert.equal(agentCalls('update').length, 0);
+});
+
+test('provision(): create-dispatch-agent fails (not done) when the identity rewrite cannot be applied, and says how to finish it', async () => {
+  const getResponse = () => ({
+    code: 0,
+    stdout: JSON.stringify({
+      id: AURIGA_BUILD_ID,
+      name: 'auriga-build',
+      instructions: identityNote('auriga-build', AURIGA_BUILD_ID),
+      runtime_id: 'rt-reference'
+    }),
+    stderr: ''
+  });
+
+  const updateFails = await runDispatchIdentity({
+    runOpts: {
+      getResponse,
+      updateResponse: () => ({ code: 1, stdout: '', stderr: 'multica: forbidden' })
+    }
+  });
+  assert.equal(updateFails.result.ok, false);
+  assert.match(updateFails.result.detail, /forbidden/);
+  assert.match(updateFails.result.detail, new RegExp(`multica agent update ${NEW_AGENT_ID}`));
+  assert.doesNotMatch(updateFails.metaText, /create-dispatch-agent:\s*done/);
+
+  const noId = await runDispatchIdentity({
+    runOpts: { getResponse, createResponse: () => ({ code: 0, stdout: 'created', stderr: '' }) }
+  });
+  assert.equal(noId.result.ok, false);
+  assert.match(noId.result.detail, /no agent id/);
+  assert.equal(noId.agentCalls('update').length, 0);
+  assert.doesNotMatch(noId.metaText, /create-dispatch-agent:\s*done/);
+});
+
+test('provision() --dry: the create-dispatch-agent runtime lookup resolves the reference agent name to an id first', async () => {
+  const { rep, agentCalls } = await runDispatchIdentity({
+    provisionOpts: { dry: true, env: {}, referenceAgent: 'consus-build' }
+  });
+  const entry = rep.plan.find((p) => p.step === 'create-dispatch-agent');
+  assert.equal(entry.runtimeId, 'rt-reference');
+  assert.equal(agentCalls('get')[0].args[2], CONSUS_BUILD_ID);
+  assert.equal(agentCalls('create').length, 0);
+  assert.equal(agentCalls('update').length, 0);
 });
 
 // --- create-dispatch-agent: --runtime-id resolution (PANT-892) -----------

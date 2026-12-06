@@ -51,7 +51,8 @@ test('writeMetaEntry -> readMetaEntry round-trips the items map on a brand-new e
   });
 
   assert.match(v1, /- name: newrepo/);
-  assert.match(v1, /url: git@github\.com:newrepo\.git/);
+  // PANT-1315: the url keeps its owner (was git@github.com:newrepo.git).
+  assert.match(v1, /^ {4}url: git@github\.com:mdostal\/newrepo\.git$/m);
 
   const entry = readMetaEntry(v1, 'mdostal/newrepo');
   assert.ok(entry, 'expected an entry to be readable after writeMetaEntry');
@@ -162,4 +163,72 @@ test('itemStatus: never throws on a null/undefined entry, defaults to missing', 
   assert.equal(itemStatus(undefined, 'resolve-name'), 'missing');
   assert.equal(itemStatus({}, 'resolve-name'), 'missing');
   assert.equal(itemStatus({ items: {} }, 'resolve-name'), 'missing');
+});
+
+// --- PANT-1315: owner in the url, trailing newline ---------------------------
+
+test('writeMetaEntry: a brand-new entry url is git@github.com:<owner>/<repo>.git for every slug form', () => {
+  for (const slug of [
+    'mdostal/fama',
+    'git@github.com:mdostal/fama.git',
+    'https://github.com/mdostal/fama',
+    'https://github.com/mdostal/fama.git/'
+  ]) {
+    const next = writeMetaEntry('repos:\n', slug, { items: { 'seed-dev-branch': 'done' } });
+    assert.match(next, /^ {4}url: git@github\.com:mdostal\/fama\.git$/m, `slug form ${slug}`);
+    assert.doesNotMatch(next, /git@github\.com:fama\.git/);
+  }
+});
+
+test('writeMetaEntry: a bare repo name (no owner known) never gets an ownerless url written', () => {
+  const next = writeMetaEntry('repos:\n', 'fama', { items: { 'seed-dev-branch': 'done' } });
+  assert.match(next, /- name: fama/);
+  assert.doesNotMatch(next, /url:/);
+  // an explicit url is still honored
+  const withUrl = writeMetaEntry('repos:\n', 'fama', { url: 'git@github.com:mdostal/fama.git' });
+  assert.match(withUrl, /^ {4}url: git@github\.com:mdostal\/fama\.git$/m);
+});
+
+test('writeMetaEntry: the result ends with exactly one newline when items are added to the last entry', () => {
+  const base =
+    ['repos:', '  - name: newrepo', '    url: git@github.com:mdostal/newrepo.git', '    branch: main', '    work_in: true'].join(
+      '\n'
+    ) + '\n';
+  const next = writeMetaEntry(base, 'mdostal/newrepo', { items: { 'setup-vision': 'done' } });
+  assert.equal(
+    next,
+    base + '    items:\n      setup-vision: done\n',
+    'items go directly under the entry, no blank line, file ends with a newline'
+  );
+  // and again when the items block already exists
+  const again = writeMetaEntry(next, 'mdostal/newrepo', { items: { 'setup-branding': 'done' } });
+  assert.equal(again, next + '      setup-branding: done\n');
+});
+
+test('writeMetaEntry: a manifest that lost its trailing newline gets it back', () => {
+  const base = ['repos:', '  - name: newrepo', '    branch: main', '    work_in: true'].join('\n');
+  const next = writeMetaEntry(base, 'mdostal/newrepo', { items: { 'setup-vision': 'done' } });
+  assert.equal(next, base + '\n    items:\n      setup-vision: done\n');
+  const other = writeMetaEntry(base, 'mdostal/other', {});
+  assert.ok(other.endsWith('    work_in: true\n'), JSON.stringify(other));
+  assert.ok(other.startsWith(base + '\n  - name: other\n'));
+});
+
+test('writeMetaEntry: blank lines between entries stay where they were when items are inserted', () => {
+  const base =
+    [
+      'repos:',
+      '  - name: newrepo',
+      '    branch: main',
+      '    work_in: true',
+      '',
+      '  - name: other',
+      '    branch: main',
+      '    work_in: true'
+    ].join('\n') + '\n';
+  const next = writeMetaEntry(base, 'mdostal/newrepo', { items: { 'setup-vision': 'done' } });
+  assert.equal(
+    next,
+    base.replace('    work_in: true\n\n', '    work_in: true\n    items:\n      setup-vision: done\n\n')
+  );
 });
