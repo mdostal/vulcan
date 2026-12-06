@@ -129,6 +129,8 @@ function makeRecordingRun(answers = {}) {
   return { run, calls, multicaCalls: () => calls.filter((c) => c.cmd === 'multica') };
 }
 
+const REFERENCE_AGENT_ID = '84c1c48c-1425-49d9-8dc4-e841f2034654';
+
 /** `multica` answers for a world where nothing Multica-side exists yet, so
  * provision() plans (and executes) every multica-writing step. */
 const EMPTY_MULTICA_WORLD = {
@@ -137,12 +139,20 @@ const EMPTY_MULTICA_WORLD = {
   'repo add': () => ({ ok: true }),
   'project list': () => [],
   'project create': () => ({ id: 'proj-1' }),
-  'agent list': () => [],
+  // The reference agent is looked up by name here, then read by id; its
+  // instructions carry its own id, so the step also runs `agent update`
+  // (PANT-1313).
+  'agent list': () => [{ id: REFERENCE_AGENT_ID, name: 'auriga-build', archived_at: null }],
   'agent get': () => ({
+    id: REFERENCE_AGENT_ID,
+    name: 'auriga-build',
     runtime_id: 'rt-1',
-    instructions: 'You are an Auriga build agent for mdostal/auriga.'
+    instructions:
+      'You are an Auriga build agent for mdostal/auriga. ' +
+      `Trailer: "Pantheon-Agent: auriga-build (${REFERENCE_AGENT_ID})".`
   }),
   'agent create': () => ({ id: 'agent-1' }),
+  'agent update': () => ({ id: 'agent-1' }),
   'issue create': () => ({ id: 'task-1' })
 };
 
@@ -321,7 +331,7 @@ test('checkMulticaArgv: accepts real argv shapes, global flags before or after t
     ]).errors,
     []
   );
-  assert.deepEqual(checkMulticaArgv(['agent', 'get', 'auriga-build', '--output=json']).errors, []);
+  assert.deepEqual(checkMulticaArgv(['agent', 'get', REFERENCE_AGENT_ID, '--output=json']).errors, []);
 });
 
 test('checkMulticaArgv: a flag value that looks like a flag is consumed as the value', () => {
