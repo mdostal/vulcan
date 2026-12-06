@@ -21,6 +21,9 @@ import { writeMetaEntry } from '../lib/meta-manifest.mjs';
 import { parseHelpFlags, COMMANDS } from '../scripts/refresh-multica-flags.mjs';
 import { mkMulticaHome } from './helpers/multica-home.mjs';
 
+// The host may set VULCAN_MULTICA_PROFILE; these tests pin the profile themselves.
+delete process.env.VULCAN_MULTICA_PROFILE;
+
 const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = JSON.parse(
   fs.readFileSync(path.join(THIS_DIR, 'fixtures', 'multica-cli-flags.json'), 'utf8')

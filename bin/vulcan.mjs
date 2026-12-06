@@ -20,6 +20,7 @@ import {
   resolvePaths
 } from '../lib/provision.mjs';
 import { parseArgs } from '../lib/cli-args.mjs';
+import { resolveProfile } from '../lib/multica-workspace.mjs';
 import { installSkill, listSkills, addMcp } from '../lib/capabilities.mjs';
 import { checkProvisionDrift, verifyProvisionBindings } from '../lib/bindings.mjs';
 import { runKickoff } from '../lib/kickoff.mjs';
@@ -46,6 +47,10 @@ const { flags, pos, flagVal } = parseArgs(rest);
 // checkouts and the meta repo live, so import reuses an existing checkout.
 const paths = () =>
   resolvePaths({ codeRoot: flagVal('--code-root'), metaRepo: flagVal('--meta-repo') });
+// --profile (or VULCAN_MULTICA_PROFILE): the multica CLI profile every Multica
+// call targets; with neither, the CLI's default config (PANT-1312). The env
+// fallback itself lives in lib/multica-workspace.mjs's resolveProfile().
+const multicaProfile = () => resolveProfile(flagVal('--profile'));
 
 function out(obj) {
   console.log(JSON.stringify(obj, null, 2));
@@ -79,10 +84,14 @@ Usage:
                     layer: link-pantheon-repos symlinks the checkout into <path>/pantheon-repos/<repo>)
                    (--phase <concept|spec|building|engine-proven|built|live> and --shape <service|runner|host>
                     set the pantheon.gods.yaml entry register-gods-yaml adds; defaults building/service)
-                   (--workspace <name> overrides the default --profile target for Multica calls,
-                    e.g. create-multica-project's per-god project; falls back to --profile when absent)
+                   (--workspace <name> overrides the profile's default workspace for Multica calls,
+                    e.g. create-multica-project's per-god project; falls back to it when absent)
                    (--runtime-id <id>, or VULCAN_RUNTIME_ID, sets create-dispatch-agent's Multica runtime;
                     defaults to the reference agent's runtime, and the step fails if none resolves)
+  Multica option (provision/import/status/workspace sync):
+                   --profile <name>   (or VULCAN_MULTICA_PROFILE) multica CLI profile for every Multica call.
+                                      Default: the CLI's own default config (no --profile passed).
+                                      A named profile with no ~/.multica/profiles/<name>/config.json fails loudly.
   Path options (provision/import/status/kickoff):
                    --code-root <dir>  (or VULCAN_CODE_ROOT) parent dir of local checkouts; an existing
                                       <dir>/<repo> checkout is reused, never re-cloned.
@@ -139,6 +148,7 @@ async function main() {
         () =>
           provision(pos[0], {
             ...paths(),
+            profile: multicaProfile(),
             name: flagVal('--name'),
             public: flags.has('--public'),
             noSeed: flags.has('--no-seed'),
@@ -180,6 +190,7 @@ async function main() {
         () =>
           provision(pos[0], {
             ...paths(),
+            profile: multicaProfile(),
             name: flagVal('--name'),
             public: flags.has('--public'),
             // p-15: --no-seed/--no-seed-dev are the DEFAULT for import (not
@@ -218,7 +229,7 @@ async function main() {
     }
     case 'status': {
       if (!pos[0]) die('status needs <owner/repo>');
-      out(await probeState(pos[0], paths()));
+      out(await probeState(pos[0], { ...paths(), profile: multicaProfile() }));
       break;
     }
     case 'kickoff': {
@@ -339,9 +350,11 @@ async function main() {
         // it (see each adapter's own requireParam calls).
         const pantheonHome = flagVal('--pantheon-home') || process.env.VULCAN_PANTHEON_HOME;
         const multicaWorkspace = flagVal('--workspace');
+        const profile = multicaProfile();
         const extraParams = {
           ...(pantheonHome ? { pantheonHome } : {}),
-          ...(multicaWorkspace ? { workspace: multicaWorkspace } : {})
+          ...(multicaWorkspace ? { workspace: multicaWorkspace } : {}),
+          ...(profile ? { profile } : {})
         };
 
         // syncWorkspaceProjects (lib/workspace-sync.mjs) owns adapter

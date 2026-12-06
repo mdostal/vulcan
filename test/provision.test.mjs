@@ -30,6 +30,9 @@ import { readGodsYaml, hasGodEntry } from '../lib/gods-yaml.mjs';
 import { fileURLToPath } from 'node:url';
 import { mkMulticaHome } from './helpers/multica-home.mjs';
 
+// The host may set VULCAN_MULTICA_PROFILE; these tests pin the profile themselves.
+delete process.env.VULCAN_MULTICA_PROFILE;
+
 const MULTICA_HOME = mkMulticaHome('test');
 
 // PANT-1310: commented registry fixture (same layout as pantheon-v2's real
@@ -4272,6 +4275,98 @@ test('provision(): opts.verifyOnly returns dry:true + verifyOnly:true alongside 
     assert.ok(rep.state, 'state must be a real, computed probeState() result');
     assert.ok(Array.isArray(rep.plan) && rep.plan.length > 0, 'plan must be real and non-empty');
     assert.equal(rep.results, undefined, 'the executor loop must never run — no results array at all');
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+// --- PANT-1312: Multica profile is --profile / VULCAN_MULTICA_PROFILE, never a
+// hard-coded 'dostal', and a missing profile fails loudly.
+
+test('probeState(): a missing named profile throws before any shell-out, instead of reading as "not registered"', async () => {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-profile-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-profile-meta-'));
+  const calls = [];
+  const run = (cmd, args) => {
+    calls.push({ cmd, args });
+    return { code: 0, stdout: '', stderr: '' };
+  };
+  try {
+    await assert.rejects(
+      () => probeState('mdostal/newrepo', { run, codeRoot, metaRepo, profile: 'dostal', multicaHome: MULTICA_HOME }),
+      /Multica profile "dostal" not found/
+    );
+    assert.equal(calls.length, 0);
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+test('provision(): a missing profile from VULCAN_MULTICA_PROFILE throws before any step runs', async () => {
+  const calls = [];
+  const run = (cmd, args) => {
+    calls.push({ cmd, args });
+    return { code: 0, stdout: '', stderr: '' };
+  };
+  await assert.rejects(
+    () =>
+      provision('mdostal/newrepo', {
+        run,
+        env: { VULCAN_MULTICA_PROFILE: 'nope' },
+        multicaHome: MULTICA_HOME,
+        dry: true
+      }),
+    /Multica profile "nope" not found/
+  );
+  assert.equal(calls.length, 0);
+});
+
+test('probeState(): profile from VULCAN_MULTICA_PROFILE targets repo list; no profile at all passes no --profile', async () => {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-profile-env-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-profile-env-meta-'));
+  const repoListArgs = [];
+  const run = (cmd, args) => {
+    if (cmd === 'multica' && args.includes('repo') && args.includes('list')) {
+      repoListArgs.push(args);
+      return { code: 0, stdout: JSON.stringify([{ url: 'https://github.com/mdostal/newrepo' }]), stderr: '' };
+    }
+    return { code: 1, stdout: '', stderr: '' };
+  };
+  try {
+    const viaEnv = await probeState('mdostal/newrepo', {
+      run,
+      codeRoot,
+      metaRepo,
+      env: { VULCAN_MULTICA_PROFILE: 'test' },
+      multicaHome: MULTICA_HOME
+    });
+    assert.equal(viaEnv.inMulticaRegistry, true);
+    assert.deepEqual(repoListArgs[0], ['--profile', 'test', 'repo', 'list', '--output', 'json']);
+
+    const viaDefault = await probeState('mdostal/newrepo', { run, codeRoot, metaRepo, env: {} });
+    assert.equal(viaDefault.inMulticaRegistry, true);
+    assert.deepEqual(repoListArgs[1], ['repo', 'list', '--output', 'json']);
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+test('probeState(): a failed `multica repo list` reports multicaRegistryError, not just inMulticaRegistry:false', async () => {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-registry-err-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-registry-err-meta-'));
+  const run = (cmd, args) => {
+    if (cmd === 'multica' && args.includes('repo') && args.includes('list')) {
+      return { code: 1, stdout: '', stderr: "No server configured. Run 'multica setup' first.\n" };
+    }
+    return { code: 1, stdout: '', stderr: '' };
+  };
+  try {
+    const state = await probeState('mdostal/newrepo', { run, codeRoot, metaRepo, env: {} });
+    assert.equal(state.inMulticaRegistry, false);
+    assert.equal(state.multicaRegistryError, "No server configured. Run 'multica setup' first.");
   } finally {
     fs.rmSync(codeRoot, { recursive: true, force: true });
     fs.rmSync(metaRepo, { recursive: true, force: true });

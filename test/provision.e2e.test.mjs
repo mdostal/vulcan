@@ -15,6 +15,9 @@ import path from 'node:path';
 import { provision, probeState, verify } from '../lib/provision.mjs';
 import { mkMulticaHome } from './helpers/multica-home.mjs';
 
+// The host may set VULCAN_MULTICA_PROFILE; these tests pin the profile themselves.
+delete process.env.VULCAN_MULTICA_PROFILE;
+
 const MULTICA_HOME = mkMulticaHome('test');
 
 /**
