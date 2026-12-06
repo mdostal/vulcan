@@ -6,6 +6,14 @@ All notable changes to Vulcan are documented in this file.
 
 ### Added
 
+- **`--profile` / `VULCAN_MULTICA_PROFILE` (PANT-1312).** The Multica profile
+  was hard-coded to `dostal`; on a box without that profile, `probeState`
+  read a registered repo as not registered. `provision`, `import`, `status`
+  and `workspace sync` now take `--profile <name>` (or the env var); with
+  neither, no `--profile` is passed and the CLI's default config is used. A
+  named profile that doesn't exist throws before any step runs, and a failed
+  `multica repo list` is reported as `multicaRegistryError` in the state.
+
 - **Run log + `vulcan metrics` (PANT-897).** `provision`, `import`, `verify` and
   `skill install` each append one redacted JSON line (per-step ok/duration/detail)
   to `${VULCAN_HOME:-~/.vulcan}/runs.jsonl`; `vulcan metrics [--since] [--json]`
