@@ -17,7 +17,7 @@ vulcan provision [<owner/repo>] [options]
 3. **`dev` branch** — creates `dev` off `main`; all agent build stories target `dev`
 4. **Local checkout** — clones to `~/Documents/work/dostal/code/<repo>` (or `VULCAN_CODE_ROOT`)
 5. **Merge-button policy** — sets merge commits as the default merge strategy (`gh api PATCH`)
-6. **CI workflow stubs** — scaffolds `ci.yml` and `promote.yml` into `.github/workflows/` if missing, using Vulcan's own workflows as the canonical template
+6. **CI workflow stubs** — if `dev` is missing `ci.yml` or `promote.yml` in `.github/workflows/`, commits the missing ones on a `vulcan/scaffold-ci-workflows` branch and opens a PR into `dev`, using Vulcan's own workflows as the canonical template. The work happens in a temporary clone, so your local checkout and its current branch are left as they were; the step's detail carries the PR URL
 7. **Multica registration** — runs `multica repo add` so `target_repo:` dispatch works
 8. **Meta manifest** — records the repo in `repos.yaml` in the Pantheon meta repo
 
