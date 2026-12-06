@@ -49,7 +49,23 @@ All notable changes to Vulcan are documented in this file.
   rewrites both to the new agent's own name and id. If that update fails the
   step fails, and the agent holds a pending marker instead of another agent's
   id.
-
+- **`configure-branch-policy` no longer commits CI stubs on the caller's
+  current branch (PANT-1314).** The `ci.yml`/`promote.yml` scaffold is now made
+  in a temporary clone of `dev`, pushed as `vulcan/scaffold-ci-workflows` and
+  opened as a PR into `dev`; the caller's checkout and branch are not touched.
+  Whether a file is missing is read from `dev`, only missing files are added,
+  and an already-open scaffold PR is adopted rather than duplicated.
+- **`record-meta` writes the repo url with its owner, and `repos.yaml` is
+  committed or reported (PANT-1315).** A status write from an earlier step
+  (`seed-dev-branch`) created the `repos.yaml` entry as
+  `url: git@github.com:<repo>.git`; the url is now always
+  `git@github.com:<owner>/<repo>.git`. The file always ends with one newline
+  (item statuses added to the last entry used to land after a blank line and
+  drop it). After its last write, `provision`/`import` commits `repos.yaml`
+  in the meta repo (that file only, local commit, not pushed) and reports the
+  outcome as `meta: { file, changed, committed, detail }` and on the
+  `record-meta` step; when it can't commit, the detail says
+  `repos.yaml is NOT committed: <why>`.
 - **`register-gods-yaml` no longer corrupts `pantheon.gods.yaml` (PANT-1310).**
   It used to re-dump the whole file with `yaml.dump`, deleting every comment,
   and appended a `{ name, url }` entry that god-project-reconciler skipped (no

@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { provision, probeState, verify } from '../lib/provision.mjs';
 
 /**
@@ -66,6 +67,10 @@ function makeFakeRun(world) {
       world.repoExists = true;
       return { code: 0, stdout: `https://github.com/${args[2]}\n`, stderr: '' };
     }
+    if (cmd === 'gh' && args[0] === 'pr' && args[1] === 'list') {
+      // configure-branch-policy's adopt-if-exists check: no scaffold PR open.
+      return { code: 0, stdout: '[]', stderr: '' };
+    }
     if (cmd === 'gh' && args[0] === 'pr' && args[1] === 'create') {
       return { code: 0, stdout: `https://github.com/${world.slug}/pull/42\n`, stderr: '' };
     }
@@ -87,6 +92,10 @@ function makeFakeRun(world) {
       const dest = args[args.length - 1];
       fs.mkdirSync(path.join(dest, '.git'), { recursive: true });
       return { code: 0, stdout: `Cloning into '${dest}'...\n`, stderr: '' };
+    }
+    if (cmd === 'git' && args.includes('ls-remote')) {
+      // No vulcan/scaffold-ci-workflows branch on the remote yet.
+      return { code: 2, stdout: '', stderr: '' };
     }
     if (cmd === 'git' && args.includes('push') && args.includes('main')) {
       world.hasDefaultBranch = true;
@@ -157,20 +166,34 @@ test('provision(): greenfield repo runs create -> seed -> clone -> register -> r
   );
 
   // The recorded command sequence must actually reflect
-  // create -> seed(push main) -> seed-dev(clone, push dev) -> clone-local -> register.
-  // (seed-dev-branch clones its own throwaway temp checkout, distinct from
-  // the clone-local step's checkout at the code root — both surface as
-  // 'clone' below since they're both plain `git clone` invocations.)
+  // create -> seed(push main) -> seed-dev(clone, push dev) -> clone-local ->
+  // CI scaffold(clone dev, push its branch, open a PR) -> register.
+  // (seed-dev-branch and the CI scaffold each clone their own throwaway temp
+  // checkout, distinct from the clone-local step's checkout at the code root
+  // — all three surface as 'clone' below since they're plain `git clone`s.)
   const kind = (c) => {
     if (c.cmd === 'gh' && c.args[0] === 'repo' && c.args[1] === 'create') return 'create';
     if (c.cmd === 'git' && c.args.includes('push') && c.args.includes('main')) return 'seed-push';
     if (c.cmd === 'git' && c.args.includes('push') && c.args.includes('dev')) return 'dev-push';
+    if (c.cmd === 'git' && c.args.includes('push') && c.args.includes('vulcan/scaffold-ci-workflows'))
+      return 'scaffold-push';
+    if (c.cmd === 'gh' && c.args[0] === 'pr' && c.args[1] === 'create') return 'scaffold-pr';
     if (c.cmd === 'git' && c.args[0] === 'clone') return 'clone';
     if (c.cmd === 'multica' && c.args.includes('add')) return 'register';
     return null;
   };
   const sequence = calls.map(kind).filter(Boolean);
-  assert.deepEqual(sequence, ['create', 'seed-push', 'clone', 'dev-push', 'clone', 'register']);
+  assert.deepEqual(sequence, [
+    'create',
+    'seed-push',
+    'clone',
+    'dev-push',
+    'clone',
+    'clone',
+    'scaffold-push',
+    'scaffold-pr',
+    'register'
+  ]);
 
   fs.rmSync(codeRoot, { recursive: true, force: true });
   fs.rmSync(metaRepo, { recursive: true, force: true });
@@ -589,4 +612,215 @@ test('provision(): --verify-only computes a real, non-empty plan across every ch
   fs.rmSync(codeRoot, { recursive: true, force: true });
   fs.rmSync(metaRepo, { recursive: true, force: true });
   fs.rmSync(pantheonHome, { recursive: true, force: true });
+});
+
+// --- PANT-1315: record-meta url owner, trailing newline, commit report -----
+
+/** The greenfield world + a run that also answers the dispatch calls. */
+function greenfield(slug) {
+  const world = {
+    slug,
+    repoExists: false,
+    hasDefaultBranch: false,
+    hasDevBranch: false,
+    hasBranchPolicy: false,
+    multicaRepos: []
+  };
+  const { run: baseRun, calls } = makeFakeRun(world);
+  return { world, baseRun, calls };
+}
+
+function realGit(dir, args) {
+  const r = spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8' });
+  return { code: r.status ?? 1, stdout: r.stdout || '', stderr: r.stderr || '' };
+}
+
+/** A real git repo holding a committed repos.yaml (the meta repo). */
+function mkGitMetaRepo(initial = 'repos:\n') {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-e2e-gitmeta-'));
+  realGit(dir, ['init', '-q']);
+  realGit(dir, ['config', 'user.name', 'Vulcan Test']);
+  realGit(dir, ['config', 'user.email', 'vulcan-test@example.com']);
+  fs.writeFileSync(path.join(dir, 'repos.yaml'), initial);
+  realGit(dir, ['add', 'repos.yaml']);
+  const c = realGit(dir, ['commit', '-q', '-m', 'seed repos.yaml']);
+  assert.equal(c.code, 0, c.stderr);
+  return dir;
+}
+
+/** Fake run for everything except git calls aimed at the meta repo, which
+ * run for real so the commit can be observed. */
+function withRealMetaGit(baseRun, metaRepo) {
+  return (cmd, args = [], opts = {}) => {
+    if (cmd === 'git' && args[0] === '-C' && args[1] === metaRepo) return realGit(metaRepo, args.slice(2));
+    return baseRun(cmd, args, opts);
+  };
+}
+
+test('provision(): record-meta writes the url with its owner and repos.yaml ends with a newline (PANT-1315)', async () => {
+  const slug = 'mdostal/fama';
+  const { baseRun } = greenfield(slug);
+  const codeRoot = mkTempCodeRoot();
+  const metaRepo = mkTempMetaRepo();
+
+  const rep = await provision(slug, { run: baseRun, codeRoot, metaRepo, profile: 'test', noBrand: true });
+  assert.ok(
+    rep.results.every((r) => r.ok),
+    JSON.stringify(rep.results)
+  );
+
+  const metaText = fs.readFileSync(path.join(metaRepo, 'repos.yaml'), 'utf8');
+  assert.match(metaText, /^ {4}url: git@github\.com:mdostal\/fama\.git$/m);
+  assert.doesNotMatch(metaText, /git@github\.com:fama\.git/);
+  assert.equal((metaText.match(/url:/g) || []).length, 1);
+  assert.ok(metaText.endsWith('\n'), 'repos.yaml must end with a newline');
+  assert.ok(!metaText.endsWith('\n\n'), 'and with exactly one');
+  assert.doesNotMatch(metaText, /\n\n/, 'no blank line inside the entry');
+
+  fs.rmSync(codeRoot, { recursive: true, force: true });
+  fs.rmSync(metaRepo, { recursive: true, force: true });
+});
+
+test('provision(): a repos.yaml without a trailing newline does not get the new entry glued to its last line (PANT-1315)', async () => {
+  const slug = 'mdostal/fama';
+  const { baseRun } = greenfield(slug);
+  const codeRoot = mkTempCodeRoot();
+  const metaRepo = mkTempMetaRepo();
+  // noSeedDev: no earlier step writes the entry, so record-meta's own append runs.
+  fs.writeFileSync(
+    path.join(metaRepo, 'repos.yaml'),
+    'repos:\n  - name: other\n    url: git@github.com:mdostal/other.git\n    branch: main\n    work_in: true'
+  );
+
+  await provision(slug, { run: baseRun, codeRoot, metaRepo, profile: 'test', noBrand: true, noSeedDev: true });
+
+  const metaText = fs.readFileSync(path.join(metaRepo, 'repos.yaml'), 'utf8');
+  assert.match(metaText, /^ {4}work_in: true\n {2}- name: fama\n {4}url: git@github\.com:mdostal\/fama\.git$/m);
+  assert.ok(metaText.endsWith('\n') && !metaText.endsWith('\n\n'));
+
+  fs.rmSync(codeRoot, { recursive: true, force: true });
+  fs.rmSync(metaRepo, { recursive: true, force: true });
+});
+
+test('provision(): commits repos.yaml in the meta repo and says so in the report (PANT-1315)', async () => {
+  const slug = 'mdostal/fama';
+  const { baseRun } = greenfield(slug);
+  const codeRoot = mkTempCodeRoot();
+  const metaRepo = mkGitMetaRepo();
+  // An unrelated dirty file in the meta repo must be left alone.
+  fs.writeFileSync(path.join(metaRepo, 'notes.txt'), 'operator work in progress\n');
+
+  const rep = await provision(slug, {
+    run: withRealMetaGit(baseRun, metaRepo),
+    codeRoot,
+    metaRepo,
+    profile: 'test',
+    noBrand: true
+  });
+
+  assert.equal(rep.meta.changed, true);
+  assert.equal(rep.meta.committed, true, JSON.stringify(rep.meta));
+  assert.match(rep.meta.detail, /committed/);
+  const step = rep.results.find((r) => r.step === 'record-meta');
+  assert.match(step.detail, /recorded in repos\.yaml/);
+  assert.match(step.detail, /committed/);
+
+  // Nothing of repos.yaml is left uncommitted; the unrelated file is untouched.
+  assert.equal(realGit(metaRepo, ['status', '--porcelain', '--', 'repos.yaml']).stdout, '');
+  assert.match(realGit(metaRepo, ['status', '--porcelain']).stdout, /^\?\? notes\.txt$/m);
+  const head = realGit(metaRepo, ['show', '--stat', '--format=%s', 'HEAD']).stdout;
+  assert.match(head, /mdostal\/fama/);
+  assert.match(head, /repos\.yaml/);
+  assert.doesNotMatch(head, /notes\.txt/);
+  const committed = realGit(metaRepo, ['show', 'HEAD:repos.yaml']).stdout;
+  assert.equal(committed, fs.readFileSync(path.join(metaRepo, 'repos.yaml'), 'utf8'));
+  assert.match(committed, /url: git@github\.com:mdostal\/fama\.git/);
+
+  fs.rmSync(codeRoot, { recursive: true, force: true });
+  fs.rmSync(metaRepo, { recursive: true, force: true });
+});
+
+test('provision(): when the meta repo is not a git repo the report says repos.yaml is NOT committed (PANT-1315)', async () => {
+  const slug = 'mdostal/fama';
+  const { baseRun } = greenfield(slug);
+  const codeRoot = mkTempCodeRoot();
+  const metaRepo = mkTempMetaRepo();
+
+  const rep = await provision(slug, { run: baseRun, codeRoot, metaRepo, profile: 'test', noBrand: true });
+
+  assert.equal(rep.meta.changed, true);
+  assert.equal(rep.meta.committed, false);
+  assert.match(rep.meta.detail, /NOT committed/);
+  const step = rep.results.find((r) => r.step === 'record-meta');
+  assert.equal(step.ok, true, 'an uncommitted manifest is reported, not a failed step');
+  assert.match(step.detail, /NOT committed/);
+
+  fs.rmSync(codeRoot, { recursive: true, force: true });
+  fs.rmSync(metaRepo, { recursive: true, force: true });
+});
+
+test('provision(): a failed git commit is reported as NOT committed, with the reason (PANT-1315)', async () => {
+  const slug = 'mdostal/fama';
+  const { baseRun } = greenfield(slug);
+  const codeRoot = mkTempCodeRoot();
+  const metaRepo = mkGitMetaRepo();
+  const run = (cmd, args = [], opts = {}) => {
+    if (cmd === 'git' && args[0] === '-C' && args[1] === metaRepo && args[2] === 'commit') {
+      return { code: 1, stdout: '', stderr: 'fatal: unable to auto-detect email address' };
+    }
+    return withRealMetaGit(baseRun, metaRepo)(cmd, args, opts);
+  };
+
+  const rep = await provision(slug, { run, codeRoot, metaRepo, profile: 'test', noBrand: true });
+
+  assert.equal(rep.meta.committed, false);
+  assert.match(rep.meta.detail, /NOT committed/);
+  assert.match(rep.meta.detail, /unable to auto-detect email address/);
+  assert.match(rep.results.find((r) => r.step === 'record-meta').detail, /NOT committed/);
+
+  fs.rmSync(codeRoot, { recursive: true, force: true });
+  fs.rmSync(metaRepo, { recursive: true, force: true });
+});
+
+test('provision(): a run that leaves repos.yaml unchanged makes no commit and reports no change (PANT-1315)', async () => {
+  const slug = 'mdostal/fama';
+  const { baseRun } = greenfield(slug);
+  const codeRoot = mkTempCodeRoot();
+  const metaRepo = mkGitMetaRepo();
+  const run = withRealMetaGit(baseRun, metaRepo);
+
+  await provision(slug, { run, codeRoot, metaRepo, profile: 'test', noBrand: true });
+  const headBefore = realGit(metaRepo, ['rev-parse', 'HEAD']).stdout;
+  const rerun = await provision(slug, { run, codeRoot, metaRepo, profile: 'test', noBrand: true });
+
+  assert.equal(rerun.meta.changed, false);
+  assert.equal(rerun.meta.committed, false);
+  assert.equal(realGit(metaRepo, ['rev-parse', 'HEAD']).stdout, headBefore);
+
+  fs.rmSync(codeRoot, { recursive: true, force: true });
+  fs.rmSync(metaRepo, { recursive: true, force: true });
+});
+
+test('provision(): a repos.yaml that git ignores is reported as NOT committed (PANT-1315)', async () => {
+  const slug = 'mdostal/fama';
+  const { baseRun } = greenfield(slug);
+  const codeRoot = mkTempCodeRoot();
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-e2e-gitmeta-'));
+  realGit(metaRepo, ['init', '-q']);
+  fs.writeFileSync(path.join(metaRepo, '.gitignore'), 'repos.yaml\n');
+  fs.writeFileSync(path.join(metaRepo, 'repos.yaml'), 'repos:\n');
+
+  const rep = await provision(slug, {
+    run: withRealMetaGit(baseRun, metaRepo),
+    codeRoot,
+    metaRepo,
+    profile: 'test',
+    noBrand: true
+  });
+
+  assert.equal(rep.meta.committed, false, JSON.stringify(rep.meta));
+  assert.match(rep.meta.detail, /NOT committed/);
+
+  fs.rmSync(codeRoot, { recursive: true, force: true });
+  fs.rmSync(metaRepo, { recursive: true, force: true });
 });
