@@ -73,7 +73,7 @@ function usage() {
   console.log(`vulcan — Pantheon Builder god
 
 Usage:
-  vulcan provision [<owner/repo>] [--name <owner/repo>] [--public] [--no-seed] [--kickoff] [--no-brand] [--description "..."] [--pantheon-home <path>] [--phase <phase>] [--shape <shape>] [--workspace <name>] [--runtime-id <id>] [--dry]
+  vulcan provision [<owner/repo>] [--name <owner/repo>] [--public] [--no-seed] [--kickoff] [--no-brand] [--description "..."] [--pantheon-home <path>] [--phase <phase>] [--shape <shape>] [--workspace <name>] [--runtime-id <id>] [--reference-agent <name-or-id>] [--dry]
                    (with neither <owner/repo> nor --name, dispatches a naming decision instead of provisioning)
                    (--pantheon-home <path>, or VULCAN_PANTHEON_HOME, opts into the Pantheon-integration
                     layer: link-pantheon-repos symlinks the checkout into <path>/pantheon-repos/<repo>)
@@ -83,6 +83,10 @@ Usage:
                     e.g. create-multica-project's per-god project; falls back to --profile when absent)
                    (--runtime-id <id>, or VULCAN_RUNTIME_ID, sets create-dispatch-agent's Multica runtime;
                     defaults to the reference agent's runtime, and the step fails if none resolves)
+                   (--reference-agent <name-or-id> picks the Multica agent whose instructions
+                    create-dispatch-agent copies; default auriga-build. A name is resolved to an id
+                    with \`multica agent list\`. The new agent's identity line and Pantheon-Agent
+                    trailer are rewritten to its own name and id after it is created)
   Path options (provision/import/status/kickoff):
                    --code-root <dir>  (or VULCAN_CODE_ROOT) parent dir of local checkouts; an existing
                                       <dir>/<repo> checkout is reused, never re-cloned.
@@ -159,7 +163,11 @@ async function main() {
             workspace: flagVal('--workspace'),
             // create-dispatch-agent's required Multica runtime; falls back to
             // VULCAN_RUNTIME_ID, then the reference agent's own runtime.
-            runtimeId: flagVal('--runtime-id')
+            runtimeId: flagVal('--runtime-id'),
+            // The agent whose instructions create-dispatch-agent copies: a
+            // name (looked up with `multica agent list`) or an id. Default
+            // auriga-build.
+            referenceAgent: flagVal('--reference-agent')
           }),
         provisionRecord
       );
@@ -197,7 +205,11 @@ async function main() {
             workspace: flagVal('--workspace'),
             // create-dispatch-agent's required Multica runtime; falls back to
             // VULCAN_RUNTIME_ID, then the reference agent's own runtime.
-            runtimeId: flagVal('--runtime-id')
+            runtimeId: flagVal('--runtime-id'),
+            // The agent whose instructions create-dispatch-agent copies: a
+            // name (looked up with `multica agent list`) or an id. Default
+            // auriga-build.
+            referenceAgent: flagVal('--reference-agent')
           }),
         provisionRecord
       );

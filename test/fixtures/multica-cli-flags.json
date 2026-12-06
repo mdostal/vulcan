@@ -46,12 +46,20 @@
         "type": "string",
         "required": false
       },
+      "--assignee-picker": {
+        "type": "bool",
+        "required": false
+      },
       "--attachment": {
-        "type": "strings",
+        "type": "stringArray",
         "required": false
       },
       "--attachment-id": {
         "type": "strings",
+        "required": false
+      },
+      "--blocked-by": {
+        "type": "stringArray",
         "required": false
       },
       "--description": {
@@ -83,12 +91,20 @@
         "type": "string",
         "required": false
       },
+      "--pr-auto-complete": {
+        "type": "string",
+        "required": false
+      },
       "--priority": {
         "type": "string",
         "required": false
       },
       "--project": {
         "type": "string",
+        "required": false
+      },
+      "--property": {
+        "type": "stringArray",
         "required": false
       },
       "--stage": {
@@ -160,6 +176,10 @@
         "type": "string",
         "required": false
       },
+      "--member": {
+        "type": "stringArray",
+        "required": false
+      },
       "--output": {
         "type": "string",
         "required": false
@@ -179,9 +199,21 @@
       "--title": {
         "type": "string",
         "required": true
+      },
+      "--visibility": {
+        "type": "string",
+        "required": false
       }
     },
     "project list": {
+      "--archived": {
+        "type": "bool",
+        "required": false
+      },
+      "--direction": {
+        "type": "string",
+        "required": false
+      },
       "--full-id": {
         "type": "bool",
         "required": false
@@ -191,12 +223,36 @@
         "required": false,
         "short": "-h"
       },
+      "--lead": {
+        "type": "strings",
+        "required": false
+      },
+      "--limit": {
+        "type": "int",
+        "required": false
+      },
+      "--offset": {
+        "type": "int",
+        "required": false
+      },
       "--output": {
         "type": "string",
         "required": false
       },
-      "--status": {
+      "--priority": {
+        "type": "strings",
+        "required": false
+      },
+      "--search": {
         "type": "string",
+        "required": false
+      },
+      "--sort": {
+        "type": "string",
+        "required": false
+      },
+      "--status": {
+        "type": "strings",
         "required": false
       }
     },
@@ -317,6 +373,93 @@
         "required": false
       },
       "--output": {
+        "type": "string",
+        "required": false
+      }
+    },
+    "agent update": {
+      "--conversation-starters": {
+        "type": "string",
+        "required": false
+      },
+      "--custom-args": {
+        "type": "string",
+        "required": false
+      },
+      "--description": {
+        "type": "string",
+        "required": false
+      },
+      "--help": {
+        "type": "bool",
+        "required": false,
+        "short": "-h"
+      },
+      "--instructions": {
+        "type": "string",
+        "required": false
+      },
+      "--max-concurrent-tasks": {
+        "type": "int32",
+        "required": false
+      },
+      "--mcp-config": {
+        "type": "string",
+        "required": false
+      },
+      "--mcp-config-file": {
+        "type": "string",
+        "required": false
+      },
+      "--mcp-config-stdin": {
+        "type": "bool",
+        "required": false
+      },
+      "--model": {
+        "type": "string",
+        "required": false
+      },
+      "--name": {
+        "type": "string",
+        "required": false
+      },
+      "--output": {
+        "type": "string",
+        "required": false
+      },
+      "--permission-mode": {
+        "type": "string",
+        "required": false
+      },
+      "--public-to-member": {
+        "type": "strings",
+        "required": false
+      },
+      "--public-to-workspace": {
+        "type": "bool",
+        "required": false
+      },
+      "--runtime-config": {
+        "type": "string",
+        "required": false
+      },
+      "--runtime-id": {
+        "type": "string",
+        "required": false
+      },
+      "--service-tier": {
+        "type": "string",
+        "required": false
+      },
+      "--status": {
+        "type": "string",
+        "required": false
+      },
+      "--thinking-level": {
+        "type": "string",
+        "required": false
+      },
+      "--visibility": {
         "type": "string",
         "required": false
       }

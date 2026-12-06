@@ -35,6 +35,7 @@ export const COMMANDS = [
   'agent create',
   'agent get',
   'agent list',
+  'agent update',
   'workspace list'
 ];
 
