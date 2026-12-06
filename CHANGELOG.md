@@ -37,6 +37,19 @@ All notable changes to Vulcan are documented in this file.
 
 ### Fixed
 
+- **`create-dispatch-agent` finds its reference agent and gives the new agent
+  its own identity (PANT-1313).** The step ran `multica agent get auriga-build`,
+  which the CLI rejects (`invalid agent id`: `agent get` takes an id). A
+  reference agent name is now resolved to an id with `multica agent list`
+  (archived agents never match, a name shared by two agents is an error), and
+  the new `--reference-agent <name-or-id>` flag on `provision`/`import` picks
+  another reference (default `auriga-build`). The copied instructions used to
+  keep the reference agent's id in the identity line and the `Pantheon-Agent`
+  commit trailer; after `multica agent create`, `multica agent update` now
+  rewrites both to the new agent's own name and id. If that update fails the
+  step fails, and the agent holds a pending marker instead of another agent's
+  id.
+
 - **`register-gods-yaml` no longer corrupts `pantheon.gods.yaml` (PANT-1310).**
   It used to re-dump the whole file with `yaml.dump`, deleting every comment,
   and appended a `{ name, url }` entry that god-project-reconciler skipped (no
