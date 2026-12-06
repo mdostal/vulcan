@@ -37,6 +37,12 @@ All notable changes to Vulcan are documented in this file.
 
 ### Fixed
 
+- **`configure-branch-policy` no longer commits CI stubs on the caller's
+  current branch (PANT-1314).** The `ci.yml`/`promote.yml` scaffold is now made
+  in a temporary clone of `dev`, pushed as `vulcan/scaffold-ci-workflows` and
+  opened as a PR into `dev`; the caller's checkout and branch are not touched.
+  Whether a file is missing is read from `dev`, only missing files are added,
+  and an already-open scaffold PR is adopted rather than duplicated.
 - **`register-gods-yaml` no longer corrupts `pantheon.gods.yaml` (PANT-1310).**
   It used to re-dump the whole file with `yaml.dump`, deleting every comment,
   and appended a `{ name, url }` entry that god-project-reconciler skipped (no
