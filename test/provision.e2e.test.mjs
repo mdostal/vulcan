@@ -778,3 +778,27 @@ test('provision(): a run that leaves repos.yaml unchanged makes no commit and re
   fs.rmSync(codeRoot, { recursive: true, force: true });
   fs.rmSync(metaRepo, { recursive: true, force: true });
 });
+
+test('provision(): a repos.yaml that git ignores is reported as NOT committed (PANT-1315)', async () => {
+  const slug = 'mdostal/fama';
+  const { baseRun } = greenfield(slug);
+  const codeRoot = mkTempCodeRoot();
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-e2e-gitmeta-'));
+  realGit(metaRepo, ['init', '-q']);
+  fs.writeFileSync(path.join(metaRepo, '.gitignore'), 'repos.yaml\n');
+  fs.writeFileSync(path.join(metaRepo, 'repos.yaml'), 'repos:\n');
+
+  const rep = await provision(slug, {
+    run: withRealMetaGit(baseRun, metaRepo),
+    codeRoot,
+    metaRepo,
+    profile: 'test',
+    noBrand: true
+  });
+
+  assert.equal(rep.meta.committed, false, JSON.stringify(rep.meta));
+  assert.match(rep.meta.detail, /NOT committed/);
+
+  fs.rmSync(codeRoot, { recursive: true, force: true });
+  fs.rmSync(metaRepo, { recursive: true, force: true });
+});
