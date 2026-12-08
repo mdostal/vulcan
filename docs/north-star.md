@@ -17,7 +17,8 @@ without a human doing the manual setup ritual each time.
 ## Fit
 
 The orchestrator **only routes/hands off**; Vulcan **does the setup**. Chain:
-`Orchestrator → Vulcan (provision) → repo swarm (kickoff→plan→execute→…)`.
+`Orchestrator → Pantheon (event: unprovisioned target_repo) → Vulcan one-shot run (provision) → repo swarm (kickoff→plan→execute→…)`.
+Vulcan runs as a containerized one-shot runner, not a long-running service ([ADR 0001](decisions/0001-pant-899-runtime-ui-maintain.md)).
 
 ## Contract (swappable, like every Pantheon plugin)
 

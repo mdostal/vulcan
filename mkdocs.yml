@@ -71,4 +71,6 @@ nav:
   - Workspace Adapters: adapters.md
   - Vision: vision.md
   - North Star: north-star.md
+  - Decisions:
+      - "0001: Runtime, UI, maintain() (PANT-899)": decisions/0001-pant-899-runtime-ui-maintain.md
   - Contributing: contributing.md

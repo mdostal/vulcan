@@ -64,10 +64,14 @@ test/          Test files (mirrors lib/)
   adapters/    Adapter tests
   server/      API server tests
 server/        Fastify API server
-web/           Vite + React dashboard (Tauri front-end)
-src-tauri/     Tauri shell
+web/           Vite + React dashboard (Tauri front-end), frozen
+src-tauri/     Tauri shell, frozen
 docs/          MkDocs source (you are here)
 ```
+
+## UI frozen: bug fixes only (PANT-899)
+
+`web/`, `server/` and `src-tauri/` are frozen. PRs there should fix bugs only; new UI features will be declined. Put new capability work in the CLI and `lib/`. See [ADR 0001](decisions/0001-pant-899-runtime-ui-maintain.md).
 
 ## Branching and PR flow
 

@@ -15,6 +15,9 @@ First off, thank you for considering contributing to Vulcan!
 - `docs/` - Documentation and GitHub Pages site
 - `test/` - Unit and integration tests
 
+## UI frozen: bug fixes only (PANT-899)
+`web/`, `server/` and `src-tauri/` are frozen. PRs there should fix bugs only; new UI features will be declined. Put new capability work in the CLI and `lib/`. See ADR 0001 (`docs/decisions/0001-pant-899-runtime-ui-maintain.md`).
+
 ## Branching and PRs
 - Work on `dev` branch or a feature branch targeting `dev`. 
 - `main` is protected and updated only on releases.
