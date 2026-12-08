@@ -17,14 +17,15 @@ without a human doing the manual setup ritual each time.
 ## Fit
 
 The orchestrator **only routes/hands off**; Vulcan **does the setup**. Chain:
-`Orchestrator → Vulcan (provision) → repo swarm (kickoff→plan→execute→…)`.
+`Orchestrator → Pantheon (event: unprovisioned target_repo) → Vulcan one-shot run (provision) → repo swarm (kickoff→plan→execute→…)`.
+Vulcan runs as a containerized one-shot runner, not a long-running service ([ADR 0001](decisions/0001-pant-899-runtime-ui-maintain.md)).
 
 ## Contract (swappable, like every Pantheon plugin)
 
 A `BuilderContract`: `provision(repo, target) · wire_workspace() · register_in_meta() · maintain() · teardown()`.
 
 Today `provision` covers `wire_workspace` and `register_in_meta` as provisioning steps.
-`maintain()` and `teardown()` are **not yet implemented**; see [Vision](vision.md#not-yet-implemented).
+`maintain()` and `teardown()` are **not yet implemented**; `maintain()` comes first, starting with branch-policy and CI scaffold drift. See [Vision](vision.md#not-yet-implemented).
 Vulcan is our default implementation; it can be swapped like Auriga (orchestrator) or Hellsing (zombie-killer).
 
 ## Discipline

@@ -23,13 +23,42 @@ Vulcan is the provisioning layer for Pantheon. As of v0.5.0 it ships:
   exposes the workspace surface over HTTP.
 - **Dashboard and desktop app.** A React + Vite dashboard (`web/`), wrapped as a
   Tauri desktop app (`src-tauri/`) that runs the API server as a sidecar.
+  **Frozen** (PANT-899): `web/`, `server/` and `src-tauri/` get bug fixes only,
+  no new UI features.
+
+## Decisions (PANT-899, 2026-12-08)
+
+The operator settled these on PANT-899. They are recorded in ADR 0001
+(`docs/decisions/0001-pant-899-runtime-ui-maintain.md`); don't reopen them in
+a story.
+
+- **Runtime shape:** Vulcan runs as a containerized one-shot runner. Pantheon
+  triggers it on an event (an unprovisioned `target_repo`); it provisions that
+  repo and exits. It is not a long-running service. Auriga's unwired
+  `vulcan-hook.mjs` is deleted.
+- **UI:** `web/`, `server/` and `src-tauri/` are frozen: bug fixes only.
+- **Next capability:** `maintain()` comes before `teardown()`, and its first
+  check is branch-policy and CI scaffold drift.
+- **Housekeeping:** Multica project ownership (PANT-2110) and routing Consus and
+  Mnemosyne writes through Pantheon core-api (PANT-2112, PANT-2116).
 
 ### Not yet implemented
 
 - **`maintain()`**: no command or function re-checks and repairs an already
   provisioned repo on a schedule. `drift-check` reports drift but does not fix it.
 - **`teardown()`**: no command or function deprovisions a repo.
-- A signed release/distribution pipeline for the desktop app.
+- **One-shot runner**: no container or event trigger yet (PANT-2113, PANT-2117).
+
+A signed release/distribution pipeline for the desktop app is out of scope while
+the UI is frozen.
+
+## Roadmap
+
+1. **One-shot runner**: a container with a `provision --json` entrypoint, which
+   Pantheon triggers on an unprovisioned `target_repo`.
+2. **`maintain()`**: branch-policy and CI scaffold drift first (report, `--fix`),
+   then capability and registry/manifest drift. Event-triggered, not polling.
+3. **`teardown()`**.
 
 ## Goals
 
@@ -39,7 +68,7 @@ Vulcan is the provisioning layer for Pantheon. As of v0.5.0 it ships:
 
 ## Long-term Vision
 
-- **Automated Fleet Maintenance**: Vulcan will evolve from a provisioning tool to an active maintainer (`maintain()`), routinely checking capability alignment and updating project structures as Pantheon conventions evolve, and able to tear a repo down cleanly (`teardown()`).
+- **Automated Fleet Maintenance**: Vulcan will evolve from a provisioning tool to an active maintainer (`maintain()`), checking branch policy and CI scaffolds first, then capability alignment, and updating project structures as Pantheon conventions evolve. Maintenance runs are event-triggered one-shot runs, like provisioning. After that, Vulcan will be able to tear a repo down cleanly (`teardown()`).
 - **Advanced State Management**: Tracking project topologies not just locally but synchronizing across distributed worker environments.
 
 ## Toggles, A/B, and Metrics
