@@ -53,6 +53,7 @@ Vulcan offers two main surfaces:
 vulcan provision <owner/repo> [--public] [--no-seed] [--kickoff] [--description "..."] [--dry]
 vulcan status    <owner/repo>          # observed state (exists? branch? checkout? registry? meta?)
 vulcan verify    <owner/repo>          # smoke-test buildability: clone→branch→commit→push→PR→cleanup
+vulcan maintain  <owner/repo> [--fix]  # branch-policy + CI scaffold drift; exit 1 on drift, --fix reapplies
 ```
 
 The `provision` command ensures:
@@ -167,12 +168,13 @@ Vulcan implements the Pantheon `BuilderContract` and can be cleanly swapped with
 | `provision(repo)` | `vulcan provision`, `vulcan import` | `lib/provision.mjs` |
 | `verify(repo)` | `vulcan verify` | `lib/provision.mjs` |
 | `status(repo)` | `vulcan status` | `probeState()` in `lib/provision.mjs` |
+| `maintain(repo)` (branch policy + CI scaffold) | `vulcan maintain` | `lib/maintain.mjs` |
 | `installSkill()` | `vulcan skill install` | `lib/capabilities.mjs` |
 | `addMcp()` | `vulcan mcp add` | `lib/capabilities.mjs` |
 
 **Planned (not yet implemented), in this order (PANT-899):**
 
-1. `maintain()`: re-check and repair already provisioned repos, starting with branch-policy and CI scaffold drift (PANT-2115). `vulcan drift-check` reports drift today but doesn't fix it.
+1. `maintain()` beyond branch policy and the CI scaffold (`vulcan maintain`, PANT-2115): skills, MCPs, the Multica registration and the meta manifest aren't checked yet.
 2. `teardown()`: deprovision a repo cleanly.
 
 See [VISION.md](./VISION.md) for the current state and roadmap.

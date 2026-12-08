@@ -12,6 +12,11 @@ Vulcan is the provisioning layer for Pantheon. As of v0.5.0 it ships:
   `vulcan status`, `vulcan verify` and `vulcan drift-check` report state,
   smoke-test buildability and detect settings drift. `vulcan kickoff` fills in
   the pending north-star profile.
+- **Maintenance (first slice).** `vulcan maintain <owner/repo>` is a one-shot
+  drift check of what provisioning applies: the `dev` branch, the merge-button
+  policy and the canonical CI workflows on `dev`. It reports by default, and
+  `--fix` reapplies only the drifted provisioning steps. An event can trigger
+  it; it doesn't run on a schedule.
 - **Optional Pantheon integration.** Gated behind `--pantheon-home`: linking
   into `pantheon-repos`, opening a `gods.yaml` PR, creating the Multica project,
   registering the Mnemosyne scope and creating the dispatch agent.
@@ -44,8 +49,9 @@ a story.
 
 ### Not yet implemented
 
-- **`maintain()`**: no command or function re-checks and repairs an already
-  provisioned repo on a schedule. `drift-check` reports drift but does not fix it.
+- **`maintain()`, beyond its first slice**: `vulcan maintain` checks and repairs
+  branch policy and the CI scaffold only. Skills, MCPs, the Multica registration
+  and the meta manifest aren't checked yet, and nothing runs it on a schedule.
 - **`teardown()`**: no command or function deprovisions a repo.
 - **One-shot runner**: no container or event trigger yet (PANT-2113, PANT-2117).
 

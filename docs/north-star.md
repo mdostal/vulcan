@@ -25,7 +25,7 @@ Vulcan runs as a containerized one-shot runner, not a long-running service ([ADR
 A `BuilderContract`: `provision(repo, target) · wire_workspace() · register_in_meta() · maintain() · teardown()`.
 
 Today `provision` covers `wire_workspace` and `register_in_meta` as provisioning steps.
-`maintain()` and `teardown()` are **not yet implemented**; `maintain()` comes first, starting with branch-policy and CI scaffold drift. See [Vision](vision.md#not-yet-implemented).
+`maintain()` covers branch policy and the CI scaffold (`vulcan maintain`); `teardown()` is **not yet implemented**. See [Vision](vision.md#not-yet-implemented).
 Vulcan is our default implementation; it can be swapped like Auriga (orchestrator) or Hellsing (zombie-killer).
 
 ## Discipline
