@@ -1,0 +1,53 @@
+name: Docker
+# Builds the one-shot runner image (Dockerfile, PANT-2113) and smoke-tests it
+# with no credentials: `--help`, then a `provision --dry --json` plan against a
+# fixture slug whose stdout must be exactly one JSON document with ok=true.
+# Separate from ci.yml, which is the canonical gate Vulcan scaffolds into
+# every provisioned repo and must stay identical across them.
+on:
+  pull_request:
+    branches: [dev, main, master]
+  workflow_dispatch:
+
+jobs:
+  image:
+    name: image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t vulcan:ci .
+
+      - name: Smoke - help
+        run: |
+          set -e
+          docker run --rm vulcan:ci --help | tee help.txt
+          grep -q 'vulcan provision' help.txt
+
+      - name: Smoke - tools present
+        run: docker run --rm --entrypoint sh vulcan:ci -c 'git --version && gh --version && multica version'
+
+      - name: Smoke - dry-run plan with no credentials
+        run: |
+          set -e
+          docker run --rm vulcan:ci provision mdostal/vulcan-smoke-fixture --dry --json > plan.json
+          cat plan.json
+          node -e '
+            const lines = require("fs").readFileSync("plan.json", "utf8").split("\n").filter((l) => l.trim());
+            if (lines.length !== 1) throw new Error(`expected 1 stdout line, got ${lines.length}`);
+            const doc = JSON.parse(lines[0]);
+            if (doc.ok !== true || doc.dry !== true || !doc.plan.includes("create-github-repo")) {
+              throw new Error(`unexpected plan document: ${lines[0]}`);
+            }
+          '
+
+      - name: Smoke - failure exits non-zero with one JSON document
+        run: |
+          set +e
+          docker run --rm vulcan:ci provision not-a-slug --json > err.json
+          code=$?
+          set -e
+          cat err.json
+          test "$code" -ne 0
+          node -e 'const d = JSON.parse(require("fs").readFileSync("err.json", "utf8")); if (d.ok !== false) process.exit(1);'

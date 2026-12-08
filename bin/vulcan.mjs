@@ -33,7 +33,8 @@ import {
   setWorkspaceChecklistField
 } from '../lib/workspace.mjs';
 import { syncWorkspaceProjects } from '../lib/workspace-sync.mjs';
-import { withRunLog, readRuns, summarizeRuns, formatSummary } from '../lib/runlog.mjs';
+import { withRunLog, readRuns, summarizeRuns, formatSummary, runLogPath } from '../lib/runlog.mjs';
+import { oneShotResult } from '../lib/one-shot.mjs';
 import { GOD_PHASES, GOD_SHAPES } from '../lib/gods-yaml.mjs';
 import readline from 'node:readline/promises';
 import fs from 'node:fs';
@@ -51,13 +52,28 @@ const paths = () =>
 // call targets; with neither, the CLI's default config (PANT-1312). The env
 // fallback itself lives in lib/multica-workspace.mjs's resolveProfile().
 const multicaProfile = () => resolveProfile(flagVal('--profile'));
+// --json on provision/import: the one-shot runner contract (PANT-2113). stdout
+// carries exactly one JSON document (lib/one-shot.mjs) and the exit code is
+// its `ok`; every error path below prints that document too.
+const jsonMode = (cmd === 'provision' || cmd === 'import') && flags.has('--json');
 
 function out(obj) {
   console.log(JSON.stringify(obj, null, 2));
 }
 function die(msg) {
   console.error(`vulcan: ${msg}`);
+  if (jsonMode) {
+    console.log(JSON.stringify({ ok: false, command: cmd, error: msg, run_log: runLogPath() }));
+  }
   process.exit(1);
+}
+// Print a provision/import report: the full record by default, the one-shot
+// document under --json (exit code 1 when any step failed).
+function report(rep) {
+  if (!jsonMode) return out(rep);
+  const doc = oneShotResult(cmd, rep, { runLog: runLogPath() });
+  console.log(JSON.stringify(doc));
+  if (!doc.ok) process.exitCode = 1;
 }
 // --phase/--shape: the pantheon.gods.yaml entry register-gods-yaml writes
 // (defaults building/service, applied in lib/gods-yaml.mjs). Checked here so
@@ -92,6 +108,9 @@ Usage:
                     create-dispatch-agent copies; default auriga-build. A name is resolved to an id
                     with \`multica agent list\`. The new agent's identity line and Pantheon-Agent
                     trailer are rewritten to its own name and id after it is created)
+                   (--json: one-shot mode for the container runner. Prints exactly one compact JSON
+                    document { ok, command, slug, dry, steps, failed, run_log, ... } on stdout and
+                    exits 0 when ok, 1 otherwise -- errors included. Also accepted by import)
   Multica option (provision/import/status/workspace sync):
                    --profile <name>   (or VULCAN_MULTICA_PROFILE) multica CLI profile for every Multica call.
                                       Default: the CLI's own default config (no --profile passed).
@@ -181,7 +200,7 @@ async function main() {
           }),
         provisionRecord
       );
-      out(rep);
+      report(rep);
       break;
     }
     case 'import': {
@@ -233,9 +252,9 @@ async function main() {
         const reportPath =
           flagVal('--report-path') || `vulcan-import-report-${repo}-${Date.now()}.json`;
         fs.writeFileSync(reportPath, JSON.stringify(rep, null, 2));
-        out({ ...rep, reportPath });
+        report({ ...rep, reportPath });
       } else {
-        out(rep);
+        report(rep);
       }
       break;
     }
