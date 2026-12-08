@@ -22,6 +22,9 @@ import {
   GODS_YAML_RELPATH,
   checkGodsYamlRegistered,
   dispatchAgentName,
+  multicaProjectTitle,
+  parseMulticaProjectList,
+  findMulticaProjectByTitle,
   DEFAULT_REFERENCE_AGENT,
   substituteRepoName
 } from '../lib/provision.mjs';
@@ -1993,6 +1996,13 @@ function setupPantheonLinkWorld() {
         stderr: ''
       };
     }
+    if (cmd === 'multica' && args[0] === 'project' && args[1] === 'list') {
+      // PANT-2110: the hasMulticaProject probe matches whole titles
+      // case-insensitively -- pre-satisfy it with the reconciler-shaped
+      // capitalised title so these link-pantheon-repos-focused tests stay
+      // isolated to exactly that step.
+      return { code: 0, stdout: JSON.stringify([{ id: 'proj-existing', title: 'Newrepo' }]), stderr: '' };
+    }
     if (cmd === 'multica' && args.includes('list')) {
       // Generic catch-all: also answers `multica agent list` (p-14's
       // hasDispatchAgent probe) with this repo's own dispatch-agent name
@@ -2315,6 +2325,11 @@ function makeGodsYamlRun({ pantheonV2Path, prList = () => [], prCreateUrl, onCal
         stdout: `${prCreateUrl || 'https://github.com/mdostal/pantheon-v2/pull/7'}\n`,
         stderr: ''
       };
+    }
+    if (cmd === 'multica' && args[0] === 'project' && args[1] === 'list') {
+      // PANT-2110: whole-title case-insensitive match -- pre-satisfy the
+      // hasMulticaProject probe with the reconciler-shaped capitalised title.
+      return { code: 0, stdout: JSON.stringify([{ id: 'proj-existing', title: 'Newrepo' }]), stderr: '' };
     }
     if (cmd === 'multica' && args.includes('list')) {
       // Generic catch-all: also answers `multica agent list` (p-14's
@@ -2736,12 +2751,17 @@ test('probeState(): hasMulticaProject stays false and unprobed when --pantheon-h
   }
 });
 
-test('probeState(): hasMulticaProject is true when `multica project list` includes this repo', async () => {
+test('probeState(): hasMulticaProject is true when `multica project list` carries a whole-title case-insensitive match (PANT-2110)', async () => {
   const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-multica-present-code-'));
   const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-multica-present-meta-'));
   const run = (cmd, args = []) => {
     if (cmd === 'multica' && args[0] === 'project' && args[1] === 'list') {
-      return { code: 0, stdout: JSON.stringify(['newrepo']), stderr: '' };
+      // The reconciler-created shape: capitalised god name as the title.
+      return {
+        code: 0,
+        stdout: JSON.stringify([{ id: 'proj-existing', title: 'Newrepo' }]),
+        stderr: ''
+      };
     }
     return { code: 0, stdout: '', stderr: '' };
   };
@@ -2755,6 +2775,7 @@ test('probeState(): hasMulticaProject is true when `multica project list` includ
       runHttp: fakeMnemosyneRunHttp
     });
     assert.equal(state.hasMulticaProject, true);
+    assert.equal(state.multicaProjectId, 'proj-existing');
   } finally {
     fs.rmSync(codeRoot, { recursive: true, force: true });
     fs.rmSync(metaRepo, { recursive: true, force: true });
@@ -2766,7 +2787,11 @@ test('probeState(): hasMulticaProject is false when `multica project list` does 
   const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-multica-absent-meta-'));
   const run = (cmd, args = []) => {
     if (cmd === 'multica' && args[0] === 'project' && args[1] === 'list') {
-      return { code: 0, stdout: JSON.stringify(['other-repo']), stderr: '' };
+      return {
+        code: 0,
+        stdout: JSON.stringify([{ id: 'proj-other', title: 'Other-repo' }]),
+        stderr: ''
+      };
     }
     return { code: 0, stdout: '', stderr: '' };
   };
@@ -2780,6 +2805,40 @@ test('probeState(): hasMulticaProject is false when `multica project list` does 
       runHttp: fakeMnemosyneRunHttp
     });
     assert.equal(state.hasMulticaProject, false);
+    assert.equal(state.multicaProjectId, undefined);
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+test('probeState(): a substring-only title (`newrepo-build`) never counts as a match — whole-title equality only (PANT-2110)', async () => {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-multica-substr-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-multica-substr-meta-'));
+  const run = (cmd, args = []) => {
+    if (cmd === 'multica' && args[0] === 'project' && args[1] === 'list') {
+      // The old normalizeSlug(stdout).includes(repo) probe matched `newrepo`
+      // inside `newrepo-build` (the PANT-1279 review's `fama`/`fama-build`
+      // case). It must not any more.
+      return {
+        code: 0,
+        stdout: JSON.stringify([{ id: 'proj-build', title: 'newrepo-build' }]),
+        stderr: ''
+      };
+    }
+    return { code: 0, stdout: '', stderr: '' };
+  };
+
+  try {
+    const state = await probeState('mdostal/newrepo', {
+      run,
+      codeRoot,
+      metaRepo,
+      pantheonHome: '/tmp/pantheon-home',
+      runHttp: fakeMnemosyneRunHttp
+    });
+    assert.equal(state.hasMulticaProject, false);
+    assert.equal(state.multicaProjectId, undefined);
   } finally {
     fs.rmSync(codeRoot, { recursive: true, force: true });
     fs.rmSync(metaRepo, { recursive: true, force: true });
@@ -2916,7 +2975,7 @@ test('provision(): create-multica-project uses the supplied --workspace for both
     const createCall = calls.find(
       (c) => c.cmd === 'multica' && c.args[0] === 'project' && c.args[1] === 'create'
     );
-    assert.deepEqual(createCall.args, ['project', 'create', '--workspace-id', 'ws-1', '--title', 'newrepo']);
+    assert.deepEqual(createCall.args, ['project', 'create', '--workspace-id', 'ws-1', '--title', 'Newrepo']);
   } finally {
     cleanupMulticaProjectWorld(world);
   }
@@ -2955,7 +3014,7 @@ test('provision(): create-multica-project passes no --workspace-id at all when -
     const createCall = calls.find(
       (c) => c.cmd === 'multica' && c.args[0] === 'project' && c.args[1] === 'create'
     );
-    assert.deepEqual(createCall.args, ['project', 'create', '--title', 'newrepo']);
+    assert.deepEqual(createCall.args, ['project', 'create', '--title', 'Newrepo']);
   } finally {
     cleanupMulticaProjectWorld(world);
   }
@@ -2966,7 +3025,7 @@ test('provision(): create-multica-project is not (re-)planned when the project a
   const { codeRoot, metaRepo, pantheonHome } = world;
   let createCalled = false;
   const { run } = makeMulticaProjectRun({
-    projectList: () => ['newrepo'],
+    projectList: () => [{ id: 'proj-existing', title: 'Newrepo' }],
     createResponse: () => {
       createCalled = true;
       return { code: 0, stdout: '', stderr: '' };
@@ -2987,6 +3046,7 @@ test('provision(): create-multica-project is not (re-)planned when the project a
     assert.deepEqual(rep.plan.map((p) => p.step), ['fetch-local']);
     assert.ok(!rep.results.some((r) => r.step === 'create-multica-project'));
     assert.equal(rep.state.hasMulticaProject, true);
+    assert.equal(rep.state.multicaProjectId, 'proj-existing');
     assert.equal(createCalled, false, 'multica project create must never run once the project already exists');
   } finally {
     cleanupMulticaProjectWorld(world);
@@ -3117,6 +3177,234 @@ test('probeState(): manifest-fallback -- when the live `multica project list` ch
       runHttp: fakeMnemosyneRunHttp
     });
     assert.ok(!rep.plan.some((p) => p.step === 'create-multica-project'));
+  } finally {
+    cleanupMulticaProjectWorld(world);
+  }
+});
+
+// --- PANT-2110: reconciler naming + exact case-insensitive title match ------
+// The acceptance cases from the ticket, using the ticket's own `fama` example:
+// an existing `Fama` is reused for repo `fama`; `fama-build` never counts as a
+// match; with no match, `project create --title Fama` runs.
+
+test('multicaProjectTitle(): capitalises the first letter exactly like god-project-reconciler.ts (PANT-2110)', () => {
+  assert.equal(multicaProjectTitle('fama'), 'Fama');
+  assert.equal(multicaProjectTitle('newrepo'), 'Newrepo');
+  assert.equal(multicaProjectTitle('Fama'), 'Fama');
+  assert.equal(multicaProjectTitle('kids-learning-app'), 'Kids-learning-app');
+  assert.equal(multicaProjectTitle(''), '');
+});
+
+test('findMulticaProjectByTitle(): whole-title case-insensitive equality only, oldest created_at wins (PANT-2110)', () => {
+  const fama = { id: 'proj-fama', title: 'Fama', created_at: '2026-01-02' };
+  const famaLower = { id: 'proj-fama-lower', title: 'fama', created_at: '2026-01-01' };
+  const famaBuild = { id: 'proj-fama-build', title: 'fama-build' };
+  assert.deepEqual(findMulticaProjectByTitle([fama], 'fama'), fama);
+  assert.deepEqual(findMulticaProjectByTitle([famaBuild], 'fama'), null);
+  assert.deepEqual(findMulticaProjectByTitle([fama, famaLower], 'fama'), famaLower);
+  assert.deepEqual(findMulticaProjectByTitle([{ id: 'x', name: 'fama' }], 'fama'), null);
+  assert.deepEqual(findMulticaProjectByTitle(['fama'], 'fama'), null);
+  assert.deepEqual(findMulticaProjectByTitle([], 'fama'), null);
+});
+
+test('parseMulticaProjectList(): parses JSON arrays, degrades to [] on garbage (PANT-2110)', () => {
+  assert.deepEqual(parseMulticaProjectList('[{"id":"p1","title":"Fama"}]'), [{ id: 'p1', title: 'Fama' }]);
+  assert.deepEqual(parseMulticaProjectList('not json'), []);
+  assert.deepEqual(parseMulticaProjectList('{"id":"p1"}'), []);
+  assert.deepEqual(parseMulticaProjectList(''), []);
+});
+
+/** Same fully-provisioned world as setupMulticaProjectWorld, but for the
+ * ticket's own `fama` repo, so the PANT-2110 acceptance tests can use its
+ * exact `Fama`/`fama-build` titles. */
+function setupFamaProjectWorld() {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-2110-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-2110-meta-'));
+  const pantheonHome = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-2110-home-'));
+  const local = path.join(codeRoot, 'fama');
+  fs.mkdirSync(path.join(local, '.git'), { recursive: true });
+  fs.mkdirSync(path.join(local, '.pHive'), { recursive: true });
+  fs.writeFileSync(path.join(local, '.pHive', 'project-profile.yaml'), 'project_name: fama\n');
+  fs.writeFileSync(
+    path.join(metaRepo, 'repos.yaml'),
+    writeMetaEntry(metaEntryYaml('mdostal/fama', { description: 'test repo' }), 'mdostal/fama', {
+      items: { 'register-gods-yaml': 'done' }
+    })
+  );
+  const reposDir = path.join(pantheonHome, 'pantheon-repos');
+  fs.mkdirSync(reposDir, { recursive: true });
+  fs.symlinkSync(local, path.join(reposDir, 'fama'));
+  return { codeRoot, metaRepo, pantheonHome, local };
+}
+
+/** makeMulticaProjectRun's canned world re-aimed at mdostal/fama. */
+function makeFamaProjectRun({ projectList = () => [], createResponse } = {}) {
+  const calls = [];
+  const run = (cmd, args = []) => {
+    calls.push({ cmd, args });
+    if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
+      return { code: 0, stdout: '{"name":"fama"}', stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'api' && String(args[1]).includes('/branches')) {
+      return { code: 0, stdout: '[{"name":"main"},{"name":"dev"}]', stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'api' && args[1] === 'repos/mdostal/fama') {
+      return {
+        code: 0,
+        stdout: JSON.stringify({
+          allow_rebase_merge: false,
+          allow_squash_merge: false,
+          allow_merge_commit: true,
+          delete_branch_on_merge: false
+        }),
+        stderr: ''
+      };
+    }
+    if (cmd === 'multica' && args.includes('repo') && args.includes('list')) {
+      return { code: 0, stdout: JSON.stringify(['mdostal/fama']), stderr: '' };
+    }
+    if (cmd === 'multica' && args[0] === 'project' && args[1] === 'list') {
+      return { code: 0, stdout: JSON.stringify(projectList(args)), stderr: '' };
+    }
+    if (cmd === 'multica' && args[0] === 'project' && args[1] === 'create') {
+      return createResponse
+        ? createResponse(args)
+        : { code: 0, stdout: JSON.stringify({ id: 'proj-1' }), stderr: '' };
+    }
+    if (cmd === 'multica' && args[0] === 'agent' && args[1] === 'list') {
+      return { code: 0, stdout: JSON.stringify(['fama-build']), stderr: '' };
+    }
+    return { code: 0, stdout: '', stderr: '' };
+  };
+  return { run, calls };
+}
+
+test('provision(): an existing `Fama` project is reused for repo `fama` — no second project created (PANT-2110)', async () => {
+  const world = setupFamaProjectWorld();
+  const { codeRoot, metaRepo, pantheonHome } = world;
+  const { run, calls } = makeFamaProjectRun({
+    projectList: () => [{ id: 'proj-fama', title: 'Fama' }],
+    createResponse: () => {
+      throw new Error('multica project create must never run when `Fama` already exists');
+    }
+  });
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/fama',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome,
+      runHttp: fakeMnemosyneRunHttp
+    });
+
+    assert.equal(rep.state.hasMulticaProject, true);
+    assert.equal(rep.state.multicaProjectId, 'proj-fama');
+    assert.ok(!rep.plan.some((p) => p.step === 'create-multica-project'));
+    assert.ok(!calls.some((c) => c.cmd === 'multica' && c.args[0] === 'project' && c.args[1] === 'create'));
+  } finally {
+    cleanupMulticaProjectWorld(world);
+  }
+});
+
+test('provision(): `fama-build` does not count as a match — `project create --title Fama` runs (PANT-2110)', async () => {
+  const world = setupFamaProjectWorld();
+  const { codeRoot, metaRepo, pantheonHome } = world;
+  const { run, calls } = makeFamaProjectRun({
+    projectList: () => [{ id: 'proj-fama-build', title: 'fama-build' }]
+  });
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/fama',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome,
+      runHttp: fakeMnemosyneRunHttp
+    });
+
+    assert.equal(rep.state.hasMulticaProject, false);
+    const result = rep.results.find((r) => r.step === 'create-multica-project');
+    assert.equal(result.ok, true, `expected create-multica-project to succeed, got ${JSON.stringify(result)}`);
+    const createCall = calls.find(
+      (c) => c.cmd === 'multica' && c.args[0] === 'project' && c.args[1] === 'create'
+    );
+    assert.deepEqual(createCall.args, ['project', 'create', '--title', 'Fama']);
+  } finally {
+    cleanupMulticaProjectWorld(world);
+  }
+});
+
+test('provision(): with no matching project at all, `project create --title Fama` runs and records the new id (PANT-2110)', async () => {
+  const world = setupFamaProjectWorld();
+  const { codeRoot, metaRepo, pantheonHome } = world;
+  const { run, calls } = makeFamaProjectRun({
+    projectList: () => [],
+    createResponse: () => ({ code: 0, stdout: JSON.stringify({ id: 'proj-fama-new' }), stderr: '' })
+  });
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/fama',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome,
+      runHttp: fakeMnemosyneRunHttp
+    });
+
+    const result = rep.results.find((r) => r.step === 'create-multica-project');
+    assert.equal(result.ok, true, `expected create-multica-project to succeed, got ${JSON.stringify(result)}`);
+    assert.match(result.detail, /proj-fama-new/);
+    assert.match(result.detail, /Fama/);
+    const createCall = calls.find(
+      (c) => c.cmd === 'multica' && c.args[0] === 'project' && c.args[1] === 'create'
+    );
+    assert.deepEqual(createCall.args, ['project', 'create', '--title', 'Fama']);
+    const metaText = fs.readFileSync(path.join(metaRepo, 'repos.yaml'), 'utf8');
+    assert.match(metaText, /create-multica-project:\s*done/);
+  } finally {
+    cleanupMulticaProjectWorld(world);
+  }
+});
+
+test('provision(): stale-state re-check — a `Fama` created between probeState() and the step is reused, reporting its id (PANT-2110)', async () => {
+  const world = setupFamaProjectWorld();
+  const { codeRoot, metaRepo, pantheonHome } = world;
+  let listCalls = 0;
+  const { run, calls } = makeFamaProjectRun({
+    // First list (probeState): nothing yet. Second list (the executor's
+    // defensive re-check): the reconciler created `Fama` in between.
+    projectList: () => (++listCalls === 1 ? [] : [{ id: 'proj-race', title: 'Fama' }]),
+    createResponse: () => {
+      throw new Error('multica project create must never run once the re-check finds `Fama`');
+    }
+  });
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/fama',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome,
+      runHttp: fakeMnemosyneRunHttp
+    });
+
+    assert.ok(rep.plan.some((p) => p.step === 'create-multica-project'));
+    const result = rep.results.find((r) => r.step === 'create-multica-project');
+    assert.equal(result.ok, true, `expected reuse to succeed, got ${JSON.stringify(result)}`);
+    assert.match(result.detail, /reused/);
+    assert.match(result.detail, /proj-race/);
+    assert.ok(!calls.some((c) => c.cmd === 'multica' && c.args[0] === 'project' && c.args[1] === 'create'));
+    const metaText = fs.readFileSync(path.join(metaRepo, 'repos.yaml'), 'utf8');
+    assert.match(metaText, /create-multica-project:\s*done/);
   } finally {
     cleanupMulticaProjectWorld(world);
   }
@@ -3348,7 +3636,7 @@ function makeMnemosyneScopeRun() {
       return { code: 0, stdout: JSON.stringify(['mdostal/newrepo']), stderr: '' };
     }
     if (cmd === 'multica' && args[0] === 'project' && args[1] === 'list') {
-      return { code: 0, stdout: JSON.stringify(['newrepo']), stderr: '' };
+      return { code: 0, stdout: JSON.stringify([{ id: 'proj-existing', title: 'Newrepo' }]), stderr: '' };
     }
     if (cmd === 'multica' && args[0] === 'agent' && args[1] === 'list') {
       // p-14's hasDispatchAgent probe -- pre-satisfied so these
@@ -3918,7 +4206,7 @@ function makeDispatchAgentRun({
       return { code: 0, stdout: JSON.stringify(['mdostal/newrepo']), stderr: '' };
     }
     if (cmd === 'multica' && args[0] === 'project' && args[1] === 'list') {
-      return { code: 0, stdout: JSON.stringify(['newrepo']), stderr: '' };
+      return { code: 0, stdout: JSON.stringify([{ id: 'proj-existing', title: 'Newrepo' }]), stderr: '' };
     }
     if (cmd === 'multica' && args[0] === 'agent' && args[1] === 'list') {
       if (agentListResponse) return agentListResponse(args);
