@@ -6,7 +6,8 @@ Vulcan is the Pantheon's provisioning layer. While the orchestrator (Auriga) rou
 
 ```mermaid
 graph TD
-    Auriga[Auriga<br/>orchestrates & routes] -->|story needs a repo that doesn't exist| Vulcan
+    Auriga[Auriga<br/>orchestrates & routes] -->|story targets a repo| Pantheon
+    Pantheon[Pantheon<br/>event: unprovisioned target_repo] -->|triggers one-shot run| Vulcan
     Vulcan[Vulcan<br/>provisions & wires] -->|repo is ready| RepoSwarm[Repo swarm<br/>kickoff → plan → execute]
     RepoSwarm -->|build story lands| Result[Shipped feature]
 ```
@@ -91,9 +92,15 @@ All adapters share the same 8-code ABI error vocabulary (defined in `base.mjs`):
 
 Plus one Vulcan-only code, `INVALID_ADAPTER_CONFIG`, raised before the adapter is even loaded (e.g., a bad path or missing field in the config).
 
-## Auriga integration
+## Runtime model and Pantheon integration
 
-Auriga dispatches to Vulcan by assigning it a Multica issue with `target_repo:` in the story body. Vulcan reads the issue, calls `provision`, and sets the issue to `in_review` when the repo is ready. The key contract: by the time Vulcan marks a repo ready, an agent can immediately `git clone`, create a `dev` branch, and open a PR — no manual setup required.
+Vulcan runs as a containerized **one-shot runner** ([ADR 0001](decisions/0001-pant-899-runtime-ui-maintain.md), PANT-899). When a story's `target_repo:` isn't provisioned, Pantheon triggers a Vulcan run for that repo. The run provisions it, reports the result and exits. Vulcan is not a long-running service and does not poll. Auriga does not call Vulcan directly; its unwired `vulcan-hook.mjs` is being deleted (PANT-2114).
+
+The container (PANT-2113) and the pantheon-v2 trigger (PANT-2117) are in progress. Until they land, Vulcan is run as a CLI.
+
+The key contract: by the time Vulcan reports a repo ready, an agent can immediately `git clone`, create a `dev` branch, and open a PR — no manual setup required.
+
+`maintain()` will follow the same model: event-triggered one-shot runs, with branch-policy and CI scaffold drift checked first (PANT-2115).
 
 ## Workspace model
 
@@ -107,6 +114,9 @@ A workspace is a lightweight entity that groups related repos together with shar
 The workspace sync command (`vulcan workspace sync`) reads `workspaces.yaml`, loads the named adapter, and calls `syncProject` once per repo in the workspace. A single project failure does not abort the rest — errors are collected and reported in the final output.
 
 ## Desktop app (Tauri)
+
+!!! note "Frozen: bug fixes only (PANT-899)"
+    `web/`, `server/` and `src-tauri/` get bug fixes only, no new UI features. See [ADR 0001](decisions/0001-pant-899-runtime-ui-maintain.md).
 
 The `web/` directory contains a dashboard UI (Vite + React). The `server/index.mjs` is a Fastify API server that mirrors the workspace commands over HTTP. These two are bundled into a native desktop app using Tauri:
 

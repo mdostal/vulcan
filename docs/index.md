@@ -2,18 +2,20 @@
 
 **Vulcan** is the Pantheon's **Builder** god — it provisions and maintains repos, workspaces, and capabilities so the swarm can grow without a human doing the manual stand-up ritual each time.
 
-When the orchestrator (Auriga) routes a story to a repo that doesn't exist yet, it calls Vulcan first. Vulcan creates the GitHub repo, seeds the default branch, checks it out locally, registers it in Multica, and wires the workspace — so the build story has somewhere to land.
+When a story targets a repo that doesn't exist or isn't provisioned yet, Pantheon triggers Vulcan first, as a containerized one-shot run. Vulcan creates the GitHub repo, seeds the default branch, checks it out locally, registers it in Multica, and wires the workspace — so the build story has somewhere to land.
 
 ```
-Orchestrator → Vulcan (provision) → repo swarm (kickoff → plan → execute → …)
+Pantheon (unprovisioned target_repo) → Vulcan one-shot run (provision) → repo swarm (kickoff → plan → execute → …)
 ```
+
+Vulcan is not a long-running service: each run does one job and exits. See [ADR 0001](decisions/0001-pant-899-runtime-ui-maintain.md) for this and the other PANT-899 decisions.
 
 ## What Vulcan does
 
 - **Repo provisioning** — creates GitHub repos, seeds branches, configures merge settings, sets up CI workflow stubs
 - **Capability management** — installs Claude Code skills and MCP servers into a project's workspace
 - **Workspace sync** — pushes workspace metadata out to Multica, Pantheon, Linear, or Jira via pluggable adapters
-- **Desktop app** — a Tauri-wrapped dashboard for visual workspace management
+- **Desktop app** — a Tauri-wrapped dashboard for visual workspace management (frozen: bug fixes only)
 
 ## Quick navigation
 

@@ -12,13 +12,13 @@
 
 ```mermaid
 graph TD
-    Orchestrator[Orchestrator<br>routes / hands off] -->|Dispatches to| Vulcan
+    Pantheon[Pantheon<br>event: unprovisioned target_repo] -->|Triggers one-shot run| Vulcan
     Vulcan[Vulcan<br>provisions & wires] -->|Prepares| Repo[Target Repo Swarm]
     Repo -->|Executes| Workflow[kickoff → plan → execute → review → test → ship]
 ```
 
 New repo · new project · new node · new capability → Vulcan brings it online.
-When a routed story carries a `target_repo:` that doesn't exist or isn't provisioned yet, the orchestrator (like Auriga) calls Vulcan **before** dispatch so the build has somewhere to land.
+When a routed story carries a `target_repo:` that doesn't exist or isn't provisioned yet, Pantheon triggers Vulcan **before** dispatch so the build has somewhere to land. Vulcan runs as a containerized **one-shot runner**: it provisions that one repo, reports the result and exits. It is not a long-running service. The container and the Pantheon trigger are in progress (PANT-2113, PANT-2117); until then, Vulcan is run as a CLI. See [ADR 0001](docs/decisions/0001-pant-899-runtime-ui-maintain.md) (PANT-899).
 
 ## Why Vulcan?
 
@@ -98,8 +98,8 @@ zero supported methods and return a clear "not yet implemented" error for
 anything else) — a real third adapter is a drop-in against the same contract
 documented in `lib/adapters/base.mjs`.
 
-A small local API server mirrors this same surface over HTTP, for a future
-dashboard front-end to consume:
+A small local API server mirrors this same surface over HTTP for the
+dashboard (frozen, see below):
 
 ```bash
 npm run dev:server   # binds 127.0.0.1:4200 by default (PORT env var to override)
@@ -118,6 +118,10 @@ workspace` commands also read `VULCAN_WORKSPACES_FILE`.
 
 ### 4. Desktop App (Tauri)
 
+> **UI frozen: bug fixes only (PANT-899).** `web/`, `server/` and `src-tauri/`
+> get bug fixes only, no new UI features. See
+> [ADR 0001](docs/decisions/0001-pant-899-runtime-ui-maintain.md).
+
 Vulcan's dashboard (`web/`) and its API server (`server/index.mjs`) also ship
 as a native desktop app, wrapped with [Tauri](https://tauri.app) — matching
 every other Pantheon god's distribution pattern (none of them ship as a
@@ -134,8 +138,8 @@ npm run tauri build -- --debug # unoptimized build, much faster, still a real la
 
 This requires a local Rust/Cargo toolchain (and, on macOS, the Xcode command
 line tools — `xcode-select -p` should print a path) in addition to Node.
-Scaffold + a working dev/build loop is this story's whole scope — a signed
-release/distribution pipeline is an explicit fast-follow, not yet shipped.
+A signed release/distribution pipeline is not shipped, and is out of scope
+while the UI is frozen.
 
 ## Contract
 
@@ -151,10 +155,10 @@ Vulcan implements the Pantheon `BuilderContract` and can be cleanly swapped with
 | `installSkill()` | `vulcan skill install` | `lib/capabilities.mjs` |
 | `addMcp()` | `vulcan mcp add` | `lib/capabilities.mjs` |
 
-**Planned (not yet implemented):**
+**Planned (not yet implemented), in this order (PANT-899):**
 
-- `maintain()`: re-check and repair already provisioned repos. `vulcan drift-check` reports drift today but doesn't fix it.
-- `teardown()`: deprovision a repo cleanly.
+1. `maintain()`: re-check and repair already provisioned repos, starting with branch-policy and CI scaffold drift (PANT-2115). `vulcan drift-check` reports drift today but doesn't fix it.
+2. `teardown()`: deprovision a repo cleanly.
 
 See [VISION.md](./VISION.md) for the current state and roadmap.
 
