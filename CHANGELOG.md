@@ -6,6 +6,14 @@ All notable changes to Vulcan are documented in this file.
 
 ### Added
 
+- **`vulcan maintain <owner/repo> [--json] [--fix]` (PANT-2115).** The first
+  slice of the BuilderContract `maintain()`: a one-shot drift check of the
+  `dev` branch, the merge-button policy and the canonical `ci.yml`/`promote.yml`
+  on `dev`, one finding per drifted item, exit 1 on drift. `--fix` reapplies
+  only the drifted provisioning steps through the same executors `provision`
+  uses (now exported from `lib/provision.mjs`), then re-checks. A modified
+  workflow is reported but never overwritten.
+
 - **`--profile` / `VULCAN_MULTICA_PROFILE` (PANT-1312).** The Multica profile
   was hard-coded to `dostal`; on a box without that profile, `probeState`
   read a registered repo as not registered. `provision`, `import`, `status`

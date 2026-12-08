@@ -63,6 +63,7 @@ nav:
       - provision: commands/provision.md
       - status: commands/status.md
       - verify: commands/verify.md
+      - maintain: commands/maintain.md
       - skill: commands/skill.md
       - mcp: commands/mcp.md
   - Metrics: metrics.md
