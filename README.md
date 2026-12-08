@@ -64,6 +64,21 @@ The `provision` command ensures:
 6. Repo is registered in Multica (`multica repo add`). Every Multica call targets the CLI's default config unless `--profile <name>` or `VULCAN_MULTICA_PROFILE` names a profile; a named profile with no `~/.multica/profiles/<name>/config.json` fails the run up front instead of reading as "not registered".
 7. Repo is added to the meta manifest (`repos.yaml`, url `git@github.com:<owner>/<repo>.git`). Vulcan then commits `repos.yaml` in the meta repo (that file only; a local commit, not pushed). The report's `meta` field and the `record-meta` step say whether it is committed; if not, they say `repos.yaml is NOT committed: <why>`.
 
+### Container (one-shot runner)
+
+Pantheon runs Vulcan as a container, once per unprovisioned `target_repo`:
+
+```bash
+docker build -t vulcan .
+docker run --rm -e GH_TOKEN -e MULTICA_TOKEN -e MULTICA_SERVER_URL -e MULTICA_WORKSPACE_ID \
+  vulcan provision mdostal/my-new-repo --json
+```
+
+With `--json`, `provision` (and `import`) print exactly one JSON document
+(`ok`, `steps`, `failed`, `run_log`, ...) and exit `0` only when `ok`.
+Credentials come from env vars or mounts, never the image. See
+[Container](docs/container.md) for the result format and the full credential list.
+
 ### 2. Capability Management
 
 ```bash
