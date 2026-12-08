@@ -4,6 +4,7 @@
 //   vulcan provision <owner/repo>   stand up repo + workspace so build stories land
 //   vulcan verify    <owner/repo>   smoke-test that an agent build can land (branch+push+PR)
 //   vulcan status    <owner/repo>   show observed provisioning state
+//   vulcan maintain  <owner/repo>   report branch-policy/CI scaffold drift (--fix reapplies)
 //   vulcan skill install <dir>      install a Claude Code skill into a target
 //   vulcan skill list               list installed skills
 //   vulcan mcp add <name> <cmd..>   add an MCP server (opt-in driver)
@@ -24,6 +25,7 @@ import { resolveProfile } from '../lib/multica-workspace.mjs';
 import { installSkill, listSkills, addMcp } from '../lib/capabilities.mjs';
 import { checkProvisionDrift, verifyProvisionBindings } from '../lib/bindings.mjs';
 import { runKickoff } from '../lib/kickoff.mjs';
+import { maintain, formatMaintainReport } from '../lib/maintain.mjs';
 import {
   createWorkspace,
   listWorkspaces,
@@ -111,6 +113,12 @@ Usage:
                        JSON report file (default vulcan-import-report-<repo>-<timestamp>.json in the cwd,
                        or --report-path <path>) WITHOUT executing a single step -- zero mutation.
   vulcan status    <owner/repo>
+  vulcan maintain  <owner/repo> [--json] [--fix]
+                   one-shot drift check against what provisioning applies: the dev branch, the
+                   merge-button policy, and the canonical CI workflows on dev. Report-only by
+                   default; exit 0 = no drift, 1 = drift. --fix reapplies only the drifted
+                   provisioning steps (seed-dev-branch, configure-branch-policy, CI scaffold PR),
+                   then re-checks. A modified workflow is reported, never overwritten.
   vulcan kickoff   <owner/repo>          interactively fill in north_star (goal/audience/scale/pain_points)
   vulcan verify    <god>                 confirm provisioned god bindings
   vulcan verify    <owner/repo>          smoke-test buildability (branch + commit + push + PR, then clean up)
@@ -242,6 +250,14 @@ async function main() {
     case 'status': {
       if (!pos[0]) die('status needs <owner/repo>');
       out(await probeState(pos[0], { ...paths(), profile: multicaProfile() }));
+      break;
+    }
+    case 'maintain': {
+      if (!pos[0]) die('maintain needs <owner/repo>');
+      const rep = maintain(pos[0], { fix: flags.has('--fix') });
+      if (flags.has('--json')) out(rep);
+      else console.log(formatMaintainReport(rep));
+      if (!rep.ok) process.exitCode = 1;
       break;
     }
     case 'kickoff': {
