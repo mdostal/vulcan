@@ -5,6 +5,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import yaml from 'js-yaml';
+
+const TEST_CORE_API_URL = 'http://core-api.test:3000';
+const TEST_CALLER_TOKEN = 'vulcan-test-caller-token';
+process.env.PANTHEON_API_URL = TEST_CORE_API_URL;
+process.env.PANTHEON_CALLER_TOKEN = TEST_CALLER_TOKEN;
 import {
   normalizeSlug,
   parseSlug,
@@ -555,7 +560,8 @@ test('provision(): no name supplied -> plan is exactly resolve-name, dispatches,
   assert.ok(!runCalls[0].args.includes('--body'));
   assert.ok(!runCalls[0].args.includes('--profile'));
   assert.equal(runHttpCalls.length, 1);
-  assert.match(runHttpCalls[0].url, /\/api\/decisions$/);
+  assert.equal(runHttpCalls[0].url, `${TEST_CORE_API_URL}/api/consus/decisions`);
+  assert.deepEqual(runHttpCalls[0].opts.headers, { Authorization: `Bearer ${TEST_CALLER_TOKEN}` });
 });
 
 test('provision(): no name supplied (empty positional) also dispatches resolve-name', async () => {
@@ -734,7 +740,8 @@ test('provision(): setup-branding dispatches a brand-system task with the expect
     assert.ok(!issueCall.args.includes('--profile'));
 
     assert.equal(runHttpCalls.length, 1);
-    assert.match(runHttpCalls[0].url, /\/api\/decisions$/);
+    assert.equal(runHttpCalls[0].url, `${TEST_CORE_API_URL}/api/consus/decisions`);
+    assert.deepEqual(runHttpCalls[0].opts.headers, { Authorization: `Bearer ${TEST_CALLER_TOKEN}` });
     assert.deepEqual(runHttpCalls[0].opts.body, {
       decision_type: 'choose',
       title: 'Branding for mdostal/newrepo',
@@ -3683,9 +3690,15 @@ test('provision(): register-mnemosyne-scope fresh registration issues the correc
     );
     assert.match(result.detail, /scope-42/);
 
+    const getCall = httpCalls.find((c) => c.method === 'GET');
+    assert.ok(getCall, 'expected a GET /api/memory/scopes probe');
+    assert.equal(getCall.url, `${TEST_CORE_API_URL}/api/memory/scopes`);
+    assert.deepEqual(getCall.opts.headers, { Authorization: `Bearer ${TEST_CALLER_TOKEN}` });
+
     const postCall = httpCalls.find((c) => c.method === 'POST');
-    assert.ok(postCall, 'expected a POST /lanes call');
-    assert.match(postCall.url, /\/lanes$/);
+    assert.ok(postCall, 'expected a POST /api/memory/lanes call');
+    assert.equal(postCall.url, `${TEST_CORE_API_URL}/api/memory/lanes`);
+    assert.deepEqual(postCall.opts.headers, { Authorization: `Bearer ${TEST_CALLER_TOKEN}` });
     assert.deepEqual(postCall.opts.body, { name: 'newrepo', collection: 'newrepo' });
 
     const metaText = fs.readFileSync(path.join(metaRepo, 'repos.yaml'), 'utf8');
@@ -3793,9 +3806,9 @@ test('provision(): register-mnemosyne-scope surfaces a clear ok:false error on a
   }
 });
 
-test('provision(): register-mnemosyne-scope -- MNEMOSYNE_API_KEY is sent as a bearer token and never leaks into a returned error', async () => {
-  const originalKey = process.env.MNEMOSYNE_API_KEY;
-  process.env.MNEMOSYNE_API_KEY = 'super-secret-mnemosyne-token';
+test('provision(): register-mnemosyne-scope -- PANTHEON_CALLER_TOKEN is sent as a bearer token and never leaks into a returned error', async () => {
+  const originalKey = process.env.PANTHEON_CALLER_TOKEN;
+  process.env.PANTHEON_CALLER_TOKEN = 'super-secret-core-api-token';
   const world = setupMnemosyneScopeWorld();
   const { codeRoot, metaRepo, pantheonHome } = world;
   const { run } = makeMnemosyneScopeRun();
@@ -3807,8 +3820,8 @@ test('provision(): register-mnemosyne-scope -- MNEMOSYNE_API_KEY is sent as a be
       capturedHeaders = opts.headers;
       return {
         code: 500,
-        stdout: 'super-secret-mnemosyne-token leaked in body?',
-        stderr: 'super-secret-mnemosyne-token leaked in body?'
+        stdout: 'super-secret-core-api-token leaked in body?',
+        stderr: 'super-secret-core-api-token leaked in body?'
       };
     };
 
@@ -3822,14 +3835,15 @@ test('provision(): register-mnemosyne-scope -- MNEMOSYNE_API_KEY is sent as a be
       pantheonHome
     });
 
-    assert.equal(capturedHeaders.Authorization, 'Bearer super-secret-mnemosyne-token');
+    assert.equal(capturedHeaders.Authorization, 'Bearer super-secret-core-api-token');
     const result = rep.results.find((r) => r.step === 'register-mnemosyne-scope');
     assert.equal(result.ok, false);
-    assert.ok(!result.detail.includes('super-secret-mnemosyne-token'));
-    assert.ok(!JSON.stringify(rep).includes('super-secret-mnemosyne-token'));
+    assert.ok(!result.detail.includes('super-secret-core-api-token'));
+    assert.match(result.detail, /\[REDACTED\]/);
+    assert.ok(!JSON.stringify(rep).includes('super-secret-core-api-token'));
   } finally {
-    if (originalKey === undefined) delete process.env.MNEMOSYNE_API_KEY;
-    else process.env.MNEMOSYNE_API_KEY = originalKey;
+    if (originalKey === undefined) delete process.env.PANTHEON_CALLER_TOKEN;
+    else process.env.PANTHEON_CALLER_TOKEN = originalKey;
     cleanupMnemosyneScopeWorld(world);
   }
 });
@@ -3875,29 +3889,52 @@ test('provision(): register-mnemosyne-scope treats a 409 "already exists" POST /
   }
 });
 
-test('probeState(): Mnemosyne probe defaults to http://localhost:8477 and honors MNEMOSYNE_URL', async () => {
-  const originalUrl = process.env.MNEMOSYNE_URL;
-  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-mnemosyne-url-code-'));
-  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-mnemosyne-url-meta-'));
-  const run = () => ({ code: 0, stdout: '', stderr: '' });
-  const urls = [];
-  const runHttp = async (method, url) => {
-    urls.push(url);
+test('probeState() & register-mnemosyne-scope: routes through PANTHEON_API_URL, never calls Mnemosyne directly when unset', async () => {
+  const originalUrl = process.env.PANTHEON_API_URL;
+  const originalToken = process.env.PANTHEON_CALLER_TOKEN;
+  const world = setupMnemosyneScopeWorld();
+  const { codeRoot, metaRepo, pantheonHome } = world;
+  const { run } = makeMnemosyneScopeRun();
+  const calls = [];
+  const runHttp = async (method, url, opts) => {
+    calls.push({ method, url, headers: opts?.headers });
     return { code: 200, stdout: scopesBody('newrepo'), stderr: '' };
   };
-  const opts = { run, runHttp, codeRoot, metaRepo, pantheonHome: '/tmp/pantheon-home' };
 
   try {
-    delete process.env.MNEMOSYNE_URL;
-    await probeState('mdostal/newrepo', opts);
-    process.env.MNEMOSYNE_URL = 'http://mnemosyne:9999';
-    await probeState('mdostal/newrepo', opts);
-    assert.deepEqual(urls, ['http://localhost:8477/scopes', 'http://mnemosyne:9999/scopes']);
+    // Missing PANTHEON_API_URL: probe skips live HTTP call, and register-mnemosyne-scope fails naming PANTHEON_API_URL
+    delete process.env.PANTHEON_API_URL;
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      runHttp,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome
+    });
+    assert.equal(calls.length, 0, 'must never make direct HTTP calls when PANTHEON_API_URL is unset');
+    const result = rep.results.find((r) => r.step === 'register-mnemosyne-scope');
+    assert.equal(result.ok, false);
+    assert.match(result.detail, /PANTHEON_API_URL/);
+
+    // Configured PANTHEON_API_URL + PANTHEON_CALLER_TOKEN: probe hits /api/memory/scopes with Bearer header
+    process.env.PANTHEON_API_URL = 'http://pantheon-core:9999/';
+    process.env.PANTHEON_CALLER_TOKEN = 'caller-tok-99';
+    await probeState('mdostal/newrepo', { run, runHttp, codeRoot, metaRepo, pantheonHome });
+    assert.deepEqual(calls, [
+      {
+        method: 'GET',
+        url: 'http://pantheon-core:9999/api/memory/scopes',
+        headers: { Authorization: 'Bearer caller-tok-99' }
+      }
+    ]);
   } finally {
-    if (originalUrl === undefined) delete process.env.MNEMOSYNE_URL;
-    else process.env.MNEMOSYNE_URL = originalUrl;
-    fs.rmSync(codeRoot, { recursive: true, force: true });
-    fs.rmSync(metaRepo, { recursive: true, force: true });
+    if (originalUrl === undefined) delete process.env.PANTHEON_API_URL;
+    else process.env.PANTHEON_API_URL = originalUrl;
+    if (originalToken === undefined) delete process.env.PANTHEON_CALLER_TOKEN;
+    else process.env.PANTHEON_CALLER_TOKEN = originalToken;
+    cleanupMnemosyneScopeWorld(world);
   }
 });
 

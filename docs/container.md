@@ -84,12 +84,7 @@ fail.
 | SSH key (alternative for git) | git clone/push over `git@github.com:`. Set `VULCAN_GIT_SSH=1` to keep SSH remotes when `GH_TOKEN` is also set. | `-v ~/.ssh:/home/node/.ssh:ro` |
 | `MULTICA_TOKEN`, `MULTICA_SERVER_URL`, `MULTICA_WORKSPACE_ID` | `multica` steps (register repo, project, dispatch agent). | `-e MULTICA_TOKEN -e MULTICA_SERVER_URL -e MULTICA_WORKSPACE_ID` |
 | Multica profile (alternative) | Same, from a saved CLI profile. Pick it with `--profile <name>` or `VULCAN_MULTICA_PROFILE`. | `-v ~/.multica:/home/node/.multica` |
-| `CONSUS_URL`, `CONSUS_API_KEY` | Filing decisions (naming, branding). | `-e CONSUS_URL -e CONSUS_API_KEY` |
-| `MNEMOSYNE_URL`, `MNEMOSYNE_API_KEY` | Mnemosyne scope registration (only with `--pantheon-home`). | `-e MNEMOSYNE_URL -e MNEMOSYNE_API_KEY` |
-
-Vulcan doesn't read a core-api caller token yet. Routing the Consus and
-Mnemosyne writes through core-api is PANT-2116; that story adds its env var
-here.
+| `PANTHEON_API_URL`, `PANTHEON_CALLER_TOKEN` | Pantheon core-api base URL and Vulcan caller token for Consus decision writes (`POST /api/consus/decisions`) and Mnemosyne scope/lane calls (`GET /api/memory/scopes`, `POST /api/memory/lanes`, only with `--pantheon-home`). Alternatively mount the token file via `PANTHEON_CALLER_TOKEN_FILE` or `PANTHEON_SECRETS_DIR` (`caller-token`). Vulcan never calls Consus or Mnemosyne directly; if either variable is unset, those steps fail with an error naming the missing variable. | `-e PANTHEON_API_URL -e PANTHEON_CALLER_TOKEN` |
 
 ## Other settings
 

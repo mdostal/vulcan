@@ -18,6 +18,8 @@ import { mkMulticaHome } from './helpers/multica-home.mjs';
 
 // The host may set VULCAN_MULTICA_PROFILE; these tests pin the profile themselves.
 delete process.env.VULCAN_MULTICA_PROFILE;
+process.env.PANTHEON_API_URL = 'http://core-api.test:3000';
+process.env.PANTHEON_CALLER_TOKEN = 'vulcan-e2e-caller-token';
 
 const MULTICA_HOME = mkMulticaHome('test');
 
