@@ -20,8 +20,6 @@ import {
   planProvision,
   provision,
   probeState,
-  CANONICAL_WORKFLOWS_DIR,
-  CI_SCAFFOLD_BRANCH,
   visionScaffoldYaml,
   pantheonV2CheckoutPath,
   GODS_YAML_RELPATH,
@@ -90,7 +88,13 @@ function makeFakeDispatch() {
 const fakeMnemosyneRunHttp = async () => ({
   code: 200,
   stdout: JSON.stringify({
-    scopes: { newrepo: 'repo_newrepo', auriga: 'repo_auriga', vulcan: 'repo_vulcan', other: 'repo_other', x: 'repo_x' }
+    scopes: {
+      newrepo: 'repo_newrepo',
+      auriga: 'repo_auriga',
+      vulcan: 'repo_vulcan',
+      other: 'repo_other',
+      x: 'repo_x'
+    }
   }),
   stderr: ''
 });
@@ -254,30 +258,36 @@ test('planProvision: seed-dev-branch ordered after seed-default-branch when both
 });
 
 test('planProvision: main exists but dev does not -> plans only seed-dev-branch', () => {
-  const steps = planProvision({
-    repoExists: true,
-    hasDefaultBranch: true,
-    hasDevBranch: false,
-    hasBranchPolicy: true,
-    hasLocalCheckout: true,
-    hasVisionScaffold: true,
-    inMulticaRegistry: true,
-    inMeta: true
-  }, { noBrand: true }).map((p) => p.step);
+  const steps = planProvision(
+    {
+      repoExists: true,
+      hasDefaultBranch: true,
+      hasDevBranch: false,
+      hasBranchPolicy: true,
+      hasLocalCheckout: true,
+      hasVisionScaffold: true,
+      inMulticaRegistry: true,
+      inMeta: true
+    },
+    { noBrand: true }
+  ).map((p) => p.step);
   assert.deepEqual(steps, ['seed-dev-branch', 'fetch-local']);
 });
 
 test('planProvision: dev already exists -> seed-dev-branch is not planned (idempotent)', () => {
-  const steps = planProvision({
-    repoExists: true,
-    hasDefaultBranch: true,
-    hasDevBranch: true,
-    hasBranchPolicy: true,
-    hasLocalCheckout: true,
-    hasVisionScaffold: true,
-    inMulticaRegistry: true,
-    inMeta: true
-  }, { noBrand: true }).map((p) => p.step);
+  const steps = planProvision(
+    {
+      repoExists: true,
+      hasDefaultBranch: true,
+      hasDevBranch: true,
+      hasBranchPolicy: true,
+      hasLocalCheckout: true,
+      hasVisionScaffold: true,
+      inMulticaRegistry: true,
+      inMeta: true
+    },
+    { noBrand: true }
+  ).map((p) => p.step);
   assert.deepEqual(steps, ['fetch-local']);
   assert.ok(!steps.includes('seed-dev-branch'));
 });
@@ -439,7 +449,7 @@ test('probeState(): malformed meta manifest degrades to every tracked item missi
   }
 });
 
-test('probeState(): unreadable meta repo path (no repos.yaml at all) degrades exactly like today\'s pre-p-09 behavior', async () => {
+test("probeState(): unreadable meta repo path (no repos.yaml at all) degrades exactly like today's pre-p-09 behavior", async () => {
   const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-nofile-code-'));
   const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-nofile-meta-'));
   // No repos.yaml written at all in this metaRepo dir.
@@ -675,7 +685,10 @@ test('provision(): setup-branding dispatches a brand-system task with the expect
   // isolates the dispatch call the same way p-02/p-03's tests do.
   fs.mkdirSync(path.join(codeRoot, 'newrepo', '.git'), { recursive: true });
   fs.mkdirSync(path.join(codeRoot, 'newrepo', '.pHive'), { recursive: true });
-  fs.writeFileSync(path.join(codeRoot, 'newrepo', '.pHive', 'project-profile.yaml'), 'project_name: newrepo\n');
+  fs.writeFileSync(
+    path.join(codeRoot, 'newrepo', '.pHive', 'project-profile.yaml'),
+    'project_name: newrepo\n'
+  );
   fs.writeFileSync(
     path.join(metaRepo, 'repos.yaml'),
     metaEntryYaml('mdostal/newrepo', { description: 'test repo' })
@@ -741,7 +754,9 @@ test('provision(): setup-branding dispatches a brand-system task with the expect
 
     assert.equal(runHttpCalls.length, 1);
     assert.equal(runHttpCalls[0].url, `${TEST_CORE_API_URL}/api/consus/decisions`);
-    assert.deepEqual(runHttpCalls[0].opts.headers, { Authorization: `Bearer ${TEST_CALLER_TOKEN}` });
+    assert.deepEqual(runHttpCalls[0].opts.headers, {
+      Authorization: `Bearer ${TEST_CALLER_TOKEN}`
+    });
     assert.deepEqual(runHttpCalls[0].opts.body, {
       decision_type: 'choose',
       title: 'Branding for mdostal/newrepo',
@@ -759,7 +774,10 @@ test('provision(): --no-brand (opts.noBrand) omits setup-branding from the plan 
   const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-provision-nobrand-meta-'));
   fs.mkdirSync(path.join(codeRoot, 'newrepo', '.git'), { recursive: true });
   fs.mkdirSync(path.join(codeRoot, 'newrepo', '.pHive'), { recursive: true });
-  fs.writeFileSync(path.join(codeRoot, 'newrepo', '.pHive', 'project-profile.yaml'), 'project_name: newrepo\n');
+  fs.writeFileSync(
+    path.join(codeRoot, 'newrepo', '.pHive', 'project-profile.yaml'),
+    'project_name: newrepo\n'
+  );
   fs.writeFileSync(
     path.join(metaRepo, 'repos.yaml'),
     metaEntryYaml('mdostal/newrepo', { description: 'test repo' })
@@ -864,7 +882,10 @@ test('provision(): seed-dev-branch clones, branches dev off origin/main, and pus
   const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-provision-devseed-meta-'));
   fs.mkdirSync(path.join(codeRoot, 'newrepo', '.git'), { recursive: true });
   fs.mkdirSync(path.join(codeRoot, 'newrepo', '.pHive'), { recursive: true });
-  fs.writeFileSync(path.join(codeRoot, 'newrepo', '.pHive', 'project-profile.yaml'), 'project_name: newrepo\n');
+  fs.writeFileSync(
+    path.join(codeRoot, 'newrepo', '.pHive', 'project-profile.yaml'),
+    'project_name: newrepo\n'
+  );
   fs.writeFileSync(
     path.join(metaRepo, 'repos.yaml'),
     metaEntryYaml('mdostal/newrepo', { description: 'test repo' })
@@ -903,7 +924,11 @@ test('provision(): seed-dev-branch clones, branches dev off origin/main, and pus
       ['seed-dev-branch', 'fetch-local', 'configure-branch-policy']
     );
     const devResult = rep.results.find((r) => r.step === 'seed-dev-branch');
-    assert.equal(devResult.ok, true, `expected seed-dev-branch to succeed, got ${JSON.stringify(devResult)}`);
+    assert.equal(
+      devResult.ok,
+      true,
+      `expected seed-dev-branch to succeed, got ${JSON.stringify(devResult)}`
+    );
 
     // The recorded git sequence must actually branch dev off main and push it.
     assert.ok(
@@ -915,7 +940,9 @@ test('provision(): seed-dev-branch clones, branches dev off origin/main, and pus
       'expected a git checkout -B dev call'
     );
     assert.ok(
-      gitCalls.some((a) => a.includes('push') && a.includes('-u') && a.includes('origin') && a.includes('dev')),
+      gitCalls.some(
+        (a) => a.includes('push') && a.includes('-u') && a.includes('origin') && a.includes('dev')
+      ),
       'expected a git push -u origin dev call'
     );
   } finally {
@@ -1001,12 +1028,7 @@ test('probeState(): hasBranchPolicy is false when a setting does not match (e.g.
  * branch policy, so the plan isolates to ['fetch-local', 'configure-branch-policy']
  * (same isolation pattern as the setup-branding tests above). The vision
  * scaffold is pre-seeded too, so setup-vision never joins this plan. */
-function setupConfigureBranchPolicyWorld({
-  patchResponse,
-  devFiles = {},
-  prListResponse,
-  prCreateResponse
-} = {}) {
+function setupConfigureBranchPolicyWorld({ patchResponse, prListResponse, prCreateResponse } = {}) {
   const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-provision-policy-code-'));
   const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-provision-policy-meta-'));
   const local = path.join(codeRoot, 'newrepo');
@@ -1021,18 +1043,6 @@ function setupConfigureBranchPolicyWorld({
   const gitCalls = [];
   const ghApiCalls = [];
   const ghCalls = [];
-  // What the scaffold's temp clone looked like: where it was, and the
-  // workflow files in it at commit time.
-  const world = { cloneDir: null, committedFiles: null };
-  const readWorkflows = (dir) => {
-    const out = {};
-    const wf = path.join(dir, '.github', 'workflows');
-    if (!fs.existsSync(wf)) return out;
-    for (const name of fs.readdirSync(wf).sort()) {
-      out[`.github/workflows/${name}`] = fs.readFileSync(path.join(wf, name), 'utf8');
-    }
-    return out;
-  };
   const run = (cmd, args = []) => {
     if (cmd === 'gh' && args[0] === 'pr') {
       ghCalls.push(args);
@@ -1045,7 +1055,12 @@ function setupConfigureBranchPolicyWorld({
     if (cmd === 'gh' && args[0] === 'api' && args[1] === 'repos/mdostal/newrepo/branches') {
       return { code: 0, stdout: '[{"name":"main"},{"name":"dev"}]', stderr: '' };
     }
-    if (cmd === 'gh' && args[0] === 'api' && args[1] === 'repos/mdostal/newrepo' && !args.includes('-X')) {
+    if (
+      cmd === 'gh' &&
+      args[0] === 'api' &&
+      args[1] === 'repos/mdostal/newrepo' &&
+      !args.includes('-X')
+    ) {
       // probeState's GET: settings don't match yet, so configure-branch-policy is planned.
       return {
         code: 0,
@@ -1067,26 +1082,12 @@ function setupConfigureBranchPolicyWorld({
     }
     if (cmd === 'git') {
       gitCalls.push(args);
-      if (args[0] === 'clone') {
-        // Simulate the clone of the working branch: materialise devFiles.
-        world.cloneDir = args[args.length - 1];
-        for (const [rel, text] of Object.entries(devFiles)) {
-          const dst = path.join(world.cloneDir, rel);
-          fs.mkdirSync(path.dirname(dst), { recursive: true });
-          fs.writeFileSync(dst, text);
-        }
-      }
-      if (args.includes('commit') && world.cloneDir) {
-        world.committedFiles = readWorkflows(world.cloneDir);
-      }
-      // No scaffold branch on the remote yet.
-      if (args.includes('ls-remote')) return { code: 2, stdout: '', stderr: '' };
       return { code: 0, stdout: '', stderr: '' };
     }
     return { code: 0, stdout: '', stderr: '' };
   };
 
-  return { codeRoot, metaRepo, local, run, gitCalls, ghApiCalls, ghCalls, world };
+  return { codeRoot, metaRepo, local, run, gitCalls, ghApiCalls, ghCalls };
 }
 
 test('provision(): configure-branch-policy issues the exact PATCH command with all four -f flags', async () => {
@@ -1208,20 +1209,14 @@ test('provision(): a non-permission PATCH failure is reported as-is (not mislabe
   }
 });
 
-// --- provision(): configure-branch-policy CI workflow scaffold ------------
-// PANT-1314: the scaffold lands on the working branch (dev) through a temp
-// clone, a `vulcan/scaffold-ci-workflows` branch and a PR. The caller's
-// checkout (whatever branch it is on) is never written to or committed in.
+// --- provision(): configure-branch-policy writes no workflows --------------
+// PANT-2260: GitHub Actions is not used. configure-branch-policy applies the
+// merge-button settings and nothing else: no clone, no branch, no PR, and no
+// path under .github/workflows anywhere in what it runs.
 
-test('provision(): configure-branch-policy scaffolds ci.yml/promote.yml on a branch off dev and opens a PR into dev', async () => {
-  const { codeRoot, metaRepo, local, run, gitCalls, ghCalls, world } =
-    setupConfigureBranchPolicyWorld({
-      prCreateResponse: {
-        code: 0,
-        stdout: 'https://github.com/mdostal/newrepo/pull/7\n',
-        stderr: ''
-      }
-    });
+test('provision(): configure-branch-policy only PATCHes settings and never writes .github/workflows', async () => {
+  const { codeRoot, metaRepo, local, run, gitCalls, ghApiCalls, ghCalls } =
+    setupConfigureBranchPolicyWorld();
 
   try {
     const rep = await provision(undefined, {
@@ -1234,77 +1229,14 @@ test('provision(): configure-branch-policy scaffolds ci.yml/promote.yml on a bra
 
     const policyResult = rep.results.find((r) => r.step === 'configure-branch-policy');
     assert.equal(policyResult.ok, true);
-    assert.match(policyResult.detail, /scaffolded/);
-    assert.match(policyResult.detail, /https:\/\/github\.com\/mdostal\/newrepo\/pull\/7/);
-
-    // A temp clone of the working branch, never the caller's checkout.
-    const clone = gitCalls.find((a) => a[0] === 'clone');
-    assert.ok(clone, 'expected a git clone for the scaffold');
-    assert.equal(clone[clone.indexOf('--branch') + 1], 'dev');
-    assert.ok(clone.includes(sshUrl('mdostal/newrepo')));
-    assert.ok(world.cloneDir && world.cloneDir !== local);
-    assert.ok(!world.cloneDir.startsWith(codeRoot), 'the scaffold clone must live outside the code root');
-
-    // The caller's checkout gets no files and no add/commit/push/checkout.
-    assert.ok(!fs.existsSync(path.join(local, '.github')), 'caller checkout must not be written to');
-    const inCaller = gitCalls.filter((a) => a[0] === '-C' && a[1] === local).map((a) => a[2]);
-    assert.deepEqual(inCaller, ['fetch'], 'only fetch-local may run git in the caller checkout');
-
-    // Both canonical files were committed on the scaffold branch.
-    assert.deepEqual(world.committedFiles, {
-      '.github/workflows/ci.yml': fs.readFileSync(path.join(CANONICAL_WORKFLOWS_DIR, 'ci.yml'), 'utf8'),
-      '.github/workflows/promote.yml': fs.readFileSync(
-        path.join(CANONICAL_WORKFLOWS_DIR, 'promote.yml'),
-        'utf8'
-      )
-    });
-    const inClone = gitCalls.filter((a) => a[0] === '-C' && a[1] === world.cloneDir);
+    assert.doesNotMatch(policyResult.detail, /scaffold|workflow/i);
+    assert.equal(ghApiCalls.length, 1, 'exactly the settings PATCH');
+    assert.deepEqual(ghCalls, [], 'no PR listed or opened');
     assert.ok(
-      inClone.some((a) => a[2] === 'checkout' && a.includes(CI_SCAFFOLD_BRANCH)),
-      'expected the scaffold branch to be created in the temp clone'
+      !gitCalls.some((a) => a[0] === 'clone' || a.includes('push') || a.includes('commit'))
     );
-    const push = inClone.find((a) => a[2] === 'push');
-    assert.ok(push && push.includes(CI_SCAFFOLD_BRANCH), 'expected a push of the scaffold branch');
-    assert.ok(!push.includes('dev'), 'must not push straight to dev');
-
-    // PR opened against dev from the scaffold branch.
-    const prCreate = ghCalls.find((a) => a[0] === 'pr' && a[1] === 'create');
-    assert.ok(prCreate, 'expected gh pr create');
-    assert.equal(prCreate[prCreate.indexOf('--repo') + 1], 'mdostal/newrepo');
-    assert.equal(prCreate[prCreate.indexOf('--base') + 1], 'dev');
-    assert.equal(prCreate[prCreate.indexOf('--head') + 1], CI_SCAFFOLD_BRANCH);
-
-    // The temp clone is cleaned up.
-    assert.ok(!fs.existsSync(world.cloneDir), 'temp clone must be removed');
-  } finally {
-    fs.rmSync(codeRoot, { recursive: true, force: true });
-    fs.rmSync(metaRepo, { recursive: true, force: true });
-  }
-});
-
-test('provision(): configure-branch-policy does nothing when dev already has ci.yml/promote.yml', async () => {
-  const { codeRoot, metaRepo, local, run, gitCalls, ghCalls } = setupConfigureBranchPolicyWorld({
-    devFiles: {
-      '.github/workflows/ci.yml': 'name: pre-existing CI\n',
-      '.github/workflows/promote.yml': 'name: pre-existing promote\n'
-    }
-  });
-
-  try {
-    const rep = await provision(undefined, {
-      name: 'mdostal/newrepo',
-      run,
-      codeRoot,
-      metaRepo,
-      noBrand: true
-    });
-
-    const policyResult = rep.results.find((r) => r.step === 'configure-branch-policy');
-    assert.equal(policyResult.ok, true);
-    assert.match(policyResult.detail, /already present/);
-
-    assert.ok(!gitCalls.some((a) => a.includes('commit') || a.includes('push')));
-    assert.ok(!ghCalls.some((a) => a[0] === 'pr' && a[1] === 'create'));
+    const everyArg = [...gitCalls, ...ghApiCalls].flat().join('\n');
+    assert.doesNotMatch(everyArg, /\.github\/workflows/);
     assert.ok(!fs.existsSync(path.join(local, '.github')));
   } finally {
     fs.rmSync(codeRoot, { recursive: true, force: true });
@@ -1312,245 +1244,19 @@ test('provision(): configure-branch-policy does nothing when dev already has ci.
   }
 });
 
-test('provision(): configure-branch-policy decides from dev, not from the caller checkout', async () => {
-  // The caller's branch already carries the workflow files (the fama case
-  // after 9e28b6b), but dev does not: the scaffold is still owed to dev.
-  const { codeRoot, metaRepo, local, run, ghCalls } = setupConfigureBranchPolicyWorld();
-  const workflowsDir = path.join(local, '.github', 'workflows');
-  fs.mkdirSync(workflowsDir, { recursive: true });
-  fs.writeFileSync(path.join(workflowsDir, 'ci.yml'), 'name: caller CI\n');
-  fs.writeFileSync(path.join(workflowsDir, 'promote.yml'), 'name: caller promote\n');
-
-  try {
-    const rep = await provision(undefined, {
-      name: 'mdostal/newrepo',
-      run,
-      codeRoot,
-      metaRepo,
-      noBrand: true
-    });
-
-    const policyResult = rep.results.find((r) => r.step === 'configure-branch-policy');
-    assert.match(policyResult.detail, /scaffolded/);
-    assert.ok(ghCalls.some((a) => a[0] === 'pr' && a[1] === 'create'));
-    assert.equal(fs.readFileSync(path.join(workflowsDir, 'ci.yml'), 'utf8'), 'name: caller CI\n');
-    assert.equal(fs.readFileSync(path.join(workflowsDir, 'promote.yml'), 'utf8'), 'name: caller promote\n');
-  } finally {
-    fs.rmSync(codeRoot, { recursive: true, force: true });
-    fs.rmSync(metaRepo, { recursive: true, force: true });
-  }
-});
-
-test('provision(): configure-branch-policy adds only the missing workflow file and keeps the one dev already has', async () => {
-  const { codeRoot, metaRepo, run, gitCalls, world } = setupConfigureBranchPolicyWorld({
-    devFiles: { '.github/workflows/ci.yml': 'name: pre-existing CI\n' }
-  });
-
-  try {
-    const rep = await provision(undefined, {
-      name: 'mdostal/newrepo',
-      run,
-      codeRoot,
-      metaRepo,
-      noBrand: true
-    });
-
-    const policyResult = rep.results.find((r) => r.step === 'configure-branch-policy');
-    assert.equal(policyResult.ok, true);
-    assert.match(policyResult.detail, /scaffolded promote\.yml/);
-
-    const add = gitCalls.find((a) => a[2] === 'add');
-    assert.ok(add.includes('.github/workflows/promote.yml'));
-    assert.ok(!add.includes('.github/workflows/ci.yml'), 'must not restage the file dev already has');
-    assert.equal(world.committedFiles['.github/workflows/ci.yml'], 'name: pre-existing CI\n');
-    assert.equal(
-      world.committedFiles['.github/workflows/promote.yml'],
-      fs.readFileSync(path.join(CANONICAL_WORKFLOWS_DIR, 'promote.yml'), 'utf8')
-    );
-  } finally {
-    fs.rmSync(codeRoot, { recursive: true, force: true });
-    fs.rmSync(metaRepo, { recursive: true, force: true });
-  }
-});
-
-test('provision(): configure-branch-policy adopts an already-open scaffold PR instead of opening a second one', async () => {
-  const { codeRoot, metaRepo, run, gitCalls, ghCalls } = setupConfigureBranchPolicyWorld({
-    prListResponse: {
-      code: 0,
-      stdout: JSON.stringify([{ url: 'https://github.com/mdostal/newrepo/pull/3', number: 3 }]),
-      stderr: ''
-    }
-  });
-
-  try {
-    const rep = await provision(undefined, {
-      name: 'mdostal/newrepo',
-      run,
-      codeRoot,
-      metaRepo,
-      noBrand: true
-    });
-
-    const policyResult = rep.results.find((r) => r.step === 'configure-branch-policy');
-    assert.equal(policyResult.ok, true);
-    assert.match(policyResult.detail, /pull\/3/);
-    assert.ok(!gitCalls.some((a) => a[0] === 'clone'));
-    assert.ok(!ghCalls.some((a) => a[0] === 'pr' && a[1] === 'create'));
-  } finally {
-    fs.rmSync(codeRoot, { recursive: true, force: true });
-    fs.rmSync(metaRepo, { recursive: true, force: true });
-  }
-});
-
-test('provision(): configure-branch-policy reports a pushed scaffold branch whose PR could not be opened', async () => {
-  const { codeRoot, metaRepo, run } = setupConfigureBranchPolicyWorld({
-    prCreateResponse: { code: 1, stdout: '', stderr: 'GraphQL: was submitted too quickly' }
-  });
-
-  try {
-    const rep = await provision(undefined, {
-      name: 'mdostal/newrepo',
-      run,
-      codeRoot,
-      metaRepo,
-      noBrand: true
-    });
-
-    const policyResult = rep.results.find((r) => r.step === 'configure-branch-policy');
-    assert.match(policyResult.detail, /workflow scaffold failed/);
-    assert.match(policyResult.detail, new RegExp(CI_SCAFFOLD_BRANCH));
-    assert.match(policyResult.detail, /submitted too quickly/);
-  } finally {
-    fs.rmSync(codeRoot, { recursive: true, force: true });
-    fs.rmSync(metaRepo, { recursive: true, force: true });
-  }
-});
-
-test('provision(): configure-branch-policy leaves a real caller checkout on feat/fama exactly as it was (real git)', async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-provision-policy-real-'));
-  const codeRoot = path.join(root, 'code');
-  const metaRepo = path.join(root, 'meta');
-  const bare = path.join(root, 'origin.git');
-  const local = path.join(codeRoot, 'newrepo');
-  fs.mkdirSync(codeRoot, { recursive: true });
-  fs.mkdirSync(metaRepo, { recursive: true });
-  fs.writeFileSync(
-    path.join(metaRepo, 'repos.yaml'),
-    metaEntryYaml('mdostal/newrepo', { description: 'test repo' })
-  );
-
-  const gitEnv = {
-    GIT_AUTHOR_NAME: 'Vulcan Test',
-    GIT_AUTHOR_EMAIL: 'test@vulcan.local',
-    GIT_COMMITTER_NAME: 'Vulcan Test',
-    GIT_COMMITTER_EMAIL: 'test@vulcan.local'
-  };
-  const git = (...args) => {
-    const r = execRun('git', args, { env: gitEnv });
-    assert.equal(r.code, 0, `git ${args.join(' ')}: ${r.stderr}`);
-    return r.stdout.trim();
-  };
-
-  // origin: main, dev (off main) and feat/fama (one commit ahead of dev).
-  git('init', '--quiet', '--bare', '-b', 'main', bare);
-  git('clone', '--quiet', bare, local);
-  git('-C', local, 'checkout', '--quiet', '-b', 'main');
-  fs.mkdirSync(path.join(local, '.pHive'), { recursive: true });
-  fs.writeFileSync(path.join(local, '.pHive', 'project-profile.yaml'), 'project_name: newrepo\n');
-  fs.writeFileSync(path.join(local, 'README.md'), '# newrepo\n');
-  git('-C', local, 'add', '-A');
-  git('-C', local, 'commit', '--quiet', '-m', 'seed');
-  git('-C', local, 'push', '--quiet', '-u', 'origin', 'main');
-  git('-C', local, 'checkout', '--quiet', '-b', 'dev');
-  git('-C', local, 'push', '--quiet', '-u', 'origin', 'dev');
-  git('-C', local, 'checkout', '--quiet', '-b', 'feat/fama');
-  fs.writeFileSync(path.join(local, 'feature.txt'), 'feature work\n');
-  git('-C', local, 'add', '-A');
-  git('-C', local, 'commit', '--quiet', '-m', 'feature work');
-  git('-C', local, 'push', '--quiet', '-u', 'origin', 'feat/fama');
-  // In-flight work the step must not disturb: one modified, one untracked file.
-  fs.writeFileSync(path.join(local, 'feature.txt'), 'feature work, edited\n');
-  fs.writeFileSync(path.join(local, 'scratch.txt'), 'untracked\n');
-
-  const callerState = () => ({
-    branch: git('-C', local, 'rev-parse', '--abbrev-ref', 'HEAD'),
-    head: git('-C', local, 'rev-parse', 'HEAD'),
-    status: git('-C', local, 'status', '--porcelain'),
-    localBranches: git('-C', local, 'branch', '--format=%(refname:short)')
-  });
-  const before = callerState();
-  const devBefore = git('-C', bare, 'rev-parse', 'refs/heads/dev');
-  const featBefore = git('-C', bare, 'rev-parse', 'refs/heads/feat/fama');
-
-  const ghCalls = [];
-  const url = sshUrl('mdostal/newrepo');
-  const run = (cmd, args = [], opts = {}) => {
-    if (cmd === 'git') {
-      return execRun(
-        'git',
-        args.map((a) => (a === url ? bare : a)),
-        { ...opts, env: { ...(opts.env || {}), ...gitEnv } }
+test('no code in lib/ refers to .github/workflows except the maintain read-only probe', () => {
+  const libDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'lib');
+  for (const name of fs.readdirSync(libDir).filter((n) => n.endsWith('.mjs'))) {
+    const text = fs.readFileSync(path.join(libDir, name), 'utf8');
+    for (const m of text.matchAll(/\.github\/workflows/g)) {
+      const line = text.slice(text.lastIndexOf('\n', m.index) + 1, text.indexOf('\n', m.index));
+      const isComment = /^\s*(\/\/|\*)/.test(line);
+      // maintain.mjs reads the directory listing (gh api GET) to report it as drift.
+      assert.ok(
+        isComment || name === 'maintain.mjs',
+        `${name}: unexpected .github/workflows reference: ${line.trim()}`
       );
     }
-    if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
-      return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
-    }
-    if (cmd === 'gh' && args[0] === 'api' && args[1] === 'repos/mdostal/newrepo/branches') {
-      return { code: 0, stdout: '[{"name":"main"},{"name":"dev"}]', stderr: '' };
-    }
-    if (cmd === 'gh' && args[0] === 'api' && args[1] === 'repos/mdostal/newrepo' && !args.includes('-X')) {
-      return { code: 0, stdout: JSON.stringify({ allow_rebase_merge: true }), stderr: '' };
-    }
-    if (cmd === 'gh' && args[0] === 'pr') {
-      ghCalls.push(args);
-      return args[1] === 'list'
-        ? { code: 0, stdout: '[]', stderr: '' }
-        : { code: 0, stdout: 'https://github.com/mdostal/newrepo/pull/1\n', stderr: '' };
-    }
-    if (cmd === 'multica' && args.includes('list')) {
-      return { code: 0, stdout: JSON.stringify(['mdostal/newrepo']), stderr: '' };
-    }
-    return { code: 0, stdout: '', stderr: '' };
-  };
-
-  try {
-    const rep = await provision(undefined, {
-      name: 'mdostal/newrepo',
-      run,
-      codeRoot,
-      metaRepo,
-      noBrand: true
-    });
-
-    const policyResult = rep.results.find((r) => r.step === 'configure-branch-policy');
-    assert.equal(policyResult.ok, true);
-    assert.match(policyResult.detail, /scaffolded/);
-
-    // Caller's checkout and branch are left as they were.
-    assert.deepEqual(callerState(), before);
-    assert.ok(!fs.existsSync(path.join(local, '.github')));
-
-    // Neither the caller's branch nor dev moved on the remote.
-    assert.equal(git('-C', bare, 'rev-parse', 'refs/heads/feat/fama'), featBefore);
-    assert.equal(git('-C', bare, 'rev-parse', 'refs/heads/dev'), devBefore);
-
-    // The scaffold is one commit on top of dev, on its own branch, with both files.
-    const ref = `refs/heads/${CI_SCAFFOLD_BRANCH}`;
-    assert.equal(git('-C', bare, 'rev-parse', `${ref}^`), devBefore);
-    assert.deepEqual(
-      git('-C', bare, 'diff', '--name-only', devBefore, ref).split('\n').sort(),
-      ['.github/workflows/ci.yml', '.github/workflows/promote.yml']
-    );
-    assert.equal(
-      execRun('git', ['-C', bare, 'show', `${ref}:.github/workflows/ci.yml`]).stdout,
-      fs.readFileSync(path.join(CANONICAL_WORKFLOWS_DIR, 'ci.yml'), 'utf8')
-    );
-
-    const prCreate = ghCalls.find((a) => a[1] === 'create');
-    assert.equal(prCreate[prCreate.indexOf('--base') + 1], 'dev');
-    assert.equal(prCreate[prCreate.indexOf('--head') + 1], CI_SCAFFOLD_BRANCH);
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
   }
 });
 
@@ -1847,6 +1553,9 @@ const FULLY_PROVISIONED_STATE = {
   // tests below stay isolated to exactly that step; the dedicated
   // register-gods-yaml tests further down override this back to false.
   hasGodsYamlEntry: true,
+  // PANT-2260: the entry already carries gate_steps; the register-gate-steps
+  // tests override this back to false.
+  hasGateSteps: true,
   // p-12: same "already satisfied by default" shape as hasGodsYamlEntry
   // above — the dedicated create-multica-project tests further down
   // override this back to false.
@@ -1924,7 +1633,13 @@ test('probeState(): hasPantheonLink is true when the expected path is a symlink 
   const run = () => ({ code: 0, stdout: '', stderr: '' });
 
   try {
-    const state = await probeState('mdostal/newrepo', { run, codeRoot, metaRepo, pantheonHome, runHttp: fakeMnemosyneRunHttp });
+    const state = await probeState('mdostal/newrepo', {
+      run,
+      codeRoot,
+      metaRepo,
+      pantheonHome,
+      runHttp: fakeMnemosyneRunHttp
+    });
     assert.equal(state.hasPantheonLink, true);
     assert.equal(state.hasPantheonLinkConflict, false);
     assert.equal(state.pantheonLinkPath, path.join(reposDir, 'newrepo'));
@@ -1938,7 +1653,9 @@ test('probeState(): hasPantheonLink is true when the expected path is a symlink 
 test('probeState(): hasPantheonLinkConflict is true when a real directory (not a symlink) already sits at the expected path', async () => {
   const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-pantheon-conflict-code-'));
   const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-pantheon-conflict-meta-'));
-  const pantheonHome = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-pantheon-conflict-home-'));
+  const pantheonHome = fs.mkdtempSync(
+    path.join(os.tmpdir(), 'vulcan-probe-pantheon-conflict-home-')
+  );
   const local = path.join(codeRoot, 'newrepo');
   fs.mkdirSync(local, { recursive: true });
   const reposDir = path.join(pantheonHome, 'pantheon-repos');
@@ -1947,7 +1664,13 @@ test('probeState(): hasPantheonLinkConflict is true when a real directory (not a
   const run = () => ({ code: 0, stdout: '', stderr: '' });
 
   try {
-    const state = await probeState('mdostal/newrepo', { run, codeRoot, metaRepo, pantheonHome, runHttp: fakeMnemosyneRunHttp });
+    const state = await probeState('mdostal/newrepo', {
+      run,
+      codeRoot,
+      metaRepo,
+      pantheonHome,
+      runHttp: fakeMnemosyneRunHttp
+    });
     assert.equal(state.hasPantheonLink, false);
     assert.equal(state.hasPantheonLinkConflict, true);
   } finally {
@@ -1979,9 +1702,13 @@ function setupPantheonLinkWorld() {
   // coverage).
   fs.writeFileSync(
     path.join(metaRepo, 'repos.yaml'),
-    writeMetaEntry(metaEntryYaml('mdostal/newrepo', { description: 'test repo' }), 'mdostal/newrepo', {
-      items: { 'register-gods-yaml': 'done' }
-    })
+    writeMetaEntry(
+      metaEntryYaml('mdostal/newrepo', { description: 'test repo' }),
+      'mdostal/newrepo',
+      {
+        items: { 'register-gods-yaml': 'done', 'register-gate-steps': 'done' }
+      }
+    )
   );
 
   const run = (cmd, args = []) => {
@@ -2008,7 +1735,11 @@ function setupPantheonLinkWorld() {
       // case-insensitively -- pre-satisfy it with the reconciler-shaped
       // capitalised title so these link-pantheon-repos-focused tests stay
       // isolated to exactly that step.
-      return { code: 0, stdout: JSON.stringify([{ id: 'proj-existing', title: 'Newrepo' }]), stderr: '' };
+      return {
+        code: 0,
+        stdout: JSON.stringify([{ id: 'proj-existing', title: 'Newrepo' }]),
+        stderr: ''
+      };
     }
     if (cmd === 'multica' && args.includes('list')) {
       // Generic catch-all: also answers `multica agent list` (p-14's
@@ -2044,7 +1775,10 @@ test('provision(): link-pantheon-repos is entirely absent from the plan without 
       noBrand: true
       // no pantheonHome passed
     });
-    assert.deepEqual(rep.plan.map((p) => p.step), ['fetch-local']);
+    assert.deepEqual(
+      rep.plan.map((p) => p.step),
+      ['fetch-local']
+    );
     assert.ok(!rep.plan.some((p) => p.step === 'link-pantheon-repos'));
     assert.ok(!rep.results.some((r) => r.step === 'link-pantheon-repos'));
   } finally {
@@ -2067,9 +1801,16 @@ test('provision(): link-pantheon-repos creates a real symlink into <pantheon-hom
       runHttp: fakeMnemosyneRunHttp
     });
 
-    assert.deepEqual(rep.plan.map((p) => p.step), ['fetch-local', 'link-pantheon-repos']);
+    assert.deepEqual(
+      rep.plan.map((p) => p.step),
+      ['fetch-local', 'link-pantheon-repos']
+    );
     const linkResult = rep.results.find((r) => r.step === 'link-pantheon-repos');
-    assert.equal(linkResult.ok, true, `expected link-pantheon-repos to succeed, got ${JSON.stringify(linkResult)}`);
+    assert.equal(
+      linkResult.ok,
+      true,
+      `expected link-pantheon-repos to succeed, got ${JSON.stringify(linkResult)}`
+    );
 
     const expectedLink = path.join(pantheonHome, 'pantheon-repos', 'newrepo');
     assert.equal(fs.lstatSync(expectedLink).isSymbolicLink(), true);
@@ -2097,7 +1838,10 @@ test('provision(): link-pantheon-repos is not re-planned when the correct symlin
       runHttp: fakeMnemosyneRunHttp
     });
 
-    assert.deepEqual(rep.plan.map((p) => p.step), ['fetch-local']);
+    assert.deepEqual(
+      rep.plan.map((p) => p.step),
+      ['fetch-local']
+    );
     assert.ok(!rep.results.some((r) => r.step === 'link-pantheon-repos'));
     assert.equal(rep.state.hasPantheonLink, true);
   } finally {
@@ -2125,7 +1869,10 @@ test('provision(): link-pantheon-repos is NOT planned when a real directory alre
       runHttp: fakeMnemosyneRunHttp
     });
 
-    assert.deepEqual(rep.plan.map((p) => p.step), ['fetch-local']);
+    assert.deepEqual(
+      rep.plan.map((p) => p.step),
+      ['fetch-local']
+    );
     assert.ok(!rep.plan.some((p) => p.step === 'link-pantheon-repos'));
     assert.equal(rep.state.hasPantheonLinkConflict, true);
 
@@ -2174,9 +1921,16 @@ test('provision(): link-pantheon-repos executor re-checks before symlinking and 
       runHttp: fakeMnemosyneRunHttp
     });
 
-    assert.deepEqual(rep.plan.map((p) => p.step), ['fetch-local', 'link-pantheon-repos']);
+    assert.deepEqual(
+      rep.plan.map((p) => p.step),
+      ['fetch-local', 'link-pantheon-repos']
+    );
     const linkResult = rep.results.find((r) => r.step === 'link-pantheon-repos');
-    assert.equal(linkResult.ok, false, 'expected link-pantheon-repos to fail its defensive re-check');
+    assert.equal(
+      linkResult.ok,
+      false,
+      'expected link-pantheon-repos to fail its defensive re-check'
+    );
     assert.match(linkResult.detail, /refusing to touch/);
     assert.match(
       linkResult.detail,
@@ -2297,13 +2051,25 @@ function setupGodsYamlHostWorld(pantheonHome) {
  * gh/multica probes (already fully provisioned, see setupGodsYamlHostWorld),
  * and a controllable fake for `gh pr list`/`gh pr create` -- the one real
  * network boundary register-gods-yaml crosses. */
-function makeGodsYamlRun({ pantheonV2Path, prList = () => [], prCreateUrl, onCall } = {}) {
+function makeGodsYamlRun({
+  pantheonV2Path,
+  prList = () => [],
+  prCreateUrl,
+  onCall,
+  hasVerifyScript = false
+} = {}) {
   const calls = [];
   const run = (cmd, args = [], opts = {}) => {
     calls.push({ cmd, args });
     if (onCall) onCall(cmd, args);
     if (cmd === 'git' && args[0] === '-C' && args[1] === pantheonV2Path) {
       return execRun(cmd, args, opts);
+    }
+    // PANT-2260: resolveGateSteps' probe for the repo's scripts/verify on dev.
+    if (cmd === 'gh' && args[1] === 'repos/mdostal/newrepo/contents/scripts/verify?ref=dev') {
+      return hasVerifyScript
+        ? { code: 0, stdout: 'scripts/verify\n', stderr: '' }
+        : { code: 1, stdout: '', stderr: 'gh: Not Found (HTTP 404)' };
     }
     if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
       return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
@@ -2336,7 +2102,11 @@ function makeGodsYamlRun({ pantheonV2Path, prList = () => [], prCreateUrl, onCal
     if (cmd === 'multica' && args[0] === 'project' && args[1] === 'list') {
       // PANT-2110: whole-title case-insensitive match -- pre-satisfy the
       // hasMulticaProject probe with the reconciler-shaped capitalised title.
-      return { code: 0, stdout: JSON.stringify([{ id: 'proj-existing', title: 'Newrepo' }]), stderr: '' };
+      return {
+        code: 0,
+        stdout: JSON.stringify([{ id: 'proj-existing', title: 'Newrepo' }]),
+        stderr: ''
+      };
     }
     if (cmd === 'multica' && args.includes('list')) {
       // Generic catch-all: also answers `multica agent list` (p-14's
@@ -2364,7 +2134,9 @@ test('register-gods-yaml: already-registered on pantheon-v2 default branch at pr
   const pantheonHome = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-p11-home-'));
   const { codeRoot, metaRepo } = setupGodsYamlHostWorld(pantheonHome);
   const { bareDir, pantheonV2Path } = setupPantheonV2Checkout(pantheonHome, {
-    initialGodsYaml: 'gods:\n  - name: newrepo\n    url: git@github.com:mdostal/newrepo.git\n'
+    initialGodsYaml:
+      'gods:\n  - name: newrepo\n    url: git@github.com:mdostal/newrepo.git\n' +
+      '    gate_steps:\n      - step: verify\n        command: scripts/verify\n'
   });
   let prListCalled = false;
   let prCreateCalled = false;
@@ -2392,11 +2164,22 @@ test('register-gods-yaml: already-registered on pantheon-v2 default branch at pr
     // Same planning-time idempotency gate as link-pantheon-repos: probeState()
     // itself sees the entry is already there, so the step is never even
     // planned (not planned-then-skipped-at-runtime).
-    assert.deepEqual(rep.plan.map((p) => p.step), ['fetch-local']);
+    assert.deepEqual(
+      rep.plan.map((p) => p.step),
+      ['fetch-local']
+    );
     assert.ok(!rep.results.some((r) => r.step === 'register-gods-yaml'));
     assert.equal(rep.state.hasGodsYamlEntry, true);
-    assert.equal(prListCalled, false, 'the adopt-if-exists check must never run once already registered');
-    assert.equal(prCreateCalled, false, 'gh pr create must never be called when already registered');
+    assert.equal(
+      prListCalled,
+      false,
+      'the adopt-if-exists check must never run once already registered'
+    );
+    assert.equal(
+      prCreateCalled,
+      false,
+      'gh pr create must never be called when already registered'
+    );
 
     // gods.yaml on pantheon-v2's default branch is untouched -- no new
     // branch/commit was ever created.
@@ -2409,7 +2192,7 @@ test('register-gods-yaml: already-registered on pantheon-v2 default branch at pr
   }
 });
 
-test('register-gods-yaml: executor\'s own defensive re-check skips when the entry is registered concurrently, mid-run', async () => {
+test("register-gods-yaml: executor's own defensive re-check skips when the entry is registered concurrently, mid-run", async () => {
   const pantheonHome = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-p11-home-'));
   const { codeRoot, metaRepo } = setupGodsYamlHostWorld(pantheonHome);
   // Starts WITHOUT the entry, so probeState() plans register-gods-yaml --
@@ -2445,9 +2228,7 @@ test('register-gods-yaml: executor\'s own defensive re-check skips when the entr
       ) {
         fetchCount += 1;
         if (fetchCount === 2) {
-          const concurrentClone = fs.mkdtempSync(
-            path.join(os.tmpdir(), 'vulcan-p11-concurrent-')
-          );
+          const concurrentClone = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-p11-concurrent-'));
           execFileSync('git', ['clone', '--quiet', bareDir, concurrentClone]);
           execFileSync('git', ['-C', concurrentClone, 'config', 'user.email', 'test@vulcan.local']);
           execFileSync('git', ['-C', concurrentClone, 'config', 'user.name', 'Vulcan Test']);
@@ -2481,12 +2262,27 @@ test('register-gods-yaml: executor\'s own defensive re-check skips when the entr
       pantheonHome,
       runHttp: fakeMnemosyneRunHttp
     });
-    assert.deepEqual(rep.plan.map((p) => p.step), ['fetch-local', 'register-gods-yaml']);
+    assert.deepEqual(
+      rep.plan.map((p) => p.step),
+      ['fetch-local', 'register-gods-yaml']
+    );
     const result = rep.results.find((r) => r.step === 'register-gods-yaml');
-    assert.equal(result.ok, true, `expected register-gods-yaml to succeed, got ${JSON.stringify(result)}`);
+    assert.equal(
+      result.ok,
+      true,
+      `expected register-gods-yaml to succeed, got ${JSON.stringify(result)}`
+    );
     assert.match(result.detail, /already registered/);
-    assert.equal(prListCalled, false, 'must never reach the adopt-if-exists check once already registered');
-    assert.equal(prCreateCalled, false, 'gh pr create must never be called once already registered');
+    assert.equal(
+      prListCalled,
+      false,
+      'must never reach the adopt-if-exists check once already registered'
+    );
+    assert.equal(
+      prCreateCalled,
+      false,
+      'gh pr create must never be called once already registered'
+    );
 
     const branchesOnOrigin = execFileSync('git', ['-C', bareDir, 'branch', '--list'], {
       encoding: 'utf8'
@@ -2500,7 +2296,7 @@ test('register-gods-yaml: executor\'s own defensive re-check skips when the entr
   }
 });
 
-test('register-gods-yaml: existing open PR for this repo\'s branch is adopted, not duplicated', async () => {
+test("register-gods-yaml: existing open PR for this repo's branch is adopted, not duplicated", async () => {
   const pantheonHome = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-p11-home-'));
   const { codeRoot, metaRepo } = setupGodsYamlHostWorld(pantheonHome);
   const { bareDir, pantheonV2Path } = setupPantheonV2Checkout(pantheonHome);
@@ -2508,7 +2304,7 @@ test('register-gods-yaml: existing open PR for this repo\'s branch is adopted, n
   const { run } = makeGodsYamlRun({
     pantheonV2Path,
     prList: (args) => {
-      assert.ok(args.includes('vulcan/register-newrepo'), 'must query this repo\'s own branch name');
+      assert.ok(args.includes('vulcan/register-newrepo'), "must query this repo's own branch name");
       return [{ url: 'https://github.com/mdostal/pantheon-v2/pull/99', number: 99 }];
     },
     onCall: (cmd, args) => {
@@ -2527,10 +2323,18 @@ test('register-gods-yaml: existing open PR for this repo\'s branch is adopted, n
       runHttp: fakeMnemosyneRunHttp
     });
     const result = rep.results.find((r) => r.step === 'register-gods-yaml');
-    assert.equal(result.ok, true, `expected register-gods-yaml to succeed, got ${JSON.stringify(result)}`);
+    assert.equal(
+      result.ok,
+      true,
+      `expected register-gods-yaml to succeed, got ${JSON.stringify(result)}`
+    );
     assert.match(result.detail, /adopted/);
     assert.match(result.detail, /pull\/99/);
-    assert.equal(prCreateCalled, false, 'gh pr create must never be called when an open PR is adopted');
+    assert.equal(
+      prCreateCalled,
+      false,
+      'gh pr create must never be called when an open PR is adopted'
+    );
   } finally {
     cleanupGodsYamlWorld({ codeRoot, metaRepo, pantheonHome, bareDir });
   }
@@ -2563,7 +2367,11 @@ test('register-gods-yaml: fresh registration -- branch/commit/push/PR-create seq
       runHttp: fakeMnemosyneRunHttp
     });
     const result = rep.results.find((r) => r.step === 'register-gods-yaml');
-    assert.equal(result.ok, true, `expected register-gods-yaml to succeed, got ${JSON.stringify(result)}`);
+    assert.equal(
+      result.ok,
+      true,
+      `expected register-gods-yaml to succeed, got ${JSON.stringify(result)}`
+    );
     assert.match(result.detail, /pull\/7/);
 
     // A real branch was pushed to the real bare "origin" repo, off main,
@@ -2606,6 +2414,174 @@ test('register-gods-yaml: fresh registration -- branch/commit/push/PR-create seq
   }
 });
 
+// --- register-gate-steps (PANT-2260) -------------------------------------
+// The repo's Pantheon merge gate is its gods.yaml entry's gate_steps (seed of
+// the tenant registry's gate_steps); GitHub Actions is not used.
+
+test('register-gods-yaml: a repo with scripts/verify gets gate_steps verify -> scripts/verify in its new entry', async () => {
+  const pantheonHome = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-2260-home-'));
+  const { codeRoot, metaRepo } = setupGodsYamlHostWorld(pantheonHome);
+  const { bareDir, pantheonV2Path } = setupPantheonV2Checkout(pantheonHome);
+  const { run } = makeGodsYamlRun({ pantheonV2Path, hasVerifyScript: true });
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome,
+      runHttp: fakeMnemosyneRunHttp
+    });
+    // A new entry carries its gate steps, so register-gate-steps isn't planned.
+    assert.deepEqual(
+      rep.plan.map((p) => p.step),
+      ['fetch-local', 'register-gods-yaml']
+    );
+    const result = rep.results.find((r) => r.step === 'register-gods-yaml');
+    assert.equal(result.ok, true, JSON.stringify(result));
+    assert.match(result.detail, /gate_steps: verify/);
+    const patched = execFileSync(
+      'git',
+      ['-C', bareDir, 'show', 'vulcan/register-newrepo:pantheon.gods.yaml'],
+      { encoding: 'utf8' }
+    );
+    const entry = readGodsYaml(patched).gods.find((e) => e.name === 'newrepo');
+    assert.deepEqual(entry.gate_steps, [{ step: 'verify', command: 'scripts/verify' }]);
+  } finally {
+    cleanupGodsYamlWorld({ codeRoot, metaRepo, pantheonHome, bareDir });
+  }
+});
+
+test('register-gods-yaml: declared --gate-step wins over scripts/verify', async () => {
+  const pantheonHome = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-2260-home-'));
+  const { codeRoot, metaRepo } = setupGodsYamlHostWorld(pantheonHome);
+  const { bareDir, pantheonV2Path } = setupPantheonV2Checkout(pantheonHome);
+  const { run } = makeGodsYamlRun({ pantheonV2Path, hasVerifyScript: true });
+
+  try {
+    await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome,
+      gateSteps: [
+        { step: 'test', command: 'npm test' },
+        { step: 'lint', command: 'npm run lint' }
+      ],
+      runHttp: fakeMnemosyneRunHttp
+    });
+    const patched = execFileSync(
+      'git',
+      ['-C', bareDir, 'show', 'vulcan/register-newrepo:pantheon.gods.yaml'],
+      { encoding: 'utf8' }
+    );
+    const entry = readGodsYaml(patched).gods.find((e) => e.name === 'newrepo');
+    assert.deepEqual(entry.gate_steps, [
+      { step: 'test', command: 'npm test' },
+      { step: 'lint', command: 'npm run lint' }
+    ]);
+  } finally {
+    cleanupGodsYamlWorld({ codeRoot, metaRepo, pantheonHome, bareDir });
+  }
+});
+
+test('register-gate-steps: an existing entry without gate_steps gets them through its own pantheon-v2 PR', async () => {
+  const pantheonHome = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-2260-home-'));
+  const { codeRoot, metaRepo } = setupGodsYamlHostWorld(pantheonHome);
+  const initial =
+    'gods:\n  - name: newrepo\n    repo: mdostal/newrepo\n    phase: building\n' +
+    '  - name: other\n    repo: mdostal/other\n';
+  const { bareDir, pantheonV2Path } = setupPantheonV2Checkout(pantheonHome, {
+    initialGodsYaml: initial
+  });
+  let prCreateArgs = null;
+  const { run, calls } = makeGodsYamlRun({
+    pantheonV2Path,
+    hasVerifyScript: true,
+    prCreateUrl: 'https://github.com/mdostal/pantheon-v2/pull/8',
+    onCall: (cmd, args) => {
+      if (cmd === 'gh' && args[0] === 'pr' && args[1] === 'create') prCreateArgs = args;
+    }
+  });
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome,
+      runHttp: fakeMnemosyneRunHttp
+    });
+    assert.deepEqual(
+      rep.plan.map((p) => p.step),
+      ['fetch-local', 'register-gate-steps']
+    );
+    const result = rep.results.find((r) => r.step === 'register-gate-steps');
+    assert.equal(result.ok, true, JSON.stringify(result));
+    assert.match(result.detail, /pull\/8/);
+    const patched = execFileSync(
+      'git',
+      ['-C', bareDir, 'show', 'vulcan/gate-steps-newrepo:pantheon.gods.yaml'],
+      { encoding: 'utf8' }
+    );
+    assert.equal(
+      patched,
+      'gods:\n  - name: newrepo\n    repo: mdostal/newrepo\n    phase: building\n' +
+        '    gate_steps:\n      - step: verify\n        command: scripts/verify\n' +
+        '  - name: other\n    repo: mdostal/other\n'
+    );
+    assert.ok(prCreateArgs.includes('vulcan/gate-steps-newrepo'));
+    assert.match(
+      fs.readFileSync(path.join(metaRepo, 'repos.yaml'), 'utf8'),
+      /register-gate-steps:\s*done/
+    );
+    // Nothing anywhere touched .github/workflows.
+    assert.ok(!calls.some((c) => c.args.join(' ').includes('.github/workflows')));
+  } finally {
+    cleanupGodsYamlWorld({ codeRoot, metaRepo, pantheonHome, bareDir });
+  }
+});
+
+test('register-gate-steps: no scripts/verify and nothing declared fails with a clear pointer, no PR', async () => {
+  const pantheonHome = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-2260-home-'));
+  const { codeRoot, metaRepo } = setupGodsYamlHostWorld(pantheonHome);
+  const { bareDir, pantheonV2Path } = setupPantheonV2Checkout(pantheonHome, {
+    initialGodsYaml: 'gods:\n  - name: newrepo\n    repo: mdostal/newrepo\n'
+  });
+  let prCreateCalled = false;
+  const { run } = makeGodsYamlRun({
+    pantheonV2Path,
+    onCall: (cmd, args) => {
+      if (cmd === 'gh' && args[0] === 'pr' && args[1] === 'create') prCreateCalled = true;
+    }
+  });
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome,
+      runHttp: fakeMnemosyneRunHttp
+    });
+    const result = rep.results.find((r) => r.step === 'register-gate-steps');
+    assert.equal(result.ok, false);
+    assert.match(result.detail, /scripts\/verify/);
+    assert.match(result.detail, /--gate-step/);
+    assert.equal(prCreateCalled, false);
+  } finally {
+    cleanupGodsYamlWorld({ codeRoot, metaRepo, pantheonHome, bareDir });
+  }
+});
+
 test('register-gods-yaml: missing pantheon-v2 checkout entirely -- clear, specific error naming the expected path', async () => {
   const pantheonHome = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-p11-home-'));
   const { codeRoot, metaRepo } = setupGodsYamlHostWorld(pantheonHome);
@@ -2639,7 +2615,11 @@ test('checkGodsYamlRegistered: missing checkout returns a clear ok:false error n
   const pantheonHome = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-p11-direct-home-'));
   try {
     const pantheonV2Path = pantheonV2CheckoutPath(pantheonHome);
-    const result = checkGodsYamlRegistered(() => ({ code: 1, stdout: '', stderr: '' }), pantheonV2Path, 'newrepo');
+    const result = checkGodsYamlRegistered(
+      () => ({ code: 1, stdout: '', stderr: '' }),
+      pantheonV2Path,
+      'newrepo'
+    );
     assert.equal(result.ok, false);
     assert.ok(result.error.includes(pantheonV2Path));
   } finally {
@@ -2868,9 +2848,13 @@ function setupMulticaProjectWorld() {
   fs.writeFileSync(path.join(local, '.pHive', 'project-profile.yaml'), 'project_name: newrepo\n');
   fs.writeFileSync(
     path.join(metaRepo, 'repos.yaml'),
-    writeMetaEntry(metaEntryYaml('mdostal/newrepo', { description: 'test repo' }), 'mdostal/newrepo', {
-      items: { 'register-gods-yaml': 'done' }
-    })
+    writeMetaEntry(
+      metaEntryYaml('mdostal/newrepo', { description: 'test repo' }),
+      'mdostal/newrepo',
+      {
+        items: { 'register-gods-yaml': 'done', 'register-gate-steps': 'done' }
+      }
+    )
   );
   const reposDir = path.join(pantheonHome, 'pantheon-repos');
   fs.mkdirSync(reposDir, { recursive: true });
@@ -2962,7 +2946,10 @@ test('provision(): create-multica-project uses the supplied --workspace for both
       workspace: 'my-workspace'
     });
 
-    assert.deepEqual(rep.plan.map((p) => p.step), ['fetch-local', 'create-multica-project']);
+    assert.deepEqual(
+      rep.plan.map((p) => p.step),
+      ['fetch-local', 'create-multica-project']
+    );
     const result = rep.results.find((r) => r.step === 'create-multica-project');
     assert.equal(
       result.ok,
@@ -2977,18 +2964,32 @@ test('provision(): create-multica-project uses the supplied --workspace for both
     // per-command flag; --workspace 'my-workspace' resolves to the real
     // workspace uuid via `multica workspace list` first, then targets it
     // through the actual global --workspace-id flag.
-    assert.deepEqual(listCall.args, ['project', 'list', '--workspace-id', 'ws-1', '--output', 'json']);
+    assert.deepEqual(listCall.args, [
+      'project',
+      'list',
+      '--workspace-id',
+      'ws-1',
+      '--output',
+      'json'
+    ]);
 
     const createCall = calls.find(
       (c) => c.cmd === 'multica' && c.args[0] === 'project' && c.args[1] === 'create'
     );
-    assert.deepEqual(createCall.args, ['project', 'create', '--workspace-id', 'ws-1', '--title', 'Newrepo']);
+    assert.deepEqual(createCall.args, [
+      'project',
+      'create',
+      '--workspace-id',
+      'ws-1',
+      '--title',
+      'Newrepo'
+    ]);
   } finally {
     cleanupMulticaProjectWorld(world);
   }
 });
 
-test('provision(): create-multica-project passes no --workspace-id at all when --workspace is not supplied (lets the CLI use the profile\'s own stored default)', async () => {
+test("provision(): create-multica-project passes no --workspace-id at all when --workspace is not supplied (lets the CLI use the profile's own stored default)", async () => {
   const world = setupMulticaProjectWorld();
   const { codeRoot, metaRepo, pantheonHome } = world;
   const { run, calls } = makeMulticaProjectRun({ projectList: () => [] });
@@ -3050,11 +3051,18 @@ test('provision(): create-multica-project is not (re-)planned when the project a
       runHttp: fakeMnemosyneRunHttp
     });
 
-    assert.deepEqual(rep.plan.map((p) => p.step), ['fetch-local']);
+    assert.deepEqual(
+      rep.plan.map((p) => p.step),
+      ['fetch-local']
+    );
     assert.ok(!rep.results.some((r) => r.step === 'create-multica-project'));
     assert.equal(rep.state.hasMulticaProject, true);
     assert.equal(rep.state.multicaProjectId, 'proj-existing');
-    assert.equal(createCalled, false, 'multica project create must never run once the project already exists');
+    assert.equal(
+      createCalled,
+      false,
+      'multica project create must never run once the project already exists'
+    );
   } finally {
     cleanupMulticaProjectWorld(world);
   }
@@ -3215,7 +3223,9 @@ test('findMulticaProjectByTitle(): whole-title case-insensitive equality only, o
 });
 
 test('parseMulticaProjectList(): parses JSON arrays, degrades to [] on garbage (PANT-2110)', () => {
-  assert.deepEqual(parseMulticaProjectList('[{"id":"p1","title":"Fama"}]'), [{ id: 'p1', title: 'Fama' }]);
+  assert.deepEqual(parseMulticaProjectList('[{"id":"p1","title":"Fama"}]'), [
+    { id: 'p1', title: 'Fama' }
+  ]);
   assert.deepEqual(parseMulticaProjectList('not json'), []);
   assert.deepEqual(parseMulticaProjectList('{"id":"p1"}'), []);
   assert.deepEqual(parseMulticaProjectList(''), []);
@@ -3235,7 +3245,7 @@ function setupFamaProjectWorld() {
   fs.writeFileSync(
     path.join(metaRepo, 'repos.yaml'),
     writeMetaEntry(metaEntryYaml('mdostal/fama', { description: 'test repo' }), 'mdostal/fama', {
-      items: { 'register-gods-yaml': 'done' }
+      items: { 'register-gods-yaml': 'done', 'register-gate-steps': 'done' }
     })
   );
   const reposDir = path.join(pantheonHome, 'pantheon-repos');
@@ -3310,7 +3320,9 @@ test('provision(): an existing `Fama` project is reused for repo `fama` — no s
     assert.equal(rep.state.hasMulticaProject, true);
     assert.equal(rep.state.multicaProjectId, 'proj-fama');
     assert.ok(!rep.plan.some((p) => p.step === 'create-multica-project'));
-    assert.ok(!calls.some((c) => c.cmd === 'multica' && c.args[0] === 'project' && c.args[1] === 'create'));
+    assert.ok(
+      !calls.some((c) => c.cmd === 'multica' && c.args[0] === 'project' && c.args[1] === 'create')
+    );
   } finally {
     cleanupMulticaProjectWorld(world);
   }
@@ -3336,7 +3348,11 @@ test('provision(): `fama-build` does not count as a match — `project create --
 
     assert.equal(rep.state.hasMulticaProject, false);
     const result = rep.results.find((r) => r.step === 'create-multica-project');
-    assert.equal(result.ok, true, `expected create-multica-project to succeed, got ${JSON.stringify(result)}`);
+    assert.equal(
+      result.ok,
+      true,
+      `expected create-multica-project to succeed, got ${JSON.stringify(result)}`
+    );
     const createCall = calls.find(
       (c) => c.cmd === 'multica' && c.args[0] === 'project' && c.args[1] === 'create'
     );
@@ -3366,7 +3382,11 @@ test('provision(): with no matching project at all, `project create --title Fama
     });
 
     const result = rep.results.find((r) => r.step === 'create-multica-project');
-    assert.equal(result.ok, true, `expected create-multica-project to succeed, got ${JSON.stringify(result)}`);
+    assert.equal(
+      result.ok,
+      true,
+      `expected create-multica-project to succeed, got ${JSON.stringify(result)}`
+    );
     assert.match(result.detail, /proj-fama-new/);
     assert.match(result.detail, /Fama/);
     const createCall = calls.find(
@@ -3409,7 +3429,9 @@ test('provision(): stale-state re-check — a `Fama` created between probeState(
     assert.equal(result.ok, true, `expected reuse to succeed, got ${JSON.stringify(result)}`);
     assert.match(result.detail, /reused/);
     assert.match(result.detail, /proj-race/);
-    assert.ok(!calls.some((c) => c.cmd === 'multica' && c.args[0] === 'project' && c.args[1] === 'create'));
+    assert.ok(
+      !calls.some((c) => c.cmd === 'multica' && c.args[0] === 'project' && c.args[1] === 'create')
+    );
     const metaText = fs.readFileSync(path.join(metaRepo, 'repos.yaml'), 'utf8');
     assert.match(metaText, /create-multica-project:\s*done/);
   } finally {
@@ -3506,9 +3528,13 @@ test('probeState(): hasMnemosyneScope is false when the repo is absent from the 
     // A stale manifest 'done' must NOT override a live, authoritative answer.
     fs.writeFileSync(
       path.join(metaRepo, 'repos.yaml'),
-      writeMetaEntry(metaEntryYaml('mdostal/newrepo', { description: 'test repo' }), 'mdostal/newrepo', {
-        items: { 'register-mnemosyne-scope': 'done' }
-      })
+      writeMetaEntry(
+        metaEntryYaml('mdostal/newrepo', { description: 'test repo' }),
+        'mdostal/newrepo',
+        {
+          items: { 'register-mnemosyne-scope': 'done' }
+        }
+      )
     );
     const state = await probeState('mdostal/newrepo', {
       run,
@@ -3596,9 +3622,17 @@ function setupMnemosyneScopeWorld() {
   fs.writeFileSync(path.join(local, '.pHive', 'project-profile.yaml'), 'project_name: newrepo\n');
   fs.writeFileSync(
     path.join(metaRepo, 'repos.yaml'),
-    writeMetaEntry(metaEntryYaml('mdostal/newrepo', { description: 'test repo' }), 'mdostal/newrepo', {
-      items: { 'register-gods-yaml': 'done', 'create-multica-project': 'done' }
-    })
+    writeMetaEntry(
+      metaEntryYaml('mdostal/newrepo', { description: 'test repo' }),
+      'mdostal/newrepo',
+      {
+        items: {
+          'register-gods-yaml': 'done',
+          'register-gate-steps': 'done',
+          'create-multica-project': 'done'
+        }
+      }
+    )
   );
   const reposDir = path.join(pantheonHome, 'pantheon-repos');
   fs.mkdirSync(reposDir, { recursive: true });
@@ -3643,7 +3677,11 @@ function makeMnemosyneScopeRun() {
       return { code: 0, stdout: JSON.stringify(['mdostal/newrepo']), stderr: '' };
     }
     if (cmd === 'multica' && args[0] === 'project' && args[1] === 'list') {
-      return { code: 0, stdout: JSON.stringify([{ id: 'proj-existing', title: 'Newrepo' }]), stderr: '' };
+      return {
+        code: 0,
+        stdout: JSON.stringify([{ id: 'proj-existing', title: 'Newrepo' }]),
+        stderr: ''
+      };
     }
     if (cmd === 'multica' && args[0] === 'agent' && args[1] === 'list') {
       // p-14's hasDispatchAgent probe -- pre-satisfied so these
@@ -3681,7 +3719,10 @@ test('provision(): register-mnemosyne-scope fresh registration issues the correc
       pantheonHome
     });
 
-    assert.deepEqual(rep.plan.map((p) => p.step), ['fetch-local', 'register-mnemosyne-scope']);
+    assert.deepEqual(
+      rep.plan.map((p) => p.step),
+      ['fetch-local', 'register-mnemosyne-scope']
+    );
     const result = rep.results.find((r) => r.step === 'register-mnemosyne-scope');
     assert.equal(
       result.ok,
@@ -3732,7 +3773,10 @@ test('provision(): register-mnemosyne-scope is not (re-)planned when the scope a
       pantheonHome
     });
 
-    assert.deepEqual(rep.plan.map((p) => p.step), ['fetch-local']);
+    assert.deepEqual(
+      rep.plan.map((p) => p.step),
+      ['fetch-local']
+    );
     assert.ok(!rep.results.some((r) => r.step === 'register-mnemosyne-scope'));
     assert.equal(rep.state.hasMnemosyneScope, true);
     assert.equal(postCalled, false, 'POST /lanes must never run once the scope already exists');
@@ -3855,7 +3899,8 @@ test('provision(): register-mnemosyne-scope treats a 409 "already exists" POST /
   const runHttp = async (method) => {
     // Live probe unavailable -> manifest fallback says not done -> step is
     // planned, but Mnemosyne already has the lane (add-only POST -> 409).
-    if (method === 'GET') return { code: 1, stdout: '', stderr: 'runHttp: request failed (TypeError)' };
+    if (method === 'GET')
+      return { code: 1, stdout: '', stderr: 'runHttp: request failed (TypeError)' };
     return {
       code: 409,
       stdout: JSON.stringify({
@@ -3877,9 +3922,16 @@ test('provision(): register-mnemosyne-scope treats a 409 "already exists" POST /
       pantheonHome
     });
 
-    assert.deepEqual(rep.plan.map((p) => p.step), ['fetch-local', 'register-mnemosyne-scope']);
+    assert.deepEqual(
+      rep.plan.map((p) => p.step),
+      ['fetch-local', 'register-mnemosyne-scope']
+    );
     const result = rep.results.find((r) => r.step === 'register-mnemosyne-scope');
-    assert.equal(result.ok, true, `expected a 409 to be a no-op success, got ${JSON.stringify(result)}`);
+    assert.equal(
+      result.ok,
+      true,
+      `expected a 409 to be a no-op success, got ${JSON.stringify(result)}`
+    );
     assert.match(result.detail, /already registered/);
 
     const metaText = fs.readFileSync(path.join(metaRepo, 'repos.yaml'), 'utf8');
@@ -3913,7 +3965,11 @@ test('probeState() & register-mnemosyne-scope: routes through PANTHEON_API_URL, 
       noBrand: true,
       pantheonHome
     });
-    assert.equal(calls.length, 0, 'must never make direct HTTP calls when PANTHEON_API_URL is unset');
+    assert.equal(
+      calls.length,
+      0,
+      'must never make direct HTTP calls when PANTHEON_API_URL is unset'
+    );
     const result = rep.results.find((r) => r.step === 'register-mnemosyne-scope');
     assert.equal(result.ok, false);
     assert.match(result.detail, /PANTHEON_API_URL/);
@@ -4012,11 +4068,11 @@ test('planProvision: create-dispatch-agent skipped when the dispatch agent alrea
   assert.ok(!steps.includes('create-dispatch-agent'));
 });
 
-test('dispatchAgentName(): follows this codebase\'s own <repo>-build convention (see research-brief.md\'s auriga-build/etc. real agents)', () => {
+test("dispatchAgentName(): follows this codebase's own <repo>-build convention (see research-brief.md's auriga-build/etc. real agents)", () => {
   assert.equal(dispatchAgentName('newrepo'), 'newrepo-build');
 });
 
-test('DEFAULT_REFERENCE_AGENT is the real, existing reference this epic\'s docs point at', () => {
+test("DEFAULT_REFERENCE_AGENT is the real, existing reference this epic's docs point at", () => {
   assert.equal(DEFAULT_REFERENCE_AGENT, 'auriga-build');
 });
 
@@ -4033,8 +4089,12 @@ test('substituteRepoName(): replaces whole-word occurrences (both plain and Titl
 });
 
 test('probeState(): hasDispatchAgent stays false and unprobed (multica agent list never called) when --pantheon-home is not set', async () => {
-  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-dispatch-agent-unset-code-'));
-  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-dispatch-agent-unset-meta-'));
+  const codeRoot = fs.mkdtempSync(
+    path.join(os.tmpdir(), 'vulcan-probe-dispatch-agent-unset-code-')
+  );
+  const metaRepo = fs.mkdtempSync(
+    path.join(os.tmpdir(), 'vulcan-probe-dispatch-agent-unset-meta-')
+  );
   const run = (cmd, args = []) => {
     if (cmd === 'multica' && args[0] === 'agent') {
       throw new Error('multica agent list must not be called without --pantheon-home');
@@ -4051,9 +4111,13 @@ test('probeState(): hasDispatchAgent stays false and unprobed (multica agent lis
   }
 });
 
-test('probeState(): hasDispatchAgent is true when `multica agent list` includes this repo\'s <repo>-build agent', async () => {
-  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-dispatch-agent-present-code-'));
-  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-dispatch-agent-present-meta-'));
+test("probeState(): hasDispatchAgent is true when `multica agent list` includes this repo's <repo>-build agent", async () => {
+  const codeRoot = fs.mkdtempSync(
+    path.join(os.tmpdir(), 'vulcan-probe-dispatch-agent-present-code-')
+  );
+  const metaRepo = fs.mkdtempSync(
+    path.join(os.tmpdir(), 'vulcan-probe-dispatch-agent-present-meta-')
+  );
   const run = (cmd, args = []) => {
     if (cmd === 'multica' && args[0] === 'agent' && args[1] === 'list') {
       return { code: 0, stdout: JSON.stringify(['newrepo-build']), stderr: '' };
@@ -4076,9 +4140,13 @@ test('probeState(): hasDispatchAgent is true when `multica agent list` includes 
   }
 });
 
-test('probeState(): hasDispatchAgent is false when `multica agent list` does not include this repo\'s agent', async () => {
-  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-dispatch-agent-absent-code-'));
-  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-dispatch-agent-absent-meta-'));
+test("probeState(): hasDispatchAgent is false when `multica agent list` does not include this repo's agent", async () => {
+  const codeRoot = fs.mkdtempSync(
+    path.join(os.tmpdir(), 'vulcan-probe-dispatch-agent-absent-code-')
+  );
+  const metaRepo = fs.mkdtempSync(
+    path.join(os.tmpdir(), 'vulcan-probe-dispatch-agent-absent-meta-')
+  );
   const run = (cmd, args = []) => {
     if (cmd === 'multica' && args[0] === 'agent' && args[1] === 'list') {
       return { code: 0, stdout: JSON.stringify(['other-repo-build']), stderr: '' };
@@ -4102,8 +4170,12 @@ test('probeState(): hasDispatchAgent is false when `multica agent list` does not
 });
 
 test('probeState(): manifest-fallback -- when the live `multica agent list` check is unavailable, the meta-manifest recorded status is used instead', async () => {
-  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-dispatch-agent-fallback-code-'));
-  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-dispatch-agent-fallback-meta-'));
+  const codeRoot = fs.mkdtempSync(
+    path.join(os.tmpdir(), 'vulcan-probe-dispatch-agent-fallback-code-')
+  );
+  const metaRepo = fs.mkdtempSync(
+    path.join(os.tmpdir(), 'vulcan-probe-dispatch-agent-fallback-meta-')
+  );
   const run = (cmd, args = []) => {
     if (cmd === 'multica' && args[0] === 'agent' && args[1] === 'list') {
       return { code: 1, stdout: '', stderr: 'multica: connection refused' };
@@ -4173,13 +4245,18 @@ function setupDispatchAgentWorld() {
   fs.writeFileSync(path.join(local, '.pHive', 'project-profile.yaml'), 'project_name: newrepo\n');
   fs.writeFileSync(
     path.join(metaRepo, 'repos.yaml'),
-    writeMetaEntry(metaEntryYaml('mdostal/newrepo', { description: 'test repo' }), 'mdostal/newrepo', {
-      items: {
-        'register-gods-yaml': 'done',
-        'create-multica-project': 'done',
-        'register-mnemosyne-scope': 'done'
+    writeMetaEntry(
+      metaEntryYaml('mdostal/newrepo', { description: 'test repo' }),
+      'mdostal/newrepo',
+      {
+        items: {
+          'register-gods-yaml': 'done',
+          'register-gate-steps': 'done',
+          'create-multica-project': 'done',
+          'register-mnemosyne-scope': 'done'
+        }
       }
-    })
+    )
   );
   const reposDir = path.join(pantheonHome, 'pantheon-repos');
   fs.mkdirSync(reposDir, { recursive: true });
@@ -4243,7 +4320,11 @@ function makeDispatchAgentRun({
       return { code: 0, stdout: JSON.stringify(['mdostal/newrepo']), stderr: '' };
     }
     if (cmd === 'multica' && args[0] === 'project' && args[1] === 'list') {
-      return { code: 0, stdout: JSON.stringify([{ id: 'proj-existing', title: 'Newrepo' }]), stderr: '' };
+      return {
+        code: 0,
+        stdout: JSON.stringify([{ id: 'proj-existing', title: 'Newrepo' }]),
+        stderr: ''
+      };
     }
     if (cmd === 'multica' && args[0] === 'agent' && args[1] === 'list') {
       if (agentListResponse) return agentListResponse(args);
@@ -4314,7 +4395,10 @@ test('provision(): create-dispatch-agent derives instructions from the reference
       runHttp: fakeMnemosyneRunHttp
     });
 
-    assert.deepEqual(rep.plan.map((p) => p.step), ['fetch-local', 'create-dispatch-agent']);
+    assert.deepEqual(
+      rep.plan.map((p) => p.step),
+      ['fetch-local', 'create-dispatch-agent']
+    );
     const result = rep.results.find((r) => r.step === 'create-dispatch-agent');
     assert.equal(
       result.ok,
@@ -4335,10 +4419,14 @@ test('provision(): create-dispatch-agent derives instructions from the reference
     // Real CLI shape (fixed 2026-09-12): no --workspace flag (none supplied
     // here, so no --workspace-id either -- the CLI uses the profile's own
     // default), and --name (not a bare positional) for the agent's name.
-    assert.deepEqual(
-      createCall.args.slice(0, 6),
-      ['agent', 'create', '--name', 'newrepo-build', '--runtime-id', 'rt-reference']
-    );
+    assert.deepEqual(createCall.args.slice(0, 6), [
+      'agent',
+      'create',
+      '--name',
+      'newrepo-build',
+      '--runtime-id',
+      'rt-reference'
+    ]);
     assert.equal(createCall.args[6], '--instructions');
     const substituted = createCall.args[7];
 
@@ -4368,7 +4456,8 @@ test('provision(): create-dispatch-agent derives instructions from the reference
 test('provision(): create-dispatch-agent falls back to raw stdout as the instructions text when the reference agent GET response is not JSON', async () => {
   const world = setupDispatchAgentWorld();
   const { codeRoot, metaRepo, pantheonHome } = world;
-  const rawText = 'You are an Auriga build agent for mdostal/auriga. Run /hive:execute for auriga tasks.';
+  const rawText =
+    'You are an Auriga build agent for mdostal/auriga. Run /hive:execute for auriga tasks.';
   const { run, calls } = makeDispatchAgentRun({
     agentList: () => [],
     getResponse: () => ({ code: 0, stdout: rawText, stderr: '' }),
@@ -4556,7 +4645,10 @@ test('provision(): create-dispatch-agent is not (re-)planned when the dispatch a
       runHttp: fakeMnemosyneRunHttp
     });
 
-    assert.deepEqual(rep.plan.map((p) => p.step), ['fetch-local']);
+    assert.deepEqual(
+      rep.plan.map((p) => p.step),
+      ['fetch-local']
+    );
     assert.ok(!rep.results.some((r) => r.step === 'create-dispatch-agent'));
     assert.equal(rep.state.hasDispatchAgent, true);
     assert.equal(
@@ -4750,7 +4842,12 @@ test("provision(): create-dispatch-agent rewrites the identity line and Pantheon
 
   const updates = agentCalls('update');
   assert.equal(updates.length, 1);
-  assert.deepEqual(updates[0].args.slice(0, 4), ['agent', 'update', NEW_AGENT_ID, '--instructions']);
+  assert.deepEqual(updates[0].args.slice(0, 4), [
+    'agent',
+    'update',
+    NEW_AGENT_ID,
+    '--instructions'
+  ]);
   assert.deepEqual(updates[0].args.slice(5), []);
   const final = instructionsArg(updates[0]);
   assert.equal(
@@ -4783,7 +4880,10 @@ test('provision(): create-dispatch-agent names the new agent <repo>-build in its
   });
   assert.equal(result.ok, true, JSON.stringify(result));
   assert.equal(agentCalls('get')[0].args[2], CONSUS_DEV_ID);
-  assert.equal(instructionsArg(agentCalls('update')[0]), identityNote('newrepo-build', NEW_AGENT_ID));
+  assert.equal(
+    instructionsArg(agentCalls('update')[0]),
+    identityNote('newrepo-build', NEW_AGENT_ID)
+  );
 });
 
 test('provision(): create-dispatch-agent sends no `agent update` when the reference instructions carry no agent id', async () => {
@@ -4873,7 +4973,10 @@ const agentCreateCalls = (calls) =>
 
 test('provision(): create-dispatch-agent passes the --runtime-id flag value, overriding env and the reference agent', async () => {
   const { rep, calls } = await runDispatchWithRuntime({
-    getStdout: JSON.stringify({ instructions: RUNTIME_REF_INSTRUCTIONS, runtime_id: 'rt-reference' }),
+    getStdout: JSON.stringify({
+      instructions: RUNTIME_REF_INSTRUCTIONS,
+      runtime_id: 'rt-reference'
+    }),
     provisionOpts: { runtimeId: 'rt-flag', env: { VULCAN_RUNTIME_ID: 'rt-env' } }
   });
   const result = rep.results.find((r) => r.step === 'create-dispatch-agent');
@@ -4894,7 +4997,10 @@ test('provision(): create-dispatch-agent passes the --runtime-id flag value, ove
 
 test('provision(): create-dispatch-agent falls back to VULCAN_RUNTIME_ID when no flag is given', async () => {
   const { rep, calls } = await runDispatchWithRuntime({
-    getStdout: JSON.stringify({ instructions: RUNTIME_REF_INSTRUCTIONS, runtime_id: 'rt-reference' }),
+    getStdout: JSON.stringify({
+      instructions: RUNTIME_REF_INSTRUCTIONS,
+      runtime_id: 'rt-reference'
+    }),
     provisionOpts: { env: { VULCAN_RUNTIME_ID: 'rt-env' } }
   });
   assert.equal(rep.results.find((r) => r.step === 'create-dispatch-agent').ok, true);
@@ -4912,7 +5018,10 @@ test('provision(): create-dispatch-agent falls back to VULCAN_RUNTIME_ID when no
 
 test("provision(): create-dispatch-agent uses the reference agent's runtime_id when neither flag nor env is set", async () => {
   const { rep, calls } = await runDispatchWithRuntime({
-    getStdout: JSON.stringify({ instructions: RUNTIME_REF_INSTRUCTIONS, runtime_id: 'rt-reference' }),
+    getStdout: JSON.stringify({
+      instructions: RUNTIME_REF_INSTRUCTIONS,
+      runtime_id: 'rt-reference'
+    }),
     provisionOpts: { env: {} }
   });
   const result = rep.results.find((r) => r.step === 'create-dispatch-agent');
@@ -4945,7 +5054,10 @@ test('provision(): create-dispatch-agent fails with an actionable error and neve
 
 test('provision() --dry: the create-dispatch-agent plan entry shows the resolved runtime id', async () => {
   const fromRef = await runDispatchWithRuntime({
-    getStdout: JSON.stringify({ instructions: RUNTIME_REF_INSTRUCTIONS, runtime_id: 'rt-reference' }),
+    getStdout: JSON.stringify({
+      instructions: RUNTIME_REF_INSTRUCTIONS,
+      runtime_id: 'rt-reference'
+    }),
     provisionOpts: { dry: true, env: {} }
   });
   const refEntry = fromRef.rep.plan.find((p) => p.step === 'create-dispatch-agent');
@@ -4955,14 +5067,19 @@ test('provision() --dry: the create-dispatch-agent plan entry shows the resolved
   assert.equal(agentCreateCalls(fromRef.calls).length, 0);
 
   const fromFlag = await runDispatchWithRuntime({
-    getStdout: JSON.stringify({ instructions: RUNTIME_REF_INSTRUCTIONS, runtime_id: 'rt-reference' }),
+    getStdout: JSON.stringify({
+      instructions: RUNTIME_REF_INSTRUCTIONS,
+      runtime_id: 'rt-reference'
+    }),
     provisionOpts: { dry: true, runtimeId: 'rt-flag', env: {} }
   });
   const flagEntry = fromFlag.rep.plan.find((p) => p.step === 'create-dispatch-agent');
   assert.equal(flagEntry.runtimeId, 'rt-flag');
   assert.equal(flagEntry.runtimeSource, 'flag');
   assert.ok(
-    !fromFlag.calls.some((c) => c.cmd === 'multica' && c.args[0] === 'agent' && c.args[1] === 'get'),
+    !fromFlag.calls.some(
+      (c) => c.cmd === 'multica' && c.args[0] === 'agent' && c.args[1] === 'get'
+    ),
     'an explicit runtime id needs no reference-agent lookup in dry mode'
   );
 
@@ -5038,6 +5155,7 @@ test('planProvision: partial-existing-repo (import) — plan contains only the g
     hasPantheonLink: false, // MISSING
     hasPantheonLinkConflict: false,
     hasGodsYamlEntry: true, // done
+    hasGateSteps: true, // done
     hasMulticaProject: false, // MISSING
     hasMnemosyneScope: true, // done
     hasDispatchAgent: false // MISSING (gated on create-multica-project, planned this same run)
@@ -5089,6 +5207,7 @@ test('planProvision: R-4 duplicate-registration guard — a pre-existing Multica
     hasPantheonLink: true,
     hasPantheonLinkConflict: false,
     hasGodsYamlEntry: true, // already registered outside Vulcan
+    hasGateSteps: true, // done
     hasMulticaProject: true, // already registered outside Vulcan
     hasMnemosyneScope: true,
     hasDispatchAgent: true
@@ -5144,7 +5263,8 @@ test('provision(): opts.verifyOnly returns dry:true + verifyOnly:true alongside 
       run,
       codeRoot,
       metaRepo,
-      profile: 'test', multicaHome: MULTICA_HOME,
+      profile: 'test',
+      multicaHome: MULTICA_HOME,
       verifyOnly: true,
       // import-mode defaults, just like `vulcan import` would pass them —
       // verifyOnly must short-circuit before any of this even matters.
@@ -5156,7 +5276,11 @@ test('provision(): opts.verifyOnly returns dry:true + verifyOnly:true alongside 
     assert.equal(rep.verifyOnly, true);
     assert.ok(rep.state, 'state must be a real, computed probeState() result');
     assert.ok(Array.isArray(rep.plan) && rep.plan.length > 0, 'plan must be real and non-empty');
-    assert.equal(rep.results, undefined, 'the executor loop must never run — no results array at all');
+    assert.equal(
+      rep.results,
+      undefined,
+      'the executor loop must never run — no results array at all'
+    );
   } finally {
     fs.rmSync(codeRoot, { recursive: true, force: true });
     fs.rmSync(metaRepo, { recursive: true, force: true });
@@ -5176,7 +5300,14 @@ test('probeState(): a missing named profile throws before any shell-out, instead
   };
   try {
     await assert.rejects(
-      () => probeState('mdostal/newrepo', { run, codeRoot, metaRepo, profile: 'dostal', multicaHome: MULTICA_HOME }),
+      () =>
+        probeState('mdostal/newrepo', {
+          run,
+          codeRoot,
+          metaRepo,
+          profile: 'dostal',
+          multicaHome: MULTICA_HOME
+        }),
       /Multica profile "dostal" not found/
     );
     assert.equal(calls.length, 0);
@@ -5212,7 +5343,11 @@ test('probeState(): profile from VULCAN_MULTICA_PROFILE targets repo list; no pr
   const run = (cmd, args) => {
     if (cmd === 'multica' && args.includes('repo') && args.includes('list')) {
       repoListArgs.push(args);
-      return { code: 0, stdout: JSON.stringify([{ url: 'https://github.com/mdostal/newrepo' }]), stderr: '' };
+      return {
+        code: 0,
+        stdout: JSON.stringify([{ url: 'https://github.com/mdostal/newrepo' }]),
+        stderr: ''
+      };
     }
     return { code: 1, stdout: '', stderr: '' };
   };
