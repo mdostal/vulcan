@@ -65,8 +65,10 @@ test('patchClaudeMd appends pointer once and stays idempotent', () => {
 test('template captures local testing before PR, local merge gate, and never blocking on GHA', () => {
   const tpl = fs.readFileSync(WAYS_OF_WORKING_TEMPLATE, 'utf8');
   assert.match(tpl, /BEFORE opening or updating any PR/i);
-  assert.match(tpl, /local integration test gate/i);
-  assert.match(tpl, /final backup and insurance/i);
+  assert.match(tpl, /gate_steps/);
+  assert.match(tpl, /GitHub Actions is not used/);
+  assert.match(tpl, /Do \*\*not\*\* add `\.github\/workflows`/);
+  assert.doesNotMatch(tpl, /final backup and insurance/i);
   assert.match(tpl, /NEVER stop, block, refuse to work/i);
 });
 

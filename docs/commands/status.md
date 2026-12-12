@@ -21,7 +21,6 @@ vulcan status <owner/repo>
 | `multica-registered` | Repo is registered in the Multica workspace |
 | `meta-manifest` | Repo entry exists in `repos.yaml` |
 | `merge-policy` | Merge-button is set to merge commits |
-| `ci-workflows` | `ci.yml` and `promote.yml` present in `.github/workflows/` |
 
 ## Output
 
@@ -35,8 +34,7 @@ vulcan status <owner/repo>
     "local-checkout": true,
     "multica-registered": false,
     "meta-manifest": false,
-    "merge-policy": true,
-    "ci-workflows": true
+    "merge-policy": true
   }
 }
 ```

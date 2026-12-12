@@ -4,6 +4,22 @@ All notable changes to Vulcan are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- **No GitHub Actions scaffold; Pantheon gate steps instead (PANT-2260).**
+  GitHub Actions is not used (operator ruling 2026-12-12): tests run locally
+  and the merge gate is Pantheon's. `provision`/`import` no longer commit
+  `ci.yml`/`promote.yml` on a `vulcan/scaffold-ci-workflows` PR (the
+  merge-button settings are still applied), and no code path writes under
+  `.github/workflows`. With `--pantheon-home`, the repo's `pantheon.gods.yaml`
+  entry (the tenant registry seed) now carries `gate_steps`: one per
+  `--gate-step <step>=<command>`, or `verify` → `scripts/verify` when the repo
+  has that script on `dev`; an existing entry without them gets them through
+  the new `register-gate-steps` step (a pantheon-v2 PR). `vulcan maintain`
+  drops the `ci-workflow:*` checks, reports a `.github/workflows` directory
+  as drift to remove, and with `--pantheon-home` reports missing `gate_steps`
+  (fixable by `--fix`).
+
 ### Added
 
 - **`vulcan maintain <owner/repo> [--json] [--fix]` (PANT-2115).** The first

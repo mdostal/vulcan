@@ -8,6 +8,9 @@ import {
   hasGodEntry,
   buildGodEntry,
   appendGodEntryText,
+  addGateStepsText,
+  findGodEntry,
+  validGateSteps,
   ROLE_PLACEHOLDER
 } from '../lib/gods-yaml.mjs';
 
@@ -174,5 +177,62 @@ test('appendGodEntryText: refuses an inline flow gods list rather than guessing'
   assert.throws(
     () => appendGodEntryText('gods: [{name: a}]\n', buildGodEntry({ slug: 'o/b', repo: 'b' })),
     /unsupported inline 'gods:'/
+  );
+});
+
+// --- gate_steps (PANT-2260) ----------------------------------------------
+
+test('validGateSteps: a non-empty list of { step, command } strings', () => {
+  assert.equal(validGateSteps([{ step: 'verify', command: 'scripts/verify' }]), true);
+  assert.equal(validGateSteps([]), false);
+  assert.equal(validGateSteps(undefined), false);
+  assert.equal(validGateSteps([{ step: 'verify' }]), false);
+  assert.equal(validGateSteps([{ step: '', command: 'x' }]), false);
+});
+
+test('buildGodEntry: gateSteps become gate_steps; omitted, the key is absent', () => {
+  const steps = [{ step: 'verify', command: 'scripts/verify' }];
+  const entry = buildGodEntry({ slug: 'mdostal/newrepo', repo: 'newrepo', gateSteps: steps });
+  assert.deepEqual(entry.gate_steps, steps);
+  assert.equal('gate_steps' in NEWREPO, false);
+});
+
+test('appendGodEntryText: an entry with gate_steps round-trips, a spaced command quoted', () => {
+  const steps = [
+    { step: 'verify', command: 'scripts/verify' },
+    { step: 'test', command: 'npm test' }
+  ];
+  const entry = buildGodEntry({ slug: 'mdostal/newrepo', repo: 'newrepo', gateSteps: steps });
+  const out = appendGodEntryText(COMMENTED, entry);
+  assert.match(out, /command: "npm test"/);
+  const got = findGodEntry(readGodsYaml(out), 'newrepo', 'mdostal/newrepo');
+  assert.deepEqual(got.gate_steps, steps);
+});
+
+test('addGateStepsText: inserts gate_steps into the named entry only, comments kept', () => {
+  const steps = [{ step: 'verify', command: 'scripts/verify' }];
+  const out = addGateStepsText(COMMENTED_WITH_NEWREPO, 'newrepo', 'mdostal/newrepo', steps);
+  const before = readGodsYaml(COMMENTED_WITH_NEWREPO);
+  const after = readGodsYaml(out);
+  assert.equal(after.gods.length, before.gods.length);
+  for (const [i, g] of after.gods.entries()) {
+    if (g.name === 'newrepo') assert.deepEqual(g.gate_steps, steps);
+    else assert.deepEqual(g, before.gods[i]);
+  }
+  const comments = (t) => t.split('\n').filter((l) => l.trim().startsWith('#'));
+  assert.deepEqual(comments(out), comments(COMMENTED_WITH_NEWREPO));
+});
+
+test('addGateStepsText: refuses a missing entry, existing gate_steps, or invalid steps', () => {
+  const steps = [{ step: 'verify', command: 'scripts/verify' }];
+  assert.throws(() => addGateStepsText(COMMENTED, 'nope', 'mdostal/nope', steps), /no entry/);
+  const once = addGateStepsText(COMMENTED_WITH_NEWREPO, 'newrepo', 'mdostal/newrepo', steps);
+  assert.throws(
+    () => addGateStepsText(once, 'newrepo', 'mdostal/newrepo', steps),
+    /already has gate_steps/
+  );
+  assert.throws(
+    () => addGateStepsText(COMMENTED_WITH_NEWREPO, 'newrepo', 'mdostal/newrepo', []),
+    /non-empty/
   );
 });

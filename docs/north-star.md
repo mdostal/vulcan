@@ -25,11 +25,11 @@ Vulcan runs as a containerized one-shot runner, not a long-running service ([ADR
 A `BuilderContract`: `provision(repo, target) · wire_workspace() · register_in_meta() · maintain() · teardown()`.
 
 Today `provision` covers `wire_workspace` and `register_in_meta` as provisioning steps.
-`maintain()` covers branch policy and the CI scaffold (`vulcan maintain`); `teardown()` is **not yet implemented**. See [Vision](vision.md#not-yet-implemented).
+`maintain()` covers branch policy, the Pantheon gate steps and leftover GitHub Actions workflows (`vulcan maintain`); `teardown()` is **not yet implemented**. See [Vision](vision.md#not-yet-implemented).
 Vulcan is our default implementation; it can be swapped like Auriga (orchestrator) or Hellsing (zombie-killer).
 
 ## Discipline
 
-named → interfaced → FULL TDD → locked, before moving up. Every PR into `dev` or `main` is gated by the
-shared GitHub Actions CI workflow (`.github/workflows/ci.yml`); run `npm test` locally before pushing.
+named → interfaced → FULL TDD → locked, before moving up. GitHub Actions is not used: run `npm test` locally before
+pushing, and the merge gate is Pantheon's (the tenant registry's `gate_steps`, the PR-body gate block, the review closer).
 Rogue-overwrite guardrails.
