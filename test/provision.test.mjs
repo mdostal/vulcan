@@ -5281,6 +5281,11 @@ test('provision(): opts.verifyOnly returns dry:true + verifyOnly:true alongside 
       undefined,
       'the executor loop must never run — no results array at all'
     );
+    // PANT-2260: a repo with no workflows plans no workflow step.
+    assert.ok(
+      !rep.plan.some((p) => /workflow|scaffold-ci/i.test(`${p.step} ${p.detail ?? ''}`)),
+      JSON.stringify(rep.plan.map((p) => p.step))
+    );
   } finally {
     fs.rmSync(codeRoot, { recursive: true, force: true });
     fs.rmSync(metaRepo, { recursive: true, force: true });
