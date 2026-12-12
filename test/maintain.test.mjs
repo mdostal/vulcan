@@ -1,32 +1,47 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { checkDrift, maintain, formatMaintainReport } from '../lib/maintain.mjs';
-import {
-  CANONICAL_WORKFLOWS_DIR,
-  CI_SCAFFOLD_BRANCH,
-  CI_SCAFFOLD_FILES,
-  DESIRED_BRANCH_POLICY
-} from '../lib/provision.mjs';
+import { DESIRED_BRANCH_POLICY } from '../lib/provision.mjs';
 
 const SLUG = 'acme/widget';
-const canonical = (name) => fs.readFileSync(path.join(CANONICAL_WORKFLOWS_DIR, name), 'utf8');
+
+const godsYaml = ({ entry = true, gate = true } = {}) =>
+  'gods:\n' +
+  (entry
+    ? '  - name: widget\n' +
+      '    repo: acme/widget\n' +
+      '    phase: building\n' +
+      (gate ? '    gate_steps:\n      - step: verify\n        command: scripts/verify\n' : '')
+    : '  - name: other\n    repo: acme/other\n');
 
 /**
  * A fake gh/git runner over an in-memory remote. Reads answer from `remote`;
- * the writes the --fix steps make (dev push, settings PATCH, scaffold PR)
- * update it, so the post-fix re-check sees their effect. A scaffold PR is
- * opened, not merged, so its workflows stay missing on dev.
+ * the writes the --fix steps make (dev push, settings PATCH, gate-steps PR)
+ * update it, so the post-fix re-check sees their effect. A gate-steps PR is
+ * opened, not merged, so pantheon-v2's gods.yaml on origin keeps its old text.
+ *
+ * `pantheonHome` (when `gods` is set) is a temp dir with a pantheon-v2
+ * checkout stub whose working-tree gods.yaml matches origin's.
  */
 function fakeRemote(overrides = {}) {
   const remote = {
     repoExists: true,
     branches: ['main', 'dev'],
     settings: { ...DESIRED_BRANCH_POLICY },
-    workflows: Object.fromEntries(CI_SCAFFOLD_FILES.map((n) => [n, canonical(n)])),
+    workflows: [],
+    hasVerifyScript: true,
+    gods: undefined,
     ...overrides
   };
+  let pantheonHome;
+  if (remote.gods !== undefined) {
+    pantheonHome = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-maintain-ph-'));
+    fs.mkdirSync(path.join(pantheonHome, 'pantheon-v2', '.git'), { recursive: true });
+    fs.writeFileSync(path.join(pantheonHome, 'pantheon-v2', 'pantheon.gods.yaml'), remote.gods);
+  }
   const calls = [];
   const ok = (stdout = '') => ({ code: 0, stdout, stderr: '' });
   const notFound = { code: 1, stdout: '', stderr: 'gh: Not Found (HTTP 404)' };
@@ -51,14 +66,19 @@ function fakeRemote(overrides = {}) {
     if (cmd === 'gh' && args[1] === `repos/${SLUG}` && args[2] === '--jq') {
       return ok(JSON.stringify(remote.settings));
     }
-    const wf = args[1]?.match(/contents\/\.github\/workflows\/([^?]+)\?ref=dev$/);
-    if (cmd === 'gh' && wf) {
-      const text = remote.branches.includes('dev') ? remote.workflows[wf[1]] : undefined;
-      return text === undefined ? notFound : ok(Buffer.from(text).toString('base64') + '\n');
+    if (cmd === 'gh' && args[1]?.startsWith(`repos/${SLUG}/contents/.github/workflows`)) {
+      return remote.workflows.length ? ok(remote.workflows.join('\n') + '\n') : notFound;
+    }
+    if (cmd === 'gh' && args[1] === `repos/${SLUG}/contents/scripts/verify?ref=dev`) {
+      return remote.hasVerifyScript ? ok('scripts/verify\n') : notFound;
     }
     if (cmd === 'gh' && a.startsWith('pr list')) return ok('[]');
     if (cmd === 'gh' && a.startsWith('pr create'))
-      return ok('https://github.com/acme/widget/pull/7\n');
+      return ok('https://github.com/acme/pantheon-v2/pull/9\n');
+    if (cmd === 'git' && args.includes('symbolic-ref')) return ok('origin/main\n');
+    if (cmd === 'git' && args.includes('show')) return ok(remote.gods ?? '');
+    if (cmd === 'git' && args.includes('get-url'))
+      return ok('git@github.com:acme/pantheon-v2.git\n');
     if (cmd === 'git' && args.includes('ls-remote')) return { code: 2, stdout: '', stderr: '' };
     if (cmd === 'git' && args.includes('push') && args.includes('dev')) {
       if (!remote.branches.includes('dev')) remote.branches.push('dev');
@@ -67,37 +87,46 @@ function fakeRemote(overrides = {}) {
     if (cmd === 'git') return ok();
     throw new Error(`unexpected run: ${cmd} ${a}`);
   };
-  return { remote, calls, run };
+  return { remote, calls, run, pantheonHome };
 }
 
 const isWrite = (c) =>
-  (c[0] === 'git' && (c.includes('push') || c.includes('clone'))) ||
+  (c[0] === 'git' && (c.includes('push') || c.includes('clone') || c.includes('commit'))) ||
   (c[0] === 'gh' && (c.includes('PATCH') || (c[1] === 'pr' && c[2] === 'create')));
 const checks = (findings) => findings.map((f) => f.check);
+const workflowWrites = (calls) =>
+  calls.filter((c) => c.some((x) => typeof x === 'string' && x.includes('.github/workflows/')));
 
-test('no drift: ok, no findings, nothing written', () => {
-  const { run, calls } = fakeRemote();
-  const rep = maintain(SLUG, { run });
+test('no drift (no workflows, gate registered): ok, nothing written', () => {
+  const { run, calls, pantheonHome } = fakeRemote({ gods: godsYaml() });
+  const rep = maintain(SLUG, { run, pantheonHome });
   assert.equal(rep.ok, true);
   assert.deepEqual(rep.findings, []);
+  assert.equal(rep.gateCheck, 'checked');
   assert.equal(calls.filter(isWrite).length, 0);
   assert.match(formatMaintainReport(rep), /no drift/);
 });
 
-test('missing dev branch: dev-branch finding, and the CI workflows read as missing there', () => {
+test('without --pantheon-home the gate check is skipped and said so', () => {
+  const { run } = fakeRemote();
+  const rep = maintain(SLUG, { run });
+  assert.equal(rep.ok, true);
+  assert.match(rep.gateCheck, /^skipped/);
+  assert.match(formatMaintainReport(rep), /gate: skipped/);
+});
+
+test('missing dev branch: dev-branch finding; workflows read off the default branch', () => {
   const { run, calls } = fakeRemote({ branches: ['main'] });
   const rep = maintain(SLUG, { run });
   assert.equal(rep.ok, false);
-  assert.deepEqual(checks(rep.findings), [
-    'dev-branch',
-    'ci-workflow:ci.yml',
-    'ci-workflow:promote.yml'
-  ]);
+  assert.deepEqual(checks(rep.findings), ['dev-branch']);
   const dev = rep.findings[0];
   assert.deepEqual(
     { expected: dev.expected, actual: dev.actual, fixable: dev.fixable, step: dev.step },
     { expected: 'present', actual: 'missing', fixable: true, step: 'seed-dev-branch' }
   );
+  const wfProbe = calls.find((c) => c[2]?.includes('.github/workflows'));
+  assert.equal(wfProbe[2], `repos/${SLUG}/contents/.github/workflows`);
   assert.equal(calls.filter(isWrite).length, 0, 'report-only must not write');
 });
 
@@ -118,31 +147,92 @@ test('protection off: one finding per drifted merge-button setting', () => {
   }
 });
 
-test('missing CI workflow: reported as missing and fixable', () => {
-  const { run, remote } = fakeRemote();
-  delete remote.workflows['promote.yml'];
+test('existing .github/workflows on dev: drift to remove, not fixable', () => {
+  const { run, calls } = fakeRemote({ workflows: ['ci.yml', 'promote.yml'] });
   const { findings } = checkDrift(SLUG, { run });
-  assert.equal(findings.length, 1);
-  assert.equal(findings[0].check, 'ci-workflow:promote.yml');
+  assert.deepEqual(checks(findings), ['github-workflows']);
+  assert.equal(findings[0].expected, 'absent');
+  assert.deepEqual(findings[0].actual, ['ci.yml', 'promote.yml']);
+  assert.equal(findings[0].fixable, false);
+  assert.match(findings[0].detail, /remove dev:\.github\/workflows/);
+  assert.ok(calls.some((c) => c[2] === `repos/${SLUG}/contents/.github/workflows?ref=dev`));
+});
+
+test('--fix never touches .github/workflows', () => {
+  const { run, calls } = fakeRemote({ workflows: ['ci.yml'] });
+  const rep = maintain(SLUG, { run, fix: true });
+  assert.deepEqual(rep.fixes, []);
+  assert.equal(calls.filter(isWrite).length, 0);
+  assert.deepEqual(workflowWrites(calls.filter(isWrite)), []);
+  assert.deepEqual(checks(rep.remaining), ['github-workflows']);
+  assert.equal(rep.ok, false);
+});
+
+test('gods.yaml entry without gate_steps: fixable gate-steps drift', () => {
+  const { run, pantheonHome } = fakeRemote({ gods: godsYaml({ gate: false }) });
+  const { findings } = checkDrift(SLUG, { run, pantheonHome });
+  assert.deepEqual(checks(findings), ['gate-steps']);
   assert.equal(findings[0].actual, 'missing');
   assert.equal(findings[0].fixable, true);
-  assert.equal(findings[0].step, 'scaffold-ci-workflows');
+  assert.equal(findings[0].step, 'register-gate-steps');
 });
 
-test('modified CI workflow: reported as modified, not fixable', () => {
-  const { run, remote } = fakeRemote();
-  remote.workflows['ci.yml'] = canonical('ci.yml') + '\n# local tweak\n';
-  const { findings } = checkDrift(SLUG, { run });
-  assert.equal(findings.length, 1);
-  assert.equal(findings[0].check, 'ci-workflow:ci.yml');
-  assert.equal(findings[0].actual, 'modified');
+test('no gods.yaml entry: unfixable gate-steps drift pointing at import', () => {
+  const { run, pantheonHome } = fakeRemote({ gods: godsYaml({ entry: false }) });
+  const { findings } = checkDrift(SLUG, { run, pantheonHome });
+  assert.deepEqual(checks(findings), ['gate-steps']);
   assert.equal(findings[0].fixable, false);
+  assert.match(findings[0].detail, /vulcan import/);
 });
 
-test('CRLF line endings alone are not drift', () => {
-  const { run, remote } = fakeRemote();
-  remote.workflows['ci.yml'] = canonical('ci.yml').replace(/\n/g, '\r\n');
-  assert.deepEqual(checkDrift(SLUG, { run }).findings, []);
+test('--fix registers scripts/verify as the gate through a pantheon-v2 PR', () => {
+  const { run, calls, pantheonHome } = fakeRemote({ gods: godsYaml({ gate: false }) });
+  const rep = maintain(SLUG, { run, fix: true, pantheonHome });
+  assert.deepEqual(
+    rep.fixes.map((f) => f.step),
+    ['register-gate-steps']
+  );
+  assert.ok(rep.fixes[0].ok, rep.fixes[0].detail);
+  assert.equal(rep.fixes[0].prUrl, 'https://github.com/acme/pantheon-v2/pull/9');
+  const written = fs.readFileSync(
+    path.join(pantheonHome, 'pantheon-v2', 'pantheon.gods.yaml'),
+    'utf8'
+  );
+  assert.equal(written, godsYaml());
+  assert.ok(calls.some((c) => c[0] === 'git' && c.includes('vulcan/gate-steps-widget')));
+  assert.deepEqual(workflowWrites(calls), []);
+  // The PR isn't merged yet, so origin still lacks the gate.
+  assert.deepEqual(checks(rep.remaining), ['gate-steps']);
+});
+
+test('--fix with a declared --gate-step registers it instead of scripts/verify', () => {
+  const { run, pantheonHome } = fakeRemote({
+    gods: godsYaml({ gate: false }),
+    hasVerifyScript: false
+  });
+  const rep = maintain(SLUG, {
+    run,
+    fix: true,
+    pantheonHome,
+    gateSteps: [{ step: 'test', command: 'npm test' }]
+  });
+  assert.ok(rep.fixes[0].ok, rep.fixes[0].detail);
+  const written = fs.readFileSync(
+    path.join(pantheonHome, 'pantheon-v2', 'pantheon.gods.yaml'),
+    'utf8'
+  );
+  assert.match(written, /- step: test\n\s+command: "npm test"\n/);
+});
+
+test('--fix with no scripts/verify and nothing declared fails the gate step and writes nothing', () => {
+  const { run, calls, pantheonHome } = fakeRemote({
+    gods: godsYaml({ gate: false }),
+    hasVerifyScript: false
+  });
+  const rep = maintain(SLUG, { run, fix: true, pantheonHome });
+  assert.equal(rep.fixes[0].ok, false);
+  assert.match(rep.fixes[0].detail, /scripts\/verify|--gate-step/);
+  assert.equal(calls.filter(isWrite).length, 0);
 });
 
 test('missing repo: single unfixable finding, no further probes', () => {
@@ -170,32 +260,16 @@ test('--fix runs only the drifted step (policy only)', () => {
   assert.equal(rep.ok, true);
 });
 
-test('--fix with dev missing: seeds dev, then scaffolds CI; policy untouched', () => {
-  const { run, calls, remote } = fakeRemote({ branches: ['main'], workflows: {} });
+test('--fix with dev missing: seeds dev only; policy untouched, no workflow PR', () => {
+  const { run, calls, remote } = fakeRemote({ branches: ['main'] });
   const rep = maintain(SLUG, { run, fix: true });
   assert.deepEqual(
     rep.fixes.map((f) => f.step),
-    ['seed-dev-branch', 'scaffold-ci-workflows']
+    ['seed-dev-branch']
   );
-  assert.ok(rep.fixes.every((f) => f.ok));
   assert.ok(remote.branches.includes('dev'));
   assert.equal(calls.filter((c) => c.includes('PATCH')).length, 0);
-  assert.ok(
-    calls.some((c) => c[0] === 'gh' && c[2] === 'create' && c.includes(CI_SCAFFOLD_BRANCH)),
-    'scaffold PR opened'
-  );
-  // The scaffold PR isn't merged yet, so the workflows are still drift.
-  assert.equal(rep.fixes[1].prUrl, 'https://github.com/acme/widget/pull/7');
-  assert.deepEqual(checks(rep.remaining), ['ci-workflow:ci.yml', 'ci-workflow:promote.yml']);
-  assert.equal(rep.ok, false);
-});
-
-test('--fix leaves a modified workflow alone', () => {
-  const { run, calls, remote } = fakeRemote();
-  remote.workflows['ci.yml'] = 'name: custom\n';
-  const rep = maintain(SLUG, { run, fix: true });
-  assert.deepEqual(rep.fixes, []);
-  assert.equal(calls.filter(isWrite).length, 0);
-  assert.deepEqual(checks(rep.remaining), ['ci-workflow:ci.yml']);
-  assert.equal(rep.ok, false);
+  assert.equal(calls.filter((c) => c[0] === 'gh' && c[2] === 'create').length, 0);
+  assert.deepEqual(rep.remaining, []);
+  assert.equal(rep.ok, true);
 });
