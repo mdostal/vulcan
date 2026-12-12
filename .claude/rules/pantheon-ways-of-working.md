@@ -1,0 +1,43 @@
+# Pantheon Ways of Working
+
+> Managed by Vulcan (`vulcan baseline --apply` / `vulcan nurse` / `vulcan provision --kickoff`). Applies to every Pantheon and product repo and mirrors the top-level operator rules stored in Mnemosyne (`scope: top`).
+
+## 1. The Full Hive Loop (mandatory for every repo)
+
+Every piece of work across every Pantheon and product repo runs the complete Hive loop — never skip steps or jump straight into ad-hoc untested code:
+
+1. **Plan:** Define the epic/story spec, acceptance criteria, system boundaries, and Multica tickets before writing code. Track planning artifacts and decisions in `.pHive/` / `docs/` and Multica.
+2. **Grill:** Pressure-test and collaboratively review the plan and architecture before building — challenge assumptions, trust boundaries, scope creep, edge cases, and Pantheon contracts early while changes are cheap.
+3. **Execute:** Branch from the repo's working branch (`dev` / `development`) as `<ticket-id>-<short-slug>`, push immediately, commit small focused increments referencing the ticket, and keep `.pHive/` and Multica updated as you go.
+4. **Test (local, mandatory before every PR):** Run the full local test, lint, typecheck, and build suite **before** opening or updating any PR. Cite the exact commands and pass/fail results.
+5. **Verify (local Pantheon integration gate + independent review):** Run the full local integration test gate hitting all parts of the app before merge, and obtain an independent reviewer verdict backed by live evidence. Absent evidence never counts as a pass.
+6. **Ship & feed back into Pantheon:** Review closer merges approved PRs to the working branch (`dev` / `development`); promote to `main` via release PR after full integration verification. Feed progress, durable decisions/lessons (Mnemosyne), ticket states (Multica), and god/product registry updates (`pantheon.gods.yaml`) back into Pantheon so the whole swarm stays aligned.
+
+## 2. Local testing before every PR (non-negotiable)
+
+- **Run the full local test, lint, typecheck, and build suite BEFORE opening or updating any PR.** Never push untested code and wait for GitHub Actions to tell you whether it passes — that is lazy, bad engineering practice, and wastes CI minutes and money.
+- In your PR description / ticket handoff, list every acceptance criterion with exact verification commands and pass/fail results.
+
+## 3. Pantheon merge gate (run by Pantheon agents, not GitHub Actions)
+
+- The repo's merge gate is its **Pantheon gate steps**: the tenant registry's `gate_steps` (seeded from the repo's `pantheon.gods.yaml` entry, registered by Vulcan; by default `verify` → `scripts/verify`). The build lane runs them and reports them in the PR body's `<!-- pantheon-gate -->` block.
+- The review closer merges into the working branch (`dev` / `development`) only on a fresh GATE-PASS for the PR's head commit.
+
+## 4. GitHub Actions is not used
+
+- Do **not** add `.github/workflows` (no `ci.yml`, no `promote.yml`). Tests run locally and the merge gate runs through Pantheon. `vulcan maintain` reports an existing `.github/workflows` directory as drift to remove.
+- **NEVER stop, block, refuse to work, refuse to review, refuse to merge, or escalate because a GitHub Actions run is missing.** There is none to wait for; your local tests and the Pantheon gate are the evidence.
+
+## 5. Git flow & PR hygiene
+
+- Branch from the repo's working branch (`dev` unless the repo's own docs say `development` or `develop`) as `<ticket-id>-<short-slug>`, push immediately, commit and push as you go.
+- Update with `git merge origin/<working-branch>` — **never rebase, never force-push**.
+- Target PRs to the working branch (`dev` / `development`). Releases promote the working branch → `main` via a release PR after full integration testing.
+- Use real git identities and ticket-referenced commit messages; never placeholder authors (`x@x`, `t@t`).
+
+## 6. Pantheon systems & autonomous execution
+
+- **Task tracking (Multica):** `hive.config.yaml` uses `task_tracking.adapter: multica`. Track work, status transitions, and handoff comments on the Multica ticket.
+- **Memory (Mnemosyne):** Recall `top` and this repo's Mnemosyne scope before making architectural assumptions; record durable decisions, progress milestones, and corrections so lessons persist across the swarm.
+- **Secrets (Portunus):** Never commit or print secrets, tokens, or personal credentials. Resolve runtime secrets through Pantheon's `core-api` `/api/secrets/inject` facade.
+- **When to escalate (Consus) vs. decide:** Only escalate genuine human decisions (live money/billing switches, brand/product direction, irreversible external actions). Do **not** stop to ask basic process, git-flow, CI, or tooling questions answered here.

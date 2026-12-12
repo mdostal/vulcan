@@ -29,6 +29,7 @@ import { checkProvisionDrift, verifyProvisionBindings } from '../lib/bindings.mj
 import { runKickoff } from '../lib/kickoff.mjs';
 import { maintain, formatMaintainReport } from '../lib/maintain.mjs';
 import { wireWaysOfWorking } from '../lib/ways-of-working.mjs';
+import { collectFleetRepos, runFleetBaseline, formatFleetReport } from '../lib/fleet-baseline.mjs';
 import {
   createWorkspace,
   listWorkspaces,
@@ -166,6 +167,11 @@ Usage:
                    reconciles branch policy/gate drift (via maintain --fix unless --no-fix) and opens
                    an idempotent PR on dev wiring Pantheon Ways of Working (.claude/rules/,
                    hive.config.yaml Multica adapter, and CLAUDE.md pointer) so agents run autonomously.
+  vulcan baseline  [--apply] [--json] [--gods-yaml <path>] [--repos <a/b,c/d>] [--no-multica]
+                   audits every active Pantheon/product repo against the full Hive loop baseline
+                   (.claude/rules/pantheon-ways-of-working.md, hive.config.yaml Multica adapter,
+                   CLAUDE.md pointer). Report-only by default; --apply opens idempotent PRs on
+                   every drifted repo's working branch without touching local checkouts.
   vulcan kickoff   <owner/repo>          interactively fill in north_star (goal/audience/scale/pain_points)
   vulcan verify    <god>                 confirm provisioned god bindings
   vulcan verify    <owner/repo>          smoke-test buildability (branch + commit + push + PR, then clean up)
@@ -343,6 +349,38 @@ async function main() {
       };
       out(combined);
       if (!combined.ok) process.exitCode = 1;
+      break;
+    }
+    case 'baseline': {
+      const reposFlag = flagVal('--repos');
+      let repos;
+      if (reposFlag) {
+        repos = reposFlag
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .map((slug) => ({ slug, source: 'explicit', phase: 'active', workingBranch: null }));
+      } else {
+        const pantheonHome = flagVal('--pantheon-home') || process.env.VULCAN_PANTHEON_HOME || null;
+        const godsYamlPath =
+          flagVal('--gods-yaml') ||
+          (pantheonHome ? path.join(pantheonHome, 'pantheon.gods.yaml') : null) ||
+          path.join(paths().codeRoot, 'pantheon-v2', 'pantheon.gods.yaml');
+        repos = collectFleetRepos({
+          godsYamlPath,
+          includeMultica: !flags.has('--no-multica'),
+          multicaProfile: multicaProfile(),
+          run: defaultRun
+        });
+      }
+      const rep = runFleetBaseline({
+        repos,
+        apply: flags.has('--apply'),
+        run: defaultRun
+      });
+      if (flags.has('--json')) out(rep);
+      else console.log(formatFleetReport(rep));
+      if (!rep.ok) process.exitCode = 1;
       break;
     }
     case 'kickoff': {
