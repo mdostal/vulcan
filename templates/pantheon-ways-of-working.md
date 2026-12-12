@@ -7,15 +7,15 @@
 - **Run the full local test, lint, typecheck, and build suite BEFORE opening or updating any PR.** Never push untested code and wait for GitHub Actions to tell you whether it passes — that is lazy, bad engineering practice, and wastes CI minutes and money.
 - In your PR description / ticket handoff, cite the exact local verification commands you ran and their pass/fail results. Absent evidence never counts as a pass.
 
-## 2. Local merge integration gate (run by Pantheon agents, not GitHub Actions)
+## 2. Pantheon merge gate (run by Pantheon agents, not GitHub Actions)
 
-- Before any PR merges into the working branch (`dev` / `development`), Pantheon agents run the full local integration test gate hitting all parts of the app (via Pantheon's gate lane / local gate).
-- Merge only after local tests and the local integration gate pass.
+- The repo's merge gate is its **Pantheon gate steps**: the tenant registry's `gate_steps` (seeded from the repo's `pantheon.gods.yaml` entry, registered by Vulcan; by default `verify` → `scripts/verify`). The build lane runs them and reports them in the PR body's `<!-- pantheon-gate -->` block.
+- The review closer merges into the working branch (`dev` / `development`) only on a fresh GATE-PASS for the PR's head commit.
 
-## 3. GitHub Actions is optional final backup/insurance ONLY — never a blocker
+## 3. GitHub Actions is not used
 
-- Repos may carry `.github/workflows/ci.yml` and `promote.yml` as a **final backup and insurance check**, never as the developer's test bed or the primary test gate.
-- **NEVER stop, block, refuse to work, refuse to review, refuse to merge, or escalate because GitHub Actions is disabled, unbilled, skipped, or did not run.** Treat missing/unrun GHA as a non-issue as long as your local tests and Pantheon's local merge gate pass.
+- Do **not** add `.github/workflows` (no `ci.yml`, no `promote.yml`). Tests run locally and the merge gate runs through Pantheon. `vulcan maintain` reports an existing `.github/workflows` directory as drift to remove.
+- **NEVER stop, block, refuse to work, refuse to review, refuse to merge, or escalate because a GitHub Actions run is missing.** There is none to wait for; your local tests and the Pantheon gate are the evidence.
 
 ## 4. Git flow & PR hygiene
 
