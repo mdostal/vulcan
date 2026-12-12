@@ -18,14 +18,17 @@ import {
   verify,
   localPathFor,
   parseSlug,
-  resolvePaths
+  resolvePaths,
+  sshUrl
 } from '../lib/provision.mjs';
+import { run as defaultRun } from '../lib/exec.mjs';
 import { parseArgs } from '../lib/cli-args.mjs';
 import { resolveProfile } from '../lib/multica-workspace.mjs';
 import { installSkill, listSkills, addMcp } from '../lib/capabilities.mjs';
 import { checkProvisionDrift, verifyProvisionBindings } from '../lib/bindings.mjs';
 import { runKickoff } from '../lib/kickoff.mjs';
 import { maintain, formatMaintainReport } from '../lib/maintain.mjs';
+import { wireWaysOfWorking } from '../lib/ways-of-working.mjs';
 import {
   createWorkspace,
   listWorkspaces,
@@ -138,6 +141,10 @@ Usage:
                    default; exit 0 = no drift, 1 = drift. --fix reapplies only the drifted
                    provisioning steps (seed-dev-branch, configure-branch-policy, CI scaffold PR),
                    then re-checks. A modified workflow is reported, never overwritten.
+  vulcan nurse     <owner/repo> [--json] [--dry] [--no-fix]
+                   reconciles branch policy/CI drift (via maintain --fix unless --no-fix) and opens
+                   an idempotent PR on dev wiring Pantheon Ways of Working (.claude/rules/,
+                   hive.config.yaml Multica adapter, and CLAUDE.md pointer) so agents run autonomously.
   vulcan kickoff   <owner/repo>          interactively fill in north_star (goal/audience/scale/pain_points)
   vulcan verify    <god>                 confirm provisioned god bindings
   vulcan verify    <owner/repo>          smoke-test buildability (branch + commit + push + PR, then clean up)
@@ -277,6 +284,22 @@ async function main() {
       if (flags.has('--json')) out(rep);
       else console.log(formatMaintainReport(rep));
       if (!rep.ok) process.exitCode = 1;
+      break;
+    }
+    case 'nurse': {
+      if (!pos[0]) die('nurse needs <owner/repo>');
+      const { slug, repo } = parseSlug(pos[0]);
+      const baseBranch = flagVal('--base') || 'dev';
+      const maintainRep = maintain(slug, { fix: true });
+      const wowRep = wireWaysOfWorking(defaultRun, {
+        slug,
+        url: sshUrl(slug),
+        repo,
+        baseBranch
+      });
+      const combined = { slug, ok: wowRep.ok, maintain: maintainRep, waysOfWorking: wowRep };
+      out(combined);
+      if (!combined.ok) process.exitCode = 1;
       break;
     }
     case 'kickoff': {
