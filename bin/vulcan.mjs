@@ -290,14 +290,28 @@ async function main() {
       if (!pos[0]) die('nurse needs <owner/repo>');
       const { slug, repo } = parseSlug(pos[0]);
       const baseBranch = flagVal('--base') || 'dev';
-      const maintainRep = maintain(slug, { fix: true });
-      const wowRep = wireWaysOfWorking(defaultRun, {
+      const dry = flags.has('--dry');
+      const runFix = !flags.has('--no-fix') && !dry;
+      const maintainRep = maintain(slug, { fix: runFix });
+      const wowRep = dry
+        ? {
+            ok: true,
+            dry: true,
+            detail: `dry-run: would open ways-of-working PR into ${baseBranch} for ${slug}`
+          }
+        : wireWaysOfWorking(defaultRun, {
+            slug,
+            url: sshUrl(slug),
+            repo,
+            baseBranch
+          });
+      const combined = {
         slug,
-        url: sshUrl(slug),
-        repo,
-        baseBranch
-      });
-      const combined = { slug, ok: wowRep.ok, maintain: maintainRep, waysOfWorking: wowRep };
+        ok: wowRep.ok,
+        dry,
+        maintain: maintainRep,
+        waysOfWorking: wowRep
+      };
       out(combined);
       if (!combined.ok) process.exitCode = 1;
       break;
