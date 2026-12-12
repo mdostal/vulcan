@@ -1,6 +1,5 @@
 # Vulcan 🌋
 
-[![Build Status](https://img.shields.io/github/actions/workflow/status/mdostal/vulcan/ci.yml?branch=dev)](https://github.com/mdostal/vulcan/actions)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![OSS Lifecycle](https://img.shields.io/badge/OSS%20Lifecycle-Active-success)](#support)
 
@@ -53,7 +52,7 @@ Vulcan offers two main surfaces:
 vulcan provision <owner/repo> [--public] [--no-seed] [--kickoff] [--description "..."] [--dry]
 vulcan status    <owner/repo>          # observed state (exists? branch? checkout? registry? meta?)
 vulcan verify    <owner/repo>          # smoke-test buildability: clone→branch→commit→push→PR→cleanup
-vulcan maintain  <owner/repo> [--fix]  # branch-policy + CI scaffold drift; exit 1 on drift, --fix reapplies
+vulcan maintain  <owner/repo> [--fix]  # branch-policy, gate_steps + workflows drift; exit 1 on drift, --fix reapplies
 ```
 
 The `provision` command ensures:
@@ -61,9 +60,11 @@ The `provision` command ensures:
 2. Default branch is seeded (to allow PRs).
 3. `dev` integration branch is seeded off the default branch.
 4. Local checkout is ready, at `<code-root>/<repo>`. The code root defaults to `~/Documents/work/dostal/code`; set `--code-root <dir>` or `VULCAN_CODE_ROOT` to use another (an existing checkout there is reused, never re-cloned). The meta manifest repo follows it (`<code-root>/Dostal-Pantheon-Hive-v1`) unless `--meta-repo` / `VULCAN_META_REPO` says otherwise.
-5. The repo's merge-button settings are set to the `dev`/`main` convention (PRs into `dev`, merge commits — not rebase or squash — with `dev`→`main` PRs as the release gate), and the canonical `ci.yml`/`promote.yml` workflow files, if `dev` is missing them, are committed on a `vulcan/scaffold-ci-workflows` branch and opened as a PR into `dev` (from a temporary clone — your checkout and its current branch are not touched). This is a `gh api repos/:owner/:repo -X PATCH` on the repo's default/allowed merge behavior — **not** a branch-protection rule (a separate, heavier GitHub API) — so it sets what the merge button defaults to, not a hard technical block.
+5. The repo's merge-button settings are set to the `dev`/`main` convention (PRs into `dev`, merge commits — not rebase or squash — with `dev`→`main` PRs as the release gate). This is a `gh api repos/:owner/:repo -X PATCH` on the repo's default/allowed merge behavior — **not** a branch-protection rule (a separate, heavier GitHub API) — so it sets what the merge button defaults to, not a hard technical block.
 6. Repo is registered in Multica (`multica repo add`). Every Multica call targets the CLI's default config unless `--profile <name>` or `VULCAN_MULTICA_PROFILE` names a profile; a named profile with no `~/.multica/profiles/<name>/config.json` fails the run up front instead of reading as "not registered".
 7. Repo is added to the meta manifest (`repos.yaml`, url `git@github.com:<owner>/<repo>.git`). Vulcan then commits `repos.yaml` in the meta repo (that file only; a local commit, not pushed). The report's `meta` field and the `record-meta` step say whether it is committed; if not, they say `repos.yaml is NOT committed: <why>`.
+
+Vulcan scaffolds no GitHub Actions workflows: tests run locally and the merge gate is Pantheon's (the tenant registry's `gate_steps`, the PR-body gate block, the review closer). With `--pantheon-home`, the repo's `pantheon.gods.yaml` entry (the registry seed, added through a pantheon-v2 PR) carries `gate_steps`: one per `--gate-step <step>=<command>`, or `verify` → `scripts/verify` when the repo has that script on `dev`. An entry without `gate_steps` gets them through the `register-gate-steps` step, also a pantheon-v2 PR.
 
 ### Container (one-shot runner)
 

@@ -17,9 +17,11 @@ vulcan provision [<owner/repo>] [options]
 3. **`dev` branch** — creates `dev` off `main`; all agent build stories target `dev`
 4. **Local checkout** — clones to `~/Documents/work/dostal/code/<repo>` (or `VULCAN_CODE_ROOT`)
 5. **Merge-button policy** — sets merge commits as the default merge strategy (`gh api PATCH`)
-6. **CI workflow stubs** — if `dev` is missing `ci.yml` or `promote.yml` in `.github/workflows/`, commits the missing ones on a `vulcan/scaffold-ci-workflows` branch and opens a PR into `dev`, using Vulcan's own workflows as the canonical template. The work happens in a temporary clone, so your local checkout and its current branch are left as they were; the step's detail carries the PR URL
-7. **Multica registration** — runs `multica repo add` so `target_repo:` dispatch works
-8. **Meta manifest** — records the repo in `repos.yaml` in the Pantheon meta repo
+6. **Multica registration** — runs `multica repo add` so `target_repo:` dispatch works
+7. **Meta manifest** — records the repo in `repos.yaml` in the Pantheon meta repo
+8. **Pantheon merge gate** (with `--pantheon-home`) — the repo's `pantheon.gods.yaml` entry, the tenant registry seed, is added through a pantheon-v2 PR with `gate_steps`: one per `--gate-step <step>=<command>`, or `verify` → `scripts/verify` when the repo has that script on `dev`. An existing entry without `gate_steps` gets them through `register-gate-steps`, a separate pantheon-v2 PR on branch `vulcan/gate-steps-<repo>`. With neither a declared step nor `scripts/verify`, that step fails and says so
+
+Vulcan writes nothing under `.github/workflows`: GitHub Actions is not used. Tests run locally, and the merge gate is Pantheon's (`gate_steps`, the PR-body gate block, the review closer).
 
 Every step is idempotent: re-running `provision` on an already-provisioned repo is safe and produces no side effects.
 
@@ -34,6 +36,7 @@ Every step is idempotent: re-running `provision` on an already-provisioned repo 
 | `--no-brand` | Skip branding scaffold (logo, colors) |
 | `--description "..."` | Set the GitHub repo description |
 | `--pantheon-home <path>` | Enable Pantheon integration layer; symlinks checkout into `<path>/pantheon-repos/<repo>` |
+| `--gate-step <step>=<command>` | Declare a Pantheon gate step (repeatable); default `verify=scripts/verify` when that script exists |
 | `--workspace <name>` | Override the Multica workspace/profile for project creation |
 | `--dry` | Print the planned steps without executing any |
 
