@@ -4,7 +4,7 @@
 //   vulcan provision <owner/repo>   stand up repo + workspace so build stories land
 //   vulcan verify    <owner/repo>   smoke-test that an agent build can land (branch+push+PR)
 //   vulcan status    <owner/repo>   show observed provisioning state
-//   vulcan maintain  <owner/repo>   report branch-policy/CI scaffold drift (--fix reapplies)
+//   vulcan maintain  <owner/repo>   report branch-policy/gate drift (--fix reapplies)
 //   vulcan skill install <dir>      install a Claude Code skill into a target
 //   vulcan skill list               list installed skills
 //   vulcan mcp add <name> <cmd..>   add an MCP server (opt-in driver)
@@ -48,7 +48,7 @@ import path from 'node:path';
 const argv = process.argv.slice(2);
 const cmd = argv[0];
 const rest = argv.slice(1);
-const { flags, pos, flagVal } = parseArgs(rest);
+const { flags, pos, flagVal, flagVals } = parseArgs(rest);
 // --code-root/--meta-repo (or VULCAN_CODE_ROOT/VULCAN_META_REPO): where local
 // checkouts and the meta repo live, so import reuses an existing checkout.
 const paths = () =>
@@ -92,19 +92,39 @@ function godEntryFlags() {
   if (godShape !== undefined && !GOD_SHAPES.includes(godShape)) {
     die(`--shape must be one of: ${GOD_SHAPES.join(', ')}`);
   }
-  return { godPhase, godShape };
+  return { godPhase, godShape, gateSteps: gateStepFlags() };
 }
+// --gate-step <step>=<command> (repeatable, PANT-2260): the repo's declared
+// Pantheon gate steps, registered as its gods.yaml gate_steps. Without any,
+// Vulcan registers `verify` -> scripts/verify when the repo has that script.
+function gateStepFlags() {
+  const steps = flagVals('--gate-step').map((v) => {
+    const eq = v.indexOf('=');
+    const step = eq > 0 ? v.slice(0, eq).trim() : '';
+    const command = eq > 0 ? v.slice(eq + 1).trim() : '';
+    if (!step || !command || /[|\r\n]/.test(step)) {
+      die(`--gate-step must be <step>=<command> (step without '|'), got: ${v}`);
+    }
+    return { step, command };
+  });
+  return steps.length ? steps : undefined;
+}
+const pantheonHomeFlag = () => flagVal('--pantheon-home') || process.env.VULCAN_PANTHEON_HOME;
 
 function usage() {
   console.log(`vulcan — Pantheon Builder god
 
 Usage:
-  vulcan provision [<owner/repo>] [--name <owner/repo>] [--public] [--no-seed] [--kickoff] [--no-brand] [--description "..."] [--pantheon-home <path>] [--phase <phase>] [--shape <shape>] [--workspace <name>] [--runtime-id <id>] [--reference-agent <name-or-id>] [--dry]
+  vulcan provision [<owner/repo>] [--name <owner/repo>] [--public] [--no-seed] [--kickoff] [--no-brand] [--description "..."] [--pantheon-home <path>] [--phase <phase>] [--shape <shape>] [--gate-step <step>=<command>] [--workspace <name>] [--runtime-id <id>] [--reference-agent <name-or-id>] [--dry]
                    (with neither <owner/repo> nor --name, dispatches a naming decision instead of provisioning)
                    (--pantheon-home <path>, or VULCAN_PANTHEON_HOME, opts into the Pantheon-integration
                     layer: link-pantheon-repos symlinks the checkout into <path>/pantheon-repos/<repo>)
                    (--phase <concept|spec|building|engine-proven|built|live> and --shape <service|runner|host>
                     set the pantheon.gods.yaml entry register-gods-yaml adds; defaults building/service)
+                   (--gate-step <step>=<command>, repeatable, declares the repo's Pantheon gate steps that
+                    register-gods-yaml / register-gate-steps write as the entry's gate_steps; default
+                    verify=scripts/verify when the repo has scripts/verify on dev. No GitHub Actions
+                    workflows are written: configure-branch-policy sets merge-button settings only)
                    (--workspace <name> overrides the profile's default workspace for Multica calls,
                     e.g. create-multica-project's per-god project; falls back to it when absent)
                    (--runtime-id <id>, or VULCAN_RUNTIME_ID, sets create-dispatch-agent's Multica runtime;
@@ -135,14 +155,15 @@ Usage:
                        JSON report file (default vulcan-import-report-<repo>-<timestamp>.json in the cwd,
                        or --report-path <path>) WITHOUT executing a single step -- zero mutation.
   vulcan status    <owner/repo>
-  vulcan maintain  <owner/repo> [--json] [--fix]
+  vulcan maintain  <owner/repo> [--json] [--fix] [--pantheon-home <path>] [--gate-step <step>=<command>]
                    one-shot drift check against what provisioning applies: the dev branch, the
-                   merge-button policy, and the canonical CI workflows on dev. Report-only by
-                   default; exit 0 = no drift, 1 = drift. --fix reapplies only the drifted
-                   provisioning steps (seed-dev-branch, configure-branch-policy, CI scaffold PR),
-                   then re-checks. A modified workflow is reported, never overwritten.
-  vulcan nurse     <owner/repo> [--json] [--dry] [--no-fix]
-                   reconciles branch policy/CI drift (via maintain --fix unless --no-fix) and opens
+                   merge-button policy, no .github/workflows (GitHub Actions is not used), and,
+                   with --pantheon-home, the repo's Pantheon gate_steps in pantheon-v2 gods.yaml.
+                   Report-only by default; exit 0 = no drift, 1 = drift. --fix reapplies only the
+                   drifted provisioning steps (seed-dev-branch, configure-branch-policy,
+                   register-gate-steps PR), then re-checks. Workflows are reported, never removed.
+  vulcan nurse     <owner/repo> [--json] [--dry] [--no-fix] [--pantheon-home <path>]
+                   reconciles branch policy/gate drift (via maintain --fix unless --no-fix) and opens
                    an idempotent PR on dev wiring Pantheon Ways of Working (.claude/rules/,
                    hive.config.yaml Multica adapter, and CLAUDE.md pointer) so agents run autonomously.
   vulcan kickoff   <owner/repo>          interactively fill in north_star (goal/audience/scale/pain_points)
@@ -280,7 +301,11 @@ async function main() {
     }
     case 'maintain': {
       if (!pos[0]) die('maintain needs <owner/repo>');
-      const rep = maintain(pos[0], { fix: flags.has('--fix') });
+      const rep = maintain(pos[0], {
+        fix: flags.has('--fix'),
+        pantheonHome: pantheonHomeFlag(),
+        gateSteps: gateStepFlags()
+      });
       if (flags.has('--json')) out(rep);
       else console.log(formatMaintainReport(rep));
       if (!rep.ok) process.exitCode = 1;
@@ -292,7 +317,11 @@ async function main() {
       const baseBranch = flagVal('--base') || 'dev';
       const dry = flags.has('--dry');
       const runFix = !flags.has('--no-fix') && !dry;
-      const maintainRep = maintain(slug, { fix: runFix });
+      const maintainRep = maintain(slug, {
+        fix: runFix,
+        pantheonHome: pantheonHomeFlag(),
+        gateSteps: gateStepFlags()
+      });
       const wowRep = dry
         ? {
             ok: true,
