@@ -5394,3 +5394,119 @@ test('probeState(): a failed `multica repo list` reports multicaRegistryError, n
     fs.rmSync(metaRepo, { recursive: true, force: true });
   }
 });
+
+/** PANT-3439: push a `dev` branch carrying `godsYaml` to pantheon-v2's bare
+ * origin (main keeps its own text), as pantheon-v2 lands work on dev first. */
+function pushPantheonV2Dev(bareDir, godsYaml) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-3439-dev-'));
+  execFileSync('git', ['clone', '--quiet', bareDir, dir]);
+  execFileSync('git', ['-C', dir, 'config', 'user.email', 'test@vulcan.local']);
+  execFileSync('git', ['-C', dir, 'config', 'user.name', 'Vulcan Test']);
+  execFileSync('git', ['-C', dir, 'checkout', '--quiet', '-b', 'dev']);
+  fs.writeFileSync(path.join(dir, GODS_YAML_RELPATH), godsYaml);
+  execFileSync('git', ['-C', dir, 'commit', '--quiet', '-am', 'register on dev']);
+  execFileSync('git', ['-C', dir, 'push', '--quiet', 'origin', 'dev']);
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+
+test('PANT-3439 register-gate-steps: entry only on pantheon-v2 dev -- read from dev, PR branched off and based on dev', async () => {
+  const pantheonHome = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-3439-home-'));
+  const { codeRoot, metaRepo } = setupGodsYamlHostWorld(pantheonHome);
+  const host = 'host:\n  name: pantheon\n  repo: mdostal/pantheon-v2\n  working_branch: dev\n';
+  const { bareDir, pantheonV2Path } = setupPantheonV2Checkout(pantheonHome, {
+    initialGodsYaml: host + 'gods:\n  - name: other\n    repo: mdostal/other\n'
+  });
+  pushPantheonV2Dev(
+    bareDir,
+    host +
+      'gods:\n  - name: other\n    repo: mdostal/other\n' +
+      '  - name: newrepo\n    repo: mdostal/newrepo\n    phase: building\n'
+  );
+  let prCreateArgs = null;
+  const { run } = makeGodsYamlRun({
+    pantheonV2Path,
+    hasVerifyScript: true,
+    prCreateUrl: 'https://github.com/mdostal/pantheon-v2/pull/11',
+    onCall: (cmd, args) => {
+      if (cmd === 'gh' && args[0] === 'pr' && args[1] === 'create') prCreateArgs = args;
+    }
+  });
+
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome,
+      runHttp: fakeMnemosyneRunHttp
+    });
+    // Before the fix the entry (dev only) was missed and register-gods-yaml
+    // was planned instead, as if the god were unregistered.
+    assert.deepEqual(
+      rep.plan.map((p) => p.step),
+      ['fetch-local', 'register-gate-steps']
+    );
+    const result = rep.results.find((r) => r.step === 'register-gate-steps');
+    assert.equal(result.ok, true, JSON.stringify(result));
+    assert.equal(prCreateArgs[prCreateArgs.indexOf('--base') + 1], 'dev');
+    const parent = execFileSync('git', ['-C', bareDir, 'rev-parse', 'vulcan/gate-steps-newrepo^'], {
+      encoding: 'utf8'
+    }).trim();
+    const dev = execFileSync('git', ['-C', bareDir, 'rev-parse', 'dev'], {
+      encoding: 'utf8'
+    }).trim();
+    assert.equal(parent, dev);
+    const patched = execFileSync(
+      'git',
+      ['-C', bareDir, 'show', 'vulcan/gate-steps-newrepo:pantheon.gods.yaml'],
+      { encoding: 'utf8' }
+    );
+    assert.match(patched, /name: other[\s\S]*name: newrepo[\s\S]*gate_steps:/);
+  } finally {
+    cleanupGodsYamlWorld({ codeRoot, metaRepo, pantheonHome, bareDir });
+  }
+});
+
+test('PANT-3439 checkGodsYamlRegistered: reports the branch it read (working vs default)', () => {
+  const pantheonHome = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-3439-check-'));
+  const host = 'host:\n  name: pantheon\n  repo: mdostal/pantheon-v2\n  working_branch: dev\n';
+  const { bareDir, pantheonV2Path } = setupPantheonV2Checkout(pantheonHome, {
+    initialGodsYaml: host + 'gods: []\n'
+  });
+  try {
+    // host names dev but origin has no dev yet: fall back to main.
+    let check = checkGodsYamlRegistered(execRun, pantheonV2Path, 'newrepo', 'mdostal/newrepo');
+    assert.deepEqual([check.ok, check.baseBranch, check.defaultBranch], [true, 'main', 'main']);
+    pushPantheonV2Dev(bareDir, host + 'gods:\n  - name: newrepo\n    repo: mdostal/newrepo\n');
+    check = checkGodsYamlRegistered(execRun, pantheonV2Path, 'newrepo', 'mdostal/newrepo');
+    assert.deepEqual(
+      [check.ok, check.hasEntry, check.baseBranch, check.defaultBranch],
+      [true, true, 'dev', 'main']
+    );
+  } finally {
+    fs.rmSync(pantheonHome, { recursive: true, force: true });
+    fs.rmSync(bareDir, { recursive: true, force: true });
+  }
+});
+
+test('PANT-3439 pantheonV2CheckoutPath: accepts the parent or the pantheon-v2 checkout itself', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-3439-path-'));
+  try {
+    const parent = path.join(root, 'code');
+    const checkout = path.join(parent, 'pantheon-v2');
+    // Nothing exists yet: the parent convention, so errors name <home>/pantheon-v2.
+    assert.equal(pantheonV2CheckoutPath(parent), checkout);
+    fs.mkdirSync(path.join(checkout, '.git'), { recursive: true });
+    assert.equal(pantheonV2CheckoutPath(parent), checkout);
+    assert.equal(pantheonV2CheckoutPath(checkout), checkout);
+    // A checkout under another directory name is recognised by its gods.yaml.
+    const renamed = path.join(root, 'pv2');
+    fs.mkdirSync(path.join(renamed, '.git'), { recursive: true });
+    fs.writeFileSync(path.join(renamed, GODS_YAML_RELPATH), 'gods: []\n');
+    assert.equal(pantheonV2CheckoutPath(renamed), renamed);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
