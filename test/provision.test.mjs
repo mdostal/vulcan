@@ -5451,11 +5451,9 @@ test('PANT-3439 register-gate-steps: entry only on pantheon-v2 dev -- read from 
     const result = rep.results.find((r) => r.step === 'register-gate-steps');
     assert.equal(result.ok, true, JSON.stringify(result));
     assert.equal(prCreateArgs[prCreateArgs.indexOf('--base') + 1], 'dev');
-    const parent = execFileSync(
-      'git',
-      ['-C', bareDir, 'rev-parse', 'vulcan/gate-steps-newrepo^'],
-      { encoding: 'utf8' }
-    ).trim();
+    const parent = execFileSync('git', ['-C', bareDir, 'rev-parse', 'vulcan/gate-steps-newrepo^'], {
+      encoding: 'utf8'
+    }).trim();
     const dev = execFileSync('git', ['-C', bareDir, 'rev-parse', 'dev'], {
       encoding: 'utf8'
     }).trim();

@@ -83,7 +83,10 @@ function fakeRemote(overrides = {}) {
     }
     if (cmd === 'git' && args.includes('show')) {
       if (!remote.godsByBranch) return ok(remote.gods ?? '');
-      const branch = args.at(-1).replace(/^origin\//, '').split(':')[0];
+      const branch = args
+        .at(-1)
+        .replace(/^origin\//, '')
+        .split(':')[0];
       return branch in remote.godsByBranch
         ? ok(remote.godsByBranch[branch])
         : { code: 128, stdout: '', stderr: 'bad ref' };
