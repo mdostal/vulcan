@@ -19,7 +19,8 @@ import {
   localPathFor,
   parseSlug,
   resolvePaths,
-  sshUrl
+  sshUrl,
+  pantheonV2CheckoutPath
 } from '../lib/provision.mjs';
 import { run as defaultRun } from '../lib/exec.mjs';
 import { parseArgs } from '../lib/cli-args.mjs';
@@ -364,7 +365,9 @@ async function main() {
         const pantheonHome = flagVal('--pantheon-home') || process.env.VULCAN_PANTHEON_HOME || null;
         const godsYamlPath =
           flagVal('--gods-yaml') ||
-          (pantheonHome ? path.join(pantheonHome, 'pantheon.gods.yaml') : null) ||
+          (pantheonHome
+            ? path.join(pantheonV2CheckoutPath(pantheonHome), 'pantheon.gods.yaml')
+            : null) ||
           path.join(paths().codeRoot, 'pantheon-v2', 'pantheon.gods.yaml');
         repos = collectFleetRepos({
           godsYamlPath,
