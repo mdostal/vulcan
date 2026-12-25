@@ -76,7 +76,18 @@ function fakeRemote(overrides = {}) {
     if (cmd === 'gh' && a.startsWith('pr create'))
       return ok('https://github.com/acme/pantheon-v2/pull/9\n');
     if (cmd === 'git' && args.includes('symbolic-ref')) return ok('origin/main\n');
-    if (cmd === 'git' && args.includes('show')) return ok(remote.gods ?? '');
+    // PANT-3439: `godsByBranch` models pantheon-v2 branches with different
+    // gods.yaml text; fetching a branch it does not list fails.
+    if (cmd === 'git' && remote.godsByBranch && args.includes('fetch')) {
+      return args.at(-1) in remote.godsByBranch ? ok() : { code: 1, stdout: '', stderr: 'no ref' };
+    }
+    if (cmd === 'git' && args.includes('show')) {
+      if (!remote.godsByBranch) return ok(remote.gods ?? '');
+      const branch = args.at(-1).replace(/^origin\//, '').split(':')[0];
+      return branch in remote.godsByBranch
+        ? ok(remote.godsByBranch[branch])
+        : { code: 128, stdout: '', stderr: 'bad ref' };
+    }
     if (cmd === 'git' && args.includes('get-url'))
       return ok('git@github.com:acme/pantheon-v2.git\n');
     if (cmd === 'git' && args.includes('ls-remote')) return { code: 2, stdout: '', stderr: '' };
@@ -272,4 +283,63 @@ test('--fix with dev missing: seeds dev only; policy untouched, no workflow PR',
   assert.equal(calls.filter((c) => c[0] === 'gh' && c[2] === 'create').length, 0);
   assert.deepEqual(rep.remaining, []);
   assert.equal(rep.ok, true);
+});
+
+// PANT-3439: pantheon-v2 lands work on dev, so a god registered there (suada,
+// 12/12) is not on main. maintain must read dev, not report "no entry".
+const hostDev = 'host:\n  name: pantheon\n  repo: acme/pantheon-v2\n  working_branch: dev\n';
+
+test('gods.yaml entry only on pantheon-v2 dev: read from dev, gate-steps PR opened against dev', () => {
+  const godsByBranch = {
+    main: hostDev + godsYaml({ entry: false }),
+    dev: hostDev + godsYaml({ gate: false })
+  };
+  const { run, calls, pantheonHome } = fakeRemote({ gods: godsByBranch.dev, godsByBranch });
+  const { findings } = checkDrift(SLUG, { run, pantheonHome });
+  assert.deepEqual(checks(findings), ['gate-steps']);
+  assert.equal(findings[0].actual, 'missing');
+  assert.equal(findings[0].fixable, true);
+  assert.ok(calls.some((c) => c.includes('show') && c.includes('origin/dev:pantheon.gods.yaml')));
+
+  const rep = maintain(SLUG, { run, pantheonHome, fix: true });
+  assert.deepEqual(
+    rep.fixes.map((f) => [f.step, f.ok]),
+    [['register-gate-steps', true]]
+  );
+  const create = calls.find((c) => c[0] === 'gh' && c[1] === 'pr' && c[2] === 'create');
+  assert.equal(create[create.indexOf('--base') + 1], 'dev');
+  const checkout = calls.find((c) => c.includes('checkout') && c.includes('-B'));
+  assert.equal(checkout.at(-1), 'origin/dev');
+});
+
+test('gods.yaml entry with gate_steps only on dev: no drift', () => {
+  const godsByBranch = {
+    main: hostDev + godsYaml({ entry: false }),
+    dev: hostDev + godsYaml()
+  };
+  const { run, pantheonHome } = fakeRemote({ gods: godsByBranch.dev, godsByBranch });
+  assert.deepEqual(checkDrift(SLUG, { run, pantheonHome }).findings, []);
+});
+
+test('no host.working_branch: falls back to probing dev/development/develop', () => {
+  const godsByBranch = {
+    main: godsYaml({ entry: false }),
+    development: godsYaml()
+  };
+  const { run, pantheonHome } = fakeRemote({ gods: godsByBranch.development, godsByBranch });
+  assert.deepEqual(checkDrift(SLUG, { run, pantheonHome }).findings, []);
+});
+
+test('pantheon-v2 with only a default branch: still read from it', () => {
+  const godsByBranch = { main: godsYaml({ gate: false }) };
+  const { run, calls, pantheonHome } = fakeRemote({ gods: godsByBranch.main, godsByBranch });
+  assert.deepEqual(checks(checkDrift(SLUG, { run, pantheonHome }).findings), ['gate-steps']);
+  assert.ok(calls.some((c) => c.includes('show') && c.includes('origin/main:pantheon.gods.yaml')));
+});
+
+test('--pantheon-home may be the pantheon-v2 checkout itself, not only its parent', () => {
+  const { run, pantheonHome } = fakeRemote({ gods: godsYaml() });
+  const rep = maintain(SLUG, { run, pantheonHome: path.join(pantheonHome, 'pantheon-v2') });
+  assert.equal(rep.gateCheck, 'checked');
+  assert.deepEqual(rep.findings, []);
 });
