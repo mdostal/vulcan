@@ -87,6 +87,7 @@ function fakeBin(dir) {
 case "$1 $2" in
   "repo view") echo '{"name":"fama"}' ;;
   "api repos/mdostal/fama/branches") echo '[{"name":"main"},{"name":"dev"}]' ;;
+  "api repos/mdostal/fama/branches/dev") echo 'dev' ;;
   *) echo '{}' ;;
 esac
 exit 0

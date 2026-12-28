@@ -398,17 +398,29 @@ test('PANT-3792 a repo on development: no drift, workflows read on development, 
 });
 
 test('PANT-3792 registry working_branch is tried first', () => {
-  const gods = godsYaml().replace('    phase: building\n', '    phase: building\n    working_branch: development\n');
-  const { run, calls, pantheonHome } = fakeRemote({ gods, branches: ['main', 'dev', 'development'] });
+  const gods = godsYaml().replace(
+    '    phase: building\n',
+    '    phase: building\n    working_branch: development\n'
+  );
+  const { run, calls, pantheonHome } = fakeRemote({
+    gods,
+    branches: ['main', 'dev', 'development']
+  });
   const rep = maintain(SLUG, { run, pantheonHome });
   assert.equal(rep.ok, true, JSON.stringify(rep.findings));
   assert.equal(rep.workingBranch, 'development');
   const probes = calls.filter((c) => c[0] === 'gh' && c[2]?.startsWith(`repos/${SLUG}/branches/`));
-  assert.deepEqual(probes.map((c) => c[2]), [`repos/${SLUG}/branches/development`]);
+  assert.deepEqual(
+    probes.map((c) => c[2]),
+    [`repos/${SLUG}/branches/development`]
+  );
 });
 
 test('PANT-3792 registered working_branch missing on the remote: reported, never seeded', () => {
-  const gods = godsYaml().replace('    phase: building\n', '    phase: building\n    working_branch: development\n');
+  const gods = godsYaml().replace(
+    '    phase: building\n',
+    '    phase: building\n    working_branch: development\n'
+  );
   const { run, calls, pantheonHome } = fakeRemote({ gods, branches: ['main'] });
   const rep = maintain(SLUG, { run, pantheonHome, fix: true });
   assert.equal(rep.ok, false);
