@@ -1,6 +1,6 @@
 # vulcan maintain
 
-Check an already provisioned repo for drift from what provisioning applies, and optionally repair it. This is the first slice of the BuilderContract `maintain()`: branch policy, the Pantheon merge gate (`gate_steps`) and leftover GitHub Actions workflows.
+Check an already provisioned repo for drift from what provisioning applies, and optionally repair it. This is the first slice of the BuilderContract `maintain()`: branch policy, the Pantheon merge gate (`gate_steps`), leftover GitHub Actions workflows and, with `--pantheon-home`, the connection between the repo's GitHub issues and the Pantheon board.
 
 ## Synopsis
 
@@ -14,13 +14,15 @@ It runs once and exits, so an event (a push, a webhook, an orchestrator step) ca
 
 It reads live state only. The meta manifest's recorded `done` items, which `provision` falls back on, are ignored here because they would hide drift.
 
-| Check                     | Expected                                                                                                                                                                     | Fixable                                               | `--fix` reapplies                              |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------- |
-| `default-branch`          | the repo has at least one branch                                                                                                                                             | no (run `vulcan provision`)                           | —                                              |
-| `dev-branch`              | a `dev` branch exists                                                                                                                                                        | yes                                                   | `seed-dev-branch`                              |
-| `branch-policy.<setting>` | each merge-button setting equals `DESIRED_BRANCH_POLICY` (`allow_rebase_merge=false`, `allow_squash_merge=false`, `allow_merge_commit=true`, `delete_branch_on_merge=false`) | yes                                                   | `configure-branch-policy` (the settings PATCH) |
-| `github-workflows`        | no `.github/workflows` on `dev` (on the default branch while `dev` is missing)                                                                                               | no: remove it in a reviewed PR                        | —                                              |
-| `gate-steps`              | the repo's `pantheon.gods.yaml` entry in pantheon-v2 carries non-empty `gate_steps` (checked only with `--pantheon-home` / `VULCAN_PANTHEON_HOME`)                           | yes, once the entry exists (else run `vulcan import`) | `register-gate-steps` (a pantheon-v2 PR)       |
+| Check                     | Expected                                                                                                                                                                            | Fixable                                               | `--fix` reapplies                              |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------- |
+| `default-branch`          | the repo has at least one branch                                                                                                                                                    | no (run `vulcan provision`)                           | —                                              |
+| `dev-branch`              | a `dev` branch exists                                                                                                                                                               | yes                                                   | `seed-dev-branch`                              |
+| `branch-policy.<setting>` | each merge-button setting equals `DESIRED_BRANCH_POLICY` (`allow_rebase_merge=false`, `allow_squash_merge=false`, `allow_merge_commit=true`, `delete_branch_on_merge=false`)        | yes                                                   | `configure-branch-policy` (the settings PATCH) |
+| `github-workflows`        | no `.github/workflows` on `dev` (on the default branch while `dev` is missing)                                                                                                      | no: remove it in a reviewed PR                        | —                                              |
+| `gate-steps`              | the repo's `pantheon.gods.yaml` entry in pantheon-v2 carries non-empty `gate_steps` (checked only with `--pantheon-home` / `VULCAN_PANTHEON_HOME`)                                  | yes, once the entry exists (else run `vulcan import`) | `register-gate-steps` (a pantheon-v2 PR)       |
+| `issues-webhook`          | one active Pantheon webhook on the repo for `issues` (JSON, pointing at `PANTHEON_WEBHOOK_URL` when set) whose last delivery was answered 2xx (checked only with `--pantheon-home`) | yes                                                   | `install-issues-webhook`                       |
+| `untracked-issues`        | every open GitHub issue (pull requests excluded) has a Multica ticket with `metadata.github_issue` (or the older `githubUrl`) set to its URL (checked only with `--pantheon-home`)  | yes                                                   | `import-open-issues`                           |
 
 GitHub Actions is not used: tests run locally and the merge gate is Pantheon's (the tenant registry's `gate_steps`, seeded from `pantheon.gods.yaml`; the PR-body gate block; the review closer). So an existing `.github/workflows` directory is drift to remove, and Vulcan never writes under it.
 
@@ -44,12 +46,23 @@ Each drifted item is one finding:
 
 ## --fix
 
-`--fix` runs only the provisioning steps behind the fixable findings, in order `seed-dev-branch`, `configure-branch-policy`, `register-gate-steps`, using the same executors `vulcan provision` uses (all idempotent). Then it checks again and reports what is still drifted in `remaining`.
+`--fix` runs only the provisioning steps behind the fixable findings, in order `seed-dev-branch`, `configure-branch-policy`, `register-gate-steps`, `install-issues-webhook`, `import-open-issues`, using the same executors `vulcan provision` uses (all idempotent). Then it checks again and reports what is still drifted in `remaining`.
 
 `register-gate-steps` writes one step per `--gate-step <step>=<command>`, or `verify` → `scripts/verify` when the repo has that script on `dev`; with neither it fails and says so. It opens a pantheon-v2 PR (branch `vulcan/gate-steps-<repo>`) rather than pushing, so `gate-steps` stays in `remaining` (and the exit code stays `1`) until that PR is merged.
 
+### Connecting GitHub issues to the board
+
+`install-issues-webhook` creates the Pantheon webhook (events `issues`) or repairs the existing one. A repaired hook keeps the events it already has and gains `issues`, so a hook installed by pantheon-v2's `bin/install-repo-webhooks` is never narrowed. Duplicate Pantheon hooks are deleted. Either way the config is rewritten with:
+
+- the URL from `PANTHEON_WEBHOOK_URL` (https, ending in `/api/github/webhook`, not a private host)
+- the shared secret, resolved through Portunus (`portunus resolve`, reference `github-webhook`, or `PANTHEON_WEBHOOK_SECRET_REF`). The secret goes to `gh` on stdin, never in argv, files or output.
+
+Then it sends a ping and waits for the delivery. Only a `202` counts as success; a `401` means core-api rejected the signature, so the secret does not match core-api's `GITHUB_WEBHOOK_SECRET`. A hook that is already healthy is left alone, so a second run changes nothing.
+
+`import-open-issues` calls core-api's `POST /api/github/repos/<owner>/<repo>/issues/import-open` (core-api URL and caller token as in [core-api token](../core-api-token.md)). The route files a ticket in the product's Multica project for every open issue without one and only links the rest, so it is safe to repeat. The vulcan caller must be allowed that route in pantheon-v2's `config/pantheon-callers.yaml`.
+
 !!! warning
-`--fix` makes real changes: it pushes `dev`, PATCHes repo settings (needs repo admin) and opens a pantheon-v2 PR. Without `--fix` the command only reads.
+`--fix` makes real changes: it pushes `dev`, PATCHes repo settings (needs repo admin), opens a pantheon-v2 PR, creates or edits the repo webhook (needs repo admin) and files tickets. Without `--fix` the command only reads.
 
 ## Examples
 
