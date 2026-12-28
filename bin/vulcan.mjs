@@ -176,15 +176,18 @@ Usage:
                    Report-only by default; exit 0 = no drift, 1 = drift. --fix reapplies only the
                    drifted provisioning steps (seed-dev-branch, configure-branch-policy,
                    register-gate-steps PR), then re-checks. Workflows are reported, never removed.
-  vulcan nurse     <owner/repo> [--json] [--dry] [--no-fix] [--pantheon-home <path>]
+  vulcan nurse     <owner/repo> [--json] [--dry] [--no-fix] [--pantheon-home <path>] [--base <branch>]
                    reconciles branch policy/gate drift (via maintain --fix unless --no-fix) and opens
-                   an idempotent PR on dev wiring Pantheon Ways of Working (.claude/rules/,
+                   an idempotent PR on dev (or --base) wiring Pantheon Ways of Working (.claude/rules/,
                    hive.config.yaml Multica adapter, and CLAUDE.md pointer) so agents run autonomously.
-  vulcan baseline  [--apply] [--json] [--gods-yaml <path>] [--repos <a/b,c/d>] [--no-multica]
+  vulcan baseline  [--apply] [--json] [--gods-yaml <path>] [--pantheon-home <path>] [--repos <a/b,c/d>] [--no-multica]
                    audits every active Pantheon/product repo against the full Hive loop baseline
                    (.claude/rules/pantheon-ways-of-working.md, hive.config.yaml Multica adapter,
                    CLAUDE.md pointer). Report-only by default; --apply opens idempotent PRs on
                    every drifted repo's working branch without touching local checkouts.
+                   --repos audits only those repos. --gods-yaml must exist. --pantheon-home is
+                   the same directory maintain/provision take (pantheon-v2's parent or the
+                   checkout itself). Auditing 0 repos fails (exit 1).
   vulcan kickoff   <owner/repo>          interactively fill in north_star (goal/audience/scale/pain_points)
   vulcan verify    <god>                 confirm provisioned god bindings
   vulcan verify    <owner/repo>          smoke-test buildability (branch + commit + push + PR, then clean up)
