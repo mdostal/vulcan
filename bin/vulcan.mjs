@@ -9,6 +9,7 @@
 //   vulcan skill list               list installed skills
 //   vulcan mcp add <name> <cmd..>   add an MCP server (opt-in driver)
 //   vulcan workspace create|list|add-project|status   manage workspaces.yaml
+//   vulcan agents provision         create the agents pantheon.gods.yaml maps
 //   vulcan metrics                  summarize the local run log (TTR, success rate)
 //
 // Provisioning shells out to gh / git / multica; all of it is idempotent.
@@ -46,6 +47,7 @@ import { syncWorkspaceProjects } from '../lib/workspace-sync.mjs';
 import { withRunLog, readRuns, summarizeRuns, formatSummary, runLogPath } from '../lib/runlog.mjs';
 import { oneShotResult } from '../lib/one-shot.mjs';
 import { GOD_PHASES, GOD_SHAPES } from '../lib/gods-yaml.mjs';
+import { runAgentsProvision } from '../lib/agent-provision.mjs';
 import readline from 'node:readline/promises';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -214,6 +216,15 @@ Usage:
                    --repos audits only those repos. --gods-yaml must exist. --pantheon-home is
                    the same directory maintain/provision take (pantheon-v2's parent or the
                    checkout itself). Auditing 0 repos fails (exit 1).
+  vulcan agents provision [--gods-yaml <path> | --pantheon-home <path>] [--workspace <name>] [--model <id>]
+                   [--runtime-id <id>] [--provider <name>] [--dry] [--profile <name>]
+                   creates one Multica agent per god that pantheon.gods.yaml maps to a multica_agent
+                   and the workspace lacks (a fresh workspace has none). Each is open to the workspace,
+                   has a model (--model or VULCAN_AGENT_MODEL, required) and is read back before it
+                   counts. Runtime: --runtime-id / VULCAN_RUNTIME_ID, else the first online runtime of
+                   --provider / VULCAN_AGENT_PROVIDER (default claude), else any online runtime.
+                   Existing agents are reported, never changed. --dry creates nothing. Exit 1 unless
+                   every mapped agent exists afterwards.
   vulcan kickoff   <owner/repo>          interactively fill in north_star (goal/audience/scale/pain_points)
   vulcan verify    <god>                 confirm provisioned god bindings
   vulcan verify    <owner/repo>          smoke-test buildability (branch + commit + push + PR, then clean up)
@@ -418,6 +429,22 @@ async function main() {
       });
       if (flags.has('--json')) out(rep);
       else console.log(formatFleetReport(rep));
+      if (!rep.ok) process.exitCode = 1;
+      break;
+    }
+    case 'agents': {
+      if (pos[0] !== 'provision') die('agents <provision>');
+      const rep = runAgentsProvision(defaultRun, {
+        godsYaml: flagVal('--gods-yaml'),
+        pantheonHome: pantheonHomeFlag(),
+        workspace: flagVal('--workspace'),
+        profile: multicaProfile(),
+        runtimeId: flagVal('--runtime-id'),
+        provider: flagVal('--provider'),
+        model: flagVal('--model'),
+        dry: flags.has('--dry')
+      });
+      out(rep);
       if (!rep.ok) process.exitCode = 1;
       break;
     }
