@@ -38,6 +38,8 @@ function fakeRemote(overrides = {}) {
     branches: ['main', 'dev'],
     settings: { ...DESIRED_BRANCH_POLICY },
     workflows: [],
+    // PANT-3796: workflow file -> text; a file without text is classified by name.
+    workflowText: {},
     hasVerifyScript: true,
     // PANT-3794: blobs on dev (path -> git mode) and branch protection state.
     tree: { 'scripts/verify': '100755', '.githooks/pre-push': '100755' },
@@ -105,6 +107,11 @@ function fakeRemote(overrides = {}) {
       return ok(JSON.stringify(remote.settings));
     }
     if (cmd === 'gh' && args[1]?.startsWith(`repos/${SLUG}/contents/.github/workflows`)) {
+      const rel = args[1].split('?')[0].slice(`repos/${SLUG}/contents/.github/workflows`.length);
+      if (rel) {
+        const text = remote.workflowText[rel.slice(1)];
+        return text === undefined ? notFound : ok(Buffer.from(text).toString('base64'));
+      }
       return remote.workflows.length ? ok(remote.workflows.join('\n') + '\n') : notFound;
     }
     if (cmd === 'gh' && args[1]?.startsWith(`repos/${SLUG}/git/trees/`)) {
@@ -291,24 +298,157 @@ test('protection off: one finding per drifted merge-button setting', () => {
   }
 });
 
-test('existing .github/workflows on dev: drift to remove, not fixable', () => {
-  const { run, calls } = fakeRemote({ workflows: ['ci.yml', 'promote.yml'] });
-  const { findings } = checkDrift(SLUG, { run });
-  assert.deepEqual(checks(findings), ['github-workflows']);
-  assert.equal(findings[0].expected, 'absent');
-  assert.deepEqual(findings[0].actual, ['ci.yml', 'promote.yml']);
-  assert.equal(findings[0].fixable, false);
-  assert.match(findings[0].detail, /remove dev:\.github\/workflows/);
+const CI_YML = 'on:\n  pull_request:\njobs:\n  ci:\n    steps:\n      - run: npm test\n';
+const PROMOTE_YML =
+  'on:\n  push:\n    branches: [dev]\njobs:\n  p:\n    steps:\n' +
+  '      - run: gh pr create --base main --head dev --title x --body y\n';
+const PAGES_YML =
+  'on:\n  push:\n    branches: [main]\npermissions:\n  pages: write\njobs:\n  d:\n' +
+  '    steps:\n      - uses: actions/deploy-pages@v4\n';
+const RELEASE_YML =
+  "on:\n  push:\n    tags: ['v*']\njobs:\n  r:\n    steps:\n      - run: npm publish\n";
+const workflowFixture = {
+  workflows: ['ci.yml', 'promote.yml', 'pages.yml', 'release.yml'],
+  workflowText: {
+    'ci.yml': CI_YML,
+    'promote.yml': PROMOTE_YML,
+    'pages.yml': PAGES_YML,
+    'release.yml': RELEASE_YML
+  }
+};
+const byCheck = (findings) => Object.fromEntries(findings.map((f) => [f.check, f]));
+
+test('existing .github/workflows on dev: one classified finding per file, not fixable', () => {
+  const { run, calls } = fakeRemote(workflowFixture);
+  const { findings, workflows } = checkDrift(SLUG, { run });
+  const f = byCheck(findings);
+  assert.deepEqual(Object.keys(f), [
+    'github-workflows.ci.yml',
+    'github-workflows.promote.yml',
+    'github-workflows.pages.yml',
+    'github-workflows.release.yml'
+  ]);
+  assert.deepEqual(
+    findings.map((x) => [x.kind, x.action, x.fixable]),
+    [
+      ['gate', 'unknown', false],
+      ['promotion', 'unknown', false],
+      ['deploy', 'manual', false],
+      ['release', 'manual', false]
+    ]
+  );
+  assert.equal(f['github-workflows.ci.yml'].expected, 'absent');
+  assert.match(f['github-workflows.ci.yml'].detail, /^dev:\.github\/workflows\/ci\.yml: /);
+  assert.match(f['github-workflows.ci.yml'].detail, /--pantheon-home/);
+  assert.match(f['github-workflows.pages.yml'].detail, /never removed automatically/);
+  assert.equal(workflows.ref, 'dev');
   assert.ok(calls.some((c) => c[2] === `repos/${SLUG}/contents/.github/workflows?ref=dev`));
+  assert.ok(calls.some((c) => c[2] === `repos/${SLUG}/contents/.github/workflows/ci.yml?ref=dev`));
+});
+
+test('gate registered: gate and promotion planned for removal, deploy/release stay manual', () => {
+  const { run, pantheonHome } = fakeRemote({ ...workflowFixture, gods: godsYaml() });
+  const { findings, workflows, gate } = checkDrift(SLUG, { run, pantheonHome });
+  assert.deepEqual(gate, { known: true, registered: true, workingBranch: 'dev' });
+  assert.deepEqual(
+    workflows.items.map((i) => [i.file, i.action]),
+    [
+      ['ci.yml', 'remove'],
+      ['promote.yml', 'remove'],
+      ['pages.yml', 'manual'],
+      ['release.yml', 'manual']
+    ]
+  );
+  assert.match(byCheck(findings)['github-workflows.ci.yml'].detail, /vulcan nurse/);
+});
+
+test('gate not registered: gate and promotion blocked until gate_steps is', () => {
+  const { run, pantheonHome } = fakeRemote({ ...workflowFixture, gods: godsYaml({ gate: false }) });
+  const { workflows } = checkDrift(SLUG, { run, pantheonHome });
+  assert.deepEqual(
+    workflows.items.filter((i) => i.action === 'blocked').map((i) => i.file),
+    ['ci.yml', 'promote.yml']
+  );
+  assert.match(workflows.items[0].detail, /has gate_steps/);
+});
+
+test('promotion needs the registered working_branch even with gate_steps', () => {
+  const { run, pantheonHome } = fakeRemote({
+    ...workflowFixture,
+    gods: godsYaml({ workingBranch: null })
+  });
+  const { workflows } = checkDrift(SLUG, { run, pantheonHome });
+  const promote = workflows.items.find((i) => i.file === 'promote.yml');
+  assert.equal(promote.action, 'blocked');
+  assert.match(promote.detail, /working_branch/);
+});
+
+test('workflows are read and planned on the resolved working branch (development), not dev', () => {
+  const { run, calls, pantheonHome } = fakeRemote({
+    ...workflowFixture,
+    gods: godsYaml({ workingBranch: 'development' }),
+    branches: ['main', 'dev', 'development']
+  });
+  const rep = maintain(SLUG, { run, pantheonHome });
+  assert.equal(rep.workingBranch, 'development');
+  assert.equal(rep.workflows.ref, 'development');
+  assert.deepEqual(rep.gate, { known: true, registered: true, workingBranch: 'development' });
+  assert.deepEqual(
+    rep.workflows.items.filter((i) => i.action === 'remove').map((i) => i.file),
+    ['ci.yml', 'promote.yml']
+  );
+  assert.match(
+    byCheck(rep.findings)['github-workflows.ci.yml'].detail,
+    /^development:\.github\/workflows\/ci\.yml: /
+  );
+  assert.ok(
+    calls.some((c) => c[2] === `repos/${SLUG}/contents/.github/workflows/ci.yml?ref=development`)
+  );
+  assert.equal(
+    calls.some(
+      (c) =>
+        typeof c[2] === 'string' && c[2].includes('.github/workflows') && c[2].endsWith('?ref=dev')
+    ),
+    false
+  );
+  // The registry is read once for the branch, the gate and the exceptions.
+  assert.equal(
+    calls.filter((c) => c[0] === 'git' && c.includes('origin/dev:pantheon.gods.yaml')).length,
+    1
+  );
+});
+
+test('a workflow_exceptions entry keeps the file as an advisory, not drift', () => {
+  const gods =
+    godsYaml() +
+    '    workflow_exceptions:\n' +
+    '      - file: pages.yml\n        reason: GitHub Pages deploy, no local path yet\n' +
+    '      - file: release.yml\n        reason: npm publish\n        replacement: scripts/release\n';
+  const { run, pantheonHome } = fakeRemote({
+    workflows: ['pages.yml', 'release.yml'],
+    workflowText: { 'pages.yml': PAGES_YML, 'release.yml': RELEASE_YML },
+    gods
+  });
+  const rep = maintain(SLUG, { run, pantheonHome });
+  assert.equal(rep.ok, true, 'excepted workflows are not drift');
+  assert.deepEqual(
+    rep.findings.map((f) => [f.check, f.action, f.advisory]),
+    [
+      ['github-workflows.pages.yml', 'excepted', true],
+      ['github-workflows.release.yml', 'excepted', true]
+    ]
+  );
+  assert.match(rep.findings[1].detail, /replacement: scripts\/release/);
+  assert.match(formatMaintainReport(rep), /\[advisory\]/);
 });
 
 test('--fix never touches .github/workflows', () => {
-  const { run, calls } = fakeRemote({ workflows: ['ci.yml'] });
+  const { run, calls } = fakeRemote({ workflows: ['ci.yml'], workflowText: { 'ci.yml': CI_YML } });
   const rep = maintain(SLUG, { run, fix: true });
   assert.deepEqual(rep.fixes, []);
   assert.equal(calls.filter(isWrite).length, 0);
   assert.deepEqual(workflowWrites(calls.filter(isWrite)), []);
-  assert.deepEqual(checks(rep.remaining), ['github-workflows']);
+  assert.deepEqual(checks(rep.remaining), ['github-workflows.ci.yml']);
   assert.equal(rep.ok, false);
 });
 

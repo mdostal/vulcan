@@ -20,7 +20,8 @@ It reads live state only. The meta manifest's recorded `done` items, which `prov
 | `default-branch`             | the repo has at least one branch                                                                                                                                                                                                        | no (run `vulcan provision`)                                                                                           | —                                              |
 | `working-branch-remote`      | the repo's working branch exists: its registry `working_branch` (with `--pantheon-home`), else `dev`, `development` or `develop`, each probed by name                                                                                   | only when that branch is `dev`                                                                                        | `seed-dev-branch`                              |
 | `branch-policy.<setting>`    | each merge-button setting equals `DESIRED_BRANCH_POLICY` (`allow_rebase_merge=false`, `allow_squash_merge=false`, `allow_merge_commit=true`, `delete_branch_on_merge=false`)                                                            | yes                                                                                                                   | `configure-branch-policy` (the settings PATCH) |
-| `github-workflows`           | no `.github/workflows` on the working branch (on the default branch while it is missing)                                                                                                                                                | no: remove it in a reviewed PR                                                                                        | —                                              |
+| `github-workflows.<file>`    | no `.github/workflows` on the working branch (on the default branch while it is missing). One finding per file: `actual` is its kind, `action` what happens to it (see below). An `excepted` file is advisory                           | no: `vulcan nurse` removes `remove` items in a PR                                                                     | —                                              |
+| `github-workflows`           | the workflows directory is readable (reported only when the probe fails)                                                                                                                                                                | no                                                                                                                    | —                                              |
 | `verify-script`              | an executable (`100755`) `scripts/verify` on the working branch (on `main` while it is missing). A repo with no detectable tests is reported as `missing; no detectable tests`                                                          | no: `vulcan nurse` adds it                                                                                            | —                                              |
 | `pre-push-hook`              | an executable `.githooks/pre-push` on the same branch                                                                                                                                                                                   | no: `vulcan nurse` adds it                                                                                            | —                                              |
 | `branch-protection.<branch>` | `main` and the working branch are protected. On a plan that can't protect them (a private repo on GitHub Free) the finding is `not-enforceable` and advisory: it is reported but does not fail the check                                | yes, unless `not-enforceable`                                                                                         | `protect-branches`                             |
@@ -30,7 +31,34 @@ It reads live state only. The meta manifest's recorded `done` items, which `prov
 
 With `--pantheon-home`, `maintain` also audits the promotion path. The policy comes from the repo's `pantheon.gods.yaml` entry (`working_branch`, `human_merge`), not from guesses. The checks it reports are `promotion-coverage`, `working-branch`, `release-branch`, `promotion-pr`, `stale-promotion-pr`, `main-lag`, `superseded-promotion-pr` and `promotion-prs`. None of them can be fixed with `--fix`. `main-lag`, `stale-promotion-pr`, `promotion-pr` and `superseded-promotion-pr` report state that waits on a human merge, on closing a PR or on the closer's next merge, so they are advisory and don't fail the exit code. A missing registration or registered `working_branch`, a missing `main` and a failed read are blocking drift. The thresholds default to 50 commits and 14 days of lag, and 7 days for a stale PR. Change them with `--main-lag-commits`, `--main-lag-days` and `--promo-stale-days`. Its `working-branch` finding is about the registry entry (no `working_branch`, or `main`); a branch missing on the remote is `working-branch-remote`, and a registered branch that is missing is reported only there. When the registry has no `working_branch`, the finding names the branch the resolver found. [From ticket to main](../promotion.md) describes the whole path, which steps are human, and what each check means.
 
-GitHub Actions is not used: tests run locally and the merge gate is Pantheon's (the tenant registry's `gate_steps`, seeded from `pantheon.gods.yaml`; the PR-body gate block; the review closer). So an existing `.github/workflows` directory is drift to remove, and Vulcan never writes under it.
+GitHub Actions is not used: tests run locally and the merge gate is Pantheon's (the tenant registry's `gate_steps`, seeded from `pantheon.gods.yaml`; the PR-body gate block; the review closer). So every file under `.github/workflows` is drift, and Vulcan never writes there. Not every leftover file is CI, though, so each one is classified from its content (the file name only when the content shows nothing), riskiest kind first:
+
+| Kind        | What it does                                                  | Replaced by                                                            |
+| ----------- | ------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `release`   | publishes an artifact: package, image, desktop build, release | nothing automatic                                                      |
+| `deploy`    | publishes a site or service: Pages, docs, hosting             | nothing automatic                                                      |
+| `promotion` | opens or merges the working branch → `main` PR                | Pantheon's promotion PR (needs the repo's registered `working_branch`) |
+| `gate`      | runs tests, lint or a build on PRs, pushes or by hand         | the repo's `scripts/verify`, run by its registered `gate_steps`        |
+| `other`     | anything else (labelers, bots, scheduled jobs)                | nothing automatic                                                      |
+
+A file matching several kinds gets the riskiest, so a CI file that also publishes on a tag is a `release`. Each file then gets an `action`:
+
+- `remove`: a gate or promotion workflow whose replacement is registered. `vulcan nurse` opens one PR (branch `vulcan/remove-github-actions`) that deletes these files and drops the README/docs badges and links that point at them; prose that still names one is listed in the PR body.
+- `blocked`: a gate or promotion workflow whose replacement is not registered yet (the gods.yaml entry has no `gate_steps`, or no `working_branch` for a promotion workflow). It stays.
+- `unknown`: the same, without `--pantheon-home`, so the registry was not read. It stays.
+- `manual`: a deploy, release or other workflow. Never removed automatically: give it a documented local replacement, or add an exception.
+- `excepted`: kept by an entry in the repo's `workflow_exceptions` list in pantheon-v2's `pantheon.gods.yaml`, whatever its kind. The finding is advisory.
+
+```yaml
+- name: widget
+  repo: acme/widget
+  workflow_exceptions:
+    - file: deploy-docs.yml
+      reason: GitHub Pages deploy; no local publish path yet
+      replacement: none yet # optional
+```
+
+`vulcan workflows [<owner/repo>...]` prints the same classification for many repos at once (the gods.yaml/Multica repo set when no slug is given) and never writes.
 
 The working branch is resolved by the resolver `nurse` and `provision` share (`lib/working-branch.mjs`): the registry's `working_branch` first, then `dev`, `development`, `develop`, each probed with `gh api repos/<slug>/branches/<name>`. Existence is never read off the branches list, which returns only its first 30 entries. A repo registered on `development` that lacks it is reported but never given a `dev`.
 
@@ -54,7 +82,7 @@ Each drifted item is one finding:
 }
 ```
 
-`--json` prints `{ slug, ok, findings, workingBranch, gateCheck, promotionCheck, promotion, productStandard }` (`workingBranch` is the resolved working branch, null while it is missing or unreadable; `promotion` holds the policy, the open promotion PRs and the lag, when checked; `productStandard` is absent when the repo has no branch to read; plus `fixes` and `remaining` with `--fix`); without it, one line per finding, then the `promotion` and `product standard` lines. Advisory findings carry `"advisory": true` and are shown as `[advisory]`. The exit code is `0` when no blocking drift is left and `1` otherwise, so a repo with no workflows and a registered gate exits `0`.
+`--json` prints `{ slug, ok, findings, workingBranch, gateCheck, promotionCheck, promotion, productStandard, workflows, gate }` (`workingBranch` is the resolved working branch, null while it is missing or unreadable; `promotion` holds the policy, the open promotion PRs and the lag, when checked; `productStandard` is absent when the repo has no branch to read; `workflows` is `{ ref, items }`, each workflow with its `kind` and `action`, and `gate` what the registry says about its replacement; plus `fixes` and `remaining` with `--fix`); without it, one line per finding, then the `promotion` and `product standard` lines. Advisory findings carry `"advisory": true` and are shown as `[advisory]`. The exit code is `0` when no blocking drift is left and `1` otherwise, so a repo with no workflows and a registered gate exits `0`.
 
 ## --fix
 
