@@ -5,6 +5,7 @@
 //   vulcan verify    <owner/repo>   smoke-test that an agent build can land (branch+push+PR)
 //   vulcan status    <owner/repo>   show observed provisioning state
 //   vulcan maintain  <owner/repo>   report branch-policy/gate drift (--fix reapplies)
+//   vulcan fleet                    baseline + maintain for every repo, one row each
 //   vulcan workflows [owner/repo..] classify GitHub Actions workflows (report only)
 //   vulcan skill install <dir>      install a Claude Code skill into a target
 //   vulcan skill list               list installed skills
@@ -27,7 +28,6 @@ import {
 } from '../lib/provision.mjs';
 import { run as defaultRun } from '../lib/exec.mjs';
 import { parseArgs, ArgsError } from '../lib/cli-args.mjs';
-import { resolveProfile } from '../lib/multica-workspace.mjs';
 import { installSkill, listSkills, addMcp } from '../lib/capabilities.mjs';
 import { checkProvisionDrift, verifyProvisionBindings } from '../lib/bindings.mjs';
 import { runKickoff } from '../lib/kickoff.mjs';
@@ -47,6 +47,16 @@ import {
   computeWorkspaceChecklist,
   setWorkspaceChecklistField
 } from '../lib/workspace.mjs';
+import {
+  resolveFleetRepos,
+  runFleetCheck,
+  fleetStatePath,
+  readFleetState,
+  writeFleetState,
+  fileDriftTickets,
+  formatFleetCheckReport
+} from '../lib/fleet-check.mjs';
+import { resolveProfile, resolveWorkspaceId } from '../lib/multica-workspace.mjs';
 import { syncWorkspaceProjects } from '../lib/workspace-sync.mjs';
 import { withRunLog, readRuns, summarizeRuns, formatSummary, runLogPath } from '../lib/runlog.mjs';
 import { oneShotResult } from '../lib/one-shot.mjs';
@@ -238,6 +248,21 @@ Usage:
                    --repos audits only those repos. --gods-yaml must exist. --pantheon-home is
                    the same directory maintain/provision take (pantheon-v2's parent or the
                    checkout itself). Auditing 0 repos fails (exit 1).
+  vulcan fleet     [--repos <a/b,c/d>] [--apply [--fleet-wide]] [--json] [--pantheon-home <path>] [--gods-yaml <path>]
+                   [--audit-only <a/b,..>] [--exclude <a/b,..>] [--state <path> | --no-state] [--no-multica]
+                   [--file-tickets [--workspace <name>] [--project <id>] [--ticket-status backlog|todo]] [--profile <name>]
+                   one fleet-wide check of the full process baseline: baseline's Ways of Working
+                   files and maintain's branch policy, workflows, local verification, branch
+                   protection and (with --pantheon-home) gate_steps and promotion, one row per repo.
+                   Repos come from gods.yaml (+ pantheon.client-repos.yaml next to it) and Multica,
+                   or --repos. Each repo's mode is its registry `fleet:` key: managed (default),
+                   audit-only (default for client repos; checked, never changed or ticketed) or
+                   exclude (not checked); --audit-only/--exclude override. Report-only by default;
+                   --apply runs maintain --fix and nurse's idempotent PR on managed repos only, and
+                   needs --repos or --fleet-wide. Each run diffs against the state file (default
+                   ${VULCAN_HOME:-~/.vulcan}/fleet-state.json) and reports new drift.
+                   --file-tickets files one Multica ticket per drifted managed repo (tagged
+                   vulcan_fleet_drift; re-runs add only new drift as a comment). Exit 0 = no drift.
   vulcan agents provision [--gods-yaml <path> | --pantheon-home <path>] [--workspace <name>] [--model <id>]
                    [--runtime-id <id>] [--provider <name>] [--dry] [--profile <name>]
                    creates one Multica agent per god that pantheon.gods.yaml maps to a multica_agent
@@ -520,6 +545,73 @@ async function main() {
       if (flags.has('--json')) out(rep);
       else console.log(formatFleetReport(rep));
       if (!rep.ok) process.exitCode = 1;
+      break;
+    }
+    case 'fleet': {
+      const apply = flags.has('--apply');
+      // PANT-3795: apply touches only the repos asked for; the whole fleet only on request.
+      if (apply && flagVal('--repos') === undefined && !flags.has('--fleet-wide')) {
+        die('fleet --apply needs --repos <a/b,c/d>, or --fleet-wide to apply to every managed repo');
+        break;
+      }
+      const ticketStatus = flagVal('--ticket-status') || 'backlog';
+      if (!['backlog', 'todo'].includes(ticketStatus)) {
+        die(`--ticket-status must be backlog or todo, got: ${ticketStatus}`);
+        break;
+      }
+      const useState = !flags.has('--no-state');
+      const statePath = fleetStatePath({ file: flagVal('--state') });
+      let repos;
+      let previous = {};
+      try {
+        repos = resolveFleetRepos({
+          repos: flagVal('--repos'),
+          godsYaml: flagVal('--gods-yaml'),
+          pantheonHome: pantheonHomeFlag() || null,
+          codeRoot: paths().codeRoot,
+          includeMultica: !flags.has('--no-multica'),
+          multicaProfile: multicaProfile(),
+          auditOnly: flagVals('--audit-only'),
+          exclude: flagVals('--exclude'),
+          run: defaultRun
+        });
+        if (useState) previous = readFleetState(statePath);
+      } catch (e) {
+        die(e.message);
+        break;
+      }
+      const rep = runFleetCheck({
+        repos,
+        apply,
+        pantheonHome: pantheonHomeFlag(),
+        previous,
+        run: defaultRun
+      });
+      if (useState) {
+        writeFleetState(statePath, previous, rep);
+        rep.statePath = statePath;
+      }
+      if (flags.has('--file-tickets')) {
+        const profile = multicaProfile();
+        const ws = resolveWorkspaceId(defaultRun, flagVal('--workspace'), profile);
+        rep.tickets = ws.ok
+          ? fileDriftTickets(defaultRun, rep, {
+              workspaceId: ws.id,
+              profile,
+              projectId: flagVal('--project'),
+              status: ticketStatus
+            })
+          : {
+              ok: false,
+              created: [],
+              commented: [],
+              existing: [],
+              errors: [{ slug: '*', error: `could not resolve Multica workspace: ${ws.error}` }]
+            };
+      }
+      if (flags.has('--json')) out(rep);
+      else console.log(formatFleetCheckReport(rep));
+      if (!rep.ok || (rep.tickets && !rep.tickets.ok)) process.exitCode = 1;
       break;
     }
     case 'agents': {
