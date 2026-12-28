@@ -19,6 +19,7 @@ import { resolveWorkspaceId } from '../lib/multica-workspace.mjs';
 import { dispatch as multicaAdapter } from '../lib/adapters/multica.mjs';
 import { writeMetaEntry } from '../lib/meta-manifest.mjs';
 import { fileStoryTickets } from '../lib/story-tickets.mjs';
+import { fileDriftTickets } from '../lib/fleet-check.mjs';
 import { parseHelpFlags, COMMANDS } from '../scripts/refresh-multica-flags.mjs';
 import { mkMulticaHome } from './helpers/multica-home.mjs';
 import { branchesReply } from './helpers/gh-branches.mjs';
@@ -274,6 +275,41 @@ const SCENARIOS = [
       });
       assert.equal(r.ok, true, r.error);
       assert.equal(r.created.length, 2);
+      return rec.multicaCalls();
+    }
+  },
+  {
+    name: 'fileDriftTickets(): issue list + issue create + metadata set + comment add (PANT-3795)',
+    requiresProfile: true,
+    async record() {
+      const rec = makeRecordingRun({
+        'issue list': (args) =>
+          args.includes('vulcan_fleet_drift=o/old')
+            ? [{ id: 'old-1', identifier: 'NR-1', status: 'todo', metadata: { vulcan_fleet_drift: 'o/old' } }]
+            : [],
+        'issue create': () => ({ id: 'issue-2', identifier: 'NR-2' }),
+        'issue metadata set': () => ({ ok: true }),
+        'issue comment add': () => ({ id: 'c-1' })
+      });
+      const row = (slug, extra = {}) => ({
+        slug,
+        mode: 'managed',
+        status: 'drift',
+        workingBranch: 'dev',
+        baseline: { missingItems: ['ways-of-working:drifted'] },
+        maintain: { drift: [] },
+        newDrift: ['baseline:ways-of-working:drifted'],
+        firstSeen: false,
+        ...extra
+      });
+      const r = fileDriftTickets(
+        rec.run,
+        { results: [row('o/new', { firstSeen: true }), row('o/old')] },
+        { workspaceId: 'ws-1', profile: PROFILE, projectId: 'proj-1' }
+      );
+      assert.equal(r.ok, true, JSON.stringify(r.errors));
+      assert.equal(r.created.length, 1);
+      assert.equal(r.commented.length, 1);
       return rec.multicaCalls();
     }
   },
