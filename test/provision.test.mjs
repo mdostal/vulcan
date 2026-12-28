@@ -161,7 +161,8 @@ test('planProvision: greenfield empty repo gets full plan incl seed', () => {
     'register-multica',
     'record-meta',
     'setup-branding',
-    'setup-vision'
+    'setup-vision',
+    'plan-product-ui'
   ]);
 });
 
@@ -199,7 +200,8 @@ test('planProvision: existing empty repo (money-lab case) seeds branch + registe
     'register-multica',
     'record-meta',
     'setup-branding',
-    'setup-vision'
+    'setup-vision',
+    'plan-product-ui'
   ]);
 });
 
@@ -653,7 +655,8 @@ test('provision(): --name supplied -> resolve-name is absent, create-github-repo
         'configure-branch-policy',
         'register-multica',
         'record-meta',
-        'setup-vision'
+        'setup-vision',
+        'plan-product-ui'
       ]
     );
     const createStep = rep.results.find((r) => r.step === 'create-github-repo');
@@ -1317,7 +1320,7 @@ test('planProvision: setup-vision planned when local checkout exists and scaffol
     },
     { noBrand: true }
   ).map((p) => p.step);
-  assert.deepEqual(steps, ['fetch-local', 'setup-vision']);
+  assert.deepEqual(steps, ['fetch-local', 'setup-vision', 'plan-product-ui']);
 });
 
 test('planProvision: setup-vision skipped when the scaffold already exists (idempotent)', () => {
@@ -1352,7 +1355,7 @@ test('planProvision: setup-vision is still planned for a fresh checkout (will ex
     },
     { noBrand: true }
   ).map((p) => p.step);
-  assert.deepEqual(steps, ['clone-local', 'setup-vision']);
+  assert.deepEqual(steps, ['clone-local', 'setup-vision', 'plan-product-ui']);
 });
 
 // --- provision(): setup-vision step -----------------------------------------
@@ -1414,7 +1417,7 @@ test('provision(): setup-vision writes the exact expected YAML shape into the ta
 
     assert.deepEqual(
       rep.plan.map((p) => p.step),
-      ['fetch-local', 'setup-vision']
+      ['fetch-local', 'setup-vision', 'plan-product-ui']
     );
 
     const visionResult = rep.results.find((r) => r.step === 'setup-vision');
@@ -1427,13 +1430,94 @@ test('provision(): setup-vision writes the exact expected YAML shape into the ta
     assert.deepEqual(parsed, {
       project_name: 'newrepo',
       type: 'greenfield',
+      kind: 'product',
       north_star: {
         goal: 'unknown',
         audience: 'unknown',
         expected_scale: 'unknown',
         pain_points: 'unknown'
+      },
+      product_standard: {
+        ui: 'unknown',
+        runs_alone: 'unknown',
+        download: 'unknown',
+        links_optional: 'unknown',
+        exempt_reason: ''
       }
     });
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+// --- provision(): plan-product-ui (PANT-3799) ---------------------------------
+
+test('provision(): a new product with no declared UI gets a planning ticket, filed once', async () => {
+  const { codeRoot, metaRepo, run: baseRun } = setupSetupVisionWorld();
+  const creates = [];
+  const run = (cmd, args = []) => {
+    if (cmd === 'multica' && args[0] === 'issue' && args[1] === 'create') {
+      creates.push(args);
+      return { code: 0, stdout: '{"id":"t-1"}', stderr: '' };
+    }
+    return baseRun(cmd, args);
+  };
+  try {
+    const rep = await provision(undefined, { name: 'mdostal/newrepo', run, codeRoot, metaRepo, noBrand: true });
+    const planned = rep.results.find((r) => r.step === 'plan-product-ui');
+    assert.equal(planned.ok, true);
+    assert.equal(creates.length, 1);
+    const title = creates[0][creates[0].indexOf('--title') + 1];
+    const body = creates[0][creates[0].indexOf('--description') + 1];
+    assert.match(title, /^\[plan\] mdostal\/newrepo: plan the full UI/);
+    assert.match(body, /a planning ticket, not generated code/);
+    assert.match(body, /runs on its own, with its own local store/);
+
+    const again = await provision(undefined, { name: 'mdostal/newrepo', run, codeRoot, metaRepo, noBrand: true });
+    assert.ok(!again.plan.some((p) => p.step === 'plan-product-ui'), 'filed once, not on every rerun');
+    assert.equal(creates.length, 1);
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+test('planProvision: no UI planning ticket when the UI is declared, for exempt repos, or with noUiPlan', () => {
+  const state = {
+    repoExists: false,
+    hasDefaultBranch: false,
+    hasDevBranch: false,
+    hasBranchPolicy: false,
+    hasLocalCheckout: false,
+    hasVisionScaffold: false,
+    inMulticaRegistry: false,
+    inMeta: false
+  };
+  const steps = (s, o = {}) => planProvision(s, { noBrand: true, ...o }).map((p) => p.step);
+  assert.ok(steps(state).includes('plan-product-ui'));
+  assert.ok(!steps({ ...state, hasUiPlan: true }).includes('plan-product-ui'));
+  assert.ok(!steps(state, { noUiPlan: true }).includes('plan-product-ui'));
+  // An existing repo with its profile already in place is not a new product:
+  // `vulcan maintain` reports its standard instead.
+  assert.ok(
+    !steps({ ...state, repoExists: true, hasDefaultBranch: true, hasLocalCheckout: true, hasVisionScaffold: true }).includes(
+      'plan-product-ui'
+    )
+  );
+});
+
+test('probeState(): a profile that declares the UI (or exempts the repo) needs no planning ticket', async () => {
+  const { codeRoot, metaRepo, local, run } = setupSetupVisionWorld();
+  const profilePath = path.join(local, '.pHive', 'project-profile.yaml');
+  fs.mkdirSync(path.dirname(profilePath), { recursive: true });
+  try {
+    fs.writeFileSync(profilePath, 'kind: product\nproduct_standard:\n  ui: unknown\n');
+    assert.equal((await probeState('mdostal/newrepo', { run, codeRoot, metaRepo })).hasUiPlan, false);
+    fs.writeFileSync(profilePath, 'kind: product\nproduct_standard:\n  ui: "planned: PANT-9"\n');
+    assert.equal((await probeState('mdostal/newrepo', { run, codeRoot, metaRepo })).hasUiPlan, true);
+    fs.writeFileSync(profilePath, 'kind: library\nproduct_standard:\n  exempt_reason: SDK\n');
+    assert.equal((await probeState('mdostal/newrepo', { run, codeRoot, metaRepo })).hasUiPlan, true);
   } finally {
     fs.rmSync(codeRoot, { recursive: true, force: true });
     fs.rmSync(metaRepo, { recursive: true, force: true });
@@ -1496,7 +1580,7 @@ test('provision(): setup-vision executor re-checks the filesystem right before w
 
     assert.deepEqual(
       rep.plan.map((p) => p.step),
-      ['fetch-local', 'setup-vision']
+      ['fetch-local', 'setup-vision', 'plan-product-ui']
     );
     const visionResult = rep.results.find((r) => r.step === 'setup-vision');
     assert.equal(visionResult.ok, true);
@@ -5350,6 +5434,7 @@ test('planProvision: partial-existing-repo (import) — plan contains only the g
     'configure-branch-policy',
     'record-meta',
     'setup-vision',
+    'plan-product-ui',
     'link-pantheon-repos',
     'create-multica-project',
     'create-dispatch-agent'
@@ -5889,4 +5974,31 @@ test('verifyPushedGodEntry: empty when the pushed entry matches, names every fie
   assert.match(diff, /multica_project is null, expected "proj-9"/);
   assert.match(diff, /multica_agent is null, expected "sosia-build"/);
   assert.match(verifyPushedGodEntry('gods: []\n', want, 'sosia', 'mdostal/sosia'), /no entry for sosia/);
+});
+
+test('provision(): plan-product-ui files nothing when the profile it finds already declares the UI', async () => {
+  const { codeRoot, metaRepo, local, run: baseRun } = setupSetupVisionWorld();
+  const creates = [];
+  const run = (cmd, args = []) => {
+    // Model clone/fetch bringing in a profile that already declares the UI.
+    if (cmd === 'git' && args.includes('fetch')) {
+      fs.mkdirSync(path.join(local, '.pHive'), { recursive: true });
+      fs.writeFileSync(
+        path.join(local, '.pHive', 'project-profile.yaml'),
+        'kind: product\nproduct_standard:\n  ui: web/ covers every entity\n'
+      );
+    }
+    if (cmd === 'multica' && args[0] === 'issue' && args[1] === 'create') creates.push(args);
+    return baseRun(cmd, args);
+  };
+  try {
+    const rep = await provision(undefined, { name: 'mdostal/newrepo', run, codeRoot, metaRepo, noBrand: true });
+    const planned = rep.results.find((r) => r.step === 'plan-product-ui');
+    assert.equal(planned.ok, true);
+    assert.match(planned.detail, /already declares the UI/);
+    assert.equal(creates.length, 0);
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
 });
