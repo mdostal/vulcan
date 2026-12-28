@@ -9,6 +9,7 @@
 //   vulcan skill list               list installed skills
 //   vulcan mcp add <name> <cmd..>   add an MCP server (opt-in driver)
 //   vulcan workspace create|list|add-project|status   manage workspaces.yaml
+//   vulcan agents provision         create the agents pantheon.gods.yaml maps
 //   vulcan metrics                  summarize the local run log (TTR, success rate)
 //
 // Provisioning shells out to gh / git / multica; all of it is idempotent.
@@ -46,6 +47,7 @@ import { syncWorkspaceProjects } from '../lib/workspace-sync.mjs';
 import { withRunLog, readRuns, summarizeRuns, formatSummary, runLogPath } from '../lib/runlog.mjs';
 import { oneShotResult } from '../lib/one-shot.mjs';
 import { GOD_PHASES, GOD_SHAPES } from '../lib/gods-yaml.mjs';
+import { runAgentsProvision } from '../lib/agent-provision.mjs';
 import readline from 'node:readline/promises';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -111,6 +113,21 @@ function godEntryFlags() {
 // --gate-step <step>=<command> (repeatable, PANT-2260): the repo's declared
 // Pantheon gate steps, registered as its gods.yaml gate_steps. Without any,
 // Vulcan registers `verify` -> scripts/verify when the repo has that script.
+// PANT-3801: maintain's promotion thresholds; each flag is a whole number.
+function promotionThresholdFlags() {
+  const out = {};
+  for (const [flag, key] of [
+    ['--main-lag-commits', 'lagCommits'],
+    ['--main-lag-days', 'lagDays'],
+    ['--promo-stale-days', 'staleDays']
+  ]) {
+    const v = flagVal(flag);
+    if (v === undefined) continue;
+    if (!/^\d+$/.test(v)) die(`${flag} must be a whole number, got: ${v}`);
+    out[key] = Number(v);
+  }
+  return out;
+}
 function gateStepFlags() {
   const steps = flagVals('--gate-step').map((v) => {
     const eq = v.indexOf('=');
@@ -170,20 +187,25 @@ Usage:
                        or --report-path <path>) WITHOUT executing a single step -- zero mutation.
   vulcan status    <owner/repo>
   vulcan maintain  <owner/repo> [--json] [--fix] [--pantheon-home <path>] [--gate-step <step>=<command>]
+                   [--main-lag-commits <n>] [--main-lag-days <n>] [--promo-stale-days <n>]
                    one-shot drift check against what provisioning applies: the dev branch, the
                    merge-button policy, no .github/workflows (GitHub Actions is not used), an
                    executable scripts/verify and .githooks/pre-push on dev, branch protection on
                    main and dev, and, with --pantheon-home, the repo's Pantheon gate_steps in
-                   pantheon-v2 gods.yaml, its Pantheon issues webhook (missing, or last delivery
-                   not answered 2xx) and open issues with no ticket. Report-only by default;
-                   exit 0 = no drift, 1 = drift. Protection the GitHub plan refuses (private
-                   repos) is an advisory not-enforceable finding, not drift. --fix reapplies only
-                   the drifted steps (seed-dev-branch, configure-branch-policy, protect-branches,
-                   register-gate-steps PR, install-issues-webhook, import-open-issues), then
-                   re-checks. Workflows are reported, never removed; scripts/verify and the hook
-                   are added by nurse. The webhook fix reads PANTHEON_WEBHOOK_URL and the
-                   Portunus secret reference github-webhook (PANTHEON_WEBHOOK_SECRET_REF); the
-                   import calls core-api (PANTHEON_API_URL + caller token).
+                   pantheon-v2 gods.yaml, its working branch -> main promotion (registered
+                   working branch, promo/ PR coverage and staleness, superseded promote.yml PRs,
+                   main lag; defaults 50 commits / 14 days / 7 days; see docs/promotion.md), its
+                   Pantheon issues webhook (missing, or last delivery not answered 2xx) and open
+                   issues with no ticket. Report-only by default; exit 0 = no drift, 1 = drift.
+                   Protection the GitHub plan refuses (private repos) and promotion state (lag,
+                   stale or missing promo/ PR, superseded PRs) are advisory findings, not drift.
+                   --fix reapplies only the drifted steps (seed-dev-branch,
+                   configure-branch-policy, protect-branches, register-gate-steps PR,
+                   install-issues-webhook, import-open-issues), then re-checks. Workflows are
+                   reported, never removed; scripts/verify and the hook are added by nurse. The
+                   webhook fix reads PANTHEON_WEBHOOK_URL and the Portunus secret reference
+                   github-webhook (PANTHEON_WEBHOOK_SECRET_REF); the import calls core-api
+                   (PANTHEON_API_URL + caller token).
   vulcan nurse     <owner/repo> [--json] [--dry] [--no-fix] [--pantheon-home <path>] [--base <branch>]
                    reconciles branch policy/protection/gate drift (via maintain --fix unless --no-fix)
                    and opens one idempotent PR on dev (or --base) wiring Pantheon Ways of Working
@@ -199,6 +221,15 @@ Usage:
                    --repos audits only those repos. --gods-yaml must exist. --pantheon-home is
                    the same directory maintain/provision take (pantheon-v2's parent or the
                    checkout itself). Auditing 0 repos fails (exit 1).
+  vulcan agents provision [--gods-yaml <path> | --pantheon-home <path>] [--workspace <name>] [--model <id>]
+                   [--runtime-id <id>] [--provider <name>] [--dry] [--profile <name>]
+                   creates one Multica agent per god that pantheon.gods.yaml maps to a multica_agent
+                   and the workspace lacks (a fresh workspace has none). Each is open to the workspace,
+                   has a model (--model or VULCAN_AGENT_MODEL, required) and is read back before it
+                   counts. Runtime: --runtime-id / VULCAN_RUNTIME_ID, else the first online runtime of
+                   --provider / VULCAN_AGENT_PROVIDER (default claude), else any online runtime.
+                   Existing agents are reported, never changed. --dry creates nothing. Exit 1 unless
+                   every mapped agent exists afterwards.
   vulcan kickoff   <owner/repo>          interactively fill in north_star (goal/audience/scale/pain_points)
   vulcan verify    <god>                 confirm provisioned god bindings
   vulcan verify    <owner/repo>          smoke-test buildability (branch + commit + push + PR, then clean up)
@@ -337,7 +368,8 @@ async function main() {
       const rep = await maintain(pos[0], {
         fix: flags.has('--fix'),
         pantheonHome: pantheonHomeFlag(),
-        gateSteps: gateStepFlags()
+        gateSteps: gateStepFlags(),
+        promotionThresholds: promotionThresholdFlags()
       });
       if (flags.has('--json')) out(rep);
       else console.log(formatMaintainReport(rep));
@@ -402,6 +434,22 @@ async function main() {
       });
       if (flags.has('--json')) out(rep);
       else console.log(formatFleetReport(rep));
+      if (!rep.ok) process.exitCode = 1;
+      break;
+    }
+    case 'agents': {
+      if (pos[0] !== 'provision') die('agents <provision>');
+      const rep = runAgentsProvision(defaultRun, {
+        godsYaml: flagVal('--gods-yaml'),
+        pantheonHome: pantheonHomeFlag(),
+        workspace: flagVal('--workspace'),
+        profile: multicaProfile(),
+        runtimeId: flagVal('--runtime-id'),
+        provider: flagVal('--provider'),
+        model: flagVal('--model'),
+        dry: flags.has('--dry')
+      });
+      out(rep);
       if (!rep.ok) process.exitCode = 1;
       break;
     }

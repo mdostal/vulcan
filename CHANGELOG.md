@@ -46,6 +46,14 @@ nurse` and `vulcan provision --kickoff` add `scripts/verify` (detected from
   a ticket (`untracked-issues`); `--fix` repairs both. A healthy repo is left
   untouched, so a second run changes nothing. `maintain()` is now async.
   `run()` accepts `opts.input` for stdin.
+- **`vulcan agents provision` (PANT-3797, vulcan#16).** Creates the Multica
+  agents a workspace is missing: one per god that `pantheon.gods.yaml` maps to
+  a `multica_agent`, so a fresh workspace (runtimes online, zero agents) can
+  dispatch tickets. Each new agent is open to the workspace, has a model
+  (`--model` / `VULCAN_AGENT_MODEL`) and runs on an online runtime of the
+  preferred provider (`--runtime-id`, `--provider`, default claude). It counts
+  only after it is read back. Existing agents are reported, never changed;
+  `--dry` creates nothing. See `docs/commands/agents.md`.
 
 - **`vulcan maintain <owner/repo> [--json] [--fix]` (PANT-2115).** The first
   slice of the BuilderContract `maintain()`: a one-shot drift check of the

@@ -1,11 +1,12 @@
 # vulcan maintain
 
-Check an already provisioned repo for drift from what provisioning applies, and optionally repair it. This is the first slice of the BuilderContract `maintain()`: branch policy, local verification (`scripts/verify`, the pre-push hook, branch protection), the Pantheon merge gate (`gate_steps`), leftover GitHub Actions workflows and, with `--pantheon-home`, the connection between the repo's GitHub issues and the Pantheon board.
+Check an already provisioned repo for drift from what provisioning applies, and optionally repair it. This is the first slice of the BuilderContract `maintain()`: branch policy, local verification (`scripts/verify`, the pre-push hook, branch protection), the Pantheon merge gate (`gate_steps`), leftover GitHub Actions workflows, the `dev` → `main` promotion path and, with `--pantheon-home`, the connection between the repo's GitHub issues and the Pantheon board.
 
 ## Synopsis
 
 ```
 vulcan maintain <owner/repo> [--json] [--fix] [--pantheon-home <path>] [--gate-step <step>=<command>]...
+                [--main-lag-commits <n>] [--main-lag-days <n>] [--promo-stale-days <n>]
 ```
 
 It runs once and exits, so an event (a push, a webhook, an orchestrator step) can trigger it. There is no daemon or schedule.
@@ -25,9 +26,15 @@ It reads live state only. The meta manifest's recorded `done` items, which `prov
 | `branch-protection.<branch>` | `main` and `dev` are protected. On a plan that can't protect them (a private repo on GitHub Free) the finding is `not-enforceable` and advisory: it is reported but does not fail the check | yes, unless `not-enforceable`                         | `protect-branches`                             |
 | `gate-steps`                 | the repo's `pantheon.gods.yaml` entry in pantheon-v2 carries non-empty `gate_steps` (checked only with `--pantheon-home` / `VULCAN_PANTHEON_HOME`)                                          | yes, once the entry exists (else run `vulcan import`) | `register-gate-steps` (a pantheon-v2 PR)       |
 
+### Promotion to `main`
+
+With `--pantheon-home`, `maintain` also audits the promotion path. The policy comes from the repo's `pantheon.gods.yaml` entry (`working_branch`, `human_merge`), not from guesses. The checks it reports are `promotion-coverage`, `working-branch`, `release-branch`, `promotion-pr`, `stale-promotion-pr`, `main-lag`, `superseded-promotion-pr` and `promotion-prs`. None of them can be fixed with `--fix`. `main-lag`, `stale-promotion-pr`, `promotion-pr` and `superseded-promotion-pr` report state that waits on a human merge, on closing a PR or on the closer's next merge, so they are advisory and don't fail the exit code. A missing registration or working branch, a missing `main` and a failed read are blocking drift. The thresholds default to 50 commits and 14 days of lag, and 7 days for a stale PR. Change them with `--main-lag-commits`, `--main-lag-days` and `--promo-stale-days`. [From ticket to main](../promotion.md) describes the whole path, which steps are human, and what each check means.
+
 GitHub Actions is not used: tests run locally and the merge gate is Pantheon's (the tenant registry's `gate_steps`, seeded from `pantheon.gods.yaml`; the PR-body gate block; the review closer). So an existing `.github/workflows` directory is drift to remove, and Vulcan never writes under it.
 
 Local verification is `scripts/verify` plus `.githooks/pre-push`, which runs it before every push and refuses direct pushes to `main` and `dev` (enabled per clone with `git config core.hooksPath .githooks`). `maintain` only reports missing or non-executable files; `vulcan nurse` (and `vulcan provision --kickoff`) adds them in its one ways-of-working PR, detecting the stack (node, python, go, rust, a Makefile `test` target) and never overwriting an existing file. A repo with no detectable tests gets no `scripts/verify`, because one that passes trivially would make the gate meaningless; it gets the finding instead.
+
+The report also shows the [product standard](../product-standard.md) for every repo: UI, runs alone, download and links optional, as declared in `.pHive/project-profile.yaml` on `dev` (on the default branch while `dev` is missing), or `exempt` for a library or tool with a written reason. It is reported, not drift: it never changes `ok` or the exit code, and `--fix` does nothing about it.
 
 Without `--pantheon-home` the gate is not checked; the report says `gate: skipped ...` (and `gateCheck` in `--json`). A missing repo yields a single `repo` finding and nothing else is probed. A probe that fails (API error, missing permission) is reported as a finding with `actual: "probe failed"`, not treated as "no drift".
 
@@ -45,7 +52,7 @@ Each drifted item is one finding:
 }
 ```
 
-`--json` prints `{ slug, ok, findings, gateCheck }` (plus `fixes` and `remaining` with `--fix`); without it, one line per finding. Advisory findings carry `"advisory": true` and are shown as `[advisory]`. The exit code is `0` when no blocking drift is left and `1` otherwise, so a repo with no workflows and a registered gate exits `0`.
+`--json` prints `{ slug, ok, findings, gateCheck, promotionCheck, promotion, productStandard }` (`promotion` holds the policy, the open promotion PRs and the lag, when checked; `productStandard` is absent when the repo has no branch to read; plus `fixes` and `remaining` with `--fix`); without it, one line per finding, then the `promotion` and `product standard` lines. Advisory findings carry `"advisory": true` and are shown as `[advisory]`. The exit code is `0` when no blocking drift is left and `1` otherwise, so a repo with no workflows and a registered gate exits `0`.
 
 ## --fix
 
