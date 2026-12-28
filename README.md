@@ -52,7 +52,7 @@ Vulcan offers two main surfaces:
 vulcan provision <owner/repo> [--public] [--no-seed] [--kickoff] [--description "..."] [--dry]
 vulcan status    <owner/repo>          # observed state (exists? branch? checkout? registry? meta?)
 vulcan verify    <owner/repo>          # smoke-test buildability: clone→branch→commit→push→PR→cleanup
-vulcan maintain  <owner/repo> [--fix]  # branch-policy, gate_steps + workflows drift; exit 1 on drift, --fix reapplies
+vulcan maintain  <owner/repo> [--fix]  # branch policy, local verification, gate_steps, workflows + dev->main promotion drift; exit 1 on drift, --fix reapplies
 ```
 
 The `provision` command ensures:
@@ -65,6 +65,8 @@ The `provision` command ensures:
 7. Repo is added to the meta manifest (`repos.yaml`, url `git@github.com:<owner>/<repo>.git`). Vulcan then commits `repos.yaml` in the meta repo (that file only; a local commit, not pushed). The report's `meta` field and the `record-meta` step say whether it is committed; if not, they say `repos.yaml is NOT committed: <why>`.
 
 Vulcan scaffolds no GitHub Actions workflows: tests run locally and the merge gate is Pantheon's (the tenant registry's `gate_steps`, the PR-body gate block, the review closer). With `--pantheon-home`, the repo's `pantheon.gods.yaml` entry (the registry seed, added through a pantheon-v2 PR) carries `gate_steps`: one per `--gate-step <step>=<command>`, or `verify` → `scripts/verify` when the repo has that script on `dev`. An entry without `gate_steps` gets them through the `register-gate-steps` step, also a pantheon-v2 PR. A declared step whose command runs a script in the repo (`scripts/verify`, `./bin/check`) is registered only when that script is on `dev`; otherwise the step reports it as missing and leaves it out.
+
+`vulcan nurse` and `vulcan provision --kickoff` also add local verification in the same ways-of-working PR: a `scripts/verify` detected from the repo's stack and a `.githooks/pre-push` that runs it and refuses direct pushes to `main` and `dev` (enable it with `git config core.hooksPath .githooks`). Neither overwrites an existing file. A repo with no detectable tests gets a finding instead of a script that passes trivially. `vulcan maintain` reports a missing or non-executable script or hook, and unprotected branches (`--fix` protects them; a plan that can't is reported as an advisory `not-enforceable` finding). See [maintain](docs/commands/maintain.md).
 
 With `--pantheon-home`, the Multica project, the Mnemosyne scope and the `<repo>-build` dispatch agent are made before the `pantheon.gods.yaml` entry, so the entry can name them. The entry's `role` is the first line of `--description` (a TODO placeholder only when none was given), with `human_merge: false`, `multica_project` and `multica_agent`. The dispatch agent is created open to the workspace with the reference agent's model (`VULCAN_AGENT_MODEL` when the reference agent names none; no agent is created without a model). Every one of these steps reads its result back (`multica project list`, `multica agent get`, `GET /api/memory/scopes`, the pushed `pantheon.gods.yaml`) and reports ok only when the read-back matches. The pantheon-v2 PRs are made from a throwaway clone; the shared pantheon-v2 checkout is never switched. The core-api caller token for the Mnemosyne step and the branding ticket comes from `PANTHEON_CALLER_TOKEN` or a Portunus reference in `PANTHEON_CALLER_TOKEN_REF`; see [core-api token](docs/core-api-token.md).
 
@@ -171,7 +173,7 @@ Vulcan implements the Pantheon `BuilderContract` and can be cleanly swapped with
 | `provision(repo)` | `vulcan provision`, `vulcan import` | `lib/provision.mjs` |
 | `verify(repo)` | `vulcan verify` | `lib/provision.mjs` |
 | `status(repo)` | `vulcan status` | `probeState()` in `lib/provision.mjs` |
-| `maintain(repo)` (branch policy + CI scaffold) | `vulcan maintain` | `lib/maintain.mjs` |
+| `maintain(repo)` (branch policy, gate, promotion audit; see [docs/promotion.md](docs/promotion.md)) | `vulcan maintain` | `lib/maintain.mjs` |
 | `installSkill()` | `vulcan skill install` | `lib/capabilities.mjs` |
 | `addMcp()` | `vulcan mcp add` | `lib/capabilities.mjs` |
 

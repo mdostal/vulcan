@@ -94,6 +94,11 @@ function makeFakeRun(world) {
       world.multicaRepos.push(args[args.indexOf('add') + 1]);
       return { code: 0, stdout: 'added', stderr: '' };
     }
+    if (cmd === 'multica' && args[0] === 'issue' && args[1] === 'create') {
+      // plan-product-ui (PANT-3799): the UI planning ticket for a new product.
+      world.uiPlanTickets = (world.uiPlanTickets || 0) + 1;
+      return { code: 0, stdout: '{"id":"ui-plan-1"}', stderr: '' };
+    }
     if (cmd === 'git' && args[0] === 'clone') {
       // A real `git clone` would populate the destination; fake it by creating
       // just enough on disk (a .git dir) for the real fs.existsSync checks
@@ -165,7 +170,8 @@ test('provision(): greenfield repo runs create -> seed -> clone -> register -> r
       'configure-branch-policy',
       'register-multica',
       'record-meta',
-      'setup-vision'
+      'setup-vision',
+      'plan-product-ui'
     ]
   );
   assert.deepEqual(
