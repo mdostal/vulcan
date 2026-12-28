@@ -8,12 +8,13 @@ import { DESIRED_BRANCH_POLICY } from '../lib/provision.mjs';
 
 const SLUG = 'acme/widget';
 
-const godsYaml = ({ entry = true, gate = true } = {}) =>
+const godsYaml = ({ entry = true, gate = true, workingBranch = 'dev' } = {}) =>
   'gods:\n' +
   (entry
     ? '  - name: widget\n' +
       '    repo: acme/widget\n' +
       '    phase: building\n' +
+      (workingBranch ? `    working_branch: ${workingBranch}\n` : '') +
       (gate ? '    gate_steps:\n      - step: verify\n        command: scripts/verify\n' : '')
     : '  - name: other\n    repo: acme/other\n');
 
@@ -40,6 +41,12 @@ function fakeRemote(overrides = {}) {
     fileText: {},
     protection: { main: 'protected', dev: 'protected' },
     gods: undefined,
+    // PANT-3801 promotion state: GitHub default branch, open PRs into main,
+    // the working branch's lead over main, and branch head SHAs.
+    defaultBranch: 'main',
+    pulls: [],
+    lag: { ahead_by: 0, behind_by: 0, oldest: null },
+    heads: {},
     ...overrides
   };
   let pantheonHome;
@@ -68,6 +75,22 @@ function fakeRemote(overrides = {}) {
         }
       }
       return ok('{}');
+    }
+    if (cmd === 'gh' && args[1] === `repos/${SLUG}` && args[3] === '.default_branch') {
+      return ok(`${remote.defaultBranch}\n`);
+    }
+    if (cmd === 'gh' && args[1]?.startsWith(`repos/${SLUG}/pulls?state=open&base=main`)) {
+      return ok(JSON.stringify(remote.pulls));
+    }
+    const head = args[1]?.match(new RegExp(`^repos/${SLUG}/branches/([^/]+)$`));
+    if (cmd === 'gh' && head && args.includes('.commit.sha')) {
+      const name = head[1];
+      return remote.branches.includes(name)
+        ? ok(`${remote.heads[name] ?? `${name}-head-sha-0000000`}\n`)
+        : notFound;
+    }
+    if (cmd === 'gh' && args[1]?.startsWith(`repos/${SLUG}/compare/`)) {
+      return remote.branches.includes('main') ? ok(JSON.stringify(remote.lag)) : notFound;
     }
     if (cmd === 'gh' && args[1] === `repos/${SLUG}` && args[2] === '--jq') {
       return ok(JSON.stringify(remote.settings));
@@ -113,6 +136,7 @@ function fakeRemote(overrides = {}) {
     ) {
       const rel = args[1].slice(`repos/${SLUG}/contents/`.length).split('?')[0];
       if (rel in remote.fileText) return ok(Buffer.from(remote.fileText[rel]).toString('base64'));
+      if (rel === '.pHive/project-profile.yaml') return notFound;
     }
     if (cmd === 'gh' && args[1] === `repos/${SLUG}/contents/scripts/verify?ref=dev`) {
       return remote.hasVerifyScript ? ok('scripts/verify\n') : notFound;
@@ -269,8 +293,7 @@ test('existing .github/workflows on dev: one classified finding per file, not fi
 });
 
 test('gate registered: gate and promotion planned for removal, deploy/release stay manual', () => {
-  const gods = godsYaml().replace('    phase: building\n', '    phase: building\n    working_branch: dev\n');
-  const { run, pantheonHome } = fakeRemote({ ...workflowFixture, gods });
+  const { run, pantheonHome } = fakeRemote({ ...workflowFixture, gods: godsYaml() });
   const { findings, workflows, gate } = checkDrift(SLUG, { run, pantheonHome });
   assert.deepEqual(gate, { known: true, registered: true, workingBranch: 'dev' });
   assert.deepEqual(
@@ -296,7 +319,10 @@ test('gate not registered: gate and promotion blocked until gate_steps is', () =
 });
 
 test('promotion needs the registered working_branch even with gate_steps', () => {
-  const { run, pantheonHome } = fakeRemote({ ...workflowFixture, gods: godsYaml() });
+  const { run, pantheonHome } = fakeRemote({
+    ...workflowFixture,
+    gods: godsYaml({ workingBranch: null })
+  });
   const { workflows } = checkDrift(SLUG, { run, pantheonHome });
   const promote = workflows.items.find((i) => i.file === 'promote.yml');
   assert.equal(promote.action, 'blocked');
@@ -349,7 +375,8 @@ test('gods.yaml entry without gate_steps: fixable gate-steps drift', () => {
 test('no gods.yaml entry: unfixable gate-steps drift pointing at import', () => {
   const { run, pantheonHome } = fakeRemote({ gods: godsYaml({ entry: false }) });
   const { findings } = checkDrift(SLUG, { run, pantheonHome });
-  assert.deepEqual(checks(findings), ['gate-steps']);
+  // PANT-3801: an unregistered repo also has no promotion coverage.
+  assert.deepEqual(checks(findings), ['gate-steps', 'promotion-coverage']);
   assert.equal(findings[0].fixable, false);
   assert.match(findings[0].detail, /vulcan import/);
 });
@@ -500,6 +527,58 @@ test('--pantheon-home may be the pantheon-v2 checkout itself, not only its paren
   assert.deepEqual(rep.findings, []);
 });
 
+// PANT-3801: the promotion audit inside maintain.
+test('promotion: skipped without --pantheon-home, and said so', () => {
+  const { run } = fakeRemote();
+  const rep = maintain(SLUG, { run });
+  assert.match(
+    rep.promotionCheck,
+    /^skipped: the promotion policy is read from pantheon.gods.yaml/
+  );
+  assert.match(formatMaintainReport(rep), /promotion: skipped/);
+});
+
+test('promotion: policy comes from the gods.yaml entry and is reported', () => {
+  const { run, pantheonHome } = fakeRemote({
+    gods: godsYaml({ workingBranch: 'development' }),
+    branches: ['main', 'dev', 'development']
+  });
+  const rep = maintain(SLUG, { run, pantheonHome });
+  assert.equal(rep.ok, true, JSON.stringify(rep.findings));
+  assert.equal(rep.promotionCheck, 'checked');
+  assert.equal(rep.promotion.policy.workingBranch, 'development');
+  assert.equal(rep.promotion.policy.promotionMerge.mode, 'human');
+  assert.equal(rep.promotion.workingBranch, 'development');
+  assert.match(
+    formatMaintainReport(rep),
+    /promotion: working branch development \(pantheon-v2 dev:pantheon.gods.yaml\); promotion merge: human; main behind by 0 commit\(s\); GitHub default branch main/
+  );
+});
+
+test('promotion: entry without working_branch is unfixable drift; --fix leaves it', () => {
+  const { run, calls, pantheonHome } = fakeRemote({ gods: godsYaml({ workingBranch: null }) });
+  const rep = maintain(SLUG, { run, fix: true, pantheonHome });
+  assert.deepEqual(checks(rep.findings), ['working-branch']);
+  assert.equal(rep.findings[0].fixable, false);
+  assert.deepEqual(rep.fixes, []);
+  assert.deepEqual(checks(rep.remaining), ['working-branch']);
+  assert.equal(rep.ok, false);
+  assert.equal(calls.filter(isWrite).length, 0);
+});
+
+test('promotion: lagging main and a leftover promote.yml PR are advisory, exit zero', () => {
+  const { run, pantheonHome } = fakeRemote({
+    gods: godsYaml(),
+    lag: { ahead_by: 80, behind_by: 0, oldest: '2026-09-01T00:00:00Z' },
+    pulls: [{ number: 30, head: 'dev', sha: 'x', created_at: '2026-09-02T00:00:00Z', url: 'u30' }]
+  });
+  const rep = maintain(SLUG, { run, pantheonHome, now: new Date('2026-12-28T00:00:00Z') });
+  assert.equal(rep.ok, true);
+  assert.deepEqual(checks(rep.findings), ['superseded-promotion-pr', 'main-lag', 'promotion-pr']);
+  assert.ok(rep.findings.every((f) => f.advisory && !f.fixable));
+  assert.match(formatMaintainReport(rep), /no drift; 3 advisory item\(s\)/);
+});
+
 // PANT-3794 (vulcan#59): local verification.
 test('missing scripts/verify with detectable tests: finding points at nurse', () => {
   const { run } = fakeRemote({
@@ -573,4 +652,69 @@ test('unprotected branches: --fix protects exactly those', () => {
   assert.equal(puts[0][2], `repos/${SLUG}/branches/dev/protection`);
   assert.ok(puts[0].includes('enforce_admins=true'));
   assert.equal(remote.protection.dev, 'protected');
+});
+
+// PANT-3799: the product standard, read off .pHive/project-profile.yaml.
+const PROFILE = '.pHive/project-profile.yaml';
+
+test('product standard: reported for every repo, never drift', () => {
+  const { run } = fakeRemote();
+  const rep = maintain(SLUG, { run });
+  assert.equal(rep.ok, true, 'an undeclared standard does not fail maintain');
+  assert.deepEqual(rep.findings, []);
+  assert.equal(rep.productStandard.profile, 'missing');
+  assert.deepEqual(
+    rep.productStandard.items.map((i) => [i.key, i.status]),
+    [
+      ['ui', 'undeclared'],
+      ['runs_alone', 'undeclared'],
+      ['download', 'undeclared'],
+      ['links_optional', 'undeclared']
+    ]
+  );
+  assert.match(
+    formatMaintainReport(rep),
+    /product standard \(product\): UI undeclared; runs alone undeclared; download undeclared; links optional undeclared \[\.pHive\/project-profile\.yaml missing\]/
+  );
+});
+
+test('product standard: each declared item is said, read from dev', () => {
+  const { run, calls } = fakeRemote({
+    fileText: {
+      [PROFILE]:
+        'kind: product\nproduct_standard:\n  ui: web/ dashboard\n  runs_alone: true\n' +
+        '  download: "planned: PANT-1"\n  links_optional: no\n'
+    }
+  });
+  const rep = maintain(SLUG, { run });
+  assert.deepEqual(
+    rep.productStandard.items.map((i) => i.status),
+    ['met', 'met', 'planned', 'not-met']
+  );
+  assert.equal(rep.productStandard.meets, false);
+  assert.ok(calls.some((c) => c[2] === `repos/${SLUG}/contents/${PROFILE}?ref=dev`));
+  assert.match(
+    formatMaintainReport(rep),
+    /UI yes \(web\/ dashboard\); runs alone yes; download planned \(planned: PANT-1\); links optional no$/m
+  );
+});
+
+test('product standard: a library is exempt only with a reason', () => {
+  const exempt = fakeRemote({
+    fileText: {
+      [PROFILE]: 'kind: library\nproduct_standard:\n  exempt_reason: shared SDK, no users\n'
+    }
+  });
+  const rep = maintain(SLUG, { run: exempt.run });
+  assert.equal(rep.productStandard.exempt, true);
+  assert.equal(rep.productStandard.meets, true);
+  assert.match(
+    formatMaintainReport(rep),
+    /product standard: exempt \(library: shared SDK, no users\)/
+  );
+
+  const noReason = fakeRemote({ fileText: { [PROFILE]: 'kind: tool\n' } });
+  const rep2 = maintain(SLUG, { run: noReason.run });
+  assert.equal(rep2.productStandard.exempt, false);
+  assert.match(rep2.productStandard.problem, /exempt only with product_standard.exempt_reason/);
 });
