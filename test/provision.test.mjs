@@ -1249,16 +1249,18 @@ test('provision(): configure-branch-policy only PATCHes settings and never write
   }
 });
 
-test('no code in lib/ refers to .github/workflows except the maintain read-only probe', () => {
+test('no code in lib/ refers to .github/workflows except the workflows probe and removal', () => {
   const libDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'lib');
   for (const name of fs.readdirSync(libDir).filter((n) => n.endsWith('.mjs'))) {
     const text = fs.readFileSync(path.join(libDir, name), 'utf8');
     for (const m of text.matchAll(/\.github\/workflows/g)) {
       const line = text.slice(text.lastIndexOf('\n', m.index) + 1, text.indexOf('\n', m.index));
       const isComment = /^\s*(\/\/|\*)/.test(line);
-      // maintain.mjs reads the directory listing (gh api GET) to report it as drift.
+      // maintain.mjs and workflows.mjs read the files (gh api GET) to classify
+      // them as drift; workflows.mjs also `git rm`s them in nurse's removal PR.
+      // Neither ever writes a workflow.
       assert.ok(
-        isComment || name === 'maintain.mjs',
+        isComment || name === 'maintain.mjs' || name === 'workflows.mjs',
         `${name}: unexpected .github/workflows reference: ${line.trim()}`
       );
     }
