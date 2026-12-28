@@ -111,6 +111,21 @@ function godEntryFlags() {
 // --gate-step <step>=<command> (repeatable, PANT-2260): the repo's declared
 // Pantheon gate steps, registered as its gods.yaml gate_steps. Without any,
 // Vulcan registers `verify` -> scripts/verify when the repo has that script.
+// PANT-3801: maintain's promotion thresholds; each flag is a whole number.
+function promotionThresholdFlags() {
+  const out = {};
+  for (const [flag, key] of [
+    ['--main-lag-commits', 'lagCommits'],
+    ['--main-lag-days', 'lagDays'],
+    ['--promo-stale-days', 'staleDays']
+  ]) {
+    const v = flagVal(flag);
+    if (v === undefined) continue;
+    if (!/^\d+$/.test(v)) die(`${flag} must be a whole number, got: ${v}`);
+    out[key] = Number(v);
+  }
+  return out;
+}
 function gateStepFlags() {
   const steps = flagVals('--gate-step').map((v) => {
     const eq = v.indexOf('=');
@@ -170,9 +185,13 @@ Usage:
                        or --report-path <path>) WITHOUT executing a single step -- zero mutation.
   vulcan status    <owner/repo>
   vulcan maintain  <owner/repo> [--json] [--fix] [--pantheon-home <path>] [--gate-step <step>=<command>]
+                   [--main-lag-commits <n>] [--main-lag-days <n>] [--promo-stale-days <n>]
                    one-shot drift check against what provisioning applies: the dev branch, the
                    merge-button policy, no .github/workflows (GitHub Actions is not used), and,
-                   with --pantheon-home, the repo's Pantheon gate_steps in pantheon-v2 gods.yaml.
+                   with --pantheon-home, the repo's Pantheon gate_steps in pantheon-v2 gods.yaml
+                   and its working branch -> main promotion (registered working branch, promo/
+                   PR coverage and staleness, superseded promote.yml PRs, main lag; defaults
+                   50 commits / 14 days / 7 days). See docs/promotion.md.
                    Report-only by default; exit 0 = no drift, 1 = drift. --fix reapplies only the
                    drifted provisioning steps (seed-dev-branch, configure-branch-policy,
                    register-gate-steps PR), then re-checks. Workflows are reported, never removed.
@@ -326,7 +345,8 @@ async function main() {
       const rep = maintain(pos[0], {
         fix: flags.has('--fix'),
         pantheonHome: pantheonHomeFlag(),
-        gateSteps: gateStepFlags()
+        gateSteps: gateStepFlags(),
+        promotionThresholds: promotionThresholdFlags()
       });
       if (flags.has('--json')) out(rep);
       else console.log(formatMaintainReport(rep));

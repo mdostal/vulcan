@@ -8,12 +8,13 @@ import { DESIRED_BRANCH_POLICY } from '../lib/provision.mjs';
 
 const SLUG = 'acme/widget';
 
-const godsYaml = ({ entry = true, gate = true } = {}) =>
+const godsYaml = ({ entry = true, gate = true, workingBranch = 'dev' } = {}) =>
   'gods:\n' +
   (entry
     ? '  - name: widget\n' +
       '    repo: acme/widget\n' +
       '    phase: building\n' +
+      (workingBranch ? `    working_branch: ${workingBranch}\n` : '') +
       (gate ? '    gate_steps:\n      - step: verify\n        command: scripts/verify\n' : '')
     : '  - name: other\n    repo: acme/other\n');
 
@@ -34,6 +35,12 @@ function fakeRemote(overrides = {}) {
     workflows: [],
     hasVerifyScript: true,
     gods: undefined,
+    // PANT-3801 promotion state: GitHub default branch, open PRs into main,
+    // the working branch's lead over main, and branch head SHAs.
+    defaultBranch: 'main',
+    pulls: [],
+    lag: { ahead_by: 0, behind_by: 0, oldest: null },
+    heads: {},
     ...overrides
   };
   let pantheonHome;
@@ -62,6 +69,21 @@ function fakeRemote(overrides = {}) {
         }
       }
       return ok('{}');
+    }
+    if (cmd === 'gh' && args[1] === `repos/${SLUG}` && args[3] === '.default_branch') {
+      return ok(`${remote.defaultBranch}\n`);
+    }
+    if (cmd === 'gh' && args[1]?.startsWith(`repos/${SLUG}/pulls?state=open&base=main`)) {
+      return ok(JSON.stringify(remote.pulls));
+    }
+    if (cmd === 'gh' && args[1]?.startsWith(`repos/${SLUG}/branches/`)) {
+      const name = args[1].slice(`repos/${SLUG}/branches/`.length);
+      return remote.branches.includes(name)
+        ? ok(`${remote.heads[name] ?? `${name}-head-sha-0000000`}\n`)
+        : notFound;
+    }
+    if (cmd === 'gh' && args[1]?.startsWith(`repos/${SLUG}/compare/`)) {
+      return remote.branches.includes('main') ? ok(JSON.stringify(remote.lag)) : notFound;
     }
     if (cmd === 'gh' && args[1] === `repos/${SLUG}` && args[2] === '--jq') {
       return ok(JSON.stringify(remote.settings));
@@ -207,7 +229,8 @@ test('gods.yaml entry without gate_steps: fixable gate-steps drift', () => {
 test('no gods.yaml entry: unfixable gate-steps drift pointing at import', () => {
   const { run, pantheonHome } = fakeRemote({ gods: godsYaml({ entry: false }) });
   const { findings } = checkDrift(SLUG, { run, pantheonHome });
-  assert.deepEqual(checks(findings), ['gate-steps']);
+  // PANT-3801: an unregistered repo also has no promotion coverage.
+  assert.deepEqual(checks(findings), ['gate-steps', 'promotion-coverage']);
   assert.equal(findings[0].fixable, false);
   assert.match(findings[0].detail, /vulcan import/);
 });
