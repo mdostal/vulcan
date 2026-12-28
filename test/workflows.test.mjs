@@ -13,11 +13,14 @@ import {
   workflowExceptions
 } from '../lib/workflows.mjs';
 
-const CI = 'on:\n  pull_request:\n  push:\n    branches: [dev]\njobs:\n  t:\n    steps:\n      - run: npm ci\n      - run: npm test\n';
+const CI =
+  'on:\n  pull_request:\n  push:\n    branches: [dev]\njobs:\n  t:\n    steps:\n      - run: npm ci\n      - run: npm test\n';
 const MANUAL_CI = 'on: workflow_dispatch\njobs:\n  t:\n    steps:\n      - run: npm test\n';
-const NIGHTLY = "on:\n  schedule:\n    - cron: '0 3 * * *'\njobs:\n  t:\n    steps:\n      - run: npm test\n";
+const NIGHTLY =
+  "on:\n  schedule:\n    - cron: '0 3 * * *'\njobs:\n  t:\n    steps:\n      - run: npm test\n";
 const DOCKER = 'on:\n  pull_request:\njobs:\n  i:\n    steps:\n      - run: docker build -t x .\n';
-const DOCS_GATE = 'on:\n  pull_request:\njobs:\n  d:\n    steps:\n      - run: mkdocs build --strict\n';
+const DOCS_GATE =
+  'on:\n  pull_request:\njobs:\n  d:\n    steps:\n      - run: mkdocs build --strict\n';
 const PROMOTE =
   'on:\n  push:\n    branches: [dev]\njobs:\n  p:\n    steps:\n      - run: gh pr create --base main --head dev --title release\n';
 const PAGES =
@@ -26,7 +29,11 @@ const CI_THAT_PUBLISHES =
   'on:\n  push:\n    tags: [v*]\n  pull_request:\njobs:\n  t:\n    steps:\n      - run: npm test\n      - run: npm publish\n';
 
 test('classifyWorkflow: each kind from its content signal', () => {
-  assert.deepEqual(classifyWorkflow('ci.yml', CI), { file: 'ci.yml', kind: 'gate', reason: 'node checks' });
+  assert.deepEqual(classifyWorkflow('ci.yml', CI), {
+    file: 'ci.yml',
+    kind: 'gate',
+    reason: 'node checks'
+  });
   assert.equal(classifyWorkflow('docker.yml', DOCKER).kind, 'gate');
   assert.equal(classifyWorkflow('docs.yml', DOCS_GATE).reason, 'docs build');
   assert.equal(classifyWorkflow('promote.yml', PROMOTE).kind, 'promotion');
@@ -95,8 +102,15 @@ test('planWorkflowMigration: removable only once the replacement is registered',
     'release.yml': 'manual'
   });
   assert.deepEqual(
-    actions(planWorkflowMigration(WFS, { gate: { known: true, registered: false, workingBranch: 'dev' } })),
-    { 'ci.yml': 'blocked', 'promote.yml': 'blocked', 'pages.yml': 'manual', 'release.yml': 'manual' }
+    actions(
+      planWorkflowMigration(WFS, { gate: { known: true, registered: false, workingBranch: 'dev' } })
+    ),
+    {
+      'ci.yml': 'blocked',
+      'promote.yml': 'blocked',
+      'pages.yml': 'manual',
+      'release.yml': 'manual'
+    }
   );
   const noBranch = planWorkflowMigration(WFS, { gate: { known: true, registered: true } });
   assert.deepEqual(actions(noBranch), {
@@ -107,7 +121,9 @@ test('planWorkflowMigration: removable only once the replacement is registered',
   });
   assert.match(noBranch[1].detail, /working_branch/);
   assert.deepEqual(
-    actions(planWorkflowMigration(WFS, { gate: { known: true, registered: true, workingBranch: 'dev' } })),
+    actions(
+      planWorkflowMigration(WFS, { gate: { known: true, registered: true, workingBranch: 'dev' } })
+    ),
     { 'ci.yml': 'remove', 'promote.yml': 'remove', 'pages.yml': 'manual', 'release.yml': 'manual' }
   );
 });
@@ -188,9 +204,11 @@ function prRunner({ openPrs = [], files = {}, fail = null, staleBranch = false }
       }
       return { code: 0, stdout: '', stderr: '' };
     }
-    if (cmd === 'git' && args[2] === 'ls-remote') return { code: staleBranch ? 0 : 2, stdout: '', stderr: '' };
+    if (cmd === 'git' && args[2] === 'ls-remote')
+      return { code: staleBranch ? 0 : 2, stdout: '', stderr: '' };
     if (cmd === 'git' && args[2] === 'add') {
-      for (const rel of args.slice(3)) added[rel] = fs.readFileSync(path.join(cloneDir, rel), 'utf8');
+      for (const rel of args.slice(3))
+        added[rel] = fs.readFileSync(path.join(cloneDir, rel), 'utf8');
     }
     return { code: 0, stdout: '', stderr: '' };
   };
@@ -201,10 +219,16 @@ const TO_REMOVE = [
   { file: 'ci.yml', kind: 'gate' },
   { file: 'promote.yml', kind: 'promotion' }
 ];
-const PR_ARGS = { slug: 'acme/widget', url: 'git@github.com:acme/widget.git', repo: 'widget', baseBranch: 'dev' };
+const PR_ARGS = {
+  slug: 'acme/widget',
+  url: 'git@github.com:acme/widget.git',
+  repo: 'widget',
+  baseBranch: 'dev'
+};
 
 test('removeWorkflowsPr: removes the files, fixes docs, opens one PR', () => {
-  const badge = '[![CI](https://github.com/acme/widget/actions/workflows/ci.yml/badge.svg)](https://github.com/acme/widget/actions/workflows/ci.yml)';
+  const badge =
+    '[![CI](https://github.com/acme/widget/actions/workflows/ci.yml/badge.svg)](https://github.com/acme/widget/actions/workflows/ci.yml)';
   const { run, calls, added } = prRunner({
     files: {
       'README.md': `# widget\n${badge}\n`,
@@ -221,7 +245,9 @@ test('removeWorkflowsPr: removes the files, fixes docs, opens one PR', () => {
   assert.deepEqual(r.mentions, ['docs/ci.md:1']);
   assert.equal(added['README.md'], '# widget\n');
 
-  const git = calls.filter((c) => c[0] === 'git').map((c) => c[3] === 'ls-remote' ? 'ls-remote' : c[1] === 'clone' ? 'clone' : c[3]);
+  const git = calls
+    .filter((c) => c[0] === 'git')
+    .map((c) => (c[3] === 'ls-remote' ? 'ls-remote' : c[1] === 'clone' ? 'clone' : c[3]));
   assert.deepEqual(git, ['clone', 'ls-remote', 'checkout', 'rm', 'add', 'commit', 'push']);
   const rm = calls.find((c) => c[3] === 'rm');
   assert.deepEqual(rm.slice(5), ['.github/workflows/ci.yml', '.github/workflows/promote.yml']);
@@ -235,12 +261,17 @@ test('removeWorkflowsPr: removes the files, fixes docs, opens one PR', () => {
 });
 
 test('removeWorkflowsPr: adopts an open PR instead of opening another', () => {
-  const { run, calls } = prRunner({ openPrs: [{ url: 'https://github.com/acme/widget/pull/3', number: 3 }] });
+  const { run, calls } = prRunner({
+    openPrs: [{ url: 'https://github.com/acme/widget/pull/3', number: 3 }]
+  });
   const r = removeWorkflowsPr(run, { ...PR_ARGS, workflows: TO_REMOVE });
   assert.equal(r.ok, true);
   assert.equal(r.adopted, true);
   assert.equal(r.prUrl, 'https://github.com/acme/widget/pull/3');
-  assert.equal(calls.some((c) => c[0] === 'git'), false);
+  assert.equal(
+    calls.some((c) => c[0] === 'git'),
+    false
+  );
 });
 
 test('removeWorkflowsPr: deletes a stale branch, reports a failed step, no-ops on nothing', () => {
@@ -252,7 +283,10 @@ test('removeWorkflowsPr: deletes a stale branch, reports a failed step, no-ops o
   const r = removeWorkflowsPr(failing.run, { ...PR_ARGS, workflows: TO_REMOVE });
   assert.equal(r.ok, false);
   assert.match(r.detail, /git push on vulcan\/remove-github-actions failed: git push exploded/);
-  assert.equal(failing.calls.some((c) => c[1] === 'pr' && c[2] === 'create'), false);
+  assert.equal(
+    failing.calls.some((c) => c[1] === 'pr' && c[2] === 'create'),
+    false
+  );
 
   const none = prRunner();
   assert.deepEqual(removeWorkflowsPr(none.run, { ...PR_ARGS, workflows: [] }), {
@@ -266,7 +300,9 @@ test('removeWorkflowsPr: deletes a stale branch, reports a failed step, no-ops o
 test('reportWorkflows: classifies each repo read-only, formatWorkflowsReport tallies', () => {
   const remotes = {
     'acme/widget': { branches: ['main', 'dev'], workflows: { 'ci.yml': CI, 'pages.yml': PAGES } },
-    'acme/bare': { branches: ['main'], workflows: {} }
+    'acme/bare': { branches: ['main'], workflows: {} },
+    // Working branch `development` (as flayr): read there, not on main.
+    'acme/social': { branches: ['main', 'development'], workflows: { 'ci.yml': CI } }
   };
   const calls = [];
   const run = (cmd, args) => {
@@ -276,7 +312,14 @@ test('reportWorkflows: classifies each repo read-only, formatWorkflowsReport tal
     if (!m) return { code: 1, stdout: '', stderr: 'unexpected' };
     const r = remotes[m[1]];
     const rest = m[2].replace(/\?ref=.*$/, '');
-    if (rest.startsWith('branches')) {
+    const byName = /^branches\/(.+)$/.exec(rest);
+    if (byName) {
+      const name = decodeURIComponent(byName[1]);
+      return r.branches.includes(name)
+        ? { code: 0, stdout: `${name}\n`, stderr: '' }
+        : { code: 1, stdout: '', stderr: 'gh: Branch not found (HTTP 404)' };
+    }
+    if (rest === 'branches') {
       return { code: 0, stdout: JSON.stringify(r.branches.map((name) => ({ name }))), stderr: '' };
     }
     if (rest === 'contents/.github/workflows') {
@@ -291,23 +334,32 @@ test('reportWorkflows: classifies each repo read-only, formatWorkflowsReport tal
     }
     return { code: 1, stdout: '', stderr: `unexpected ${rest}` };
   };
-  const rep = reportWorkflows(run, ['acme/widget', 'acme/bare']);
-  assert.equal(rep.audited, 2);
-  assert.equal(rep.withWorkflows, 1);
-  assert.deepEqual(rep.kinds, { gate: 1, deploy: 1 });
-  assert.deepEqual(rep.actions, { unknown: 1, manual: 1 });
+  const rep = reportWorkflows(run, ['acme/widget', 'acme/bare', 'acme/social']);
+  assert.equal(rep.audited, 3);
+  assert.equal(rep.withWorkflows, 2);
+  assert.deepEqual(rep.kinds, { gate: 2, deploy: 1 });
+  assert.deepEqual(rep.actions, { unknown: 2, manual: 1 });
   assert.equal(rep.repos[0].ref, 'dev');
-  assert.equal(calls.some((c) => c.includes('-X') || c.includes('--method')), false);
+  assert.equal(rep.repos[2].ref, 'development');
+  assert.ok(
+    calls.some((c) => c.includes('repos/acme/social/contents/.github/workflows?ref=development'))
+  );
+  assert.equal(
+    calls.some((c) => c.includes('-X') || c.includes('--method')),
+    false
+  );
   assert.equal(
     formatWorkflowsReport(rep),
     [
-      '1 of 2 repo(s) have workflows',
-      'kinds: gate 1, deploy 1',
-      'actions: unknown 1, manual 1',
+      '2 of 3 repo(s) have workflows',
+      'kinds: gate 2, deploy 1',
+      'actions: unknown 2, manual 1',
       'acme/widget (dev):',
       '  - ci.yml: gate -> unknown (node checks)',
       '  - pages.yml: deploy -> manual (GitHub Pages deploy)',
-      'acme/bare: no workflows'
+      'acme/bare: no workflows',
+      'acme/social (development):',
+      '  - ci.yml: gate -> unknown (node checks)'
     ].join('\n')
   );
 });

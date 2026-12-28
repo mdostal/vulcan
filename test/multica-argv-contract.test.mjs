@@ -20,6 +20,7 @@ import { dispatch as multicaAdapter } from '../lib/adapters/multica.mjs';
 import { writeMetaEntry } from '../lib/meta-manifest.mjs';
 import { parseHelpFlags, COMMANDS } from '../scripts/refresh-multica-flags.mjs';
 import { mkMulticaHome } from './helpers/multica-home.mjs';
+import { branchesReply } from './helpers/gh-branches.mjs';
 
 // The host may set VULCAN_MULTICA_PROFILE; these tests pin the profile themselves.
 delete process.env.VULCAN_MULTICA_PROFILE;
@@ -119,7 +120,7 @@ function makeRecordingRun(answers = {}) {
       return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
     }
     if (cmd === 'gh' && args[0] === 'api' && String(args[1]).includes('/branches')) {
-      return { code: 0, stdout: '[{"name":"main"},{"name":"dev"}]', stderr: '' };
+      return branchesReply(args, ['main', 'dev']);
     }
     if (cmd === 'gh' && args[0] === 'api' && args[1] === 'repos/mdostal/newrepo') {
       return {

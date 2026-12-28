@@ -30,7 +30,7 @@ import { installSkill, listSkills, addMcp } from '../lib/capabilities.mjs';
 import { checkProvisionDrift, verifyProvisionBindings } from '../lib/bindings.mjs';
 import { runKickoff } from '../lib/kickoff.mjs';
 import { maintain, formatMaintainReport } from '../lib/maintain.mjs';
-import { wireWaysOfWorking } from '../lib/ways-of-working.mjs';
+import { resolveWorkingBranch, wireWaysOfWorking } from '../lib/ways-of-working.mjs';
 import { removeWorkflowsPr, reportWorkflows, formatWorkflowsReport } from '../lib/workflows.mjs';
 import {
   resolveBaselineRepos,
@@ -190,10 +190,11 @@ Usage:
   vulcan status    <owner/repo>
   vulcan maintain  <owner/repo> [--json] [--fix] [--pantheon-home <path>] [--gate-step <step>=<command>]
                    [--main-lag-commits <n>] [--main-lag-days <n>] [--promo-stale-days <n>]
-                   one-shot drift check against what provisioning applies: the dev branch, the
+                   one-shot drift check against what provisioning applies: the working branch
+                   (registry working_branch, else dev / development / develop, probed by name), the
                    merge-button policy, no .github/workflows (GitHub Actions is not used), an
-                   executable scripts/verify and .githooks/pre-push on dev, branch protection on
-                   main and dev, and, with --pantheon-home, the repo's Pantheon gate_steps in
+                   executable scripts/verify and .githooks/pre-push on the working branch, branch
+                   protection on main and the working branch, and, with --pantheon-home, the repo's Pantheon gate_steps in
                    pantheon-v2 gods.yaml and its working branch -> main promotion (registered
                    working branch, promo/ PR coverage and staleness, superseded promote.yml PRs,
                    main lag; defaults 50 commits / 14 days / 7 days; see docs/promotion.md).
@@ -206,19 +207,20 @@ Usage:
                    scripts/verify, the hook and workflow removal are nurse's PRs.
   vulcan nurse     <owner/repo> [--json] [--dry] [--no-fix] [--pantheon-home <path>] [--base <branch>]
                    reconciles branch policy/protection/gate drift (via maintain --fix unless --no-fix)
-                   and opens one idempotent PR on dev (or --base) wiring Pantheon Ways of Working
-                   (.claude/rules/, hive.config.yaml Multica adapter, CLAUDE.md pointer) and local
-                   verification (scripts/verify from the repo's stack when it has tests,
-                   .githooks/pre-push). Existing files are never overwritten; an open PR gets what
-                   it lacks. A repo with no detectable tests gets a finding, not a script.
-                   With --pantheon-home, a second PR removes gate and promotion workflows whose
-                   replacement is registered (gate_steps; working_branch for promotion) and
-                   drops their README/docs badges. Deploy, release and other workflows are never
-                   removed: they need a documented replacement or a workflow_exceptions entry.
+                   and opens one idempotent PR on the working branch (or --base) wiring Pantheon
+                   Ways of Working (.claude/rules/, hive.config.yaml Multica adapter, CLAUDE.md
+                   pointer) and local verification (scripts/verify from the repo's stack when it
+                   has tests, .githooks/pre-push). Existing files are never overwritten; an open PR
+                   gets what it lacks. A repo with no detectable tests gets a finding, not a script.
+                   With --pantheon-home, a second PR into the same branch removes gate and
+                   promotion workflows whose replacement is registered (gate_steps; working_branch
+                   for promotion) and drops their README/docs badges. Deploy, release and other
+                   workflows are never removed: they need a documented replacement or a
+                   workflow_exceptions entry.
   vulcan workflows [<owner/repo>...] [--json] [--pantheon-home <path>] [--repos <a/b,c/d>] [--gods-yaml <path>]
-                   report only: classifies every .github/workflows file on each repo's dev (or
-                   default branch) and says what happens to it (remove, blocked, excepted,
-                   manual). With no repos, audits the same fleet as baseline.
+                   report only: classifies every .github/workflows file on each repo's working
+                   branch (or default branch) and says what happens to it (remove, blocked,
+                   excepted, manual). With no repos, audits the same fleet as baseline.
   vulcan baseline  [--apply] [--json] [--gods-yaml <path>] [--pantheon-home <path>] [--repos <a/b,c/d>] [--no-multica]
                    audits every active Pantheon/product repo against the full Hive loop baseline
                    (.claude/rules/pantheon-ways-of-working.md, hive.config.yaml Multica adapter,
@@ -385,7 +387,6 @@ async function main() {
     case 'nurse': {
       if (!pos[0]) die('nurse needs <owner/repo>');
       const { slug, repo } = parseSlug(pos[0]);
-      const baseBranch = flagVal('--base') || 'dev';
       const dry = flags.has('--dry');
       const runFix = !flags.has('--no-fix') && !dry;
       const maintainRep = maintain(slug, {
@@ -393,6 +394,10 @@ async function main() {
         pantheonHome: pantheonHomeFlag(),
         gateSteps: gateStepFlags()
       });
+      // PANT-3792: the PR base is the working branch maintain resolved
+      // (registry first, then probes by name), not a hard-coded dev.
+      const baseBranch =
+        flagVal('--base') || maintainRep.workingBranch || resolveWorkingBranch(defaultRun, slug);
       const wowRep = dry
         ? {
             ok: true,

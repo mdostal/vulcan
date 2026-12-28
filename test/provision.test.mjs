@@ -41,6 +41,7 @@ import { run as execRun } from '../lib/exec.mjs';
 import { readGodsYaml, hasGodEntry, buildGodEntry, appendGodEntryText, oneLineRole } from '../lib/gods-yaml.mjs';
 import { fileURLToPath } from 'node:url';
 import { mkMulticaHome } from './helpers/multica-home.mjs';
+import { branchesReply } from './helpers/gh-branches.mjs';
 
 // The host may set VULCAN_MULTICA_PROFILE; these tests pin the profile themselves.
 delete process.env.VULCAN_MULTICA_PROFILE;
@@ -407,7 +408,7 @@ test('probeState(): manifest fallback — hasDevBranch stays true via the item-s
       // unavailable/stale/wrong) — the manifest's recorded 'done' status is
       // what must carry this, proving the fallback path is real, not dead
       // code.
-      return { code: 0, stdout: '[{"name":"main"}]', stderr: '' };
+      if (String(args[1]).includes('/branches')) return branchesReply(args, ['main']);      return { code: 0, stdout: '[{"name":"main"}]', stderr: '' };
     }
     return { code: 0, stdout: '', stderr: '' };
   };
@@ -436,7 +437,7 @@ test('probeState(): malformed meta manifest degrades to every tracked item missi
       return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
     }
     if (cmd === 'gh' && args[0] === 'api') {
-      return { code: 0, stdout: '[{"name":"main"},{"name":"dev"}]', stderr: '' };
+      if (String(args[1]).includes('/branches')) return branchesReply(args, ['main', 'dev']);      return { code: 0, stdout: '[{"name":"main"},{"name":"dev"}]', stderr: '' };
     }
     return { code: 0, stdout: '', stderr: '' };
   };
@@ -465,7 +466,7 @@ test("probeState(): unreadable meta repo path (no repos.yaml at all) degrades ex
       return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
     }
     if (cmd === 'gh' && args[0] === 'api') {
-      return { code: 0, stdout: '[{"name":"main"}]', stderr: '' };
+      if (String(args[1]).includes('/branches')) return branchesReply(args, ['main']);      return { code: 0, stdout: '[{"name":"main"}]', stderr: '' };
     }
     return { code: 0, stdout: '', stderr: '' };
   };
@@ -712,7 +713,7 @@ test('provision(): setup-branding dispatches a brand-system task with the expect
     if (cmd === 'gh' && args[0] === 'api') {
       // main and dev both already exist so this test's plan stays isolated
       // to setup-branding (plus the always-present fetch-local refresh).
-      return { code: 0, stdout: '[{"name":"main"},{"name":"dev"}]', stderr: '' };
+      if (String(args[1]).includes('/branches')) return branchesReply(args, ['main', 'dev']);      return { code: 0, stdout: '[{"name":"main"},{"name":"dev"}]', stderr: '' };
     }
     if (cmd === 'multica' && args.includes('list')) {
       return { code: 0, stdout: JSON.stringify(['mdostal/newrepo']), stderr: '' };
@@ -798,7 +799,7 @@ test('provision(): --no-brand (opts.noBrand) omits setup-branding from the plan 
     if (cmd === 'gh' && args[0] === 'api') {
       // main and dev both already exist so this test's plan stays isolated
       // to setup-branding (plus the always-present fetch-local refresh).
-      return { code: 0, stdout: '[{"name":"main"},{"name":"dev"}]', stderr: '' };
+      if (String(args[1]).includes('/branches')) return branchesReply(args, ['main', 'dev']);      return { code: 0, stdout: '[{"name":"main"},{"name":"dev"}]', stderr: '' };
     }
     if (cmd === 'multica' && args.includes('list')) {
       return { code: 0, stdout: JSON.stringify(['mdostal/newrepo']), stderr: '' };
@@ -845,7 +846,7 @@ test('probeState(): hasDevBranch is true when the branches list includes dev', a
       return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
     }
     if (cmd === 'gh' && args[0] === 'api') {
-      return { code: 0, stdout: '[{"name":"main"},{"name":"dev"}]', stderr: '' };
+      if (String(args[1]).includes('/branches')) return branchesReply(args, ['main', 'dev']);      return { code: 0, stdout: '[{"name":"main"},{"name":"dev"}]', stderr: '' };
     }
     return { code: 0, stdout: '', stderr: '' };
   };
@@ -868,7 +869,7 @@ test('probeState(): hasDevBranch is false when dev is absent from the branches l
       return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
     }
     if (cmd === 'gh' && args[0] === 'api') {
-      return { code: 0, stdout: '[{"name":"main"}]', stderr: '' };
+      if (String(args[1]).includes('/branches')) return branchesReply(args, ['main']);      return { code: 0, stdout: '[{"name":"main"}]', stderr: '' };
     }
     return { code: 0, stdout: '', stderr: '' };
   };
@@ -877,6 +878,73 @@ test('probeState(): hasDevBranch is false when dev is absent from the branches l
     const state = await probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
     assert.equal(state.hasDefaultBranch, true);
     assert.equal(state.hasDevBranch, false);
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+// PANT-3792: the working branch is probed by name, never read off the first
+// page (30) of the branches list.
+const pageBreakingBranches = (extra) => [
+  'main',
+  ...Array.from({ length: 169 }, (_, i) => `feature-${String(i).padStart(3, '0')}`),
+  ...extra
+];
+
+test('PANT-3792 probeState(): dev past the first 30 branches is still found', async () => {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-many-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-probe-many-meta-'));
+  const names = pageBreakingBranches(['dev']);
+  const run = (cmd, args = []) => {
+    if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
+      return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'api' && String(args[1]).includes('/branches')) {
+      return branchesReply(args, names);
+    }
+    return { code: 0, stdout: '', stderr: '' };
+  };
+  try {
+    const state = await probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
+    assert.equal(state.hasDevBranch, true);
+    assert.equal(state.workingBranch, 'dev');
+  } finally {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  }
+});
+
+test('PANT-3792 provision(): a repo on development gets no seed-dev-branch', async () => {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-provision-development-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-provision-development-meta-'));
+  fs.writeFileSync(
+    path.join(metaRepo, 'repos.yaml'),
+    metaEntryYaml('mdostal/newrepo', { description: 'test repo' })
+  );
+  const names = pageBreakingBranches(['development']);
+  const run = (cmd, args = []) => {
+    if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
+      return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
+    }
+    if (cmd === 'gh' && args[0] === 'api' && String(args[1]).includes('/branches')) {
+      return branchesReply(args, names);
+    }
+    return { code: 0, stdout: '', stderr: '' };
+  };
+  try {
+    const state = await probeState('mdostal/newrepo', { run, codeRoot, metaRepo });
+    assert.equal(state.workingBranch, 'development');
+    assert.equal(state.hasDevBranch, true, 'hasDevBranch means "has its working branch"');
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      dry: true
+    });
+    assert.ok(!rep.plan.some((p) => p.step === 'seed-dev-branch'), JSON.stringify(rep.plan));
   } finally {
     fs.rmSync(codeRoot, { recursive: true, force: true });
     fs.rmSync(metaRepo, { recursive: true, force: true });
@@ -906,7 +974,7 @@ test('provision(): seed-dev-branch clones, branches dev off origin/main, and pus
     }
     if (cmd === 'gh' && args[0] === 'api') {
       // main exists, dev doesn't — the exact gap seed-dev-branch fills.
-      return { code: 0, stdout: '[{"name":"main"}]', stderr: '' };
+      if (String(args[1]).includes('/branches')) return branchesReply(args, ['main']);      return { code: 0, stdout: '[{"name":"main"}]', stderr: '' };
     }
     if (cmd === 'multica' && args.includes('list')) {
       return { code: 0, stdout: JSON.stringify(['mdostal/newrepo']), stderr: '' };
@@ -968,8 +1036,8 @@ test('probeState(): hasBranchPolicy is true when all four settings already match
     if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
       return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
     }
-    if (cmd === 'gh' && args[0] === 'api' && args[1] === 'repos/mdostal/newrepo/branches') {
-      return { code: 0, stdout: '[{"name":"main"},{"name":"dev"}]', stderr: '' };
+    if (cmd === 'gh' && args[0] === 'api' && String(args[1] || '').includes('/branches')) {
+      return branchesReply(args, ['main', 'dev']);
     }
     if (cmd === 'gh' && args[0] === 'api' && args[1] === 'repos/mdostal/newrepo') {
       return {
@@ -1002,8 +1070,8 @@ test('probeState(): hasBranchPolicy is false when a setting does not match (e.g.
     if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
       return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
     }
-    if (cmd === 'gh' && args[0] === 'api' && args[1] === 'repos/mdostal/newrepo/branches') {
-      return { code: 0, stdout: '[{"name":"main"},{"name":"dev"}]', stderr: '' };
+    if (cmd === 'gh' && args[0] === 'api' && String(args[1] || '').includes('/branches')) {
+      return branchesReply(args, ['main', 'dev']);
     }
     if (cmd === 'gh' && args[0] === 'api' && args[1] === 'repos/mdostal/newrepo') {
       return {
@@ -1060,8 +1128,8 @@ function setupConfigureBranchPolicyWorld({ patchResponse, prListResponse, prCrea
     if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
       return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
     }
-    if (cmd === 'gh' && args[0] === 'api' && args[1] === 'repos/mdostal/newrepo/branches') {
-      return { code: 0, stdout: '[{"name":"main"},{"name":"dev"}]', stderr: '' };
+    if (cmd === 'gh' && args[0] === 'api' && String(args[1] || '').includes('/branches')) {
+      return branchesReply(args, ['main', 'dev']);
     }
     if (
       cmd === 'gh' &&
@@ -1381,8 +1449,8 @@ function setupSetupVisionWorld() {
     if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
       return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
     }
-    if (cmd === 'gh' && args[0] === 'api' && args[1] === 'repos/mdostal/newrepo/branches') {
-      return { code: 0, stdout: '[{"name":"main"},{"name":"dev"}]', stderr: '' };
+    if (cmd === 'gh' && args[0] === 'api' && String(args[1] || '').includes('/branches')) {
+      return branchesReply(args, ['main', 'dev']);
     }
     if (cmd === 'gh' && args[0] === 'api' && args[1] === 'repos/mdostal/newrepo') {
       return {
@@ -1806,8 +1874,8 @@ function setupPantheonLinkWorld() {
     if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
       return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
     }
-    if (cmd === 'gh' && args[0] === 'api' && args[1] === 'repos/mdostal/newrepo/branches') {
-      return { code: 0, stdout: '[{"name":"main"},{"name":"dev"}]', stderr: '' };
+    if (cmd === 'gh' && args[0] === 'api' && String(args[1] || '').includes('/branches')) {
+      return branchesReply(args, ['main', 'dev']);
     }
     if (cmd === 'gh' && args[0] === 'api' && args[1] === 'repos/mdostal/newrepo') {
       return {
@@ -2169,8 +2237,8 @@ function makeGodsYamlRun({
     if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
       return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
     }
-    if (cmd === 'gh' && args[0] === 'api' && String(args[1]).includes('/branches')) {
-      return { code: 0, stdout: '[{"name":"main"},{"name":"dev"}]', stderr: '' };
+    if (cmd === 'gh' && args[0] === 'api' && String(args[1] || '').includes('/branches')) {
+      return branchesReply(args, ['main', 'dev']);
     }
     if (cmd === 'gh' && args[0] === 'api' && args[1] === 'repos/mdostal/newrepo') {
       return {
@@ -3021,8 +3089,8 @@ function makeMulticaProjectRun({ projectList = () => [], createResponse, listsCr
     if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
       return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
     }
-    if (cmd === 'gh' && args[0] === 'api' && String(args[1]).includes('/branches')) {
-      return { code: 0, stdout: '[{"name":"main"},{"name":"dev"}]', stderr: '' };
+    if (cmd === 'gh' && args[0] === 'api' && String(args[1] || '').includes('/branches')) {
+      return branchesReply(args, ['main', 'dev']);
     }
     if (cmd === 'gh' && args[0] === 'api' && args[1] === 'repos/mdostal/newrepo') {
       return {
@@ -3410,8 +3478,8 @@ function makeFamaProjectRun({ projectList = () => [], createResponse } = {}) {
     if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
       return { code: 0, stdout: '{"name":"fama"}', stderr: '' };
     }
-    if (cmd === 'gh' && args[0] === 'api' && String(args[1]).includes('/branches')) {
-      return { code: 0, stdout: '[{"name":"main"},{"name":"dev"}]', stderr: '' };
+    if (cmd === 'gh' && args[0] === 'api' && String(args[1] || '').includes('/branches')) {
+      return branchesReply(args, ['main', 'dev']);
     }
     if (cmd === 'gh' && args[0] === 'api' && args[1] === 'repos/mdostal/fama') {
       return {
@@ -3812,8 +3880,8 @@ function makeMnemosyneScopeRun() {
     if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
       return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
     }
-    if (cmd === 'gh' && args[0] === 'api' && String(args[1]).includes('/branches')) {
-      return { code: 0, stdout: '[{"name":"main"},{"name":"dev"}]', stderr: '' };
+    if (cmd === 'gh' && args[0] === 'api' && String(args[1] || '').includes('/branches')) {
+      return branchesReply(args, ['main', 'dev']);
     }
     if (cmd === 'gh' && args[0] === 'api' && args[1] === 'repos/mdostal/newrepo') {
       return {
@@ -4544,8 +4612,8 @@ function makeDispatchAgentRun({
     if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
       return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
     }
-    if (cmd === 'gh' && args[0] === 'api' && String(args[1]).includes('/branches')) {
-      return { code: 0, stdout: '[{"name":"main"},{"name":"dev"}]', stderr: '' };
+    if (cmd === 'gh' && args[0] === 'api' && String(args[1] || '').includes('/branches')) {
+      return branchesReply(args, ['main', 'dev']);
     }
     if (cmd === 'gh' && args[0] === 'api' && args[1] === 'repos/mdostal/newrepo') {
       return {
@@ -5507,7 +5575,7 @@ test('provision(): opts.verifyOnly returns dry:true + verifyOnly:true alongside 
       return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
     }
     if (cmd === 'gh' && args[0] === 'api' && String(args[1] || '').includes('/branches')) {
-      return { code: 0, stdout: '[]', stderr: '' };
+      return branchesReply(args, []);
     }
     if (cmd === 'gh' && args[0] === 'api') {
       return {
