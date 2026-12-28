@@ -98,9 +98,14 @@ fail.
 The container runs as the unprivileged `node` user. Mount a volume at `/work`
 to keep checkouts and the run log after the container exits.
 
-## CI
+## Image smoke test
 
 `.github/workflows/docker.yml` builds the image on every PR into `dev` and
 `main`, then smoke-tests it without credentials: `--help`, the tool versions,
 a `provision --dry --json` plan against a fixture slug (one JSON document,
 `ok: true`), and a failing run (non-zero exit, `ok: false`).
+
+GitHub Actions is not used, but this workflow stays for now: it is listed
+under `workflow_exceptions` in vulcan's `pantheon.gods.yaml` entry because the
+Pantheon gate host does not run Docker yet. Its local equivalent is
+`docker build -t vulcan . && docker run --rm vulcan --help`.

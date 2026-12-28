@@ -53,6 +53,7 @@ vulcan provision <owner/repo> [--public] [--no-seed] [--kickoff] [--description 
 vulcan status    <owner/repo>          # observed state (exists? branch? checkout? registry? meta?)
 vulcan verify    <owner/repo>          # smoke-test buildability: clone→branch→commit→push→PR→cleanup
 vulcan maintain  <owner/repo> [--fix]  # branch policy, local verification, gate_steps + workflows drift; exit 1 on drift, --fix reapplies
+vulcan workflows [<owner/repo>...]     # classify every .github/workflows file (gate, promotion, deploy, release, other); read-only
 ```
 
 The `provision` command ensures:
@@ -67,6 +68,8 @@ The `provision` command ensures:
 Vulcan scaffolds no GitHub Actions workflows: tests run locally and the merge gate is Pantheon's (the tenant registry's `gate_steps`, the PR-body gate block, the review closer). With `--pantheon-home`, the repo's `pantheon.gods.yaml` entry (the registry seed, added through a pantheon-v2 PR) carries `gate_steps`: one per `--gate-step <step>=<command>`, or `verify` → `scripts/verify` when the repo has that script on `dev`. An entry without `gate_steps` gets them through the `register-gate-steps` step, also a pantheon-v2 PR. A declared step whose command runs a script in the repo (`scripts/verify`, `./bin/check`) is registered only when that script is on `dev`; otherwise the step reports it as missing and leaves it out.
 
 `vulcan nurse` and `vulcan provision --kickoff` also add local verification in the same ways-of-working PR: a `scripts/verify` detected from the repo's stack and a `.githooks/pre-push` that runs it and refuses direct pushes to `main` and `dev` (enable it with `git config core.hooksPath .githooks`). Neither overwrites an existing file. A repo with no detectable tests gets a finding instead of a script that passes trivially. `vulcan maintain` reports a missing or non-executable script or hook, and unprotected branches (`--fix` protects them; a plan that can't is reported as an advisory `not-enforceable` finding). See [maintain](docs/commands/maintain.md).
+
+Leftover GitHub Actions workflows are migrated, not deleted blindly: `vulcan maintain` classifies each file as gate, promotion, deploy, release or other. `vulcan nurse` opens a PR removing gate and promotion workflows only once the repo's replacement is registered (`gate_steps`, plus `working_branch` for promotion), and fixes the badges and doc links that pointed at them in the same PR. Deploy and release workflows are never removed automatically; each needs a documented replacement or a `workflow_exceptions` entry in the repo's `pantheon.gods.yaml` entry.
 
 With `--pantheon-home`, the Multica project, the Mnemosyne scope and the `<repo>-build` dispatch agent are made before the `pantheon.gods.yaml` entry, so the entry can name them. The entry's `role` is the first line of `--description` (a TODO placeholder only when none was given), with `human_merge: false`, `multica_project` and `multica_agent`. The dispatch agent is created open to the workspace with the reference agent's model (`VULCAN_AGENT_MODEL` when the reference agent names none; no agent is created without a model). Every one of these steps reads its result back (`multica project list`, `multica agent get`, `GET /api/memory/scopes`, the pushed `pantheon.gods.yaml`) and reports ok only when the read-back matches. The pantheon-v2 PRs are made from a throwaway clone; the shared pantheon-v2 checkout is never switched. The core-api caller token for the Mnemosyne step and the branding ticket comes from `PANTHEON_CALLER_TOKEN` or a Portunus reference in `PANTHEON_CALLER_TOKEN_REF`; see [core-api token](docs/core-api-token.md).
 
@@ -173,13 +176,13 @@ Vulcan implements the Pantheon `BuilderContract` and can be cleanly swapped with
 | `provision(repo)` | `vulcan provision`, `vulcan import` | `lib/provision.mjs` |
 | `verify(repo)` | `vulcan verify` | `lib/provision.mjs` |
 | `status(repo)` | `vulcan status` | `probeState()` in `lib/provision.mjs` |
-| `maintain(repo)` (branch policy + CI scaffold) | `vulcan maintain` | `lib/maintain.mjs` |
+| `maintain(repo)` (branch policy, local verification, gate, workflows) | `vulcan maintain` | `lib/maintain.mjs` |
 | `installSkill()` | `vulcan skill install` | `lib/capabilities.mjs` |
 | `addMcp()` | `vulcan mcp add` | `lib/capabilities.mjs` |
 
 **Planned (not yet implemented), in this order (PANT-899):**
 
-1. `maintain()` beyond branch policy and the CI scaffold (`vulcan maintain`, PANT-2115): skills, MCPs, the Multica registration and the meta manifest aren't checked yet.
+1. `maintain()` beyond branch policy, local verification, the gate and workflows (`vulcan maintain`, PANT-2115): skills, MCPs, the Multica registration and the meta manifest aren't checked yet.
 2. `teardown()`: deprovision a repo cleanly.
 
 See [VISION.md](./VISION.md) for the current state and roadmap.

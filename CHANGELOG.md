@@ -6,6 +6,19 @@ All notable changes to Vulcan are documented in this file.
 
 ### Added
 
+- **GitHub Actions migration (PANT-3796, vulcan#60).** `vulcan maintain`
+  classifies each `.github/workflows` file as gate, promotion, deploy, release
+  or other (one `github-workflows.<file>` finding each, with its `kind` and
+  `action`) instead of reporting the directory. `vulcan nurse` opens a PR
+  (branch `vulcan/remove-github-actions`) removing gate and promotion
+  workflows only once the repo's replacement is registered (`gate_steps`, and
+  `working_branch` for promotion), dropping README/docs badges and links to
+  them in the same PR and listing remaining prose mentions. Deploy, release
+  and other workflows are never removed automatically; a `workflow_exceptions`
+  list (`{ file, reason, replacement? }`) on the repo's `pantheon.gods.yaml`
+  entry keeps a file explicitly. New read-only `vulcan workflows
+  [<owner/repo>...]` reports the classification fleet-wide. Vulcan itself now
+  carries `scripts/verify` and `.githooks/pre-push`.
 - **Local verification scaffold and audit (PANT-3794, vulcan#59).** `vulcan
 nurse` and `vulcan provision --kickoff` add `scripts/verify` (detected from
   the stack: node, python, go, rust or a Makefile `test` target) and a

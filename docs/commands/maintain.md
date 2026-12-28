@@ -14,18 +14,46 @@ It runs once and exits, so an event (a push, a webhook, an orchestrator step) ca
 
 It reads live state only. The meta manifest's recorded `done` items, which `provision` falls back on, are ignored here because they would hide drift.
 
-| Check                        | Expected                                                                                                                                                                                    | Fixable                                               | `--fix` reapplies                              |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------- |
-| `default-branch`             | the repo has at least one branch                                                                                                                                                            | no (run `vulcan provision`)                           | —                                              |
-| `dev-branch`                 | a `dev` branch exists                                                                                                                                                                       | yes                                                   | `seed-dev-branch`                              |
-| `branch-policy.<setting>`    | each merge-button setting equals `DESIRED_BRANCH_POLICY` (`allow_rebase_merge=false`, `allow_squash_merge=false`, `allow_merge_commit=true`, `delete_branch_on_merge=false`)                | yes                                                   | `configure-branch-policy` (the settings PATCH) |
-| `github-workflows`           | no `.github/workflows` on `dev` (on the default branch while `dev` is missing)                                                                                                              | no: remove it in a reviewed PR                        | —                                              |
-| `verify-script`              | an executable (`100755`) `scripts/verify` on `dev` (on the default branch while `dev` is missing). A repo with no detectable tests is reported as `missing; no detectable tests`            | no: `vulcan nurse` adds it                            | —                                              |
-| `pre-push-hook`              | an executable `.githooks/pre-push` on the same branch                                                                                                                                       | no: `vulcan nurse` adds it                            | —                                              |
-| `branch-protection.<branch>` | `main` and `dev` are protected. On a plan that can't protect them (a private repo on GitHub Free) the finding is `not-enforceable` and advisory: it is reported but does not fail the check | yes, unless `not-enforceable`                         | `protect-branches`                             |
-| `gate-steps`                 | the repo's `pantheon.gods.yaml` entry in pantheon-v2 carries non-empty `gate_steps` (checked only with `--pantheon-home` / `VULCAN_PANTHEON_HOME`)                                          | yes, once the entry exists (else run `vulcan import`) | `register-gate-steps` (a pantheon-v2 PR)       |
+| Check                        | Expected                                                                                                                                                                                            | Fixable                                               | `--fix` reapplies                              |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------- |
+| `default-branch`             | the repo has at least one branch                                                                                                                                                                    | no (run `vulcan provision`)                           | —                                              |
+| `dev-branch`                 | a `dev` branch exists                                                                                                                                                                               | yes                                                   | `seed-dev-branch`                              |
+| `branch-policy.<setting>`    | each merge-button setting equals `DESIRED_BRANCH_POLICY` (`allow_rebase_merge=false`, `allow_squash_merge=false`, `allow_merge_commit=true`, `delete_branch_on_merge=false`)                        | yes                                                   | `configure-branch-policy` (the settings PATCH) |
+| `github-workflows.<file>`    | no `.github/workflows` on `dev` (on the default branch while `dev` is missing). One finding per file: `actual` is its kind, `action` what happens to it (see below). An `excepted` file is advisory | no: `vulcan nurse` removes `remove` items in a PR     | —                                              |
+| `github-workflows`           | the workflows directory is readable (reported only when the probe fails)                                                                                                                            | no                                                    | —                                              |
+| `verify-script`              | an executable (`100755`) `scripts/verify` on `dev` (on the default branch while `dev` is missing). A repo with no detectable tests is reported as `missing; no detectable tests`                    | no: `vulcan nurse` adds it                            | —                                              |
+| `pre-push-hook`              | an executable `.githooks/pre-push` on the same branch                                                                                                                                               | no: `vulcan nurse` adds it                            | —                                              |
+| `branch-protection.<branch>` | `main` and `dev` are protected. On a plan that can't protect them (a private repo on GitHub Free) the finding is `not-enforceable` and advisory: it is reported but does not fail the check         | yes, unless `not-enforceable`                         | `protect-branches`                             |
+| `gate-steps`                 | the repo's `pantheon.gods.yaml` entry in pantheon-v2 carries non-empty `gate_steps` (checked only with `--pantheon-home` / `VULCAN_PANTHEON_HOME`)                                                  | yes, once the entry exists (else run `vulcan import`) | `register-gate-steps` (a pantheon-v2 PR)       |
 
-GitHub Actions is not used: tests run locally and the merge gate is Pantheon's (the tenant registry's `gate_steps`, seeded from `pantheon.gods.yaml`; the PR-body gate block; the review closer). So an existing `.github/workflows` directory is drift to remove, and Vulcan never writes under it.
+GitHub Actions is not used: tests run locally and the merge gate is Pantheon's (the tenant registry's `gate_steps`, seeded from `pantheon.gods.yaml`; the PR-body gate block; the review closer). So every file under `.github/workflows` is drift, and Vulcan never writes there. Not every leftover file is CI, though, so each one is classified from its content (the file name only when the content shows nothing), riskiest kind first:
+
+| Kind        | What it does                                                  | Replaced by                                                            |
+| ----------- | ------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `release`   | publishes an artifact: package, image, desktop build, release | nothing automatic                                                      |
+| `deploy`    | publishes a site or service: Pages, docs, hosting             | nothing automatic                                                      |
+| `promotion` | opens or merges the working branch → `main` PR                | Pantheon's promotion PR (needs the repo's registered `working_branch`) |
+| `gate`      | runs tests, lint or a build on PRs, pushes or by hand         | the repo's `scripts/verify`, run by its registered `gate_steps`        |
+| `other`     | anything else (labelers, bots, scheduled jobs)                | nothing automatic                                                      |
+
+A file matching several kinds gets the riskiest, so a CI file that also publishes on a tag is a `release`. Each file then gets an `action`:
+
+- `remove`: a gate or promotion workflow whose replacement is registered. `vulcan nurse` opens one PR (branch `vulcan/remove-github-actions`) that deletes these files and drops the README/docs badges and links that point at them; prose that still names one is listed in the PR body.
+- `blocked`: a gate or promotion workflow whose replacement is not registered yet (the gods.yaml entry has no `gate_steps`, or no `working_branch` for a promotion workflow). It stays.
+- `unknown`: the same, without `--pantheon-home`, so the registry was not read. It stays.
+- `manual`: a deploy, release or other workflow. Never removed automatically: give it a documented local replacement, or add an exception.
+- `excepted`: kept by an entry in the repo's `workflow_exceptions` list in pantheon-v2's `pantheon.gods.yaml`, whatever its kind. The finding is advisory.
+
+```yaml
+- name: widget
+  repo: acme/widget
+  workflow_exceptions:
+    - file: deploy-docs.yml
+      reason: GitHub Pages deploy; no local publish path yet
+      replacement: none yet # optional
+```
+
+`vulcan workflows [<owner/repo>...]` prints the same classification for many repos at once (the gods.yaml/Multica repo set when no slug is given) and never writes.
 
 Local verification is `scripts/verify` plus `.githooks/pre-push`, which runs it before every push and refuses direct pushes to `main` and `dev` (enabled per clone with `git config core.hooksPath .githooks`). `maintain` only reports missing or non-executable files; `vulcan nurse` (and `vulcan provision --kickoff`) adds them in its one ways-of-working PR, detecting the stack (node, python, go, rust, a Makefile `test` target) and never overwriting an existing file. A repo with no detectable tests gets no `scripts/verify`, because one that passes trivially would make the gate meaningless; it gets the finding instead.
 
@@ -45,7 +73,7 @@ Each drifted item is one finding:
 }
 ```
 
-`--json` prints `{ slug, ok, findings, gateCheck }` (plus `fixes` and `remaining` with `--fix`); without it, one line per finding. Advisory findings carry `"advisory": true` and are shown as `[advisory]`. The exit code is `0` when no blocking drift is left and `1` otherwise, so a repo with no workflows and a registered gate exits `0`.
+`--json` prints `{ slug, ok, findings, gateCheck, workflows, gate }` (plus `fixes` and `remaining` with `--fix`); without it, one line per finding. Advisory findings carry `"advisory": true` and are shown as `[advisory]`. The exit code is `0` when no blocking drift is left and `1` otherwise, so a repo with no workflows and a registered gate exits `0`.
 
 ## --fix
 
