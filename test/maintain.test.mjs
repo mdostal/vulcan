@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { checkDrift, maintain, formatMaintainReport } from '../lib/maintain.mjs';
-import { DESIRED_BRANCH_POLICY } from '../lib/provision.mjs';
+import { DESIRED_BRANCH_POLICY, seedDevBranch } from '../lib/provision.mjs';
 
 const SLUG = 'acme/widget';
 
@@ -63,7 +63,13 @@ function fakeRemote(overrides = {}) {
       return remote.repoExists ? ok('{"name":"widget"}') : notFound;
     }
     if (cmd === 'gh' && a === `api repos/${SLUG}/branches`) {
-      return ok(JSON.stringify(remote.branches.map((name) => ({ name }))));
+      // Like gh without --paginate: the first page of 30 only.
+      return ok(JSON.stringify(remote.branches.slice(0, 30).map((name) => ({ name }))));
+    }
+    const byName = args[1]?.match(new RegExp(`^repos/${SLUG}/branches/([^/]+)$`));
+    if (cmd === 'gh' && byName && args.includes('.name')) {
+      const name = decodeURIComponent(byName[1]);
+      return remote.branches.includes(name) ? ok(`${name}\n`) : notFound;
     }
     if (cmd === 'gh' && args[1] === `repos/${SLUG}` && args[2] === '-X') {
       for (let i = 3; i < args.length; i++) {
@@ -129,6 +135,7 @@ function fakeRemote(overrides = {}) {
     ) {
       const rel = args[1].slice(`repos/${SLUG}/contents/`.length).split('?')[0];
       if (rel in remote.fileText) return ok(Buffer.from(remote.fileText[rel]).toString('base64'));
+      if (rel === '.pHive/project-profile.yaml') return notFound;
     }
     if (cmd === 'gh' && args[1] === `repos/${SLUG}/contents/scripts/verify?ref=dev`) {
       return remote.hasVerifyScript ? ok('scripts/verify\n') : notFound;
@@ -167,6 +174,10 @@ function fakeRemote(overrides = {}) {
     }
     if (cmd === 'git' && args.includes('get-url'))
       return ok('git@github.com:acme/pantheon-v2.git\n');
+    // seedDevBranch's own check of the target repo's heads.
+    if (cmd === 'git' && args[0] === 'ls-remote' && String(args[2]).includes(SLUG)) {
+      return ok(remote.branches.includes('dev') ? 'abc123\trefs/heads/dev\n' : '');
+    }
     if (cmd === 'git' && args.includes('ls-remote')) return { code: 2, stdout: '', stderr: '' };
     if (cmd === 'git' && args.includes('push') && args.includes('dev')) {
       if (!remote.branches.includes('dev')) remote.branches.push('dev');
@@ -204,15 +215,16 @@ test('without --pantheon-home the gate check is skipped and said so', () => {
   assert.match(formatMaintainReport(rep), /gate: skipped/);
 });
 
-test('missing dev branch: dev-branch finding; workflows read off the default branch', () => {
+test('only main: working-branch-remote finding; workflows read off the default branch', () => {
   const { run, calls } = fakeRemote({ branches: ['main'] });
   const rep = maintain(SLUG, { run });
   assert.equal(rep.ok, false);
-  assert.deepEqual(checks(rep.findings), ['dev-branch']);
+  assert.equal(rep.workingBranch, null);
+  assert.deepEqual(checks(rep.findings), ['working-branch-remote']);
   const dev = rep.findings[0];
   assert.deepEqual(
     { expected: dev.expected, actual: dev.actual, fixable: dev.fixable, step: dev.step },
-    { expected: 'present', actual: 'missing', fixable: true, step: 'seed-dev-branch' }
+    { expected: 'present (dev)', actual: 'missing', fixable: true, step: 'seed-dev-branch' }
   );
   const wfProbe = calls.find((c) => c[2]?.includes('.github/workflows'));
   assert.equal(wfProbe[2], `repos/${SLUG}/contents/.github/workflows`);
@@ -421,6 +433,95 @@ test('--pantheon-home may be the pantheon-v2 checkout itself, not only its paren
   assert.deepEqual(rep.findings, []);
 });
 
+// PANT-3792: branch existence is probed by name, never read off the 30-branch
+// first page of `gh api repos/<slug>/branches`.
+const manyBranches = (extra) => [
+  'main',
+  ...Array.from({ length: 169 }, (_, i) => `feature-${String(i).padStart(3, '0')}`),
+  ...extra
+];
+
+test('PANT-3792 a repo with more than 30 branches, dev among the later ones: no drift', () => {
+  const { run, calls, remote } = fakeRemote({ branches: manyBranches(['dev']) });
+  // A page-reading probe would see 30 branches, none of them dev.
+  assert.ok(remote.branches.indexOf('dev') >= 30);
+  const rep = maintain(SLUG, { run, fix: true });
+  assert.equal(rep.ok, true, JSON.stringify(rep.findings));
+  assert.equal(rep.workingBranch, 'dev');
+  assert.ok(calls.some((c) => c[0] === 'gh' && c[2] === `repos/${SLUG}/branches/dev`));
+  assert.equal(calls.filter(isWrite).length, 0);
+});
+
+test('PANT-3792 a repo on development: no drift, workflows read on development, no dev seeded', () => {
+  const { run, calls } = fakeRemote({ branches: manyBranches(['development']) });
+  const rep = maintain(SLUG, { run, fix: true });
+  assert.equal(rep.ok, true, JSON.stringify(rep.findings));
+  assert.equal(rep.workingBranch, 'development');
+  const wfProbe = calls.find((c) => c[2]?.includes('.github/workflows'));
+  assert.equal(wfProbe[2], `repos/${SLUG}/contents/.github/workflows?ref=development`);
+  assert.equal(calls.filter(isWrite).length, 0, 'must not seed a stray dev');
+});
+
+test('PANT-3792 registry working_branch is tried first', () => {
+  const gods = godsYaml({ workingBranch: 'development' });
+  const { run, calls, pantheonHome } = fakeRemote({
+    gods,
+    branches: ['main', 'dev', 'development']
+  });
+  const rep = maintain(SLUG, { run, pantheonHome });
+  assert.equal(rep.ok, true, JSON.stringify(rep.findings));
+  assert.equal(rep.workingBranch, 'development');
+  const probes = calls.filter(
+    (c) => c[0] === 'gh' && c[2]?.startsWith(`repos/${SLUG}/branches/`) && c.includes('.name')
+  );
+  assert.deepEqual(
+    probes.map((c) => c[2]),
+    [`repos/${SLUG}/branches/development`]
+  );
+});
+
+test('PANT-3792 registered working_branch missing on the remote: reported, never seeded', () => {
+  const gods = godsYaml({ workingBranch: 'development' });
+  const { run, calls, pantheonHome } = fakeRemote({ gods, branches: ['main'] });
+  const rep = maintain(SLUG, { run, pantheonHome, fix: true });
+  assert.equal(rep.ok, false);
+  const wb = rep.findings.find((f) => f.check === 'working-branch-remote');
+  assert.equal(wb.expected, 'present (development)');
+  assert.equal(wb.fixable, false);
+  assert.match(wb.detail, /development/);
+  assert.equal(calls.filter(isWrite).length, 0);
+});
+
+test('PANT-3792 seedDevBranch refuses when the remote already has dev', () => {
+  const { run, calls } = fakeRemote({ branches: ['main', 'dev'] });
+  const r = seedDevBranch(run, { url: `git@github.com:${SLUG}.git`, repo: 'widget' });
+  assert.equal(r.ok, false);
+  assert.match(r.detail, /already has a dev branch/);
+  assert.equal(calls.filter(isWrite).length, 0);
+});
+
+test('PANT-3792 seedDevBranch refuses when the remote heads cannot be read', () => {
+  const run = (cmd, args) =>
+    cmd === 'git' && args[0] === 'ls-remote'
+      ? { code: 128, stdout: '', stderr: 'Permission denied' }
+      : { code: 0, stdout: '', stderr: '' };
+  const r = seedDevBranch(run, { url: `git@github.com:${SLUG}.git`, repo: 'widget' });
+  assert.equal(r.ok, false);
+  assert.match(r.detail, /could not list/);
+});
+
+test('PANT-3792 a failed branch probe is reported as unreadable, not as a missing branch', () => {
+  const { run: base } = fakeRemote();
+  const run = (cmd, args) =>
+    cmd === 'gh' && /\/branches\/[^/]+$/.test(args[1] ?? '') && args.includes('.name')
+      ? { code: 1, stdout: '', stderr: 'HTTP 502' }
+      : base(cmd, args);
+  const rep = maintain(SLUG, { run, fix: true });
+  assert.deepEqual(checks(rep.findings), ['branches']);
+  assert.equal(rep.findings[0].fixable, false);
+  assert.deepEqual(rep.fixes, []);
+});
+
 // PANT-3801: the promotion audit inside maintain.
 test('promotion: skipped without --pantheon-home, and said so', () => {
   const { run } = fakeRemote();
@@ -546,4 +647,103 @@ test('unprotected branches: --fix protects exactly those', () => {
   assert.equal(puts[0][2], `repos/${SLUG}/branches/dev/protection`);
   assert.ok(puts[0].includes('enforce_admins=true'));
   assert.equal(remote.protection.dev, 'protected');
+});
+
+// PANT-3799: the product standard, read off .pHive/project-profile.yaml.
+const PROFILE = '.pHive/project-profile.yaml';
+
+test('product standard: reported for every repo, never drift', () => {
+  const { run } = fakeRemote();
+  const rep = maintain(SLUG, { run });
+  assert.equal(rep.ok, true, 'an undeclared standard does not fail maintain');
+  assert.deepEqual(rep.findings, []);
+  assert.equal(rep.productStandard.profile, 'missing');
+  assert.deepEqual(
+    rep.productStandard.items.map((i) => [i.key, i.status]),
+    [
+      ['ui', 'undeclared'],
+      ['runs_alone', 'undeclared'],
+      ['download', 'undeclared'],
+      ['links_optional', 'undeclared']
+    ]
+  );
+  assert.match(
+    formatMaintainReport(rep),
+    /product standard \(product\): UI undeclared; runs alone undeclared; download undeclared; links optional undeclared \[\.pHive\/project-profile\.yaml missing\]/
+  );
+});
+
+test('product standard: each declared item is said, read from dev', () => {
+  const { run, calls } = fakeRemote({
+    fileText: {
+      [PROFILE]:
+        'kind: product\nproduct_standard:\n  ui: web/ dashboard\n  runs_alone: true\n' +
+        '  download: "planned: PANT-1"\n  links_optional: no\n'
+    }
+  });
+  const rep = maintain(SLUG, { run });
+  assert.deepEqual(
+    rep.productStandard.items.map((i) => i.status),
+    ['met', 'met', 'planned', 'not-met']
+  );
+  assert.equal(rep.productStandard.meets, false);
+  assert.ok(calls.some((c) => c[2] === `repos/${SLUG}/contents/${PROFILE}?ref=dev`));
+  assert.match(
+    formatMaintainReport(rep),
+    /UI yes \(web\/ dashboard\); runs alone yes; download planned \(planned: PANT-1\); links optional no$/m
+  );
+});
+
+test('product standard: a library is exempt only with a reason', () => {
+  const exempt = fakeRemote({
+    fileText: {
+      [PROFILE]: 'kind: library\nproduct_standard:\n  exempt_reason: shared SDK, no users\n'
+    }
+  });
+  const rep = maintain(SLUG, { run: exempt.run });
+  assert.equal(rep.productStandard.exempt, true);
+  assert.equal(rep.productStandard.meets, true);
+  assert.match(
+    formatMaintainReport(rep),
+    /product standard: exempt \(library: shared SDK, no users\)/
+  );
+
+  const noReason = fakeRemote({ fileText: { [PROFILE]: 'kind: tool\n' } });
+  const rep2 = maintain(SLUG, { run: noReason.run });
+  assert.equal(rep2.productStandard.exempt, false);
+  assert.match(rep2.productStandard.problem, /exempt only with product_standard.exempt_reason/);
+});
+
+// PANT-3792 x PANT-3794 / PANT-3801: local verification, protection and the
+// promotion audit use the resolved working branch, not a hard-coded dev.
+test('PANT-3792 a repo on development: verify files and protection are read on development', () => {
+  const { run, calls } = fakeRemote({
+    branches: ['main', 'development'],
+    protection: { main: 'protected', development: 'unprotected' }
+  });
+  const rep = maintain(SLUG, { run });
+  assert.deepEqual(checks(rep.findings), ['branch-protection.development']);
+  assert.ok(!calls.some((c) => c[2] === `repos/${SLUG}/branches/dev/protection`));
+  assert.ok(calls.some((c) => c.some((x) => String(x).includes('ref=development'))));
+});
+
+test('PANT-3792 registered branch missing: one working-branch-remote finding, no duplicate', () => {
+  const { run, pantheonHome } = fakeRemote({
+    gods: godsYaml({ workingBranch: 'development' }),
+    branches: ['main']
+  });
+  const rep = maintain(SLUG, { run, pantheonHome });
+  assert.equal(rep.findings.filter((f) => f.check === 'working-branch-remote').length, 1);
+  assert.ok(!rep.findings.some((f) => f.actual === 'missing on GitHub'));
+});
+
+test('PANT-3792 registry without working_branch: the remedy names the resolved branch', () => {
+  const { run, pantheonHome } = fakeRemote({
+    gods: godsYaml({ workingBranch: null }),
+    branches: ['main', 'development']
+  });
+  const rep = maintain(SLUG, { run, pantheonHome });
+  const wb = rep.findings.find((f) => f.check === 'working-branch');
+  assert.match(wb.detail, /working_branch: development/);
+  assert.equal(rep.workingBranch, 'development');
 });

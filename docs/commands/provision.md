@@ -20,6 +20,7 @@ vulcan provision [<owner/repo>] [options]
 6. **Multica registration** — runs `multica repo add` so `target_repo:` dispatch works
 7. **Meta manifest** — records the repo in `repos.yaml` in the Pantheon meta repo
 8. **Pantheon merge gate** (with `--pantheon-home`) — the repo's `pantheon.gods.yaml` entry, the tenant registry seed, is added through a pantheon-v2 PR with `gate_steps`: one per `--gate-step <step>=<command>`, or `verify` → `scripts/verify` when the repo has that script on `dev`. An existing entry without `gate_steps` gets them through `register-gate-steps`, a separate pantheon-v2 PR on branch `vulcan/gate-steps-<repo>`. With neither a declared step nor `scripts/verify`, that step fails and says so
+9. **UI planning ticket** (`plan-product-ui`) — a new product (a repo it creates, or one whose `.pHive/project-profile.yaml` it scaffolds now) whose profile neither declares a UI nor exempts the repo gets one Multica ticket to plan the full UI, not generated code. It runs once per repo. See the [product standard](../product-standard.md)
 
 Vulcan writes nothing under `.github/workflows`: GitHub Actions is not used. Tests run locally, and the merge gate is Pantheon's (`gate_steps`, the PR-body gate block, the review closer).
 
