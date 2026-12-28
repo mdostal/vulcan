@@ -233,7 +233,8 @@ Usage:
                    --provider / VULCAN_AGENT_PROVIDER (default claude), else any online runtime.
                    Existing agents are reported, never changed. --dry creates nothing. Exit 1 unless
                    every mapped agent exists afterwards.
-  vulcan kickoff   <owner/repo>          interactively fill in north_star (goal/audience/scale/pain_points)
+  vulcan kickoff   <owner/repo> [--all]  interactively fill in north_star (goal/audience/scale/pain_points):
+                   asks only what is still unknown and never rewrites an answer; --all re-asks every field
   vulcan verify    <god>                 confirm provisioned god bindings
   vulcan verify    <owner/repo>          smoke-test buildability (branch + commit + push + PR, then clean up)
   vulcan drift-check <god>               report binding drift from the Vulcan manifest
@@ -484,7 +485,7 @@ async function main() {
         return answer.trim() === '' && currentValue !== undefined ? currentValue : answer;
       };
       try {
-        const profile = await runKickoff({ local, prompt });
+        const profile = await runKickoff({ local, prompt, all: flags.has('--all') });
         out(profile);
       } catch (e) {
         rl.close();

@@ -85,7 +85,7 @@ test('runKickoff prompts for all 4 fields in order on a fresh scaffold and write
   assert.deepEqual(written.north_star, answers);
 });
 
-test('partially-answered profile: prompt sees the existing value for answered fields, and can preserve it', async () => {
+test('partially-answered profile: only the open fields are asked; the answered one is kept (PANT-3789)', async () => {
   const local = makeCheckout();
   writeProfile(local, {
     project_name: 'money-lab',
@@ -111,8 +111,8 @@ test('partially-answered profile: prompt sees the existing value for answered fi
 
   await runKickoff({ local, prompt });
 
-  // the already-answered field's current value was handed to the prompt fn
-  assert.equal(seenCurrentValues.goal, 'Help people budget');
+  // the already-answered field is never asked
+  assert.equal('goal' in seenCurrentValues, false);
   // still invoked for the unknown ones
   assert.equal(seenCurrentValues.audience, 'unknown');
   assert.equal(seenCurrentValues.expected_scale, 'unknown');
@@ -177,4 +177,39 @@ test('runKickoff supports an injected readProfileFn for testing without real fil
   const written = readWrittenProfile(local);
   assert.equal(written.project_name, 'fake-repo');
   assert.equal(written.north_star.audience, 'answer-audience');
+});
+
+test('runKickoff: a fully answered profile is not asked or rewritten (PANT-3789)', async () => {
+  const local = makeCheckout();
+  fs.mkdirSync(path.join(local, '.pHive'), { recursive: true });
+  const file = path.join(local, '.pHive', 'project-profile.yaml');
+  const text =
+    '# hand-written\nproject_name: twin\nnorth_star:\n  goal: Be a twin # why\n' +
+    '  audience: One person\n  expected_scale: "1"\n  pain_points: Trust\n';
+  fs.writeFileSync(file, text);
+  let asked = 0;
+  await runKickoff({ local, prompt: async () => (asked++, 'x') });
+  assert.equal(asked, 0);
+  assert.equal(fs.readFileSync(file, 'utf8'), text);
+});
+
+test('runKickoff: answers replace only their own lines; comments survive; --all re-asks', async () => {
+  const local = makeCheckout();
+  fs.mkdirSync(path.join(local, '.pHive'), { recursive: true });
+  const file = path.join(local, '.pHive', 'project-profile.yaml');
+  fs.writeFileSync(
+    file,
+    '# Added by Vulcan kickoff\nproject_name: twin\nnorth_star:\n  goal: Be a twin\n' +
+      '  audience: unknown # ask\n  expected_scale: unknown\n  pain_points: unknown\n'
+  );
+  await runKickoff({ local, prompt: async (q) => `a: ${q.key}` });
+  const after = fs.readFileSync(file, 'utf8');
+  assert.match(after, /^# Added by Vulcan kickoff\n/);
+  assert.match(after, /  goal: Be a twin\n/);
+  assert.match(after, /  audience: "a: audience" # ask\n/);
+
+  const seen = [];
+  await runKickoff({ local, all: true, prompt: async (q, cur) => (seen.push(q.key), cur) });
+  assert.deepEqual(seen, ['goal', 'audience', 'expected_scale', 'pain_points']);
+  assert.equal(fs.readFileSync(file, 'utf8'), after, 'unchanged answers write nothing');
 });
