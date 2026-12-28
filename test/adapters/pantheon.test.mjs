@@ -37,7 +37,7 @@ import { run as execRun } from '../../lib/exec.mjs';
  * pantheon-v2's real GitHub remote, seeded with an optional initial
  * pantheon.gods.yaml on `main`, plus a real working clone at the exact path
  * pantheonV2CheckoutPath(pantheonHome) resolves to. */
-function setupPantheonV2Checkout(pantheonHome, { initialGodsYaml } = {}) {
+function setupPantheonV2Checkout(pantheonHome, { initialGodsYaml, withDev = true } = {}) {
   const bareDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-pantheon-adapter-origin-'));
   execFileSync('git', ['init', '--quiet', '--bare', '-b', 'main', bareDir]);
 
@@ -53,6 +53,9 @@ function setupPantheonV2Checkout(pantheonHome, { initialGodsYaml } = {}) {
   execFileSync('git', ['-C', seedDir, 'commit', '--quiet', '-m', 'seed pantheon-v2']);
   execFileSync('git', ['-C', seedDir, 'remote', 'add', 'origin', bareDir]);
   execFileSync('git', ['-C', seedDir, 'push', '--quiet', '-u', 'origin', 'main']);
+  // PANT-3793: like the real pantheon-v2, work lands on dev; registration
+  // PRs are never opened against main.
+  if (withDev) execFileSync('git', ['-C', seedDir, 'push', '--quiet', 'origin', 'main:dev']);
   fs.rmSync(seedDir, { recursive: true, force: true });
 
   const pantheonV2Path = pantheonV2CheckoutPath(pantheonHome);
@@ -167,7 +170,7 @@ test('createWorkspace: fresh registration -- branch/commit/push/PR-create sequen
 
     assert.ok(prCreateArgs);
     assert.ok(prCreateArgs.includes('--base'));
-    assert.ok(prCreateArgs.includes('main'));
+    assert.equal(prCreateArgs[prCreateArgs.indexOf('--base') + 1], 'dev');
     assert.ok(prCreateArgs.includes('--head'));
     assert.ok(prCreateArgs.includes('vulcan/register-newrepo'));
   } finally {
