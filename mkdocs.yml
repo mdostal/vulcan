@@ -71,6 +71,7 @@ nav:
   - Metrics: metrics.md
   - Architecture: architecture.md
   - Workspace Adapters: adapters.md
+  - Product Standard: product-standard.md
   - Vision: vision.md
   - North Star: north-star.md
   - Decisions:

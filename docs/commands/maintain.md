@@ -29,6 +29,8 @@ GitHub Actions is not used: tests run locally and the merge gate is Pantheon's (
 
 Local verification is `scripts/verify` plus `.githooks/pre-push`, which runs it before every push and refuses direct pushes to `main` and `dev` (enabled per clone with `git config core.hooksPath .githooks`). `maintain` only reports missing or non-executable files; `vulcan nurse` (and `vulcan provision --kickoff`) adds them in its one ways-of-working PR, detecting the stack (node, python, go, rust, a Makefile `test` target) and never overwriting an existing file. A repo with no detectable tests gets no `scripts/verify`, because one that passes trivially would make the gate meaningless; it gets the finding instead.
 
+The report also shows the [product standard](../product-standard.md) for every repo: UI, runs alone, download and links optional, as declared in `.pHive/project-profile.yaml` on `dev` (on the default branch while `dev` is missing), or `exempt` for a library or tool with a written reason. It is reported, not drift: it never changes `ok` or the exit code, and `--fix` does nothing about it.
+
 Without `--pantheon-home` the gate is not checked; the report says `gate: skipped ...` (and `gateCheck` in `--json`). A missing repo yields a single `repo` finding and nothing else is probed. A probe that fails (API error, missing permission) is reported as a finding with `actual: "probe failed"`, not treated as "no drift".
 
 ## Output and exit code
@@ -45,7 +47,7 @@ Each drifted item is one finding:
 }
 ```
 
-`--json` prints `{ slug, ok, findings, gateCheck }` (plus `fixes` and `remaining` with `--fix`); without it, one line per finding. Advisory findings carry `"advisory": true` and are shown as `[advisory]`. The exit code is `0` when no blocking drift is left and `1` otherwise, so a repo with no workflows and a registered gate exits `0`.
+`--json` prints `{ slug, ok, findings, gateCheck, productStandard }` (plus `fixes` and `remaining` with `--fix`; `productStandard` is absent when the repo has no branch to read); without it, one line per finding, then one `product standard ...` line. Advisory findings carry `"advisory": true` and are shown as `[advisory]`. The exit code is `0` when no blocking drift is left and `1` otherwise, so a repo with no workflows and a registered gate exits `0`.
 
 ## --fix
 
