@@ -1,0 +1,19 @@
+# vulcan fleet, run by a local systemd user timer (PANT-3795). GitHub Actions
+# is not used. Install: see docs/commands/fleet.md#schedule.
+#
+# Edit the paths in ~/.config/vulcan/fleet.env, not here:
+#   VULCAN_BIN=/path/to/vulcan/bin/vulcan.mjs
+#   VULCAN_PANTHEON_HOME=/path/to/pantheon-home
+#   VULCAN_FLEET_ARGS=--file-tickets --workspace <name>
+[Unit]
+Description=vulcan fleet: fleet-wide process baseline check (report-only)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/vulcan/fleet.env
+# Report-only: never add --apply here. Exit 1 (drift) is expected and is not a unit failure.
+ExecStart=/bin/sh -c 'exec node "$VULCAN_BIN" fleet --pantheon-home "$VULCAN_PANTHEON_HOME" $VULCAN_FLEET_ARGS'
+SuccessExitStatus=1
+Nice=10

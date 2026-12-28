@@ -519,3 +519,17 @@ test('CLI: report-only fleet run checks the repo (gh fails -> error row), writes
   );
   assert.equal(r.stateWritten, true);
 });
+
+// --- schedule (no GitHub Actions) ---------------------------------------------
+
+test('schedule: the systemd units run vulcan fleet report-only, daily, outside GitHub Actions', () => {
+  const dir = path.join(THIS_DIR, '..', 'scripts', 'schedule');
+  const service = fs.readFileSync(path.join(dir, 'vulcan-fleet.service'), 'utf8');
+  const timer = fs.readFileSync(path.join(dir, 'vulcan-fleet.timer'), 'utf8');
+  const execLine = service.split('\n').find((l) => l.startsWith('ExecStart='));
+  assert.match(execLine, / fleet /);
+  assert.doesNotMatch(execLine, /--apply/);
+  assert.match(service, /^SuccessExitStatus=1$/m, 'drift (exit 1) is not a unit failure');
+  assert.match(timer, /^OnCalendar=/m);
+  assert.match(timer, /^Persistent=true$/m);
+});

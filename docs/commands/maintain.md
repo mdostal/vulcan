@@ -9,7 +9,7 @@ vulcan maintain <owner/repo> [--json] [--fix] [--pantheon-home <path>] [--gate-s
                 [--main-lag-commits <n>] [--main-lag-days <n>] [--promo-stale-days <n>]
 ```
 
-It runs once and exits, so an event (a push, a webhook, an orchestrator step) can trigger it. There is no daemon or schedule.
+It runs once and exits, so an event (a push, a webhook, an orchestrator step) can trigger it. There is no daemon. To run this check and `vulcan baseline` across the whole fleet, on a schedule, use [`vulcan fleet`](fleet.md).
 
 ## What it checks
 
