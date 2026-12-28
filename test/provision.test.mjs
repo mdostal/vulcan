@@ -2065,6 +2065,10 @@ function makeGodsYamlRun({
     if (cmd === 'git' && args[0] === '-C' && args[1] === pantheonV2Path) {
       return execRun(cmd, args, opts);
     }
+    // PANT-3788: the PR is made in a throwaway clone of pantheon-v2's origin.
+    if (cmd === 'git' && (args[0] === 'clone' || String(args[1]).includes('vulcan-gods-'))) {
+      return execRun(cmd, args, opts);
+    }
     // PANT-2260: resolveGateSteps' probe for the repo's scripts/verify on dev.
     if (cmd === 'gh' && args[1] === 'repos/mdostal/newrepo/contents/scripts/verify?ref=dev') {
       return hasVerifyScript
@@ -2355,6 +2359,20 @@ test('register-gods-yaml: fresh registration -- branch/commit/push/PR-create seq
       if (cmd === 'gh' && args[0] === 'pr' && args[1] === 'create') prCreateArgs = args;
     }
   });
+  // PANT-3788: the operator's pantheon-v2 checkout is on the same branch,
+  // with the same files, before and after.
+  const checkoutState = () => ({
+    branch: execFileSync('git', ['-C', pantheonV2Path, 'rev-parse', '--abbrev-ref', 'HEAD'], {
+      encoding: 'utf8'
+    }).trim(),
+    head: execFileSync('git', ['-C', pantheonV2Path, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
+    status: execFileSync('git', ['-C', pantheonV2Path, 'status', '--porcelain', '--ignored'], {
+      encoding: 'utf8'
+    }),
+    gods: fs.readFileSync(path.join(pantheonV2Path, 'pantheon.gods.yaml'), 'utf8'),
+    localBranches: execFileSync('git', ['-C', pantheonV2Path, 'branch', '--list'], { encoding: 'utf8' })
+  });
+  const before = checkoutState();
 
   try {
     const rep = await provision(undefined, {
@@ -2373,6 +2391,7 @@ test('register-gods-yaml: fresh registration -- branch/commit/push/PR-create seq
       `expected register-gods-yaml to succeed, got ${JSON.stringify(result)}`
     );
     assert.match(result.detail, /pull\/7/);
+    assert.deepEqual(checkoutState(), before, 'shared pantheon-v2 checkout must be untouched');
 
     // A real branch was pushed to the real bare "origin" repo, off main,
     // with gods.yaml patched to include both the pre-existing and the new entry.

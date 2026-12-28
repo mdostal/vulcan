@@ -91,6 +91,19 @@ function fakeRemote(overrides = {}) {
         ? ok(remote.godsByBranch[branch])
         : { code: 128, stdout: '', stderr: 'bad ref' };
     }
+    // PANT-3788: the gate-steps PR is made in a throwaway clone; model the
+    // clone by writing that branch's gods.yaml into the target directory.
+    if (cmd === 'git' && args[0] === 'clone') {
+      const branch = args[args.indexOf('--branch') + 1];
+      const text = remote.godsByBranch ? remote.godsByBranch[branch] : remote.gods;
+      if (text === undefined) return { code: 128, stdout: '', stderr: 'no branch' };
+      fs.writeFileSync(path.join(args.at(-1), 'pantheon.gods.yaml'), text);
+      return ok();
+    }
+    if (cmd === 'git' && args[0] === '-C' && args[2] === 'add') {
+      remote.pushedGods = fs.readFileSync(path.join(args[1], 'pantheon.gods.yaml'), 'utf8');
+      return ok();
+    }
     if (cmd === 'git' && args.includes('get-url'))
       return ok('git@github.com:acme/pantheon-v2.git\n');
     if (cmd === 'git' && args.includes('ls-remote')) return { code: 2, stdout: '', stderr: '' };
@@ -200,7 +213,7 @@ test('no gods.yaml entry: unfixable gate-steps drift pointing at import', () => 
 });
 
 test('--fix registers scripts/verify as the gate through a pantheon-v2 PR', () => {
-  const { run, calls, pantheonHome } = fakeRemote({ gods: godsYaml({ gate: false }) });
+  const { run, calls, pantheonHome, remote } = fakeRemote({ gods: godsYaml({ gate: false }) });
   const rep = maintain(SLUG, { run, fix: true, pantheonHome });
   assert.deepEqual(
     rep.fixes.map((f) => f.step),
@@ -208,11 +221,12 @@ test('--fix registers scripts/verify as the gate through a pantheon-v2 PR', () =
   );
   assert.ok(rep.fixes[0].ok, rep.fixes[0].detail);
   assert.equal(rep.fixes[0].prUrl, 'https://github.com/acme/pantheon-v2/pull/9');
-  const written = fs.readFileSync(
-    path.join(pantheonHome, 'pantheon-v2', 'pantheon.gods.yaml'),
-    'utf8'
+  assert.equal(remote.pushedGods, godsYaml());
+  // PANT-3788: the shared pantheon-v2 checkout is not written.
+  assert.equal(
+    fs.readFileSync(path.join(pantheonHome, 'pantheon-v2', 'pantheon.gods.yaml'), 'utf8'),
+    godsYaml({ gate: false })
   );
-  assert.equal(written, godsYaml());
   assert.ok(calls.some((c) => c[0] === 'git' && c.includes('vulcan/gate-steps-widget')));
   assert.deepEqual(workflowWrites(calls), []);
   // The PR isn't merged yet, so origin still lacks the gate.
@@ -220,7 +234,7 @@ test('--fix registers scripts/verify as the gate through a pantheon-v2 PR', () =
 });
 
 test('--fix with a declared --gate-step registers it instead of scripts/verify', () => {
-  const { run, pantheonHome } = fakeRemote({
+  const { run, pantheonHome, remote } = fakeRemote({
     gods: godsYaml({ gate: false }),
     hasVerifyScript: false
   });
@@ -231,11 +245,7 @@ test('--fix with a declared --gate-step registers it instead of scripts/verify',
     gateSteps: [{ step: 'test', command: 'npm test' }]
   });
   assert.ok(rep.fixes[0].ok, rep.fixes[0].detail);
-  const written = fs.readFileSync(
-    path.join(pantheonHome, 'pantheon-v2', 'pantheon.gods.yaml'),
-    'utf8'
-  );
-  assert.match(written, /- step: test\n\s+command: "npm test"\n/);
+  assert.match(remote.pushedGods, /- step: test\n\s+command: "npm test"\n/);
 });
 
 test('--fix with no scripts/verify and nothing declared fails the gate step and writes nothing', () => {
@@ -311,8 +321,9 @@ test('gods.yaml entry only on pantheon-v2 dev: read from dev, gate-steps PR open
   );
   const create = calls.find((c) => c[0] === 'gh' && c[1] === 'pr' && c[2] === 'create');
   assert.equal(create[create.indexOf('--base') + 1], 'dev');
-  const checkout = calls.find((c) => c.includes('checkout') && c.includes('-B'));
-  assert.equal(checkout.at(-1), 'origin/dev');
+  const clone = calls.find((c) => c[0] === 'git' && c[1] === 'clone');
+  assert.equal(clone[clone.indexOf('--branch') + 1], 'dev');
+  assert.ok(!calls.some((c) => c.includes('checkout') && c.includes('-B')));
 });
 
 test('gods.yaml entry with gate_steps only on dev: no drift', () => {
