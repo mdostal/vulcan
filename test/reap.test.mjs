@@ -18,9 +18,9 @@ const NOW = Date.parse('2026-12-28T12:00:00Z');
 const DAY = 24 * 60 * 60 * 1000;
 const GIT_ENV = {
   GIT_AUTHOR_NAME: 'Vulcan Test',
-  GIT_AUTHOR_EMAIL: 'vulcan-test@example.com',
+  GIT_AUTHOR_EMAIL: 'vulcan-test@dostal.tech',
   GIT_COMMITTER_NAME: 'Vulcan Test',
-  GIT_COMMITTER_EMAIL: 'vulcan-test@example.com'
+  GIT_COMMITTER_EMAIL: 'vulcan-test@dostal.tech'
 };
 
 function git(cwd, ...args) {
