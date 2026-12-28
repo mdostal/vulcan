@@ -255,12 +255,12 @@ Usage:
                    files and maintain's branch policy, workflows, local verification, branch
                    protection and (with --pantheon-home) gate_steps and promotion, one row per repo.
                    Repos come from gods.yaml (+ pantheon.client-repos.yaml next to it) and Multica,
-                   or --repos. Each repo's mode is its registry `fleet:` key: managed (default),
+                   or --repos. Each repo's mode is its registry fleet: key: managed (default),
                    audit-only (default for client repos; checked, never changed or ticketed) or
                    exclude (not checked); --audit-only/--exclude override. Report-only by default;
                    --apply runs maintain --fix and nurse's idempotent PR on managed repos only, and
                    needs --repos or --fleet-wide. Each run diffs against the state file (default
-                   ${VULCAN_HOME:-~/.vulcan}/fleet-state.json) and reports new drift.
+                   $VULCAN_HOME/fleet-state.json, else ~/.vulcan/fleet-state.json) and reports new drift.
                    --file-tickets files one Multica ticket per drifted managed repo (tagged
                    vulcan_fleet_drift; re-runs add only new drift as a comment). Exit 0 = no drift.
   vulcan agents provision [--gods-yaml <path> | --pantheon-home <path>] [--workspace <name>] [--model <id>]
@@ -551,7 +551,9 @@ async function main() {
       const apply = flags.has('--apply');
       // PANT-3795: apply touches only the repos asked for; the whole fleet only on request.
       if (apply && flagVal('--repos') === undefined && !flags.has('--fleet-wide')) {
-        die('fleet --apply needs --repos <a/b,c/d>, or --fleet-wide to apply to every managed repo');
+        die(
+          'fleet --apply needs --repos <a/b,c/d>, or --fleet-wide to apply to every managed repo'
+        );
         break;
       }
       const ticketStatus = flagVal('--ticket-status') || 'backlog';
