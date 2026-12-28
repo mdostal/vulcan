@@ -24,10 +24,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
 export const FIXTURE_PATH = path.join(THIS_DIR, '..', 'test', 'fixtures', 'multica-cli-flags.json');
 
-/** Every `multica` subcommand Vulcan shells out to (lib/provision.mjs,
+/** Every `multica` subcommand Vulcan shells out to (lib/provision.mjs, lib/story-tickets.mjs,
  * lib/dispatch.mjs, lib/multica-workspace.mjs, lib/adapters/multica.mjs). */
 export const COMMANDS = [
   'issue create',
+  'issue list',
+  'issue metadata set',
   'repo add',
   'repo list',
   'project create',
