@@ -65,6 +65,7 @@ nav:
       - verify: commands/verify.md
       - maintain: commands/maintain.md
       - agents: commands/agents.md
+      - reap: commands/reap.md
       - skill: commands/skill.md
       - mcp: commands/mcp.md
   - Container: container.md

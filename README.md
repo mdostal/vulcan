@@ -53,6 +53,7 @@ vulcan provision <owner/repo> [--public] [--no-seed] [--kickoff] [--description 
 vulcan status    <owner/repo>          # observed state (exists? branch? checkout? registry? meta?)
 vulcan verify    <owner/repo>          # smoke-test buildability: clone→branch→commit→push→PR→cleanup
 vulcan maintain  <owner/repo> [--fix]  # branch policy, local verification, gate_steps + workflows drift; exit 1 on drift, --fix reapplies
+vulcan reap      [--scratch-root <dir>] # report-only: merged worktrees and stale scratch that could be removed
 ```
 
 The `provision` command ensures:
