@@ -380,3 +380,53 @@ test('--pantheon-home may be the pantheon-v2 checkout itself, not only its paren
   assert.equal(rep.gateCheck, 'checked');
   assert.deepEqual(rep.findings, []);
 });
+
+// PANT-3801: the promotion audit inside maintain.
+test('promotion: skipped without --pantheon-home, and said so', () => {
+  const { run } = fakeRemote();
+  const rep = maintain(SLUG, { run });
+  assert.match(
+    rep.promotionCheck,
+    /^skipped: the promotion policy is read from pantheon.gods.yaml/
+  );
+  assert.match(formatMaintainReport(rep), /promotion: skipped/);
+});
+
+test('promotion: policy comes from the gods.yaml entry and is reported', () => {
+  const { run, pantheonHome } = fakeRemote({
+    gods: godsYaml({ workingBranch: 'development' }),
+    branches: ['main', 'dev', 'development']
+  });
+  const rep = maintain(SLUG, { run, pantheonHome });
+  assert.equal(rep.ok, true, JSON.stringify(rep.findings));
+  assert.equal(rep.promotionCheck, 'checked');
+  assert.equal(rep.promotion.policy.workingBranch, 'development');
+  assert.equal(rep.promotion.policy.promotionMerge.mode, 'human');
+  assert.equal(rep.promotion.workingBranch, 'development');
+  assert.match(
+    formatMaintainReport(rep),
+    /promotion: working branch development \(pantheon-v2 dev:pantheon.gods.yaml\); promotion merge: human; main behind by 0 commit\(s\); GitHub default branch main/
+  );
+});
+
+test('promotion: entry without working_branch is unfixable drift; --fix leaves it', () => {
+  const { run, calls, pantheonHome } = fakeRemote({ gods: godsYaml({ workingBranch: null }) });
+  const rep = maintain(SLUG, { run, fix: true, pantheonHome });
+  assert.deepEqual(checks(rep.findings), ['working-branch']);
+  assert.equal(rep.findings[0].fixable, false);
+  assert.deepEqual(rep.fixes, []);
+  assert.deepEqual(checks(rep.remaining), ['working-branch']);
+  assert.equal(rep.ok, false);
+  assert.equal(calls.filter(isWrite).length, 0);
+});
+
+test('promotion: lagging main and a leftover promote.yml PR exit non-zero', () => {
+  const { run, pantheonHome } = fakeRemote({
+    gods: godsYaml(),
+    lag: { ahead_by: 80, behind_by: 0, oldest: '2026-09-01T00:00:00Z' },
+    pulls: [{ number: 30, head: 'dev', sha: 'x', created_at: '2026-09-02T00:00:00Z', url: 'u30' }]
+  });
+  const rep = maintain(SLUG, { run, pantheonHome, now: new Date('2026-12-28T00:00:00Z') });
+  assert.equal(rep.ok, false);
+  assert.deepEqual(checks(rep.findings), ['superseded-promotion-pr', 'main-lag', 'promotion-pr']);
+});
