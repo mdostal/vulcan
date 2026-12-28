@@ -20,6 +20,7 @@ import { dispatch as multicaAdapter } from '../lib/adapters/multica.mjs';
 import { writeMetaEntry } from '../lib/meta-manifest.mjs';
 import { parseHelpFlags, COMMANDS } from '../scripts/refresh-multica-flags.mjs';
 import { mkMulticaHome } from './helpers/multica-home.mjs';
+import { findUntrackedIssues } from '../lib/webhook.mjs';
 
 // The host may set VULCAN_MULTICA_PROFILE; these tests pin the profile themselves.
 delete process.env.VULCAN_MULTICA_PROFILE;
@@ -275,7 +276,12 @@ const SCENARIOS = [
     requiresProfile: true,
     async record() {
       const rec = makeRecordingRun(emptyMulticaWorld());
-      await provision(undefined, { run: rec.run, runHttp: fakeRunHttp, profile: PROFILE, multicaHome: MULTICA_HOME });
+      await provision(undefined, {
+        run: rec.run,
+        runHttp: fakeRunHttp,
+        profile: PROFILE,
+        multicaHome: MULTICA_HOME
+      });
       return rec.multicaCalls();
     }
   },
@@ -317,6 +323,22 @@ const SCENARIOS = [
         { method: 'syncProject', params: { ...params, repoSlug: 'mdostal/newrepo' } },
         rec
       );
+      return rec.multicaCalls();
+    }
+  },
+  {
+    name: 'findUntrackedIssues(): issue list --metadata (maintain / provision board check)',
+    requiresProfile: false,
+    async record() {
+      const rec = makeRecordingRun(emptyMulticaWorld());
+      const run = (cmd, args = []) => {
+        if (cmd === 'gh' && args[0] === 'api' && args[1] === '--paginate') {
+          rec.calls.push({ cmd, args: [...args] });
+          return { code: 0, stdout: 'https://github.com/mdostal/newrepo/issues/1\n', stderr: '' };
+        }
+        return rec.run(cmd, args);
+      };
+      findUntrackedIssues(run, 'mdostal/newrepo');
       return rec.multicaCalls();
     }
   }
@@ -371,7 +393,10 @@ test('checkMulticaArgv: accepts real argv shapes, global flags before or after t
     ]).errors,
     []
   );
-  assert.deepEqual(checkMulticaArgv(['agent', 'get', REFERENCE_AGENT_ID, '--output=json']).errors, []);
+  assert.deepEqual(
+    checkMulticaArgv(['agent', 'get', REFERENCE_AGENT_ID, '--output=json']).errors,
+    []
+  );
 });
 
 test('checkMulticaArgv: a flag value that looks like a flag is consumed as the value', () => {
