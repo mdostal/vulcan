@@ -2150,7 +2150,7 @@ test('planProvision: register-gods-yaml skipped when the entry is already regist
  * never touches the network) seeded with an optional initial
  * pantheon.gods.yaml on `main`, then a real working clone at the EXACT path
  * register-gods-yaml expects: pantheonV2CheckoutPath(pantheonHome). */
-function setupPantheonV2Checkout(pantheonHome, { initialGodsYaml } = {}) {
+function setupPantheonV2Checkout(pantheonHome, { initialGodsYaml, withDev = true } = {}) {
   const bareDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-p11-origin-'));
   // -b main on the bare repo itself too: without it, the bare repo's own
   // HEAD symref stays on whatever init.defaultBranch's ambient default is
@@ -2172,6 +2172,9 @@ function setupPantheonV2Checkout(pantheonHome, { initialGodsYaml } = {}) {
   execFileSync('git', ['-C', seedDir, 'commit', '--quiet', '-m', 'seed pantheon-v2']);
   execFileSync('git', ['-C', seedDir, 'remote', 'add', 'origin', bareDir]);
   execFileSync('git', ['-C', seedDir, 'push', '--quiet', '-u', 'origin', 'main']);
+  // PANT-3793: like the real pantheon-v2, work lands on dev; registration
+  // PRs are never opened against main.
+  if (withDev) execFileSync('git', ['-C', seedDir, 'push', '--quiet', 'origin', 'main:dev']);
   fs.rmSync(seedDir, { recursive: true, force: true });
 
   const pantheonV2Path = pantheonV2CheckoutPath(pantheonHome);
@@ -2364,10 +2367,10 @@ test("register-gods-yaml: executor's own defensive re-check skips when the entry
 
   // Simulate another process registering this repo on pantheon-v2 in the
   // window between probeState() (which saw no entry, so the step got
-  // planned) and the step's own turn in the switch -- right on the SECOND
-  // `git -C <pantheonV2Path> fetch origin main` call (the first is
-  // probeState()'s own live check; the second is the executor's own
-  // defensive re-check at the top of its case). Proves the re-check inside
+  // planned) and the step's own turn in the switch -- right on the THIRD
+  // `git -C <pantheonV2Path> fetch origin` call (each check fetches main,
+  // then dev; the first two are probeState()'s own live check, the third
+  // opens the executor's own defensive re-check at the top of its case). Proves the re-check inside
   // the executor itself -- not just planProvision()'s own gate -- is what
   // catches a registration that landed after this run started, same pattern
   // as the link-pantheon-repos "appears mid-run" test above.
@@ -2390,7 +2393,7 @@ test("register-gods-yaml: executor's own defensive re-check skips when the entry
         args[3] === 'origin'
       ) {
         fetchCount += 1;
-        if (fetchCount === 2) {
+        if (fetchCount === 3) {
           const concurrentClone = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-p11-concurrent-'));
           execFileSync('git', ['clone', '--quiet', bareDir, concurrentClone]);
           execFileSync('git', ['-C', concurrentClone, 'config', 'user.email', 'test@vulcan.local']);
@@ -2408,7 +2411,7 @@ test("register-gods-yaml: executor's own defensive re-check skips when the entry
             '-m',
             'concurrently registered by someone else'
           ]);
-          execFileSync('git', ['-C', concurrentClone, 'push', '--quiet', 'origin', 'main']);
+          execFileSync('git', ['-C', concurrentClone, 'push', '--quiet', 'origin', 'HEAD:dev']);
           fs.rmSync(concurrentClone, { recursive: true, force: true });
         }
       }
@@ -2597,7 +2600,7 @@ test('register-gods-yaml: fresh registration -- branch/commit/push/PR-create seq
     assert.ok(prCreateArgs);
     assert.ok(prCreateArgs.includes('--repo'));
     assert.ok(prCreateArgs.includes('--base'));
-    assert.ok(prCreateArgs.includes('main'));
+    assert.equal(prCreateArgs[prCreateArgs.indexOf('--base') + 1], 'dev');
     assert.ok(prCreateArgs.includes('--head'));
     assert.ok(prCreateArgs.includes('vulcan/register-newrepo'));
 
@@ -5807,7 +5810,8 @@ test('PANT-3439 checkGodsYamlRegistered: reports the branch it read (working vs 
   const pantheonHome = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-3439-check-'));
   const host = 'host:\n  name: pantheon\n  repo: mdostal/pantheon-v2\n  working_branch: dev\n';
   const { bareDir, pantheonV2Path } = setupPantheonV2Checkout(pantheonHome, {
-    initialGodsYaml: host + 'gods: []\n'
+    initialGodsYaml: host + 'gods: []\n',
+    withDev: false
   });
   try {
     // host names dev but origin has no dev yet: fall back to main.

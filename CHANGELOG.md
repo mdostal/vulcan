@@ -118,6 +118,16 @@ nurse` and `vulcan provision --kickoff` add `scripts/verify` (detected from
 
 ### Fixed
 
+- **maintain `gate-steps` reads pantheon-v2's real working branch (PANT-3793,
+  vulcan#58).** pantheon-v2's default branch now comes from GitHub or the
+  remote's HEAD before the checkout's stale `origin/HEAD`, and a branch whose
+  fetch fails is read through the GitHub API. Registration PRs
+  (`register-gods-yaml`, `register-gate-steps`) refuse to target `main` or
+  `master`. The `host:` entry and `pantheon.client-repos.yaml` count as
+  registrations (the promotion audit reads a client's `branch`), and a repo
+  registered only in Multica gets a distinct finding that says where to
+  register it.
+
 - **`create-dispatch-agent` finds its reference agent and gives the new agent
   its own identity (PANT-1313).** The step ran `multica agent get auriga-build`,
   which the CLI rejects (`invalid agent id`: `agent get` takes an id). A

@@ -4,7 +4,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { checkDrift, maintain, formatMaintainReport } from '../lib/maintain.mjs';
-import { DESIRED_BRANCH_POLICY, seedDevBranch } from '../lib/provision.mjs';
+import {
+  DESIRED_BRANCH_POLICY,
+  checkGodsYamlRegistered,
+  registerGateSteps,
+  seedDevBranch
+} from '../lib/provision.mjs';
 
 const SLUG = 'acme/widget';
 
@@ -150,9 +155,47 @@ function fakeRemote(overrides = {}) {
     if (cmd === 'gh' && a.startsWith('pr list')) return ok('[]');
     if (cmd === 'gh' && a.startsWith('pr create'))
       return ok('https://github.com/acme/pantheon-v2/pull/9\n');
+    // PANT-3793: pantheon-v2's own GitHub answers (default branch, branch
+    // existence, file contents) and the Multica repo registry.
+    const P2 = 'repos/acme/pantheon-v2';
+    if (cmd === 'gh' && args[1] === P2 && args[3] === '.default_branch') {
+      return remote.p2DefaultBranch === null
+        ? notFound
+        : ok(`${remote.p2DefaultBranch ?? 'main'}\n`);
+    }
+    const p2Branch = args[1]?.match(/^repos\/acme\/pantheon-v2\/branches\/([^/]+)$/);
+    if (cmd === 'gh' && p2Branch) {
+      const known = remote.godsByBranch ? Object.keys(remote.godsByBranch) : ['main', 'dev'];
+      return known.includes(decodeURIComponent(p2Branch[1])) ? ok(`${p2Branch[1]}\n`) : notFound;
+    }
+    if (cmd === 'gh' && args[1]?.startsWith(`${P2}/contents/`)) {
+      const [rel, query] = args[1].slice(`${P2}/contents/`.length).split('?');
+      const branch = decodeURIComponent(query.replace(/^ref=/, ''));
+      const text = rel.endsWith('client-repos.yaml')
+        ? remote.clientRepos
+        : remote.godsByBranch
+          ? remote.godsByBranch[branch]
+          : remote.gods;
+      return text === undefined ? notFound : ok(Buffer.from(text).toString('base64'));
+    }
+    if (cmd === 'multica' && a === 'repo list --output json') {
+      return ok(JSON.stringify((remote.multicaRepos ?? []).map((url) => ({ url }))));
+    }
     if (cmd === 'git' && args.includes('symbolic-ref')) return ok('origin/main\n');
+    if (
+      cmd === 'git' &&
+      args.includes('show') &&
+      args.at(-1).endsWith(':pantheon.client-repos.yaml')
+    ) {
+      return remote.clientRepos === undefined
+        ? { code: 128, stdout: '', stderr: 'no such path' }
+        : ok(remote.clientRepos);
+    }
     // PANT-3439: `godsByBranch` models pantheon-v2 branches with different
     // gods.yaml text; fetching a branch it does not list fails.
+    if (cmd === 'git' && remote.fetchFails && args.includes('fetch')) {
+      return { code: 128, stdout: '', stderr: 'fatal: could not read from remote' };
+    }
     if (cmd === 'git' && remote.godsByBranch && args.includes('fetch')) {
       return args.at(-1) in remote.godsByBranch ? ok() : { code: 1, stdout: '', stderr: 'no ref' };
     }
@@ -886,4 +929,163 @@ test('PANT-3792 registry without working_branch: the remedy names the resolved b
   const wb = rep.findings.find((f) => f.check === 'working-branch');
   assert.match(wb.detail, /working_branch: development/);
   assert.equal(rep.workingBranch, 'development');
+});
+
+// PANT-3793: the shared pantheon-v2 checkout's origin/HEAD still says main
+// while GitHub's default branch (and the working branch) is dev.
+const clientRepos = ({ gate = true } = {}) =>
+  'gods_tenant: dostal-tech\nclients:\n  acme-client:\n' +
+  '    - name: widget\n      source: https://github.com/acme/widget\n      branch: development\n' +
+  (gate ? '      gate_steps:\n        - step: verify\n          command: scripts/verify\n' : '');
+
+test('PANT-3793 stale origin/HEAD (main): the registry is read off dev, not main', () => {
+  const godsByBranch = { main: godsYaml({ entry: false }), dev: hostDev + godsYaml() };
+  const { run, calls, pantheonHome } = fakeRemote({
+    gods: godsByBranch.dev,
+    godsByBranch,
+    p2DefaultBranch: 'dev'
+  });
+  assert.deepEqual(checkDrift(SLUG, { run, pantheonHome }).findings, []);
+  assert.ok(calls.some((c) => c.includes('show') && c.includes('origin/dev:pantheon.gods.yaml')));
+  assert.ok(!calls.some((c) => c.includes('show') && c.includes('origin/main:pantheon.gods.yaml')));
+  // GitHub answered, so the stale local symbolic ref was never consulted.
+  assert.ok(!calls.some((c) => c.includes('symbolic-ref')));
+});
+
+test('PANT-3793 stale origin/HEAD and fetch failing: dev found and read through GitHub', () => {
+  const godsByBranch = { main: godsYaml({ entry: false }), dev: godsYaml() };
+  const { run, calls, pantheonHome } = fakeRemote({
+    gods: godsByBranch.dev,
+    godsByBranch,
+    fetchFails: true
+  });
+  assert.deepEqual(checkDrift(SLUG, { run, pantheonHome }).findings, []);
+  assert.ok(
+    calls.some(
+      (c) => c[0] === 'gh' && c[2] === 'repos/acme/pantheon-v2/contents/pantheon.gods.yaml?ref=dev'
+    )
+  );
+});
+
+test('PANT-3793 checkGodsYamlRegistered reports where the default branch came from', () => {
+  const godsByBranch = { main: godsYaml({ entry: false }), dev: hostDev + godsYaml() };
+  const { run, pantheonHome } = fakeRemote({
+    gods: godsByBranch.dev,
+    godsByBranch,
+    p2DefaultBranch: null
+  });
+  const check = checkGodsYamlRegistered(
+    run,
+    path.join(pantheonHome, 'pantheon-v2'),
+    'widget',
+    SLUG
+  );
+  // No GitHub answer and no remote HEAD: the local symref is the last resort, and says so.
+  assert.equal(check.defaultSource, 'local origin/HEAD');
+  assert.equal(check.baseBranch, 'dev');
+  assert.equal(check.registeredIn, 'gods');
+});
+
+test('PANT-3793 a registry PR never targets main: gate-steps drift unfixable, --fix writes nothing', () => {
+  const godsByBranch = { main: godsYaml({ gate: false }) };
+  const { run, calls, pantheonHome } = fakeRemote({ gods: godsByBranch.main, godsByBranch });
+  const { findings } = checkDrift(SLUG, { run, pantheonHome });
+  assert.deepEqual(checks(findings), ['gate-steps']);
+  assert.equal(findings[0].fixable, false);
+  assert.match(findings[0].detail, /refusing to open a PR against pantheon-v2 main/);
+  const rep = maintain(SLUG, { run, pantheonHome, fix: true });
+  assert.ok(!calls.some((c) => c[0] === 'gh' && c[1] === 'pr' && c[2] === 'create'));
+  assert.ok(!calls.some((c) => c[0] === 'git' && c[1] === 'clone'));
+  assert.equal(rep.ok, false);
+
+  const r = registerGateSteps(run, {
+    pantheonV2Path: path.join(pantheonHome, 'pantheon-v2'),
+    repo: 'widget',
+    slug: SLUG,
+    gateSteps: [{ step: 'verify', command: 'scripts/verify' }]
+  });
+  assert.equal(r.ok, false);
+  assert.match(r.detail, /^register-gate-steps: refusing .* main \(release-only\)/);
+});
+
+test('PANT-3793 a client repo in pantheon.client-repos.yaml counts as registered', () => {
+  const godsByBranch = {
+    main: godsYaml({ entry: false }),
+    dev: hostDev + godsYaml({ entry: false })
+  };
+  const { run, pantheonHome } = fakeRemote({
+    gods: godsByBranch.dev,
+    godsByBranch,
+    branches: ['main', 'development'],
+    protection: { main: 'protected', development: 'protected' },
+    clientRepos: clientRepos()
+  });
+  const rep = checkDrift(SLUG, { run, pantheonHome });
+  assert.deepEqual(rep.findings, []);
+  // Its `branch` is the working branch the probes and the promotion audit use.
+  assert.equal(rep.workingBranch, 'development');
+  assert.equal(rep.promotion.policy.entryKind, 'client');
+  assert.equal(rep.promotion.policy.workingBranch, 'development');
+  assert.equal(rep.promotion.policy.source, 'pantheon-v2 dev:pantheon.client-repos.yaml');
+});
+
+test('PANT-3793 a client repo without gate_steps: drift naming client-repos.yaml, not fixable', () => {
+  const godsByBranch = {
+    main: godsYaml({ entry: false }),
+    dev: hostDev + godsYaml({ entry: false })
+  };
+  const { run, calls, pantheonHome } = fakeRemote({
+    gods: godsByBranch.dev,
+    godsByBranch,
+    branches: ['main', 'development'],
+    protection: { main: 'protected', development: 'protected' },
+    clientRepos: clientRepos({ gate: false })
+  });
+  const { findings } = checkDrift(SLUG, { run, pantheonHome });
+  assert.deepEqual(checks(findings), ['gate-steps']);
+  assert.equal(findings[0].fixable, false);
+  assert.match(findings[0].detail, /dev:pantheon\.client-repos\.yaml \(client acme-client\)/);
+  maintain(SLUG, { run, pantheonHome, fix: true });
+  assert.ok(!calls.some((c) => c[0] === 'gh' && c[1] === 'pr' && c[2] === 'create'));
+});
+
+test('PANT-3793 the host entry counts as registered', () => {
+  const host =
+    'host:\n  name: pantheon\n  repo: acme/widget\n  working_branch: dev\n' +
+    '  gate_steps:\n    - step: verify\n      command: scripts/verify\n';
+  const godsByBranch = { main: host + 'gods: []\n', dev: host + 'gods: []\n' };
+  const { run, pantheonHome } = fakeRemote({ gods: godsByBranch.dev, godsByBranch });
+  const rep = checkDrift(SLUG, { run, pantheonHome });
+  assert.deepEqual(rep.findings, []);
+  assert.equal(rep.promotion.policy.entryKind, 'host');
+});
+
+test('PANT-3793 registered in Multica only: a distinct finding naming both registries', () => {
+  const godsByBranch = {
+    main: godsYaml({ entry: false }),
+    dev: hostDev + godsYaml({ entry: false })
+  };
+  const { run, pantheonHome } = fakeRemote({
+    gods: godsByBranch.dev,
+    godsByBranch,
+    multicaRepos: ['https://github.com/acme/widget']
+  });
+  const gate = checkDrift(SLUG, { run, pantheonHome }).findings.find(
+    (f) => f.check === 'gate-steps'
+  );
+  assert.equal(gate.actual, 'registered in Multica only');
+  assert.equal(gate.fixable, false);
+  assert.match(gate.detail, /pantheon-v2 dev: as a god in pantheon\.gods\.yaml/);
+  assert.match(gate.detail, /pantheon\.client-repos\.yaml/);
+
+  const other = fakeRemote({
+    gods: godsByBranch.dev,
+    godsByBranch,
+    multicaRepos: ['https://github.com/acme/widget-two']
+  });
+  const plain = checkDrift(SLUG, {
+    run: other.run,
+    pantheonHome: other.pantheonHome
+  }).findings.find((f) => f.check === 'gate-steps');
+  assert.equal(plain.actual, 'not in pantheon-v2 gods.yaml or client-repos.yaml');
 });
