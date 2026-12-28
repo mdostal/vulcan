@@ -25,6 +25,7 @@ import {
 } from '../lib/local-verify.mjs';
 import { WAYS_OF_WORKING_BRANCH, wireWaysOfWorking } from '../lib/ways-of-working.mjs';
 import { run as realRun } from '../lib/exec.mjs';
+import { hiveWiringOutcome } from '../lib/provision.mjs';
 
 const fixedNow = () => new Date('2026-12-28T12:00:00Z');
 
@@ -424,6 +425,9 @@ test('wireWaysOfWorking kickoff: one PR takes a sosia-like repo to the full end 
     assert.deepEqual(again.files, []);
     assert.equal(r.prCreates.length, 1);
     assert.equal(again.kickoff.epics[0].stories.length, 3, 'stories still read for ticketing');
+    // provision's story-tickets step reads the epics from this very result.
+    assert.equal(hiveWiringOutcome(again).epics, again.kickoff.epics);
+    assert.equal(hiveWiringOutcome(res).epics[0].stories.length, 3);
   } finally {
     fs.rmSync(r.tmp, { recursive: true, force: true });
   }

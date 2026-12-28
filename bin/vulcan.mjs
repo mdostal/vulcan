@@ -21,7 +21,8 @@ import {
   parseSlug,
   resolvePaths,
   sshUrl,
-  kickoffStoryTickets
+  kickoffStoryTickets,
+  hiveWiringOutcome
 } from '../lib/provision.mjs';
 import { run as defaultRun } from '../lib/exec.mjs';
 import { parseArgs, ArgsError } from '../lib/cli-args.mjs';
@@ -408,7 +409,7 @@ async function main() {
             localVerify: true,
             kickoff
           });
-      const epics = wowRep.localVerify?.kickoff?.epics;
+      const epics = wowRep.ok ? hiveWiringOutcome(wowRep).epics : null;
       const storyTickets =
         kickoff && !dry && wowRep.ok && epics
           ? kickoffStoryTickets(defaultRun, {
