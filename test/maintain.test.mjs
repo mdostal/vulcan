@@ -7,6 +7,18 @@ import { checkDrift, maintain, formatMaintainReport } from '../lib/maintain.mjs'
 import { DESIRED_BRANCH_POLICY } from '../lib/provision.mjs';
 
 const SLUG = 'acme/widget';
+const HOOK_URL = 'https://pantheon.example.com/api/github/webhook';
+// The webhook check compares against PANTHEON_WEBHOOK_URL when set; keep the
+// shell's value out of these tests.
+delete process.env.PANTHEON_WEBHOOK_URL;
+const pantheonHook = (over = {}) => ({
+  id: 7,
+  active: true,
+  events: ['issues'],
+  config: { url: HOOK_URL, content_type: 'json' },
+  last_response: { code: 202 },
+  ...over
+});
 
 const godsYaml = ({ entry = true, gate = true } = {}) =>
   'gods:\n' +
@@ -34,6 +46,9 @@ function fakeRemote(overrides = {}) {
     workflows: [],
     hasVerifyScript: true,
     gods: undefined,
+    hooks: [pantheonHook()],
+    openIssues: [],
+    tickets: [],
     ...overrides
   };
   let pantheonHome;
@@ -45,9 +60,39 @@ function fakeRemote(overrides = {}) {
   const calls = [];
   const ok = (stdout = '') => ({ code: 0, stdout, stderr: '' });
   const notFound = { code: 1, stdout: '', stderr: 'gh: Not Found (HTTP 404)' };
-  const run = (cmd, args = []) => {
+  const run = (cmd, args = [], opts = {}) => {
     calls.push([cmd, ...args]);
     const a = args.join(' ');
+    // PANT-3790: the board connection (issues webhook, open issues' tickets).
+    if (cmd === 'gh' && a === `api repos/${SLUG}/hooks?per_page=100`) {
+      return ok(JSON.stringify(remote.hooks));
+    }
+    if (cmd === 'gh' && a.startsWith(`api --paginate repos/${SLUG}/issues?state=open`)) {
+      return ok(remote.openIssues.join('\n'));
+    }
+    if (cmd === 'multica' && args[1] === 'list') {
+      const url = args[args.indexOf('--metadata') + 1].split('=').slice(1).join('=');
+      return ok(JSON.stringify({ issues: remote.tickets.includes(url) ? [{ id: 't' }] : [] }));
+    }
+    if (cmd === 'portunus') return ok('hook-secret');
+    if (
+      cmd === 'gh' &&
+      args[1] === '-X' &&
+      args[2] === 'POST' &&
+      args[3] === `repos/${SLUG}/hooks`
+    ) {
+      const hook = { id: 50, ...JSON.parse(opts.input), last_response: { code: null } };
+      remote.hooks.push(hook);
+      return ok(JSON.stringify(hook));
+    }
+    if (cmd === 'gh' && /hooks\/\d+\/deliveries/.test(a)) {
+      return ok(JSON.stringify(remote.pinged ? [{ id: 1, event: 'ping', status_code: 202 }] : []));
+    }
+    if (cmd === 'gh' && /hooks\/\d+\/pings$/.test(a)) {
+      remote.pinged = true;
+      for (const h of remote.hooks) h.last_response = { code: 202 };
+      return ok();
+    }
     if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
       return remote.repoExists ? ok('{"name":"widget"}') : notFound;
     }
@@ -124,9 +169,9 @@ const checks = (findings) => findings.map((f) => f.check);
 const workflowWrites = (calls) =>
   calls.filter((c) => c.some((x) => typeof x === 'string' && x.includes('.github/workflows/')));
 
-test('no drift (no workflows, gate registered): ok, nothing written', () => {
+test('no drift (no workflows, gate registered): ok, nothing written', async () => {
   const { run, calls, pantheonHome } = fakeRemote({ gods: godsYaml() });
-  const rep = maintain(SLUG, { run, pantheonHome });
+  const rep = await maintain(SLUG, { run, pantheonHome });
   assert.equal(rep.ok, true);
   assert.deepEqual(rep.findings, []);
   assert.equal(rep.gateCheck, 'checked');
@@ -134,17 +179,17 @@ test('no drift (no workflows, gate registered): ok, nothing written', () => {
   assert.match(formatMaintainReport(rep), /no drift/);
 });
 
-test('without --pantheon-home the gate check is skipped and said so', () => {
+test('without --pantheon-home the gate check is skipped and said so', async () => {
   const { run } = fakeRemote();
-  const rep = maintain(SLUG, { run });
+  const rep = await maintain(SLUG, { run });
   assert.equal(rep.ok, true);
   assert.match(rep.gateCheck, /^skipped/);
   assert.match(formatMaintainReport(rep), /gate: skipped/);
 });
 
-test('missing dev branch: dev-branch finding; workflows read off the default branch', () => {
+test('missing dev branch: dev-branch finding; workflows read off the default branch', async () => {
   const { run, calls } = fakeRemote({ branches: ['main'] });
-  const rep = maintain(SLUG, { run });
+  const rep = await maintain(SLUG, { run });
   assert.equal(rep.ok, false);
   assert.deepEqual(checks(rep.findings), ['dev-branch']);
   const dev = rep.findings[0];
@@ -157,7 +202,7 @@ test('missing dev branch: dev-branch finding; workflows read off the default bra
   assert.equal(calls.filter(isWrite).length, 0, 'report-only must not write');
 });
 
-test('protection off: one finding per drifted merge-button setting', () => {
+test('protection off: one finding per drifted merge-button setting', async () => {
   const { run } = fakeRemote({
     settings: { ...DESIRED_BRANCH_POLICY, allow_squash_merge: true, allow_rebase_merge: true }
   });
@@ -174,7 +219,7 @@ test('protection off: one finding per drifted merge-button setting', () => {
   }
 });
 
-test('existing .github/workflows on dev: drift to remove, not fixable', () => {
+test('existing .github/workflows on dev: drift to remove, not fixable', async () => {
   const { run, calls } = fakeRemote({ workflows: ['ci.yml', 'promote.yml'] });
   const { findings } = checkDrift(SLUG, { run });
   assert.deepEqual(checks(findings), ['github-workflows']);
@@ -185,9 +230,9 @@ test('existing .github/workflows on dev: drift to remove, not fixable', () => {
   assert.ok(calls.some((c) => c[2] === `repos/${SLUG}/contents/.github/workflows?ref=dev`));
 });
 
-test('--fix never touches .github/workflows', () => {
+test('--fix never touches .github/workflows', async () => {
   const { run, calls } = fakeRemote({ workflows: ['ci.yml'] });
-  const rep = maintain(SLUG, { run, fix: true });
+  const rep = await maintain(SLUG, { run, fix: true });
   assert.deepEqual(rep.fixes, []);
   assert.equal(calls.filter(isWrite).length, 0);
   assert.deepEqual(workflowWrites(calls.filter(isWrite)), []);
@@ -195,7 +240,7 @@ test('--fix never touches .github/workflows', () => {
   assert.equal(rep.ok, false);
 });
 
-test('gods.yaml entry without gate_steps: fixable gate-steps drift', () => {
+test('gods.yaml entry without gate_steps: fixable gate-steps drift', async () => {
   const { run, pantheonHome } = fakeRemote({ gods: godsYaml({ gate: false }) });
   const { findings } = checkDrift(SLUG, { run, pantheonHome });
   assert.deepEqual(checks(findings), ['gate-steps']);
@@ -204,7 +249,7 @@ test('gods.yaml entry without gate_steps: fixable gate-steps drift', () => {
   assert.equal(findings[0].step, 'register-gate-steps');
 });
 
-test('no gods.yaml entry: unfixable gate-steps drift pointing at import', () => {
+test('no gods.yaml entry: unfixable gate-steps drift pointing at import', async () => {
   const { run, pantheonHome } = fakeRemote({ gods: godsYaml({ entry: false }) });
   const { findings } = checkDrift(SLUG, { run, pantheonHome });
   assert.deepEqual(checks(findings), ['gate-steps']);
@@ -212,9 +257,9 @@ test('no gods.yaml entry: unfixable gate-steps drift pointing at import', () => 
   assert.match(findings[0].detail, /vulcan import/);
 });
 
-test('--fix registers scripts/verify as the gate through a pantheon-v2 PR', () => {
+test('--fix registers scripts/verify as the gate through a pantheon-v2 PR', async () => {
   const { run, calls, pantheonHome, remote } = fakeRemote({ gods: godsYaml({ gate: false }) });
-  const rep = maintain(SLUG, { run, fix: true, pantheonHome });
+  const rep = await maintain(SLUG, { run, fix: true, pantheonHome });
   assert.deepEqual(
     rep.fixes.map((f) => f.step),
     ['register-gate-steps']
@@ -233,12 +278,12 @@ test('--fix registers scripts/verify as the gate through a pantheon-v2 PR', () =
   assert.deepEqual(checks(rep.remaining), ['gate-steps']);
 });
 
-test('--fix with a declared --gate-step registers it instead of scripts/verify', () => {
+test('--fix with a declared --gate-step registers it instead of scripts/verify', async () => {
   const { run, pantheonHome, remote } = fakeRemote({
     gods: godsYaml({ gate: false }),
     hasVerifyScript: false
   });
-  const rep = maintain(SLUG, {
+  const rep = await maintain(SLUG, {
     run,
     fix: true,
     pantheonHome,
@@ -248,18 +293,18 @@ test('--fix with a declared --gate-step registers it instead of scripts/verify',
   assert.match(remote.pushedGods, /- step: test\n\s+command: "npm test"\n/);
 });
 
-test('--fix with no scripts/verify and nothing declared fails the gate step and writes nothing', () => {
+test('--fix with no scripts/verify and nothing declared fails the gate step and writes nothing', async () => {
   const { run, calls, pantheonHome } = fakeRemote({
     gods: godsYaml({ gate: false }),
     hasVerifyScript: false
   });
-  const rep = maintain(SLUG, { run, fix: true, pantheonHome });
+  const rep = await maintain(SLUG, { run, fix: true, pantheonHome });
   assert.equal(rep.fixes[0].ok, false);
   assert.match(rep.fixes[0].detail, /scripts\/verify|--gate-step/);
   assert.equal(calls.filter(isWrite).length, 0);
 });
 
-test('missing repo: single unfixable finding, no further probes', () => {
+test('missing repo: single unfixable finding, no further probes', async () => {
   const { run, calls } = fakeRemote({ repoExists: false });
   const { findings } = checkDrift(SLUG, { run });
   assert.deepEqual(checks(findings), ['repo']);
@@ -267,11 +312,11 @@ test('missing repo: single unfixable finding, no further probes', () => {
   assert.equal(calls.length, 1);
 });
 
-test('--fix runs only the drifted step (policy only)', () => {
+test('--fix runs only the drifted step (policy only)', async () => {
   const { run, calls } = fakeRemote({
     settings: { ...DESIRED_BRANCH_POLICY, allow_squash_merge: true }
   });
-  const rep = maintain(SLUG, { run, fix: true });
+  const rep = await maintain(SLUG, { run, fix: true });
   assert.deepEqual(
     rep.fixes.map((f) => f.step),
     ['configure-branch-policy']
@@ -284,9 +329,9 @@ test('--fix runs only the drifted step (policy only)', () => {
   assert.equal(rep.ok, true);
 });
 
-test('--fix with dev missing: seeds dev only; policy untouched, no workflow PR', () => {
+test('--fix with dev missing: seeds dev only; policy untouched, no workflow PR', async () => {
   const { run, calls, remote } = fakeRemote({ branches: ['main'] });
-  const rep = maintain(SLUG, { run, fix: true });
+  const rep = await maintain(SLUG, { run, fix: true });
   assert.deepEqual(
     rep.fixes.map((f) => f.step),
     ['seed-dev-branch']
@@ -302,7 +347,7 @@ test('--fix with dev missing: seeds dev only; policy untouched, no workflow PR',
 // 12/12) is not on main. maintain must read dev, not report "no entry".
 const hostDev = 'host:\n  name: pantheon\n  repo: acme/pantheon-v2\n  working_branch: dev\n';
 
-test('gods.yaml entry only on pantheon-v2 dev: read from dev, gate-steps PR opened against dev', () => {
+test('gods.yaml entry only on pantheon-v2 dev: read from dev, gate-steps PR opened against dev', async () => {
   const godsByBranch = {
     main: hostDev + godsYaml({ entry: false }),
     dev: hostDev + godsYaml({ gate: false })
@@ -314,7 +359,7 @@ test('gods.yaml entry only on pantheon-v2 dev: read from dev, gate-steps PR open
   assert.equal(findings[0].fixable, true);
   assert.ok(calls.some((c) => c.includes('show') && c.includes('origin/dev:pantheon.gods.yaml')));
 
-  const rep = maintain(SLUG, { run, pantheonHome, fix: true });
+  const rep = await maintain(SLUG, { run, pantheonHome, fix: true });
   assert.deepEqual(
     rep.fixes.map((f) => [f.step, f.ok]),
     [['register-gate-steps', true]]
@@ -326,7 +371,7 @@ test('gods.yaml entry only on pantheon-v2 dev: read from dev, gate-steps PR open
   assert.ok(!calls.some((c) => c.includes('checkout') && c.includes('-B')));
 });
 
-test('gods.yaml entry with gate_steps only on dev: no drift', () => {
+test('gods.yaml entry with gate_steps only on dev: no drift', async () => {
   const godsByBranch = {
     main: hostDev + godsYaml({ entry: false }),
     dev: hostDev + godsYaml()
@@ -335,7 +380,7 @@ test('gods.yaml entry with gate_steps only on dev: no drift', () => {
   assert.deepEqual(checkDrift(SLUG, { run, pantheonHome }).findings, []);
 });
 
-test('no host.working_branch: falls back to probing dev/development/develop', () => {
+test('no host.working_branch: falls back to probing dev/development/develop', async () => {
   const godsByBranch = {
     main: godsYaml({ entry: false }),
     development: godsYaml()
@@ -344,16 +389,111 @@ test('no host.working_branch: falls back to probing dev/development/develop', ()
   assert.deepEqual(checkDrift(SLUG, { run, pantheonHome }).findings, []);
 });
 
-test('pantheon-v2 with only a default branch: still read from it', () => {
+test('pantheon-v2 with only a default branch: still read from it', async () => {
   const godsByBranch = { main: godsYaml({ gate: false }) };
   const { run, calls, pantheonHome } = fakeRemote({ gods: godsByBranch.main, godsByBranch });
   assert.deepEqual(checks(checkDrift(SLUG, { run, pantheonHome }).findings), ['gate-steps']);
   assert.ok(calls.some((c) => c.includes('show') && c.includes('origin/main:pantheon.gods.yaml')));
 });
 
-test('--pantheon-home may be the pantheon-v2 checkout itself, not only its parent', () => {
+test('--pantheon-home may be the pantheon-v2 checkout itself, not only its parent', async () => {
   const { run, pantheonHome } = fakeRemote({ gods: godsYaml() });
-  const rep = maintain(SLUG, { run, pantheonHome: path.join(pantheonHome, 'pantheon-v2') });
+  const rep = await maintain(SLUG, { run, pantheonHome: path.join(pantheonHome, 'pantheon-v2') });
   assert.equal(rep.gateCheck, 'checked');
   assert.deepEqual(rep.findings, []);
+});
+
+// PANT-3790: the repo's connection to the board.
+const ISSUE = 'https://github.com/acme/widget/issues/';
+const noSleep = async () => {};
+
+test('missing issues webhook: fixable issues-webhook finding', async () => {
+  const { run, pantheonHome } = fakeRemote({ gods: godsYaml(), hooks: [] });
+  const rep = await maintain(SLUG, { run, pantheonHome });
+  assert.equal(rep.ok, false);
+  const f = rep.findings.find((x) => x.check === 'issues-webhook');
+  assert.equal(f.actual, 'missing');
+  assert.equal(f.fixable, true);
+  assert.equal(f.step, 'install-issues-webhook');
+  assert.match(formatMaintainReport(rep), /issues-webhook: .*got missing \[fixable\]/);
+});
+
+test('failing issues webhook (last delivery 401): reported with the reason', async () => {
+  const { run, pantheonHome } = fakeRemote({
+    gods: godsYaml(),
+    hooks: [pantheonHook({ last_response: { code: 401 } })]
+  });
+  const rep = await maintain(SLUG, { run, pantheonHome });
+  const f = rep.findings.find((x) => x.check === 'issues-webhook');
+  assert.deepEqual(f.actual, ['last delivery answered 401']);
+});
+
+test('without --pantheon-home the board connection is not checked', async () => {
+  const { run, calls } = fakeRemote({ hooks: [] });
+  const rep = await maintain(SLUG, { run });
+  assert.equal(rep.ok, true);
+  assert.equal(calls.filter((c) => c.join(' ').includes('/hooks')).length, 0);
+});
+
+test('open issues without a ticket: fixable untracked-issues finding listing them', async () => {
+  const { run, pantheonHome } = fakeRemote({
+    gods: godsYaml(),
+    openIssues: [ISSUE + '1', ISSUE + '2'],
+    tickets: [ISSUE + '1']
+  });
+  const rep = await maintain(SLUG, { run, pantheonHome });
+  assert.deepEqual(checks(rep.findings), ['untracked-issues']);
+  assert.deepEqual(rep.findings[0].actual, [ISSUE + '2']);
+  assert.equal(rep.findings[0].step, 'import-open-issues');
+});
+
+test('--fix installs the webhook, then imports the open issues; a second run changes nothing', async () => {
+  const { remote, run, calls, pantheonHome } = fakeRemote({
+    gods: godsYaml(),
+    hooks: [],
+    openIssues: [ISSUE + '1']
+  });
+  const posted = [];
+  const runHttp = async (method, url) => {
+    posted.push(`${method} ${url}`);
+    remote.tickets.push(ISSUE + '1');
+    return { code: 200, stdout: JSON.stringify({ created: 1, linked: 0 }), stderr: '' };
+  };
+  const env = {
+    PANTHEON_WEBHOOK_URL: HOOK_URL,
+    PANTHEON_API_URL: 'http://core:8080',
+    PANTHEON_CALLER_TOKEN: 'tok'
+  };
+  const rep = await maintain(SLUG, { run, runHttp, sleep: noSleep, env, pantheonHome, fix: true });
+  assert.deepEqual(
+    rep.fixes.map((x) => [x.step, x.ok]),
+    [
+      ['install-issues-webhook', true],
+      ['import-open-issues', true]
+    ]
+  );
+  assert.match(rep.fixes[0].detail, /created; ping answered 202/);
+  assert.deepEqual(posted, [
+    'POST http://core:8080/api/github/repos/acme/widget/issues/import-open'
+  ]);
+  assert.equal(remote.hooks.length, 1);
+  assert.deepEqual(remote.hooks[0].events, ['issues']);
+  assert.deepEqual(rep.remaining, []);
+  assert.equal(rep.ok, true);
+  // The secret went over stdin only.
+  assert.ok(!calls.some((c) => c.join(' ').includes('hook-secret')));
+
+  const before = calls.length;
+  const again = await maintain(SLUG, {
+    run,
+    runHttp,
+    sleep: noSleep,
+    env,
+    pantheonHome,
+    fix: true
+  });
+  assert.equal(again.ok, true);
+  assert.equal(again.fixes, undefined);
+  assert.equal(calls.slice(before).filter(isWrite).length, 0);
+  assert.equal(posted.length, 1);
 });
