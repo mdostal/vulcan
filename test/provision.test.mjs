@@ -35,7 +35,8 @@ import {
   verifyPushedGodEntry,
   dispatchAgentProblems,
   resolveDispatchAgentModel,
-  storyTicketsDetail
+  storyTicketsDetail,
+  kickoffStoryTickets
 } from '../lib/provision.mjs';
 import { writeMetaEntry } from '../lib/meta-manifest.mjs';
 import { run as execRun } from '../lib/exec.mjs';
@@ -5906,4 +5907,62 @@ test('storyTicketsDetail: says what was filed, who got the first story, and any 
     '2 ticket(s) filed, 1 already filed; NR-2 (s-2) assigned to newrepo-build; epic later is a draft'
   );
   assert.equal(storyTicketsDetail({ ok: false, error: 'boom' }), 'boom');
+});
+
+test('kickoffStoryTickets: finds the repo project and its build agent, files into the project', () => {
+  const calls = [];
+  const issues = [];
+  const run = (cmd, args) => {
+    calls.push(args);
+    const sub = args
+      .filter((a) => !a.startsWith('-'))
+      .slice(0, 2)
+      .join(' ');
+    if (sub === 'workspace list')
+      return { code: 0, stdout: JSON.stringify([{ id: 'ws-1', slug: 'acme' }]), stderr: '' };
+    if (sub === 'project list') {
+      return { code: 0, stdout: JSON.stringify([{ id: 'proj-9', title: 'Newrepo' }]), stderr: '' };
+    }
+    if (sub === 'agent list') {
+      return {
+        code: 0,
+        stdout: JSON.stringify([
+          { id: '11111111-2222-3333-4444-555555555555', name: 'newrepo-build' }
+        ]),
+        stderr: ''
+      };
+    }
+    if (sub === 'issue list')
+      return { code: 0, stdout: JSON.stringify({ issues: [] }), stderr: '' };
+    if (sub === 'issue create') {
+      issues.push(args);
+      return {
+        code: 0,
+        stdout: JSON.stringify({ id: `i-${issues.length}`, identifier: `NR-${issues.length}` }),
+        stderr: ''
+      };
+    }
+    return { code: 0, stdout: '', stderr: '' };
+  };
+  const res = kickoffStoryTickets(run, {
+    slug: 'acme/newrepo',
+    repo: 'newrepo',
+    workspace: 'acme',
+    epics: [
+      {
+        id: 'e',
+        status: 'active',
+        stories: [{ id: 's-1', epic: 'e', title: 'one', status: 'pending', depends_on: [] }]
+      }
+    ]
+  });
+  assert.equal(res.ok, true, res.detail);
+  assert.equal(
+    res.detail,
+    '1 ticket(s) filed, 0 already filed; NR-1 (s-1) assigned to newrepo-build'
+  );
+  const create = issues[0];
+  assert.equal(create[create.indexOf('--project') + 1], 'proj-9');
+  assert.equal(create[create.indexOf('--workspace-id') + 1], 'ws-1');
+  assert.equal(create[create.indexOf('--assignee-id') + 1], '11111111-2222-3333-4444-555555555555');
 });
