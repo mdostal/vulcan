@@ -66,6 +66,7 @@ nav:
       - maintain: commands/maintain.md
       - skill: commands/skill.md
       - mcp: commands/mcp.md
+  - From ticket to main: promotion.md
   - Container: container.md
   - Metrics: metrics.md
   - Architecture: architecture.md

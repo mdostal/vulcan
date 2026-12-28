@@ -1,11 +1,12 @@
 # vulcan maintain
 
-Check an already provisioned repo for drift from what provisioning applies, and optionally repair it. This is the first slice of the BuilderContract `maintain()`: branch policy, the Pantheon merge gate (`gate_steps`) and leftover GitHub Actions workflows.
+Check an already provisioned repo for drift from what provisioning applies, and optionally repair it. This is the first slice of the BuilderContract `maintain()`: branch policy, the Pantheon merge gate (`gate_steps`), leftover GitHub Actions workflows and the `dev` → `main` promotion path.
 
 ## Synopsis
 
 ```
 vulcan maintain <owner/repo> [--json] [--fix] [--pantheon-home <path>] [--gate-step <step>=<command>]...
+                [--main-lag-commits <n>] [--main-lag-days <n>] [--promo-stale-days <n>]
 ```
 
 It runs once and exits, so an event (a push, a webhook, an orchestrator step) can trigger it. There is no daemon or schedule.
@@ -21,6 +22,10 @@ It reads live state only. The meta manifest's recorded `done` items, which `prov
 | `branch-policy.<setting>` | each merge-button setting equals `DESIRED_BRANCH_POLICY` (`allow_rebase_merge=false`, `allow_squash_merge=false`, `allow_merge_commit=true`, `delete_branch_on_merge=false`) | yes                                                   | `configure-branch-policy` (the settings PATCH) |
 | `github-workflows`        | no `.github/workflows` on `dev` (on the default branch while `dev` is missing)                                                                                               | no: remove it in a reviewed PR                        | —                                              |
 | `gate-steps`              | the repo's `pantheon.gods.yaml` entry in pantheon-v2 carries non-empty `gate_steps` (checked only with `--pantheon-home` / `VULCAN_PANTHEON_HOME`)                           | yes, once the entry exists (else run `vulcan import`) | `register-gate-steps` (a pantheon-v2 PR)       |
+
+### Promotion to `main`
+
+With `--pantheon-home`, `maintain` also audits the promotion path. The policy comes from the repo's `pantheon.gods.yaml` entry (`working_branch`, `human_merge`), not from guesses. The checks it reports are `promotion-coverage`, `working-branch`, `release-branch`, `promotion-pr`, `stale-promotion-pr`, `main-lag`, `superseded-promotion-pr` and `promotion-prs`. None of them can be fixed with `--fix`. The thresholds default to 50 commits and 14 days of lag, and 7 days for a stale PR. Change them with `--main-lag-commits`, `--main-lag-days` and `--promo-stale-days`. [From ticket to main](../promotion.md) describes the whole path, which steps are human, and what each check means.
 
 GitHub Actions is not used: tests run locally and the merge gate is Pantheon's (the tenant registry's `gate_steps`, seeded from `pantheon.gods.yaml`; the PR-body gate block; the review closer). So an existing `.github/workflows` directory is drift to remove, and Vulcan never writes under it.
 
@@ -40,7 +45,7 @@ Each drifted item is one finding:
 }
 ```
 
-`--json` prints `{ slug, ok, findings, gateCheck }` (plus `fixes` and `remaining` with `--fix`); without it, one line per finding. The exit code is `0` when no drift is left and `1` otherwise, so a repo with no workflows and a registered gate exits `0`.
+`--json` prints `{ slug, ok, findings, gateCheck, promotionCheck, promotion }` (`promotion` holds the policy, the open promotion PRs and the lag, when checked) (plus `fixes` and `remaining` with `--fix`); without it, one line per finding. The exit code is `0` when no drift is left and `1` otherwise, so a repo with no workflows and a registered gate exits `0`.
 
 ## --fix
 
