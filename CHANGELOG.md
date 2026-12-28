@@ -6,6 +6,22 @@ All notable changes to Vulcan are documented in this file.
 
 ### Added
 
+- **One fleet-wide process check (PANT-3795, vulcan#62).** New `vulcan fleet`
+  runs baseline's Ways of Working audit and maintain's checks (branch policy,
+  workflows, local verification, branch protection, gate_steps/promotion with
+  `--pantheon-home`) for every repo and prints one row per repo. It is
+  report-only by default. `--apply` runs `maintain --fix` plus nurse's
+  idempotent PR on managed repos, and needs `--repos` or `--fleet-wide`.
+  A `fleet: managed|audit-only|exclude` key on `pantheon.gods.yaml` and
+  `pantheon.client-repos.yaml` entries sets each repo's mode. Client repos
+  default to audit-only, `--audit-only`/`--exclude` override, and
+  `vulcan baseline` honours the key too. A state file
+  (`$VULCAN_HOME/fleet-state.json`) shows new and resolved drift.
+  `--file-tickets` files one Multica ticket per drifted managed repo, tagged
+  `vulcan_fleet_drift`; a re-run files nothing and adds only new drift as a
+  comment. A systemd user timer in `scripts/schedule/` runs the check daily
+  without GitHub Actions.
+
 - **One-command product setup (PANT-3789, vulcan#70).** `--kickoff` on
   `provision`, `import` and now `nurse` writes the whole Hive file set in the
   one ways-of-working PR: `hive.config.yaml` shared defaults (missing keys

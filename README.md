@@ -54,6 +54,7 @@ vulcan status    <owner/repo>          # observed state (exists? branch? checkou
 vulcan verify    <owner/repo>          # smoke-test buildability: clone→branch→commit→push→PR→cleanup
 vulcan maintain  <owner/repo> [--fix]  # branch policy, local verification, gate_steps, workflows + dev->main promotion drift; exit 1 on drift, --fix reapplies
 vulcan workflows [<owner/repo>...]     # classify every .github/workflows file (gate, promotion, deploy, release, other); read-only
+vulcan fleet     [--repos a/b] [--apply] # baseline + maintain for every repo, one row each; report-only by default, --file-tickets turns drift into Multica tickets
 ```
 
 The `provision` command ensures:
@@ -70,6 +71,8 @@ Vulcan scaffolds no GitHub Actions workflows: tests run locally and the merge ga
 `--kickoff` (on `provision`, `import` and `nurse`) sets a product up completely in that one PR: `hive.config.yaml` shared defaults, a scanned `.pHive/project-profile.yaml`, `CONTEXT.md`, cross-cutting concerns, a team file and `scripts/gate-summary`, never changing a value the repo already has. It then files the stories in `.pHive/epics` as Multica tickets with their dependencies and assigns the first ready one to `<repo>-build`; a second run changes nothing. See [provision: Kickoff](docs/commands/provision.md#kickoff).
 
 `vulcan nurse` and `vulcan provision --kickoff` also add local verification in the same ways-of-working PR: a `scripts/verify` detected from the repo's stack and a `.githooks/pre-push` that runs it and refuses direct pushes to `main` and `dev` (enable it with `git config core.hooksPath .githooks`). Neither overwrites an existing file. A repo with no detectable tests gets a finding instead of a script that passes trivially. `vulcan maintain` reports a missing or non-executable script or hook, and unprotected branches (`--fix` protects them; a plan that can't is reported as an advisory `not-enforceable` finding). See [maintain](docs/commands/maintain.md).
+
+`vulcan fleet` runs the baseline and maintain checks across the whole fleet in one command, with one row per repo. It is report-only by default. `--apply` changes only the repos named with `--repos`, or every managed repo with `--fleet-wide`. A `fleet: audit-only|exclude` key on a registry entry keeps third-party and client repos out of apply, and out of the run altogether for `exclude`. A state file shows new drift since the last run, and `--file-tickets` files one Multica ticket per drifted repo. A systemd user timer in `scripts/schedule/` runs it daily; GitHub Actions is not used. See [fleet](docs/commands/fleet.md).
 
 Leftover GitHub Actions workflows are migrated, not deleted blindly: `vulcan maintain` classifies each file as gate, promotion, deploy, release or other. `vulcan nurse` opens a PR removing gate and promotion workflows only once the repo's replacement is registered (`gate_steps`, plus `working_branch` for promotion), and fixes the badges and doc links that pointed at them in the same PR. Deploy and release workflows are never removed automatically; each needs a documented replacement or a `workflow_exceptions` entry in the repo's `pantheon.gods.yaml` entry.
 
