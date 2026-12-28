@@ -5,6 +5,7 @@
 //   vulcan verify    <owner/repo>   smoke-test that an agent build can land (branch+push+PR)
 //   vulcan status    <owner/repo>   show observed provisioning state
 //   vulcan maintain  <owner/repo>   report branch-policy/gate drift (--fix reapplies)
+//   vulcan workflows [owner/repo..] classify GitHub Actions workflows (report only)
 //   vulcan skill install <dir>      install a Claude Code skill into a target
 //   vulcan skill list               list installed skills
 //   vulcan mcp add <name> <cmd..>   add an MCP server (opt-in driver)
@@ -30,6 +31,7 @@ import { checkProvisionDrift, verifyProvisionBindings } from '../lib/bindings.mj
 import { runKickoff } from '../lib/kickoff.mjs';
 import { maintain, formatMaintainReport } from '../lib/maintain.mjs';
 import { wireWaysOfWorking } from '../lib/ways-of-working.mjs';
+import { removeWorkflowsPr, reportWorkflows, formatWorkflowsReport } from '../lib/workflows.mjs';
 import {
   resolveBaselineRepos,
   runFleetBaseline,
@@ -180,8 +182,9 @@ Usage:
                    Protection the GitHub plan refuses (private repos) is an advisory
                    not-enforceable finding, not drift. --fix reapplies only the drifted steps
                    (seed-dev-branch, configure-branch-policy, protect-branches,
-                   register-gate-steps PR), then re-checks. Workflows are reported, never removed;
-                   scripts/verify and the hook are added by nurse.
+                   register-gate-steps PR), then re-checks. Each workflow is classified (gate,
+                   promotion, deploy, release, other) and reported, never removed here;
+                   scripts/verify, the hook and workflow removal are nurse's PRs.
   vulcan nurse     <owner/repo> [--json] [--dry] [--no-fix] [--pantheon-home <path>] [--base <branch>]
                    reconciles branch policy/protection/gate drift (via maintain --fix unless --no-fix)
                    and opens one idempotent PR on dev (or --base) wiring Pantheon Ways of Working
@@ -189,6 +192,14 @@ Usage:
                    verification (scripts/verify from the repo's stack when it has tests,
                    .githooks/pre-push). Existing files are never overwritten; an open PR gets what
                    it lacks. A repo with no detectable tests gets a finding, not a script.
+                   With --pantheon-home, a second PR removes gate and promotion workflows whose
+                   replacement is registered (gate_steps; working_branch for promotion) and
+                   drops their README/docs badges. Deploy, release and other workflows are never
+                   removed: they need a documented replacement or a workflow_exceptions entry.
+  vulcan workflows [<owner/repo>...] [--json] [--pantheon-home <path>] [--repos <a/b,c/d>] [--gods-yaml <path>]
+                   report only: classifies every .github/workflows file on each repo's dev (or
+                   default branch) and says what happens to it (remove, blocked, excepted,
+                   manual). With no repos, audits the same fleet as baseline.
   vulcan baseline  [--apply] [--json] [--gods-yaml <path>] [--pantheon-home <path>] [--repos <a/b,c/d>] [--no-multica]
                    audits every active Pantheon/product repo against the full Hive loop baseline
                    (.claude/rules/pantheon-ways-of-working.md, hive.config.yaml Multica adapter,
@@ -375,15 +386,63 @@ async function main() {
             baseBranch,
             localVerify: true
           });
+      // vulcan#60: remove gate/promotion workflows whose replacement is
+      // registered, in their own PR. Deploy/release/other never go here.
+      const removable = (maintainRep.workflows?.items ?? []).filter((i) => i.action === 'remove');
+      const wfRep = !removable.length
+        ? {
+            ok: true,
+            removed: [],
+            detail: maintainRep.gate?.known
+              ? 'no workflow with a registered replacement to remove'
+              : 'workflow removal skipped: pass --pantheon-home to check the registered gate'
+          }
+        : dry
+          ? {
+              ok: true,
+              dry: true,
+              detail: `dry-run: would open a PR into ${baseBranch} removing ${removable.map((i) => i.file).join(', ')}`
+            }
+          : removeWorkflowsPr(defaultRun, {
+              slug,
+              url: sshUrl(slug),
+              repo,
+              baseBranch,
+              workflows: removable
+            });
       const combined = {
         slug,
-        ok: wowRep.ok,
+        ok: wowRep.ok && wfRep.ok,
         dry,
         maintain: maintainRep,
-        waysOfWorking: wowRep
+        waysOfWorking: wowRep,
+        workflows: wfRep
       };
       out(combined);
       if (!combined.ok) process.exitCode = 1;
+      break;
+    }
+    case 'workflows': {
+      let slugs = pos;
+      if (!slugs.length) {
+        try {
+          slugs = resolveBaselineRepos({
+            repos: flagVal('--repos'),
+            godsYaml: flagVal('--gods-yaml'),
+            pantheonHome: pantheonHomeFlag() || null,
+            codeRoot: paths().codeRoot,
+            includeMultica: !flags.has('--no-multica'),
+            multicaProfile: multicaProfile(),
+            run: defaultRun
+          }).map((r) => r.slug);
+        } catch (e) {
+          die(e.message);
+          break;
+        }
+      }
+      const rep = reportWorkflows(defaultRun, slugs, { pantheonHome: pantheonHomeFlag() });
+      if (flags.has('--json')) out(rep);
+      else console.log(formatWorkflowsReport(rep));
       break;
     }
     case 'baseline': {
