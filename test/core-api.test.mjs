@@ -7,6 +7,7 @@ import {
   CORE_API_ROUTES,
   coreApiUrl,
   redact,
+  resolveCallerTokenFromPortunus,
   resolveCoreApiConfig,
   resolveCoreApiToken
 } from '../lib/core-api.mjs';
@@ -63,6 +64,44 @@ test('resolveCoreApiToken: reads from PANTHEON_CALLER_TOKEN_FILE and PANTHEON_SE
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('resolveCoreApiToken: PANTHEON_CALLER_TOKEN_REF reads the token through portunus resolve --exec (PANT-3788)', () => {
+  const calls = [];
+  const run = (cmd, args) => {
+    calls.push({ cmd, args });
+    return { code: 0, stdout: 'tok-from-vault\n', stderr: '' };
+  };
+  assert.equal(resolveCoreApiToken({ PANTHEON_CALLER_TOKEN_REF: 'vulcan-caller-token' }, { run }), 'tok-from-vault');
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].cmd, 'portunus');
+  assert.deepEqual(calls[0].args.slice(0, 4), ['resolve', '--exec', 'env', 'VULCAN_CALLER_TOKEN={{secret:vulcan-caller-token}}']);
+  // The token is never in argv: only the reference marker is.
+  assert.ok(!calls[0].args.join(' ').includes('tok-from-vault'));
+
+  // Env/file sources win; portunus is never spawned when they resolve.
+  calls.length = 0;
+  assert.equal(resolveCoreApiToken({ PANTHEON_CALLER_TOKEN: 'd', PANTHEON_CALLER_TOKEN_REF: 'x' }, { run }), 'd');
+  assert.equal(calls.length, 0);
+
+  // No reference set: portunus is never spawned.
+  assert.equal(resolveCoreApiToken({}, { run }), '');
+  assert.equal(calls.length, 0);
+});
+
+test('resolveCallerTokenFromPortunus: failure, missing binary, or an unresolved marker gives no token', () => {
+  assert.equal(resolveCallerTokenFromPortunus('r', { run: () => ({ code: 1, stdout: '', stderr: 'no grant' }) }), '');
+  assert.equal(resolveCallerTokenFromPortunus('r', { run: () => ({ code: 127, stdout: '', stderr: 'ENOENT' }) }), '');
+  assert.equal(resolveCallerTokenFromPortunus('r', { run: () => ({ code: 0, stdout: '{{secret:r}}', stderr: '' }) }), '');
+  assert.equal(resolveCallerTokenFromPortunus('none', { run: () => { throw new Error('spawned'); } }), '');
+});
+
+test('resolveCoreApiConfig: a missing token message says how to get one', () => {
+  const cfg = resolveCoreApiConfig({ PANTHEON_API_URL: 'http://core-api:3000' }, { run: () => ({ code: 1 }) });
+  assert.equal(cfg.ok, false);
+  assert.match(cfg.error, /PANTHEON_CALLER_TOKEN_REF/);
+  assert.match(cfg.error, /portunus drop/);
+  assert.match(cfg.error, /pantheon-secrets-vulcan/);
 });
 
 test('coreApiUrl and CORE_API_ROUTES build exact proxy URLs', () => {

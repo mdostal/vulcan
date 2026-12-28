@@ -23,6 +23,10 @@ import { mkMulticaHome } from './helpers/multica-home.mjs';
 
 // The host may set VULCAN_MULTICA_PROFILE; these tests pin the profile themselves.
 delete process.env.VULCAN_MULTICA_PROFILE;
+// PANT-3788: dispatchAndDefer creates its ticket only once core-api config
+// resolves, so the dispatch scenarios need a (fake) one to reach issue create.
+process.env.PANTHEON_API_URL = 'http://core-api.test:3000';
+process.env.PANTHEON_CALLER_TOKEN = 'argv-contract-test-token';
 
 const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = JSON.parse(
@@ -137,29 +141,59 @@ function makeRecordingRun(answers = {}) {
 const REFERENCE_AGENT_ID = '84c1c48c-1425-49d9-8dc4-e841f2034654';
 
 /** `multica` answers for a world where nothing Multica-side exists yet, so
- * provision() plans (and executes) every multica-writing step. */
-const EMPTY_MULTICA_WORLD = {
-  'workspace list': () => [{ id: 'ws-1', slug: 'my-workspace', name: 'My Workspace' }],
-  'repo list': () => [],
-  'repo add': () => ({ ok: true }),
-  'project list': () => [],
-  'project create': () => ({ id: 'proj-1' }),
-  // The reference agent is looked up by name here, then read by id; its
-  // instructions carry its own id, so the step also runs `agent update`
-  // (PANT-1313).
-  'agent list': () => [{ id: REFERENCE_AGENT_ID, name: 'auriga-build', archived_at: null }],
-  'agent get': () => ({
-    id: REFERENCE_AGENT_ID,
-    name: 'auriga-build',
-    runtime_id: 'rt-1',
-    instructions:
-      'You are an Auriga build agent for mdostal/auriga. ' +
-      `Trailer: "Pantheon-Agent: auriga-build (${REFERENCE_AGENT_ID})".`
-  }),
-  'agent create': () => ({ id: 'agent-1' }),
-  'agent update': () => ({ id: 'agent-1' }),
-  'issue create': () => ({ id: 'task-1' })
-};
+ * provision() plans (and executes) every multica-writing step. Stateful
+ * where Vulcan reads its own write back (PANT-3788): `project list` shows a
+ * project once `project create` made it, and `agent get` of the created
+ * agent returns what `agent create` was given. */
+function emptyMulticaWorld() {
+  const projects = [];
+  let createdAgent = null;
+  const flag = (args, name) => {
+    const i = args.indexOf(name);
+    return i >= 0 ? args[i + 1] : undefined;
+  };
+  return {
+    'workspace list': () => [{ id: 'ws-1', slug: 'my-workspace', name: 'My Workspace' }],
+    'repo list': () => [],
+    'repo add': () => ({ ok: true }),
+    'project list': () => projects,
+    'project create': (args) => {
+      const p = { id: 'proj-1', title: flag(args, '--title') };
+      projects.push(p);
+      return p;
+    },
+    // The reference agent is looked up by name here, then read by id; its
+    // instructions carry its own id, so the step also runs `agent update`
+    // (PANT-1313).
+    'agent list': () => [{ id: REFERENCE_AGENT_ID, name: 'auriga-build', archived_at: null }],
+    'agent get': (args) =>
+      createdAgent && args.includes(createdAgent.id)
+        ? createdAgent
+        : {
+            id: REFERENCE_AGENT_ID,
+            name: 'auriga-build',
+            runtime_id: 'rt-1',
+            model: 'claude-opus-5-5',
+            instructions:
+              'You are an Auriga build agent for mdostal/auriga. ' +
+              `Trailer: "Pantheon-Agent: auriga-build (${REFERENCE_AGENT_ID})".`
+          },
+    'agent create': (args) => {
+      createdAgent = {
+        id: 'agent-1',
+        name: flag(args, '--name'),
+        permission_mode: flag(args, '--permission-mode'),
+        invocation_targets: args.includes('--public-to-workspace')
+          ? [{ target_type: 'workspace', target_id: 'ws-1' }]
+          : [],
+        model: flag(args, '--model')
+      };
+      return createdAgent;
+    },
+    'agent update': () => ({ id: 'agent-1' }),
+    'issue create': () => ({ id: 'task-1' })
+  };
+}
 
 const fakeRunHttp = async () => ({
   code: 200,
@@ -210,7 +244,7 @@ const SCENARIOS = [
     requiresProfile: true,
     async record() {
       const world = setupWorld();
-      const rec = makeRecordingRun(EMPTY_MULTICA_WORLD);
+      const rec = makeRecordingRun(emptyMulticaWorld());
       try {
         const rep = await provision(undefined, {
           name: 'mdostal/newrepo',
@@ -240,7 +274,7 @@ const SCENARIOS = [
     // PANT-891: provision() forwards its profile into dispatchAndDefer.
     requiresProfile: true,
     async record() {
-      const rec = makeRecordingRun(EMPTY_MULTICA_WORLD);
+      const rec = makeRecordingRun(emptyMulticaWorld());
       await provision(undefined, { run: rec.run, runHttp: fakeRunHttp, profile: PROFILE, multicaHome: MULTICA_HOME });
       return rec.multicaCalls();
     }
@@ -249,7 +283,7 @@ const SCENARIOS = [
     name: 'dispatchAndDefer(): issue create with a body',
     requiresProfile: false,
     async record() {
-      const rec = makeRecordingRun(EMPTY_MULTICA_WORLD);
+      const rec = makeRecordingRun(emptyMulticaWorld());
       await dispatchAndDefer({
         taskBrief: { title: 'Name the repo', body: 'Pick a name.' },
         decisionSpec: { decision_type: 'naming', title: 'Name', options: [] },
@@ -263,7 +297,7 @@ const SCENARIOS = [
     name: 'resolveWorkspaceId(): workspace list',
     requiresProfile: true,
     async record() {
-      const rec = makeRecordingRun(EMPTY_MULTICA_WORLD);
+      const rec = makeRecordingRun(emptyMulticaWorld());
       resolveWorkspaceId(rec.run, 'my-workspace', PROFILE);
       return rec.multicaCalls();
     }
@@ -272,7 +306,7 @@ const SCENARIOS = [
     name: 'multica adapter: createWorkspace / getWorkspace / syncProject',
     requiresProfile: true,
     async record() {
-      const rec = makeRecordingRun(EMPTY_MULTICA_WORLD);
+      const rec = makeRecordingRun(emptyMulticaWorld());
       const params = { workspace: 'my-workspace', profile: PROFILE };
       await multicaAdapter(
         { method: 'createWorkspace', params: { ...params, name: 'newrepo' } },
