@@ -29,11 +29,16 @@ import {
   parseMulticaProjectList,
   findMulticaProjectByTitle,
   DEFAULT_REFERENCE_AGENT,
-  substituteRepoName
+  substituteRepoName,
+  repoScriptPath,
+  resolveGateSteps,
+  verifyPushedGodEntry,
+  dispatchAgentProblems,
+  resolveDispatchAgentModel
 } from '../lib/provision.mjs';
 import { writeMetaEntry } from '../lib/meta-manifest.mjs';
 import { run as execRun } from '../lib/exec.mjs';
-import { readGodsYaml, hasGodEntry } from '../lib/gods-yaml.mjs';
+import { readGodsYaml, hasGodEntry, buildGodEntry, appendGodEntryText, oneLineRole } from '../lib/gods-yaml.mjs';
 import { fileURLToPath } from 'node:url';
 import { mkMulticaHome } from './helpers/multica-home.mjs';
 
@@ -2382,7 +2387,8 @@ test('register-gods-yaml: fresh registration -- branch/commit/push/PR-create seq
       metaRepo,
       noBrand: true,
       pantheonHome,
-      runHttp: fakeMnemosyneRunHttp
+      runHttp: fakeMnemosyneRunHttp,
+      description: 'Digital twin of one person\nsecond line is not the role'
     });
     const result = rep.results.find((r) => r.step === 'register-gods-yaml');
     assert.equal(
@@ -2392,6 +2398,9 @@ test('register-gods-yaml: fresh registration -- branch/commit/push/PR-create seq
     );
     assert.match(result.detail, /pull\/7/);
     assert.deepEqual(checkoutState(), before, 'shared pantheon-v2 checkout must be untouched');
+    // PANT-3788: the Multica project and dispatch agent already exist in
+    // this world, so the steps that make them are not planned.
+    assert.ok(!rep.plan.some((p) => p.step === 'create-multica-project'));
 
     // A real branch was pushed to the real bare "origin" repo, off main,
     // with gods.yaml patched to include both the pre-existing and the new entry.
@@ -2409,13 +2418,26 @@ test('register-gods-yaml: fresh registration -- branch/commit/push/PR-create seq
     // existing line is byte-for-byte intact, and the new entry is in the
     // registry schema (repo/phase present, no url) so god-project-reconciler
     // can act on it.
-    assert.equal(patchedText, COMMENTED_GODS_YAML_WITH_NEWREPO);
+    // PANT-3788: role from --description's first line, the existing project's
+    // id and the dispatch agent's name, instead of a TODO and nulls.
+    assert.equal(
+      patchedText,
+      COMMENTED_GODS_YAML_WITH_NEWREPO.replace(
+        /    role: "TODO[^\n]*\n/,
+        '    role: "Digital twin of one person"\n'
+      )
+        .replace('    multica_agent: null\n    multica_project: null\n', '    multica_agent: newrepo-build\n    multica_project: proj-existing\n')
+    );
     const parsed = readGodsYaml(patchedText);
     assert.equal(hasGodEntry(parsed, 'heimdall'), true, 'pre-existing entry must be preserved');
     const newEntry = parsed.gods.find((e) => e.name === 'newrepo');
     assert.equal(newEntry.repo, 'mdostal/newrepo');
     assert.equal(newEntry.phase, 'building');
     assert.equal(newEntry.url, undefined);
+    assert.equal(newEntry.human_merge, false);
+    assert.equal(newEntry.role, 'Digital twin of one person');
+    assert.equal(newEntry.multica_project, 'proj-existing');
+    assert.equal(newEntry.multica_agent, 'newrepo-build');
 
     // gh pr create used the real branch/base/repo.
     assert.ok(prCreateArgs);
@@ -2892,8 +2914,22 @@ function cleanupMulticaProjectWorld({ codeRoot, metaRepo, pantheonHome }) {
  * probes (already fully provisioned, see setupMulticaProjectWorld), plus a
  * controllable fake for `multica project list`/`multica project create` --
  * the one surface these tests actually exercise. */
-function makeMulticaProjectRun({ projectList = () => [], createResponse } = {}) {
+/** PANT-3788: the project `project create` made shows up in the next
+ * `project list`, as on the server (create-multica-project reads it back). */
+function rememberCreatedProject(res, args, into) {
+  if (!res || res.code !== 0) return;
+  try {
+    const id = JSON.parse(String(res.stdout || '')).id;
+    const title = args[args.indexOf('--title') + 1];
+    if (id && title) into.push({ id, title });
+  } catch {
+    // no JSON id: the read-back finds nothing new
+  }
+}
+
+function makeMulticaProjectRun({ projectList = () => [], createResponse, listsCreated = true } = {}) {
   const calls = [];
+  const createdProjects = [];
   const run = (cmd, args = []) => {
     calls.push({ cmd, args });
     if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
@@ -2929,12 +2965,18 @@ function makeMulticaProjectRun({ projectList = () => [], createResponse } = {}) 
       };
     }
     if (cmd === 'multica' && args[0] === 'project' && args[1] === 'list') {
-      return { code: 0, stdout: JSON.stringify(projectList(args)), stderr: '' };
+      return {
+        code: 0,
+        stdout: JSON.stringify([...projectList(args), ...createdProjects]),
+        stderr: ''
+      };
     }
     if (cmd === 'multica' && args[0] === 'project' && args[1] === 'create') {
-      return createResponse
+      const res = createResponse
         ? createResponse(args)
         : { code: 0, stdout: JSON.stringify({ id: 'proj-1' }), stderr: '' };
+      if (listsCreated) rememberCreatedProject(res, args, createdProjects);
+      return res;
     }
     if (cmd === 'multica' && args[0] === 'agent' && args[1] === 'list') {
       // p-14's hasDispatchAgent probe -- pre-satisfied so these
@@ -3276,6 +3318,7 @@ function setupFamaProjectWorld() {
 /** makeMulticaProjectRun's canned world re-aimed at mdostal/fama. */
 function makeFamaProjectRun({ projectList = () => [], createResponse } = {}) {
   const calls = [];
+  const createdProjects = [];
   const run = (cmd, args = []) => {
     calls.push({ cmd, args });
     if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
@@ -3300,12 +3343,18 @@ function makeFamaProjectRun({ projectList = () => [], createResponse } = {}) {
       return { code: 0, stdout: JSON.stringify(['mdostal/fama']), stderr: '' };
     }
     if (cmd === 'multica' && args[0] === 'project' && args[1] === 'list') {
-      return { code: 0, stdout: JSON.stringify(projectList(args)), stderr: '' };
+      return {
+        code: 0,
+        stdout: JSON.stringify([...projectList(args), ...createdProjects]),
+        stderr: ''
+      };
     }
     if (cmd === 'multica' && args[0] === 'project' && args[1] === 'create') {
-      return createResponse
+      const res = createResponse
         ? createResponse(args)
         : { code: 0, stdout: JSON.stringify({ id: 'proj-1' }), stderr: '' };
+      rememberCreatedProject(res, args, createdProjects);
+      return res;
     }
     if (cmd === 'multica' && args[0] === 'agent' && args[1] === 'list') {
       return { code: 0, stdout: JSON.stringify(['fama-build']), stderr: '' };
@@ -3721,9 +3770,16 @@ test('provision(): register-mnemosyne-scope fresh registration issues the correc
   const { codeRoot, metaRepo, pantheonHome } = world;
   const { run } = makeMnemosyneScopeRun();
   const httpCalls = [];
+  let posted = false;
   const runHttp = async (method, url, opts) => {
     httpCalls.push({ method, url, opts });
-    if (method === 'GET') return { code: 200, stdout: scopesBody('top'), stderr: '' };
+    if (method === 'GET')
+      return {
+        code: 200,
+        stdout: posted ? scopesBody('top', 'newrepo') : scopesBody('top'),
+        stderr: ''
+      };
+    posted = true;
     return { code: 201, stdout: JSON.stringify({ id: 'scope-42', name: 'newrepo' }), stderr: '' };
   };
 
@@ -3749,6 +3805,12 @@ test('provision(): register-mnemosyne-scope fresh registration issues the correc
       `expected register-mnemosyne-scope to succeed, got ${JSON.stringify(result)}`
     );
     assert.match(result.detail, /scope-42/);
+    assert.match(result.detail, /read back/);
+    assert.equal(
+      httpCalls.filter((c) => c.method === 'GET').length,
+      2,
+      'probe GET plus the read-back GET after the POST'
+    );
 
     const getCall = httpCalls.find((c) => c.method === 'GET');
     assert.ok(getCall, 'expected a GET /api/memory/scopes probe');
@@ -3763,6 +3825,34 @@ test('provision(): register-mnemosyne-scope fresh registration issues the correc
 
     const metaText = fs.readFileSync(path.join(metaRepo, 'repos.yaml'), 'utf8');
     assert.match(metaText, /register-mnemosyne-scope:\s*done/);
+  } finally {
+    cleanupMnemosyneScopeWorld(world);
+  }
+});
+
+test('provision(): register-mnemosyne-scope is NOT ok when the POST answers 2xx but the scope never shows up in GET /scopes (PANT-3788)', async () => {
+  const world = setupMnemosyneScopeWorld();
+  const { codeRoot, metaRepo, pantheonHome } = world;
+  const { run } = makeMnemosyneScopeRun();
+  const runHttp = async (method) => {
+    if (method === 'GET') return { code: 200, stdout: scopesBody('top'), stderr: '' };
+    return { code: 201, stdout: JSON.stringify({ id: 'scope-42', name: 'newrepo' }), stderr: '' };
+  };
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      runHttp,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome
+    });
+    const result = rep.results.find((r) => r.step === 'register-mnemosyne-scope');
+    assert.equal(result.ok, false, JSON.stringify(result));
+    assert.match(result.detail, /not in GET \/api\/memory\/scopes/);
+    const metaText = fs.readFileSync(path.join(metaRepo, 'repos.yaml'), 'utf8');
+    assert.doesNotMatch(metaText, /register-mnemosyne-scope:\s*done/);
   } finally {
     cleanupMnemosyneScopeWorld(world);
   }
@@ -4305,16 +4395,64 @@ const REFERENCE_ROSTER = [
   { id: CONSUS_BUILD_ID, name: 'consus-build', archived_at: null },
   { id: CONSUS_DEV_ID, name: 'consus-dev', archived_at: null }
 ];
+/** PANT-3788: what every new dispatch agent is created with. */
+const OPEN_AGENT_FLAGS = [
+  '--description',
+  'Newrepo build lane for mdostal/newrepo (plugin-hive execute/review/test).',
+  '--permission-mode',
+  'public_to',
+  '--public-to-workspace',
+  '--model',
+  'claude-opus-5-5'
+];
 const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** PANT-3788: the model the fake reference agent runs on, as live build
+ * agents do. Added to a JSON reference answer that names none. */
+const REFERENCE_MODEL = 'claude-opus-5-5';
+
+/** What the fake `multica agent get` answers for the agent `agent create`
+ * just made: built from the create argv, the way the server stores it. */
+function agentFromCreateArgs(id, args) {
+  const flag = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
+  const mode = flag('--permission-mode') || 'private';
+  return {
+    id,
+    name: flag('--name'),
+    model: flag('--model') || '',
+    description: flag('--description') || '',
+    permission_mode: mode,
+    visibility: mode === 'public_to' ? 'workspace' : 'private',
+    invocation_targets: args.includes('--public-to-workspace')
+      ? [{ target_type: 'workspace', target_id: 'ws-test' }]
+      : []
+  };
+}
+
+function withReferenceModel(res, referenceModel) {
+  if (!referenceModel || !res || res.code !== 0) return res;
+  try {
+    const parsed = JSON.parse(String(res.stdout || ''));
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && parsed.model === undefined) {
+      return { ...res, stdout: JSON.stringify({ ...parsed, model: referenceModel }) };
+    }
+  } catch {
+    // raw-text reference answer: left as is
+  }
+  return res;
+}
 
 function makeDispatchAgentRun({
   agentList = () => [],
   agentListResponse,
   getResponse,
   createResponse,
-  updateResponse
+  updateResponse,
+  createdAgentResponse,
+  referenceModel = REFERENCE_MODEL
 } = {}) {
   const calls = [];
+  let created = null;
   const run = (cmd, args = []) => {
     calls.push({ cmd, args });
     if (cmd === 'gh' && args[0] === 'repo' && args[1] === 'view') {
@@ -4354,13 +4492,18 @@ function makeDispatchAgentRun({
       };
     }
     if (cmd === 'multica' && args[0] === 'agent' && args[1] === 'get') {
+      // PANT-3788: the read-back of the agent this run created.
+      if (created && args[2] === created.id) {
+        if (createdAgentResponse) return createdAgentResponse(args, created);
+        return { code: 0, stdout: JSON.stringify(agentFromCreateArgs(created.id, created.args)), stderr: '' };
+      }
       // The real CLI: `agent get` takes an id only (PANT-1313).
       if (!UUID_SHAPE.test(String(args[2]))) {
         return { code: 1, stdout: '', stderr: 'Invalid request: invalid agent id' };
       }
-      return getResponse
-        ? getResponse(args)
-        : {
+      if (getResponse) return withReferenceModel(getResponse(args), referenceModel);
+      return withReferenceModel(
+        {
             code: 0,
             stdout: JSON.stringify({
               instructions:
@@ -4368,12 +4511,23 @@ function makeDispatchAgentRun({
               runtime_id: 'rt-reference'
             }),
             stderr: ''
-          };
+        },
+        referenceModel
+      );
     }
     if (cmd === 'multica' && args[0] === 'agent' && args[1] === 'create') {
-      return createResponse
+      const res = createResponse
         ? createResponse(args)
         : { code: 0, stdout: JSON.stringify({ id: 'agent-1' }), stderr: '' };
+      if (res.code === 0) {
+        try {
+          const id = JSON.parse(String(res.stdout || '')).id;
+          if (id) created = { id, args };
+        } catch {
+          // no id in the answer: nothing to read back by id
+        }
+      }
+      return res;
     }
     if (cmd === 'multica' && args[0] === 'agent' && args[1] === 'update') {
       return updateResponse
@@ -4492,8 +4646,9 @@ test('provision(): create-dispatch-agent falls back to raw stdout as the instruc
       noBrand: true,
       pantheonHome,
       runHttp: fakeMnemosyneRunHttp,
-      // Non-JSON reference output carries no runtime_id, so supply one.
-      runtimeId: 'rt-flag'
+      // Non-JSON reference output carries no runtime_id or model, so supply them.
+      runtimeId: 'rt-flag',
+      env: { VULCAN_AGENT_MODEL: 'claude-opus-5-5' }
     });
 
     const result = rep.results.find((r) => r.step === 'create-dispatch-agent');
@@ -4739,8 +4894,10 @@ test('provision(): create-dispatch-agent never passes the reference agent NAME t
   const { result, agentCalls } = await runDispatchIdentity();
   assert.equal(result.ok, true, JSON.stringify(result));
   const gets = agentCalls('get');
-  assert.equal(gets.length, 1);
+  // The reference agent, by id, then (PANT-3788) the read-back of the new one.
+  assert.equal(gets.length, 2);
   assert.equal(gets[0].args[2], AURIGA_BUILD_ID);
+  assert.notEqual(gets[1].args[2], AURIGA_BUILD_ID);
 });
 
 test('provision(): create-dispatch-agent fails with the known agent names when the reference agent is not in `multica agent list`', async () => {
@@ -5010,7 +5167,8 @@ test('provision(): create-dispatch-agent passes the --runtime-id flag value, ove
     '--runtime-id',
     'rt-flag',
     '--instructions',
-    'You are an Newrepo build agent for mdostal/newrepo.'
+    'You are an Newrepo build agent for mdostal/newrepo.',
+    ...OPEN_AGENT_FLAGS
   ]);
 });
 
@@ -5031,7 +5189,8 @@ test('provision(): create-dispatch-agent falls back to VULCAN_RUNTIME_ID when no
     '--runtime-id',
     'rt-env',
     '--instructions',
-    'You are an Newrepo build agent for mdostal/newrepo.'
+    'You are an Newrepo build agent for mdostal/newrepo.',
+    ...OPEN_AGENT_FLAGS
   ]);
 });
 
@@ -5054,7 +5213,8 @@ test("provision(): create-dispatch-agent uses the reference agent's runtime_id w
     '--runtime-id',
     'rt-reference',
     '--instructions',
-    'You are an Newrepo build agent for mdostal/newrepo.'
+    'You are an Newrepo build agent for mdostal/newrepo.',
+    ...OPEN_AGENT_FLAGS
   ]);
 });
 
@@ -5528,4 +5688,205 @@ test('PANT-3439 pantheonV2CheckoutPath: accepts the parent or the pantheon-v2 ch
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+// --- PANT-3788: a step is ok only after its result was read back ----------
+
+test('provision(): create-dispatch-agent is NOT ok when the created agent reads back private with no model, and says how to fix it (PANT-3788)', async () => {
+  const world = setupDispatchAgentWorld();
+  const { codeRoot, metaRepo, pantheonHome } = world;
+  const { run } = makeDispatchAgentRun({
+    createdAgentResponse: (_args, created) => ({
+      code: 0,
+      stdout: JSON.stringify({
+        id: created.id,
+        name: 'newrepo-build',
+        permission_mode: 'private',
+        invocation_targets: [],
+        model: ''
+      }),
+      stderr: ''
+    })
+  });
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome,
+      runHttp: fakeMnemosyneRunHttp
+    });
+    const result = rep.results.find((r) => r.step === 'create-dispatch-agent');
+    assert.equal(result.ok, false, JSON.stringify(result));
+    assert.match(result.detail, /permission_mode is "private"/);
+    assert.match(result.detail, /no workspace invocation target/);
+    assert.match(result.detail, /no model/);
+    assert.match(result.detail, /multica agent update agent-1 --permission-mode public_to --public-to-workspace --model claude-opus-5-5/);
+    const metaText = fs.readFileSync(path.join(metaRepo, 'repos.yaml'), 'utf8');
+    assert.doesNotMatch(metaText, /create-dispatch-agent:\s*done/);
+  } finally {
+    cleanupDispatchAgentWorld(world);
+  }
+});
+
+test('provision(): create-dispatch-agent creates nothing when neither the reference agent nor VULCAN_AGENT_MODEL names a model (PANT-3788)', async () => {
+  const world = setupDispatchAgentWorld();
+  const { codeRoot, metaRepo, pantheonHome } = world;
+  const { run, calls } = makeDispatchAgentRun({ referenceModel: null });
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome,
+      runHttp: fakeMnemosyneRunHttp,
+      env: {}
+    });
+    const result = rep.results.find((r) => r.step === 'create-dispatch-agent');
+    assert.equal(result.ok, false, JSON.stringify(result));
+    assert.match(result.detail, /VULCAN_AGENT_MODEL/);
+    assert.equal(
+      calls.filter((c) => c.cmd === 'multica' && c.args[0] === 'agent' && c.args[1] === 'create').length,
+      0,
+      'no agent may be created without a model'
+    );
+  } finally {
+    cleanupDispatchAgentWorld(world);
+  }
+});
+
+test('dispatchAgentProblems / resolveDispatchAgentModel (PANT-3788)', () => {
+  assert.deepEqual(
+    dispatchAgentProblems({
+      permission_mode: 'public_to',
+      invocation_targets: [{ target_type: 'workspace', target_id: 'ws' }],
+      model: 'm'
+    }),
+    []
+  );
+  assert.equal(dispatchAgentProblems({ permission_mode: 'private', invocation_targets: [], model: '' }).length, 3);
+  assert.deepEqual(dispatchAgentProblems(null), ['`multica agent get` returned no agent JSON']);
+  assert.equal(resolveDispatchAgentModel('{"model":"ref-model"}', { VULCAN_AGENT_MODEL: 'env' }), 'ref-model');
+  assert.equal(resolveDispatchAgentModel('{"model":""}', { VULCAN_AGENT_MODEL: 'env' }), 'env');
+  assert.equal(resolveDispatchAgentModel('raw text', {}), '');
+});
+
+test('provision(): create-multica-project is NOT ok when the created project is not in `multica project list` afterwards (PANT-3788)', async () => {
+  const world = setupMulticaProjectWorld();
+  const { codeRoot, metaRepo, pantheonHome } = world;
+  const { run } = makeMulticaProjectRun({ projectList: () => [], listsCreated: false });
+  try {
+    const rep = await provision(undefined, {
+      name: 'mdostal/newrepo',
+      run,
+      codeRoot,
+      metaRepo,
+      noBrand: true,
+      pantheonHome,
+      runHttp: fakeMnemosyneRunHttp,
+      workspace: 'my-workspace'
+    });
+    const result = rep.results.find((r) => r.step === 'create-multica-project');
+    assert.equal(result.ok, false, JSON.stringify(result));
+    assert.match(result.detail, /not in `multica project list`/);
+    const metaText = fs.readFileSync(path.join(metaRepo, 'repos.yaml'), 'utf8');
+    assert.doesNotMatch(metaText, /create-multica-project:\s*done/);
+  } finally {
+    cleanupMulticaProjectWorld(world);
+  }
+});
+
+test('planProvision: the Multica project, Mnemosyne scope and dispatch agent come before register-gods-yaml, so the entry can name them (PANT-3788)', () => {
+  const plan = planProvision('mdostal/newrepo', {
+    exists: true,
+    hasLocal: true,
+    pantheonHome: '/tmp/ph',
+    hasPantheonLink: false
+  }).map((p) => p.step);
+  const at = (s) => plan.indexOf(s);
+  for (const s of ['create-multica-project', 'register-mnemosyne-scope', 'create-dispatch-agent', 'register-gods-yaml']) {
+    assert.ok(at(s) >= 0, `${s} missing from ${plan.join(', ')}`);
+  }
+  assert.ok(at('create-multica-project') < at('register-gods-yaml'));
+  assert.ok(at('create-dispatch-agent') < at('register-gods-yaml'));
+  assert.ok(at('register-mnemosyne-scope') < at('register-gods-yaml'));
+});
+
+test('repoScriptPath: only a relative path in the first word is a repo script (PANT-3788)', () => {
+  assert.equal(repoScriptPath('scripts/verify'), 'scripts/verify');
+  assert.equal(repoScriptPath('./bin/check --fast'), 'bin/check');
+  assert.equal(repoScriptPath('bash scripts/verify'), '');
+  assert.equal(repoScriptPath('npm test'), '');
+  assert.equal(repoScriptPath('/usr/bin/make'), '');
+  assert.equal(repoScriptPath('../outside/x'), '');
+  assert.equal(repoScriptPath('$HOME/x'), '');
+  assert.equal(repoScriptPath(''), '');
+});
+
+test('resolveGateSteps: a declared step whose script is not on the branch is not registered, and the detail points at vulcan#59 (PANT-3788 gap 6)', () => {
+  const probes = [];
+  const run = (cmd, args) => {
+    probes.push(args[1]);
+    if (String(args[1]).includes('scripts/verify')) return { code: 1, stdout: '', stderr: 'gh: Not Found (HTTP 404)' };
+    return { code: 0, stdout: 'bin/check', stderr: '' };
+  };
+  const declared = [
+    { step: 'verify', command: 'scripts/verify' },
+    { step: 'check', command: './bin/check' },
+    { step: 'test', command: 'npm test' }
+  ];
+  const r = resolveGateSteps(run, 'mdostal/newrepo', { declared, ref: 'dev' });
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.steps.map((s) => s.step), ['check', 'test']);
+  assert.deepEqual(r.missing, ['verify (scripts/verify)']);
+  assert.match(r.detail, /vulcan#59/);
+  assert.deepEqual(probes, [
+    'repos/mdostal/newrepo/contents/scripts/verify?ref=dev',
+    'repos/mdostal/newrepo/contents/bin/check?ref=dev'
+  ]);
+
+  const broken = resolveGateSteps(() => ({ code: 1, stdout: '', stderr: 'HTTP 502' }), 'mdostal/newrepo', {
+    declared: [{ step: 'verify', command: 'scripts/verify' }]
+  });
+  assert.equal(broken.ok, false);
+  assert.match(broken.detail, /HTTP 502/);
+});
+
+test('oneLineRole / buildGodEntry: --description becomes a one-line role, human_merge defaults to false (PANT-3788 gap 2)', () => {
+  assert.equal(oneLineRole('\n  Digital   twin of one person \nmore'), 'Digital twin of one person');
+  assert.equal(oneLineRole(''), '');
+  const e = buildGodEntry({
+    slug: 'mdostal/sosia',
+    repo: 'sosia',
+    role: 'Digital twin',
+    multicaAgent: 'sosia-build',
+    multicaProject: 'proj-9'
+  });
+  assert.equal(e.role, 'Digital twin');
+  assert.equal(e.human_merge, false);
+  assert.equal(e.multica_agent, 'sosia-build');
+  assert.equal(e.multica_project, 'proj-9');
+  assert.deepEqual(Object.keys(e).slice(0, 3), ['name', 'repo', 'human_merge']);
+});
+
+test('verifyPushedGodEntry: empty when the pushed entry matches, names every field that differs (PANT-3788)', () => {
+  const want = buildGodEntry({
+    slug: 'mdostal/sosia',
+    repo: 'sosia',
+    role: 'Digital twin',
+    multicaAgent: 'sosia-build',
+    multicaProject: 'proj-9'
+  });
+  const good = appendGodEntryText('gods:\n', want);
+  assert.equal(verifyPushedGodEntry(good, want, 'sosia', 'mdostal/sosia'), '');
+  const stale = appendGodEntryText('gods:\n', buildGodEntry({ slug: 'mdostal/sosia', repo: 'sosia' }));
+  const diff = verifyPushedGodEntry(stale, want, 'sosia', 'mdostal/sosia');
+  assert.match(diff, /role is/);
+  assert.match(diff, /multica_project is null, expected "proj-9"/);
+  assert.match(diff, /multica_agent is null, expected "sosia-build"/);
+  assert.match(verifyPushedGodEntry('gods: []\n', want, 'sosia', 'mdostal/sosia'), /no entry for sosia/);
 });
