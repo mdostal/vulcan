@@ -34,6 +34,10 @@ function fakeRemote(overrides = {}) {
     settings: { ...DESIRED_BRANCH_POLICY },
     workflows: [],
     hasVerifyScript: true,
+    // PANT-3794: blobs on dev (path -> git mode) and branch protection state.
+    tree: { 'scripts/verify': '100755', '.githooks/pre-push': '100755' },
+    fileText: {},
+    protection: { main: 'protected', dev: 'protected' },
     gods: undefined,
     // PANT-3801 promotion state: GitHub default branch, open PRs into main,
     // the working branch's lead over main, and branch head SHAs.
@@ -76,8 +80,9 @@ function fakeRemote(overrides = {}) {
     if (cmd === 'gh' && args[1]?.startsWith(`repos/${SLUG}/pulls?state=open&base=main`)) {
       return ok(JSON.stringify(remote.pulls));
     }
-    if (cmd === 'gh' && args[1]?.startsWith(`repos/${SLUG}/branches/`)) {
-      const name = args[1].slice(`repos/${SLUG}/branches/`.length);
+    const head = args[1]?.match(new RegExp(`^repos/${SLUG}/branches/([^/]+)$`));
+    if (cmd === 'gh' && head && args.includes('.commit.sha')) {
+      const name = head[1];
       return remote.branches.includes(name)
         ? ok(`${remote.heads[name] ?? `${name}-head-sha-0000000`}\n`)
         : notFound;
@@ -90,6 +95,40 @@ function fakeRemote(overrides = {}) {
     }
     if (cmd === 'gh' && args[1]?.startsWith(`repos/${SLUG}/contents/.github/workflows`)) {
       return remote.workflows.length ? ok(remote.workflows.join('\n') + '\n') : notFound;
+    }
+    if (cmd === 'gh' && args[1]?.startsWith(`repos/${SLUG}/git/trees/`)) {
+      return ok(
+        Object.entries(remote.tree)
+          .map(([p, m]) => `${m} ${p}`)
+          .join('\n') + '\n'
+      );
+    }
+    const prot = args[1]?.match(new RegExp(`^repos/${SLUG}/branches/([^/]+)/protection$`));
+    if (cmd === 'gh' && prot) {
+      const branch = prot[1];
+      if (args.includes('PUT')) {
+        remote.protection[branch] = 'protected';
+        return ok('{}');
+      }
+      const state = remote.protection[branch] ?? 'protected';
+      if (state === 'protected') return ok('url\n');
+      if (state === 'unprotected') {
+        return { code: 1, stdout: '', stderr: 'gh: Branch not protected (HTTP 404)' };
+      }
+      return {
+        code: 1,
+        stdout: '',
+        stderr:
+          'gh: Upgrade to GitHub Pro or make this repository public to enable this feature. (HTTP 403)'
+      };
+    }
+    if (
+      cmd === 'gh' &&
+      args[1]?.startsWith(`repos/${SLUG}/contents/`) &&
+      args[1] !== `repos/${SLUG}/contents/scripts/verify?ref=dev`
+    ) {
+      const rel = args[1].slice(`repos/${SLUG}/contents/`.length).split('?')[0];
+      if (rel in remote.fileText) return ok(Buffer.from(remote.fileText[rel]).toString('base64'));
     }
     if (cmd === 'gh' && args[1] === `repos/${SLUG}/contents/scripts/verify?ref=dev`) {
       return remote.hasVerifyScript ? ok('scripts/verify\n') : notFound;
@@ -141,7 +180,8 @@ function fakeRemote(overrides = {}) {
 
 const isWrite = (c) =>
   (c[0] === 'git' && (c.includes('push') || c.includes('clone') || c.includes('commit'))) ||
-  (c[0] === 'gh' && (c.includes('PATCH') || (c[1] === 'pr' && c[2] === 'create')));
+  (c[0] === 'gh' &&
+    (c.includes('PATCH') || c.includes('PUT') || (c[1] === 'pr' && c[2] === 'create')));
 const checks = (findings) => findings.map((f) => f.check);
 const workflowWrites = (calls) =>
   calls.filter((c) => c.some((x) => typeof x === 'string' && x.includes('.github/workflows/')));
@@ -420,13 +460,90 @@ test('promotion: entry without working_branch is unfixable drift; --fix leaves i
   assert.equal(calls.filter(isWrite).length, 0);
 });
 
-test('promotion: lagging main and a leftover promote.yml PR exit non-zero', () => {
+test('promotion: lagging main and a leftover promote.yml PR are advisory, exit zero', () => {
   const { run, pantheonHome } = fakeRemote({
     gods: godsYaml(),
     lag: { ahead_by: 80, behind_by: 0, oldest: '2026-09-01T00:00:00Z' },
     pulls: [{ number: 30, head: 'dev', sha: 'x', created_at: '2026-09-02T00:00:00Z', url: 'u30' }]
   });
   const rep = maintain(SLUG, { run, pantheonHome, now: new Date('2026-12-28T00:00:00Z') });
-  assert.equal(rep.ok, false);
+  assert.equal(rep.ok, true);
   assert.deepEqual(checks(rep.findings), ['superseded-promotion-pr', 'main-lag', 'promotion-pr']);
+  assert.ok(rep.findings.every((f) => f.advisory && !f.fixable));
+  assert.match(formatMaintainReport(rep), /no drift; 3 advisory item\(s\)/);
+});
+
+// PANT-3794 (vulcan#59): local verification.
+test('missing scripts/verify with detectable tests: finding points at nurse', () => {
+  const { run } = fakeRemote({
+    tree: { 'package.json': '100644', 'test/a.test.mjs': '100644', '.githooks/pre-push': '100755' },
+    fileText: { 'package.json': JSON.stringify({ scripts: { test: 'node --test', build: 'tsc' } }) }
+  });
+  const rep = maintain(SLUG, { run });
+  assert.equal(rep.ok, false);
+  const f = rep.findings.find((x) => x.check === 'verify-script');
+  assert.equal(f.actual, 'missing');
+  assert.equal(f.fixable, false);
+  assert.match(f.detail, /vulcan nurse/);
+  assert.match(f.detail, /node: build, test/);
+});
+
+test('no detectable tests: a no-tests finding, never a trivially passing script', () => {
+  const { run } = fakeRemote({
+    tree: { 'package.json': '100644', '.githooks/pre-push': '100755' },
+    fileText: {
+      'package.json': JSON.stringify({
+        scripts: { test: 'echo "Error: no test specified" && exit 1' }
+      })
+    }
+  });
+  const rep = maintain(SLUG, { run });
+  const f = rep.findings.find((x) => x.check === 'verify-script');
+  assert.equal(f.actual, 'missing; no detectable tests');
+  assert.match(f.detail, /does not scaffold/);
+});
+
+test('non-executable scripts/verify and missing hook are both reported', () => {
+  const { run } = fakeRemote({ tree: { 'scripts/verify': '100644' } });
+  const rep = maintain(SLUG, { run });
+  assert.deepEqual(
+    rep.findings.map((f) => [f.check, f.actual]),
+    [
+      ['verify-script', 'not executable'],
+      ['pre-push-hook', 'missing']
+    ]
+  );
+  assert.match(rep.findings[1].detail, /core\.hooksPath \.githooks/);
+});
+
+test('branch protection refused by the plan: advisory not-enforceable, still ok', () => {
+  const { run, calls } = fakeRemote({
+    protection: { main: 'not-enforceable', dev: 'not-enforceable' }
+  });
+  const rep = maintain(SLUG, { run, fix: true });
+  assert.equal(rep.ok, true);
+  assert.deepEqual(checks(rep.findings), ['branch-protection.main', 'branch-protection.dev']);
+  assert.ok(rep.findings.every((f) => f.actual === 'not-enforceable' && f.advisory));
+  assert.equal(calls.filter(isWrite).length, 0);
+  assert.match(formatMaintainReport(rep), /no drift; 2 advisory item\(s\)[\s\S]*\[advisory\]/);
+});
+
+test('unprotected branches: --fix protects exactly those', () => {
+  const { run, calls, remote } = fakeRemote({
+    protection: { main: 'protected', dev: 'unprotected' }
+  });
+  const report = maintain(SLUG, { run });
+  assert.equal(report.ok, false);
+  assert.deepEqual(checks(report.findings), ['branch-protection.dev']);
+  const fixed = maintain(SLUG, { run, fix: true });
+  assert.equal(fixed.ok, true);
+  assert.deepEqual(
+    fixed.fixes.map((x) => [x.step, x.ok]),
+    [['protect-branches', true]]
+  );
+  const puts = calls.filter((c) => c.includes('PUT'));
+  assert.equal(puts.length, 1);
+  assert.equal(puts[0][2], `repos/${SLUG}/branches/dev/protection`);
+  assert.ok(puts[0].includes('enforce_admins=true'));
+  assert.equal(remote.protection.dev, 'protected');
 });

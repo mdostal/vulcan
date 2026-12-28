@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  ADVISORY_CHECKS,
   DEFAULT_THRESHOLDS,
   PROMOTION_MERGE,
   checkPromotion,
@@ -244,4 +245,34 @@ test('a failed PR read is a finding, not "no drift"', () => {
   const r = checkPromotion(run, SLUG, registered, { now: NOW });
   assert.deepEqual(checks(r), ['promotion-prs']);
   assert.equal(r.findings[0].actual, 'probe failed');
+});
+
+test('state checks are advisory; registration gaps and failed reads block', () => {
+  const lagging = checkPromotion(
+    fakeGh({
+      lag: { ahead_by: 80, behind_by: 0, oldest: daysAgo(30) },
+      pulls: [promoPr({ sha: 'b'.repeat(40) }), promoPr({ number: 30, head: 'dev' })]
+    }).run,
+    SLUG,
+    registered,
+    { now: NOW }
+  );
+  assert.ok(lagging.findings.length >= 3, JSON.stringify(lagging.findings));
+  for (const f of lagging.findings) {
+    assert.ok(ADVISORY_CHECKS.has(f.check), f.check);
+    assert.equal(f.advisory, true, f.check);
+  }
+  const blocking = [
+    checkPromotion(fakeGh().run, SLUG, policy({ repo: SLUG }), { now: NOW }),
+    checkPromotion(fakeGh({ branches: ['dev'] }).run, SLUG, registered, { now: NOW }),
+    checkPromotion(fakeGh({ pullsFail: true }).run, SLUG, registered, { now: NOW })
+  ].flatMap((r) => r.findings);
+  assert.deepEqual(
+    blocking.map((f) => [f.check, Boolean(f.advisory)]),
+    [
+      ['working-branch', false],
+      ['release-branch', false],
+      ['promotion-prs', false]
+    ]
+  );
 });

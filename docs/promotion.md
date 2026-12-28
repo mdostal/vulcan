@@ -33,18 +33,18 @@ Before Pantheon opened promotion PRs, a GitHub Actions `promote.yml` workflow op
 
 ## What `vulcan maintain` reports
 
-These checks run with `--pantheon-home` (or `VULCAN_PANTHEON_HOME`). Without it the report says `promotion: skipped`. Every promotion finding is `fixable: false`. The fix is a pantheon-v2 PR, a human merge, or closing a PR, and `--fix` does none of these.
+These checks run with `--pantheon-home` (or `VULCAN_PANTHEON_HOME`). Without it the report says `promotion: skipped`. Every promotion finding is `fixable: false`. The fix is a pantheon-v2 PR, a human merge, or closing a PR, and `--fix` does none of these. The last column says whether a finding fails `maintain` (exit `1`) or is `advisory` (shown, exit `0`). Advisory findings report state that waits on a human or on the closer, so a repo that is simply waiting for its promotion merge doesn't count as drifted. Configuration gaps and failed reads block.
 
-| Check                     | Reported when                                                                                                                                  | What to do                                            |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| `promotion-coverage`      | the repo is not in `pantheon.gods.yaml`, or its registered working branch does not exist on GitHub                                             | `vulcan import`, or fix `working_branch`              |
-| `working-branch`          | the entry has no `working_branch`, or it is `main`                                                                                             | add `working_branch: <branch>` in a pantheon-v2 PR    |
-| `release-branch`          | `main` is missing or shares no history with the working branch                                                                                 | create `main`                                         |
-| `promotion-pr`            | the working branch is ahead of `main` with no `promo/` PR open, or more than one `promo/` PR is open                                           | the next closer merge opens it; close extras          |
-| `stale-promotion-pr`      | the `promo/` PR's head is not the working branch head (a failed fast-forward), or it has been open `--promo-stale-days` (7)                    | merge it (human), or check the closer log             |
-| `main-lag`                | the working branch is `--main-lag-commits` (50) or more ahead of `main`, or its oldest unpromoted commit is `--main-lag-days` (14) or more old | merge the promotion PR (human)                        |
-| `superseded-promotion-pr` | an open PR into `main` from the working branch (`promote.yml`)                                                                                 | close it                                              |
-| `promotion-prs`           | the open-PR read failed                                                                                                                        | re-run; a failed read is never reported as "no drift" |
+| Check                     | Reported when                                                                                                                                  | What to do                                            | Blocks?  |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | -------- |
+| `promotion-coverage`      | the repo is not in `pantheon.gods.yaml`, or its registered working branch does not exist on GitHub                                             | `vulcan import`, or fix `working_branch`              | blocks   |
+| `working-branch`          | the entry has no `working_branch`, or it is `main`                                                                                             | add `working_branch: <branch>` in a pantheon-v2 PR    | blocks   |
+| `release-branch`          | `main` is missing or shares no history with the working branch                                                                                 | create `main`                                         | blocks   |
+| `promotion-pr`            | the working branch is ahead of `main` with no `promo/` PR open, or more than one `promo/` PR is open                                           | the next closer merge opens it; close extras          | advisory |
+| `stale-promotion-pr`      | the `promo/` PR's head is not the working branch head (a failed fast-forward), or it has been open `--promo-stale-days` (7)                    | merge it (human), or check the closer log             | advisory |
+| `main-lag`                | the working branch is `--main-lag-commits` (50) or more ahead of `main`, or its oldest unpromoted commit is `--main-lag-days` (14) or more old | merge the promotion PR (human)                        | advisory |
+| `superseded-promotion-pr` | an open PR into `main` from the working branch (`promote.yml`)                                                                                 | close it                                              | advisory |
+| `promotion-prs`           | the open-PR read failed                                                                                                                        | re-run; a failed read is never reported as "no drift" | blocks   |
 
 The report also shows the GitHub default branch. That is information only: the flow works whether the default is `main` or the working branch. The oldest-unpromoted-commit age comes from the first page of GitHub's compare API.
 
