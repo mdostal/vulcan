@@ -150,6 +150,10 @@
         "required": false,
         "short": "-h"
       },
+      "--include-closed": {
+        "type": "bool",
+        "required": false
+      },
       "--limit": {
         "type": "int",
         "required": false

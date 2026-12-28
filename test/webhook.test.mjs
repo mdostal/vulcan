@@ -34,7 +34,8 @@ function fakeGitHub({
   pingCode = 202,
   secret = SECRET,
   openIssues = [],
-  tickets = {}
+  tickets = {},
+  oldCli = false
 } = {}) {
   const state = { hooks: hooks.map((h) => structuredClone(h)), deliveries: {}, nextId: 100 };
   const calls = [];
@@ -51,7 +52,14 @@ function fakeGitHub({
     if (cmd === 'multica') {
       const meta = args[args.indexOf('--metadata') + 1];
       const [key, ...rest] = meta.split('=');
-      const found = tickets[rest.join('=')] === key;
+      // tickets: url -> 'key' or 'key:cancelled'. The current CLI hides
+      // cancelled tickets without --include-closed; an old one rejects it.
+      const closedFlag = args.includes('--include-closed');
+      if (closedFlag && oldCli) {
+        return { code: 1, stdout: '', stderr: 'unknown flag: --include-closed' };
+      }
+      const [tkey, status] = String(tickets[rest.join('=')] || '').split(':');
+      const found = tkey === key && (status !== 'cancelled' || closedFlag || oldCli);
       return ok({ issues: found ? [{ id: 'x' }] : [], total: found ? 1 : 0 });
     }
     if (cmd !== 'gh') throw new Error(`unexpected ${cmd}`);
@@ -243,6 +251,29 @@ test('findUntrackedIssues: open issues without a github_issue (or githubUrl) tic
   const list = gh.calls.find((c) => c.argv[0] === 'gh').argv;
   assert.ok(list.includes('--paginate'));
   assert.match(list.join(' '), /select\(\.pull_request == null\)/);
+});
+
+// Review F1: mdostal/consus#191 is open and its only ticket is cancelled.
+test('findUntrackedIssues: an issue whose only ticket is cancelled counts as tracked', () => {
+  const url = 'https://github.com/acme/widget/issues/7';
+  const gh = fakeGitHub({ openIssues: [url], tickets: { [url]: 'github_issue:cancelled' } });
+  const r = findUntrackedIssues(gh.run, SLUG);
+  assert.deepEqual(r.untracked, []);
+  const lists = gh.calls.filter((c) => c.argv[0] === 'multica');
+  assert.equal(lists.length, 1);
+  assert.ok(lists[0].argv.includes('--include-closed'));
+});
+
+test('findUntrackedIssues: an older multica without --include-closed falls back to the plain list', () => {
+  const url = 'https://github.com/acme/widget/issues/7';
+  const gh = fakeGitHub({
+    openIssues: [url, url.replace('7', '8')],
+    tickets: { [url]: 'github_issue:cancelled' },
+    oldCli: true
+  });
+  const r = findUntrackedIssues(gh.run, SLUG);
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.untracked, [url.replace('7', '8')]);
 });
 
 test('importOpenIssues: posts import-open with the caller token and reports counts', async () => {
