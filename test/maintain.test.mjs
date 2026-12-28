@@ -520,12 +520,17 @@ test('product standard: each declared item is said, read from dev', () => {
 
 test('product standard: a library is exempt only with a reason', () => {
   const exempt = fakeRemote({
-    fileText: { [PROFILE]: 'kind: library\nproduct_standard:\n  exempt_reason: shared SDK, no users\n' }
+    fileText: {
+      [PROFILE]: 'kind: library\nproduct_standard:\n  exempt_reason: shared SDK, no users\n'
+    }
   });
   const rep = maintain(SLUG, { run: exempt.run });
   assert.equal(rep.productStandard.exempt, true);
   assert.equal(rep.productStandard.meets, true);
-  assert.match(formatMaintainReport(rep), /product standard: exempt \(library: shared SDK, no users\)/);
+  assert.match(
+    formatMaintainReport(rep),
+    /product standard: exempt \(library: shared SDK, no users\)/
+  );
 
   const noReason = fakeRemote({ fileText: { [PROFILE]: 'kind: tool\n' } });
   const rep2 = maintain(SLUG, { run: noReason.run });
