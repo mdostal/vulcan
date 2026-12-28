@@ -6,6 +6,17 @@ All notable changes to Vulcan are documented in this file.
 
 ### Added
 
+- **One-command product setup (PANT-3789, vulcan#70).** `--kickoff` on
+  `provision`, `import` and now `nurse` writes the whole Hive file set in the
+  one ways-of-working PR: `hive.config.yaml` shared defaults (missing keys
+  only, every existing value and comment kept), `.pHive/project-profile.yaml`
+  from a repo scan (never rewriting an answer), `CONTEXT.md`, cross-cutting
+  concerns, a team file and `scripts/gate-summary` (vulcan#59). It then files
+  every story in `.pHive/epics` as a Multica ticket with `--blocked-by` links,
+  tagged `vulcan_story` metadata so a re-run files nothing, and assigns the
+  first ready story to `<repo>-build`. `vulcan kickoff` asks only the
+  north-star questions still open (`--all` re-asks).
+
 - **Local verification scaffold and audit (PANT-3794, vulcan#59).** `vulcan
 nurse` and `vulcan provision --kickoff` add `scripts/verify` (detected from
   the stack: node, python, go, rust or a Makefile `test` target) and a
