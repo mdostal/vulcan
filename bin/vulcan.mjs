@@ -171,20 +171,26 @@ Usage:
   vulcan status    <owner/repo>
   vulcan maintain  <owner/repo> [--json] [--fix] [--pantheon-home <path>] [--gate-step <step>=<command>]
                    one-shot drift check against what provisioning applies: the dev branch, the
-                   merge-button policy, no .github/workflows (GitHub Actions is not used), and,
-                   with --pantheon-home, the repo's Pantheon gate_steps in pantheon-v2 gods.yaml, its
-                   Pantheon issues webhook (missing, or last delivery not answered 2xx) and open
-                   issues with no ticket. Report-only by default; exit 0 = no drift, 1 = drift.
-                   --fix reapplies only the drifted provisioning steps (seed-dev-branch,
-                   configure-branch-policy, register-gate-steps PR, install-issues-webhook,
-                   import-open-issues), then re-checks. Workflows are reported, never removed.
-                   The webhook fix reads PANTHEON_WEBHOOK_URL and the Portunus secret reference
-                   github-webhook (PANTHEON_WEBHOOK_SECRET_REF); the import calls core-api
-                   (PANTHEON_API_URL + caller token).
+                   merge-button policy, no .github/workflows (GitHub Actions is not used), an
+                   executable scripts/verify and .githooks/pre-push on dev, branch protection on
+                   main and dev, and, with --pantheon-home, the repo's Pantheon gate_steps in
+                   pantheon-v2 gods.yaml, its Pantheon issues webhook (missing, or last delivery
+                   not answered 2xx) and open issues with no ticket. Report-only by default;
+                   exit 0 = no drift, 1 = drift. Protection the GitHub plan refuses (private
+                   repos) is an advisory not-enforceable finding, not drift. --fix reapplies only
+                   the drifted steps (seed-dev-branch, configure-branch-policy, protect-branches,
+                   register-gate-steps PR, install-issues-webhook, import-open-issues), then
+                   re-checks. Workflows are reported, never removed; scripts/verify and the hook
+                   are added by nurse. The webhook fix reads PANTHEON_WEBHOOK_URL and the
+                   Portunus secret reference github-webhook (PANTHEON_WEBHOOK_SECRET_REF); the
+                   import calls core-api (PANTHEON_API_URL + caller token).
   vulcan nurse     <owner/repo> [--json] [--dry] [--no-fix] [--pantheon-home <path>] [--base <branch>]
-                   reconciles branch policy/gate drift (via maintain --fix unless --no-fix) and opens
-                   an idempotent PR on dev (or --base) wiring Pantheon Ways of Working (.claude/rules/,
-                   hive.config.yaml Multica adapter, and CLAUDE.md pointer) so agents run autonomously.
+                   reconciles branch policy/protection/gate drift (via maintain --fix unless --no-fix)
+                   and opens one idempotent PR on dev (or --base) wiring Pantheon Ways of Working
+                   (.claude/rules/, hive.config.yaml Multica adapter, CLAUDE.md pointer) and local
+                   verification (scripts/verify from the repo's stack when it has tests,
+                   .githooks/pre-push). Existing files are never overwritten; an open PR gets what
+                   it lacks. A repo with no detectable tests gets a finding, not a script.
   vulcan baseline  [--apply] [--json] [--gods-yaml <path>] [--pantheon-home <path>] [--repos <a/b,c/d>] [--no-multica]
                    audits every active Pantheon/product repo against the full Hive loop baseline
                    (.claude/rules/pantheon-ways-of-working.md, hive.config.yaml Multica adapter,
@@ -353,13 +359,14 @@ async function main() {
         ? {
             ok: true,
             dry: true,
-            detail: `dry-run: would open ways-of-working PR into ${baseBranch} for ${slug}`
+            detail: `dry-run: would open ways-of-working + local-verification PR into ${baseBranch} for ${slug}`
           }
         : wireWaysOfWorking(defaultRun, {
             slug,
             url: sshUrl(slug),
             repo,
-            baseBranch
+            baseBranch,
+            localVerify: true
           });
       const combined = {
         slug,

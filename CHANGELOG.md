@@ -4,6 +4,20 @@ All notable changes to Vulcan are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **Local verification scaffold and audit (PANT-3794, vulcan#59).** `vulcan
+nurse` and `vulcan provision --kickoff` add `scripts/verify` (detected from
+  the stack: node, python, go, rust or a Makefile `test` target) and a
+  `.githooks/pre-push` that runs it and refuses direct pushes to `main` and the
+  working branch, in the one ways-of-working PR; an already-open PR gets the
+  missing files pushed onto its branch. Existing files are never overwritten. A
+  repo with no detectable tests gets a finding, not a script that passes
+  trivially. `vulcan maintain` reports `verify-script`, `pre-push-hook` and
+  `branch-protection.<branch>` drift; `--fix` protects unprotected branches,
+  and a plan that can't protect them gets an advisory `not-enforceable`
+  finding that doesn't fail the check.
+
 ### Changed
 
 - **No GitHub Actions scaffold; Pantheon gate steps instead (PANT-2260).**
