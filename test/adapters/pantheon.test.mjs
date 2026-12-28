@@ -75,6 +75,10 @@ function makeFakeRun({ pantheonV2Path, prList = () => [], prCreateUrl, onCall } 
     if (cmd === 'git' && args[0] === '-C' && args[1] === pantheonV2Path) {
       return execRun(cmd, args, opts);
     }
+    // PANT-3788: the PR is made in a throwaway clone of pantheon-v2's origin.
+    if (cmd === 'git' && (args[0] === 'clone' || String(args[1]).includes('vulcan-gods-'))) {
+      return execRun(cmd, args, opts);
+    }
     if (cmd === 'gh' && args[0] === 'pr' && args[1] === 'list') {
       return { code: 0, stdout: JSON.stringify(prList(args)), stderr: '' };
     }
@@ -336,6 +340,10 @@ test('underlying failure: a PR-creation failure surfaces the real gh stderr, nev
   const { bareDir, pantheonV2Path } = setupPantheonV2Checkout(pantheonHome);
   const run = (cmd, args = [], opts = {}) => {
     if (cmd === 'git' && args[0] === '-C' && args[1] === pantheonV2Path) {
+      return execRun(cmd, args, opts);
+    }
+    // PANT-3788: the PR is made in a throwaway clone of pantheon-v2's origin.
+    if (cmd === 'git' && (args[0] === 'clone' || String(args[1]).includes('vulcan-gods-'))) {
       return execRun(cmd, args, opts);
     }
     if (cmd === 'gh' && args[0] === 'pr' && args[1] === 'list') {
