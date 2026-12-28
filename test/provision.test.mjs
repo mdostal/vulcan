@@ -10,6 +10,8 @@ const TEST_CORE_API_URL = 'http://core-api.test:3000';
 const TEST_CALLER_TOKEN = 'vulcan-test-caller-token';
 process.env.PANTHEON_API_URL = TEST_CORE_API_URL;
 process.env.PANTHEON_CALLER_TOKEN = TEST_CALLER_TOKEN;
+// PANT-3790: the issues-webhook steps are planned only when this is set.
+delete process.env.PANTHEON_WEBHOOK_URL;
 import {
   normalizeSlug,
   parseSlug,
@@ -38,7 +40,13 @@ import {
 } from '../lib/provision.mjs';
 import { writeMetaEntry } from '../lib/meta-manifest.mjs';
 import { run as execRun } from '../lib/exec.mjs';
-import { readGodsYaml, hasGodEntry, buildGodEntry, appendGodEntryText, oneLineRole } from '../lib/gods-yaml.mjs';
+import {
+  readGodsYaml,
+  hasGodEntry,
+  buildGodEntry,
+  appendGodEntryText,
+  oneLineRole
+} from '../lib/gods-yaml.mjs';
 import { fileURLToPath } from 'node:url';
 import { mkMulticaHome } from './helpers/multica-home.mjs';
 
@@ -2370,12 +2378,16 @@ test('register-gods-yaml: fresh registration -- branch/commit/push/PR-create seq
     branch: execFileSync('git', ['-C', pantheonV2Path, 'rev-parse', '--abbrev-ref', 'HEAD'], {
       encoding: 'utf8'
     }).trim(),
-    head: execFileSync('git', ['-C', pantheonV2Path, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
+    head: execFileSync('git', ['-C', pantheonV2Path, 'rev-parse', 'HEAD'], {
+      encoding: 'utf8'
+    }).trim(),
     status: execFileSync('git', ['-C', pantheonV2Path, 'status', '--porcelain', '--ignored'], {
       encoding: 'utf8'
     }),
     gods: fs.readFileSync(path.join(pantheonV2Path, 'pantheon.gods.yaml'), 'utf8'),
-    localBranches: execFileSync('git', ['-C', pantheonV2Path, 'branch', '--list'], { encoding: 'utf8' })
+    localBranches: execFileSync('git', ['-C', pantheonV2Path, 'branch', '--list'], {
+      encoding: 'utf8'
+    })
   });
   const before = checkoutState();
 
@@ -2425,8 +2437,10 @@ test('register-gods-yaml: fresh registration -- branch/commit/push/PR-create seq
       COMMENTED_GODS_YAML_WITH_NEWREPO.replace(
         /    role: "TODO[^\n]*\n/,
         '    role: "Digital twin of one person"\n'
+      ).replace(
+        '    multica_agent: null\n    multica_project: null\n',
+        '    multica_agent: newrepo-build\n    multica_project: proj-existing\n'
       )
-        .replace('    multica_agent: null\n    multica_project: null\n', '    multica_agent: newrepo-build\n    multica_project: proj-existing\n')
     );
     const parsed = readGodsYaml(patchedText);
     assert.equal(hasGodEntry(parsed, 'heimdall'), true, 'pre-existing entry must be preserved');
@@ -2927,7 +2941,11 @@ function rememberCreatedProject(res, args, into) {
   }
 }
 
-function makeMulticaProjectRun({ projectList = () => [], createResponse, listsCreated = true } = {}) {
+function makeMulticaProjectRun({
+  projectList = () => [],
+  createResponse,
+  listsCreated = true
+} = {}) {
   const calls = [];
   const createdProjects = [];
   const run = (cmd, args = []) => {
@@ -4433,7 +4451,12 @@ function withReferenceModel(res, referenceModel) {
   if (!referenceModel || !res || res.code !== 0) return res;
   try {
     const parsed = JSON.parse(String(res.stdout || ''));
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && parsed.model === undefined) {
+    if (
+      parsed &&
+      typeof parsed === 'object' &&
+      !Array.isArray(parsed) &&
+      parsed.model === undefined
+    ) {
       return { ...res, stdout: JSON.stringify({ ...parsed, model: referenceModel }) };
     }
   } catch {
@@ -4495,7 +4518,11 @@ function makeDispatchAgentRun({
       // PANT-3788: the read-back of the agent this run created.
       if (created && args[2] === created.id) {
         if (createdAgentResponse) return createdAgentResponse(args, created);
-        return { code: 0, stdout: JSON.stringify(agentFromCreateArgs(created.id, created.args)), stderr: '' };
+        return {
+          code: 0,
+          stdout: JSON.stringify(agentFromCreateArgs(created.id, created.args)),
+          stderr: ''
+        };
       }
       // The real CLI: `agent get` takes an id only (PANT-1313).
       if (!UUID_SHAPE.test(String(args[2]))) {
@@ -4504,13 +4531,13 @@ function makeDispatchAgentRun({
       if (getResponse) return withReferenceModel(getResponse(args), referenceModel);
       return withReferenceModel(
         {
-            code: 0,
-            stdout: JSON.stringify({
-              instructions:
-                'You are an Auriga build agent for mdostal/auriga. Run /hive:execute for auriga tasks.',
-              runtime_id: 'rt-reference'
-            }),
-            stderr: ''
+          code: 0,
+          stdout: JSON.stringify({
+            instructions:
+              'You are an Auriga build agent for mdostal/auriga. Run /hive:execute for auriga tasks.',
+            runtime_id: 'rt-reference'
+          }),
+          stderr: ''
         },
         referenceModel
       );
@@ -5723,7 +5750,10 @@ test('provision(): create-dispatch-agent is NOT ok when the created agent reads 
     assert.match(result.detail, /permission_mode is "private"/);
     assert.match(result.detail, /no workspace invocation target/);
     assert.match(result.detail, /no model/);
-    assert.match(result.detail, /multica agent update agent-1 --permission-mode public_to --public-to-workspace --model claude-opus-5-5/);
+    assert.match(
+      result.detail,
+      /multica agent update agent-1 --permission-mode public_to --public-to-workspace --model claude-opus-5-5/
+    );
     const metaText = fs.readFileSync(path.join(metaRepo, 'repos.yaml'), 'utf8');
     assert.doesNotMatch(metaText, /create-dispatch-agent:\s*done/);
   } finally {
@@ -5750,7 +5780,8 @@ test('provision(): create-dispatch-agent creates nothing when neither the refere
     assert.equal(result.ok, false, JSON.stringify(result));
     assert.match(result.detail, /VULCAN_AGENT_MODEL/);
     assert.equal(
-      calls.filter((c) => c.cmd === 'multica' && c.args[0] === 'agent' && c.args[1] === 'create').length,
+      calls.filter((c) => c.cmd === 'multica' && c.args[0] === 'agent' && c.args[1] === 'create')
+        .length,
       0,
       'no agent may be created without a model'
     );
@@ -5768,9 +5799,15 @@ test('dispatchAgentProblems / resolveDispatchAgentModel (PANT-3788)', () => {
     }),
     []
   );
-  assert.equal(dispatchAgentProblems({ permission_mode: 'private', invocation_targets: [], model: '' }).length, 3);
+  assert.equal(
+    dispatchAgentProblems({ permission_mode: 'private', invocation_targets: [], model: '' }).length,
+    3
+  );
   assert.deepEqual(dispatchAgentProblems(null), ['`multica agent get` returned no agent JSON']);
-  assert.equal(resolveDispatchAgentModel('{"model":"ref-model"}', { VULCAN_AGENT_MODEL: 'env' }), 'ref-model');
+  assert.equal(
+    resolveDispatchAgentModel('{"model":"ref-model"}', { VULCAN_AGENT_MODEL: 'env' }),
+    'ref-model'
+  );
   assert.equal(resolveDispatchAgentModel('{"model":""}', { VULCAN_AGENT_MODEL: 'env' }), 'env');
   assert.equal(resolveDispatchAgentModel('raw text', {}), '');
 });
@@ -5808,7 +5845,12 @@ test('planProvision: the Multica project, Mnemosyne scope and dispatch agent com
     hasPantheonLink: false
   }).map((p) => p.step);
   const at = (s) => plan.indexOf(s);
-  for (const s of ['create-multica-project', 'register-mnemosyne-scope', 'create-dispatch-agent', 'register-gods-yaml']) {
+  for (const s of [
+    'create-multica-project',
+    'register-mnemosyne-scope',
+    'create-dispatch-agent',
+    'register-gods-yaml'
+  ]) {
     assert.ok(at(s) >= 0, `${s} missing from ${plan.join(', ')}`);
   }
   assert.ok(at('create-multica-project') < at('register-gods-yaml'));
@@ -5831,7 +5873,8 @@ test('resolveGateSteps: a declared step whose script is not on the branch is not
   const probes = [];
   const run = (cmd, args) => {
     probes.push(args[1]);
-    if (String(args[1]).includes('scripts/verify')) return { code: 1, stdout: '', stderr: 'gh: Not Found (HTTP 404)' };
+    if (String(args[1]).includes('scripts/verify'))
+      return { code: 1, stdout: '', stderr: 'gh: Not Found (HTTP 404)' };
     return { code: 0, stdout: 'bin/check', stderr: '' };
   };
   const declared = [
@@ -5841,7 +5884,10 @@ test('resolveGateSteps: a declared step whose script is not on the branch is not
   ];
   const r = resolveGateSteps(run, 'mdostal/newrepo', { declared, ref: 'dev' });
   assert.equal(r.ok, true);
-  assert.deepEqual(r.steps.map((s) => s.step), ['check', 'test']);
+  assert.deepEqual(
+    r.steps.map((s) => s.step),
+    ['check', 'test']
+  );
   assert.deepEqual(r.missing, ['verify (scripts/verify)']);
   assert.match(r.detail, /vulcan#59/);
   assert.deepEqual(probes, [
@@ -5849,15 +5895,22 @@ test('resolveGateSteps: a declared step whose script is not on the branch is not
     'repos/mdostal/newrepo/contents/bin/check?ref=dev'
   ]);
 
-  const broken = resolveGateSteps(() => ({ code: 1, stdout: '', stderr: 'HTTP 502' }), 'mdostal/newrepo', {
-    declared: [{ step: 'verify', command: 'scripts/verify' }]
-  });
+  const broken = resolveGateSteps(
+    () => ({ code: 1, stdout: '', stderr: 'HTTP 502' }),
+    'mdostal/newrepo',
+    {
+      declared: [{ step: 'verify', command: 'scripts/verify' }]
+    }
+  );
   assert.equal(broken.ok, false);
   assert.match(broken.detail, /HTTP 502/);
 });
 
 test('oneLineRole / buildGodEntry: --description becomes a one-line role, human_merge defaults to false (PANT-3788 gap 2)', () => {
-  assert.equal(oneLineRole('\n  Digital   twin of one person \nmore'), 'Digital twin of one person');
+  assert.equal(
+    oneLineRole('\n  Digital   twin of one person \nmore'),
+    'Digital twin of one person'
+  );
   assert.equal(oneLineRole(''), '');
   const e = buildGodEntry({
     slug: 'mdostal/sosia',
@@ -5883,10 +5936,162 @@ test('verifyPushedGodEntry: empty when the pushed entry matches, names every fie
   });
   const good = appendGodEntryText('gods:\n', want);
   assert.equal(verifyPushedGodEntry(good, want, 'sosia', 'mdostal/sosia'), '');
-  const stale = appendGodEntryText('gods:\n', buildGodEntry({ slug: 'mdostal/sosia', repo: 'sosia' }));
+  const stale = appendGodEntryText(
+    'gods:\n',
+    buildGodEntry({ slug: 'mdostal/sosia', repo: 'sosia' })
+  );
   const diff = verifyPushedGodEntry(stale, want, 'sosia', 'mdostal/sosia');
   assert.match(diff, /role is/);
   assert.match(diff, /multica_project is null, expected "proj-9"/);
   assert.match(diff, /multica_agent is null, expected "sosia-build"/);
-  assert.match(verifyPushedGodEntry('gods: []\n', want, 'sosia', 'mdostal/sosia'), /no entry for sosia/);
+  assert.match(
+    verifyPushedGodEntry('gods: []\n', want, 'sosia', 'mdostal/sosia'),
+    /no entry for sosia/
+  );
+});
+
+// --- install-issues-webhook / import-open-issues (PANT-3790) ---------------
+
+const WEBHOOK_URL = 'https://pantheon.example.com/api/github/webhook';
+const fullyProvisioned = {
+  repoExists: true,
+  hasDefaultBranch: true,
+  hasDevBranch: true,
+  hasBranchPolicy: true,
+  hasLocalCheckout: true,
+  hasVisionScaffold: true,
+  inMulticaRegistry: true,
+  inMeta: true,
+  hasPantheonLink: true,
+  hasGodsYamlEntry: true,
+  hasGateSteps: true,
+  hasMulticaProject: true,
+  hasDispatchAgent: true,
+  hasMnemosyneScope: true
+};
+const webhookSteps = (issuesWebhook) =>
+  planProvision({ ...fullyProvisioned, issuesWebhook }, { pantheonHome: '/ph' })
+    .map((p) => p.step)
+    .filter((s) => s.includes('issues'));
+
+test('planProvision: issues webhook missing -> install it, then import open issues', () => {
+  assert.deepEqual(webhookSteps({ checked: true, ok: false, state: 'missing', untracked: 0 }), [
+    'install-issues-webhook',
+    'import-open-issues'
+  ]);
+});
+
+test('planProvision: webhook ok and every open issue has a ticket -> nothing planned', () => {
+  assert.deepEqual(webhookSteps({ checked: true, ok: true, state: 'ok', untracked: 0 }), []);
+});
+
+test('planProvision: webhook ok, open issues without a ticket (or unknown) -> import only', () => {
+  assert.deepEqual(webhookSteps({ checked: true, ok: true, state: 'ok', untracked: 2 }), [
+    'import-open-issues'
+  ]);
+  assert.deepEqual(webhookSteps({ checked: true, ok: true, state: 'ok', untracked: null }), [
+    'import-open-issues'
+  ]);
+});
+
+test('planProvision: no PANTHEON_WEBHOOK_URL (unchecked) or no --pantheon-home -> not planned', () => {
+  assert.deepEqual(webhookSteps({ checked: false, reason: 'PANTHEON_WEBHOOK_URL is not set' }), []);
+  const steps = planProvision({
+    ...fullyProvisioned,
+    issuesWebhook: { checked: true, ok: false, untracked: 3 }
+  }).map((p) => p.step);
+  assert.ok(!steps.some((s) => s.includes('issues')));
+});
+
+test('provision(): installs the issues webhook, pings it (202), backfills, and a second run plans neither', async () => {
+  const world = setupMnemosyneScopeWorld();
+  const { codeRoot, metaRepo, pantheonHome } = world;
+  const base = makeMnemosyneScopeRun();
+  const hooks = [];
+  const tickets = new Set();
+  const issueUrl = 'https://github.com/mdostal/newrepo/issues/1';
+  let pinged = false;
+  const run = (cmd, args = [], opts = {}) => {
+    const a = args.join(' ');
+    if (cmd === 'gh' && a === 'api repos/mdostal/newrepo/hooks?per_page=100') {
+      return { code: 0, stdout: JSON.stringify(hooks), stderr: '' };
+    }
+    if (cmd === 'gh' && a.startsWith('api --paginate repos/mdostal/newrepo/issues')) {
+      return { code: 0, stdout: issueUrl + '\n', stderr: '' };
+    }
+    if (cmd === 'multica' && args[0] === 'issue' && args[1] === 'list') {
+      const url = args[args.indexOf('--metadata') + 1].split('=').slice(1).join('=');
+      return {
+        code: 0,
+        stdout: JSON.stringify({ issues: tickets.has(url) ? [{ id: 't' }] : [] }),
+        stderr: ''
+      };
+    }
+    if (cmd === 'portunus') return { code: 0, stdout: 'hook-secret', stderr: '' };
+    if (cmd === 'gh' && a === 'api -X POST repos/mdostal/newrepo/hooks --input -') {
+      const hook = { id: 9, ...JSON.parse(opts.input), last_response: { code: null } };
+      hooks.push(hook);
+      return { code: 0, stdout: JSON.stringify(hook), stderr: '' };
+    }
+    if (cmd === 'gh' && a === 'api -X POST repos/mdostal/newrepo/hooks/9/pings') {
+      pinged = true;
+      hooks[0].last_response = { code: 202 };
+      return { code: 0, stdout: '', stderr: '' };
+    }
+    if (cmd === 'gh' && a.startsWith('api repos/mdostal/newrepo/hooks/9/deliveries')) {
+      const list = pinged ? [{ id: 1, event: 'ping', status_code: 202 }] : [];
+      return { code: 0, stdout: JSON.stringify(list), stderr: '' };
+    }
+    return base.run(cmd, args, opts);
+  };
+  const posts = [];
+  const runHttp = async (method, url) => {
+    if (method === 'GET') return { code: 200, stdout: scopesBody('top', 'newrepo'), stderr: '' };
+    posts.push(url);
+    tickets.add(issueUrl);
+    return { code: 200, stdout: JSON.stringify({ created: 1, linked: 0 }), stderr: '' };
+  };
+  process.env.PANTHEON_WEBHOOK_URL = WEBHOOK_URL;
+  const opts = {
+    name: 'mdostal/newrepo',
+    run,
+    runHttp,
+    codeRoot,
+    metaRepo,
+    noBrand: true,
+    pantheonHome,
+    sleep: async () => {}
+  };
+  try {
+    const rep = await provision(undefined, opts);
+    assert.deepEqual(
+      rep.plan.map((p) => p.step),
+      ['fetch-local', 'install-issues-webhook', 'import-open-issues']
+    );
+    const byStep = Object.fromEntries(rep.results.map((r) => [r.step, r]));
+    assert.equal(
+      byStep['install-issues-webhook'].ok,
+      true,
+      byStep['install-issues-webhook'].detail
+    );
+    assert.match(byStep['install-issues-webhook'].detail, /ping answered 202/);
+    assert.equal(byStep['import-open-issues'].ok, true);
+    assert.deepEqual(posts, [
+      `${TEST_CORE_API_URL}/api/github/repos/mdostal/newrepo/issues/import-open`
+    ]);
+    assert.equal(hooks.length, 1);
+    assert.deepEqual(hooks[0].events, ['issues']);
+    assert.equal(hooks[0].config.url, WEBHOOK_URL);
+
+    const again = await provision(undefined, opts);
+    assert.deepEqual(
+      again.plan.map((p) => p.step),
+      ['fetch-local']
+    );
+    assert.equal(posts.length, 1);
+    assert.equal(hooks.length, 1);
+  } finally {
+    delete process.env.PANTHEON_WEBHOOK_URL;
+    cleanupMnemosyneScopeWorld(world);
+  }
 });
