@@ -22,6 +22,15 @@ All notable changes to Vulcan are documented in this file.
 
 ### Added
 
+- **`vulcan agents provision` (PANT-3797, vulcan#16).** Creates the Multica
+  agents a workspace is missing: one per god that `pantheon.gods.yaml` maps to
+  a `multica_agent`, so a fresh workspace (runtimes online, zero agents) can
+  dispatch tickets. Each new agent is open to the workspace, has a model
+  (`--model` / `VULCAN_AGENT_MODEL`) and runs on an online runtime of the
+  preferred provider (`--runtime-id`, `--provider`, default claude). It counts
+  only after it is read back. Existing agents are reported, never changed;
+  `--dry` creates nothing. See `docs/commands/agents.md`.
+
 - **`vulcan maintain <owner/repo> [--json] [--fix]` (PANT-2115).** The first
   slice of the BuilderContract `maintain()`: a one-shot drift check of the
   `dev` branch, the merge-button policy and the canonical `ci.yml`/`promote.yml`
