@@ -106,6 +106,7 @@ function fakeRemote(overrides = {}) {
     ) {
       const rel = args[1].slice(`repos/${SLUG}/contents/`.length).split('?')[0];
       if (rel in remote.fileText) return ok(Buffer.from(remote.fileText[rel]).toString('base64'));
+      if (rel === '.pHive/project-profile.yaml') return notFound;
     }
     if (cmd === 'gh' && args[1] === `repos/${SLUG}/contents/scripts/verify?ref=dev`) {
       return remote.hasVerifyScript ? ok('scripts/verify\n') : notFound;
@@ -470,4 +471,64 @@ test('unprotected branches: --fix protects exactly those', () => {
   assert.equal(puts[0][2], `repos/${SLUG}/branches/dev/protection`);
   assert.ok(puts[0].includes('enforce_admins=true'));
   assert.equal(remote.protection.dev, 'protected');
+});
+
+// PANT-3799: the product standard, read off .pHive/project-profile.yaml.
+const PROFILE = '.pHive/project-profile.yaml';
+
+test('product standard: reported for every repo, never drift', () => {
+  const { run } = fakeRemote();
+  const rep = maintain(SLUG, { run });
+  assert.equal(rep.ok, true, 'an undeclared standard does not fail maintain');
+  assert.deepEqual(rep.findings, []);
+  assert.equal(rep.productStandard.profile, 'missing');
+  assert.deepEqual(
+    rep.productStandard.items.map((i) => [i.key, i.status]),
+    [
+      ['ui', 'undeclared'],
+      ['runs_alone', 'undeclared'],
+      ['download', 'undeclared'],
+      ['links_optional', 'undeclared']
+    ]
+  );
+  assert.match(
+    formatMaintainReport(rep),
+    /product standard \(product\): UI undeclared; runs alone undeclared; download undeclared; links optional undeclared \[\.pHive\/project-profile\.yaml missing\]/
+  );
+});
+
+test('product standard: each declared item is said, read from dev', () => {
+  const { run, calls } = fakeRemote({
+    fileText: {
+      [PROFILE]:
+        'kind: product\nproduct_standard:\n  ui: web/ dashboard\n  runs_alone: true\n' +
+        '  download: "planned: PANT-1"\n  links_optional: no\n'
+    }
+  });
+  const rep = maintain(SLUG, { run });
+  assert.deepEqual(
+    rep.productStandard.items.map((i) => i.status),
+    ['met', 'met', 'planned', 'not-met']
+  );
+  assert.equal(rep.productStandard.meets, false);
+  assert.ok(calls.some((c) => c[2] === `repos/${SLUG}/contents/${PROFILE}?ref=dev`));
+  assert.match(
+    formatMaintainReport(rep),
+    /UI yes \(web\/ dashboard\); runs alone yes; download planned \(planned: PANT-1\); links optional no$/m
+  );
+});
+
+test('product standard: a library is exempt only with a reason', () => {
+  const exempt = fakeRemote({
+    fileText: { [PROFILE]: 'kind: library\nproduct_standard:\n  exempt_reason: shared SDK, no users\n' }
+  });
+  const rep = maintain(SLUG, { run: exempt.run });
+  assert.equal(rep.productStandard.exempt, true);
+  assert.equal(rep.productStandard.meets, true);
+  assert.match(formatMaintainReport(rep), /product standard: exempt \(library: shared SDK, no users\)/);
+
+  const noReason = fakeRemote({ fileText: { [PROFILE]: 'kind: tool\n' } });
+  const rep2 = maintain(SLUG, { run: noReason.run });
+  assert.equal(rep2.productStandard.exempt, false);
+  assert.match(rep2.productStandard.problem, /exempt only with product_standard.exempt_reason/);
 });
