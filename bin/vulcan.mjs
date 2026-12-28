@@ -19,18 +19,21 @@ import {
   localPathFor,
   parseSlug,
   resolvePaths,
-  sshUrl,
-  pantheonV2CheckoutPath
+  sshUrl
 } from '../lib/provision.mjs';
 import { run as defaultRun } from '../lib/exec.mjs';
-import { parseArgs } from '../lib/cli-args.mjs';
+import { parseArgs, ArgsError } from '../lib/cli-args.mjs';
 import { resolveProfile } from '../lib/multica-workspace.mjs';
 import { installSkill, listSkills, addMcp } from '../lib/capabilities.mjs';
 import { checkProvisionDrift, verifyProvisionBindings } from '../lib/bindings.mjs';
 import { runKickoff } from '../lib/kickoff.mjs';
 import { maintain, formatMaintainReport } from '../lib/maintain.mjs';
 import { wireWaysOfWorking } from '../lib/ways-of-working.mjs';
-import { collectFleetRepos, runFleetBaseline, formatFleetReport } from '../lib/fleet-baseline.mjs';
+import {
+  resolveBaselineRepos,
+  runFleetBaseline,
+  formatFleetReport
+} from '../lib/fleet-baseline.mjs';
 import {
   createWorkspace,
   listWorkspaces,
@@ -50,7 +53,16 @@ import path from 'node:path';
 const argv = process.argv.slice(2);
 const cmd = argv[0];
 const rest = argv.slice(1);
-const { flags, pos, flagVal, flagVals } = parseArgs(rest);
+let parsed;
+try {
+  parsed = parseArgs(rest);
+} catch (e) {
+  if (!(e instanceof ArgsError)) throw e;
+  // PANT-3791: never fall back to a default (the whole fleet) on a bad flag.
+  console.error(`vulcan: ${e.message}`);
+  process.exit(2);
+}
+const { flags, pos, flagVal, flagVals } = parsed;
 // --code-root/--meta-repo (or VULCAN_CODE_ROOT/VULCAN_META_REPO): where local
 // checkouts and the meta repo live, so import reuses an existing checkout.
 const paths = () =>
@@ -353,28 +365,20 @@ async function main() {
       break;
     }
     case 'baseline': {
-      const reposFlag = flagVal('--repos');
       let repos;
-      if (reposFlag) {
-        repos = reposFlag
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean)
-          .map((slug) => ({ slug, source: 'explicit', phase: 'active', workingBranch: null }));
-      } else {
-        const pantheonHome = flagVal('--pantheon-home') || process.env.VULCAN_PANTHEON_HOME || null;
-        const godsYamlPath =
-          flagVal('--gods-yaml') ||
-          (pantheonHome
-            ? path.join(pantheonV2CheckoutPath(pantheonHome), 'pantheon.gods.yaml')
-            : null) ||
-          path.join(paths().codeRoot, 'pantheon-v2', 'pantheon.gods.yaml');
-        repos = collectFleetRepos({
-          godsYamlPath,
+      try {
+        repos = resolveBaselineRepos({
+          repos: flagVal('--repos'),
+          godsYaml: flagVal('--gods-yaml'),
+          pantheonHome: pantheonHomeFlag() || null,
+          codeRoot: paths().codeRoot,
           includeMultica: !flags.has('--no-multica'),
           multicaProfile: multicaProfile(),
           run: defaultRun
         });
+      } catch (e) {
+        die(e.message);
+        break;
       }
       const rep = runFleetBaseline({
         repos,
