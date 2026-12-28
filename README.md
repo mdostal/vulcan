@@ -52,7 +52,7 @@ Vulcan offers two main surfaces:
 vulcan provision <owner/repo> [--public] [--no-seed] [--kickoff] [--description "..."] [--dry]
 vulcan status    <owner/repo>          # observed state (exists? branch? checkout? registry? meta?)
 vulcan verify    <owner/repo>          # smoke-test buildability: clone→branch→commit→push→PR→cleanup
-vulcan maintain  <owner/repo> [--fix]  # branch policy, local verification, gate_steps + workflows drift; exit 1 on drift, --fix reapplies
+vulcan maintain  <owner/repo> [--fix]  # branch policy, local verification, gate_steps, workflows + dev->main promotion drift; exit 1 on drift, --fix reapplies
 vulcan reap      [--scratch-root <dir>] # report-only: merged worktrees and stale scratch that could be removed
 ```
 
@@ -174,7 +174,7 @@ Vulcan implements the Pantheon `BuilderContract` and can be cleanly swapped with
 | `provision(repo)` | `vulcan provision`, `vulcan import` | `lib/provision.mjs` |
 | `verify(repo)` | `vulcan verify` | `lib/provision.mjs` |
 | `status(repo)` | `vulcan status` | `probeState()` in `lib/provision.mjs` |
-| `maintain(repo)` (branch policy + CI scaffold) | `vulcan maintain` | `lib/maintain.mjs` |
+| `maintain(repo)` (branch policy, gate, promotion audit; see [docs/promotion.md](docs/promotion.md)) | `vulcan maintain` | `lib/maintain.mjs` |
 | `installSkill()` | `vulcan skill install` | `lib/capabilities.mjs` |
 | `addMcp()` | `vulcan mcp add` | `lib/capabilities.mjs` |
 

@@ -30,7 +30,7 @@ import { installSkill, listSkills, addMcp } from '../lib/capabilities.mjs';
 import { checkProvisionDrift, verifyProvisionBindings } from '../lib/bindings.mjs';
 import { runKickoff } from '../lib/kickoff.mjs';
 import { maintain, formatMaintainReport } from '../lib/maintain.mjs';
-import { wireWaysOfWorking } from '../lib/ways-of-working.mjs';
+import { resolveWorkingBranch, wireWaysOfWorking } from '../lib/ways-of-working.mjs';
 import {
   resolveBaselineRepos,
   runFleetBaseline,
@@ -115,6 +115,21 @@ function godEntryFlags() {
 // --gate-step <step>=<command> (repeatable, PANT-2260): the repo's declared
 // Pantheon gate steps, registered as its gods.yaml gate_steps. Without any,
 // Vulcan registers `verify` -> scripts/verify when the repo has that script.
+// PANT-3801: maintain's promotion thresholds; each flag is a whole number.
+function promotionThresholdFlags() {
+  const out = {};
+  for (const [flag, key] of [
+    ['--main-lag-commits', 'lagCommits'],
+    ['--main-lag-days', 'lagDays'],
+    ['--promo-stale-days', 'staleDays']
+  ]) {
+    const v = flagVal(flag);
+    if (v === undefined) continue;
+    if (!/^\d+$/.test(v)) die(`${flag} must be a whole number, got: ${v}`);
+    out[key] = Number(v);
+  }
+  return out;
+}
 function gateStepFlags() {
   const steps = flagVals('--gate-step').map((v) => {
     const eq = v.indexOf('=');
@@ -174,23 +189,28 @@ Usage:
                        or --report-path <path>) WITHOUT executing a single step -- zero mutation.
   vulcan status    <owner/repo>
   vulcan maintain  <owner/repo> [--json] [--fix] [--pantheon-home <path>] [--gate-step <step>=<command>]
-                   one-shot drift check against what provisioning applies: the dev branch, the
+                   [--main-lag-commits <n>] [--main-lag-days <n>] [--promo-stale-days <n>]
+                   one-shot drift check against what provisioning applies: the working branch
+                   (registry working_branch, else dev / development / develop, probed by name), the
                    merge-button policy, no .github/workflows (GitHub Actions is not used), an
-                   executable scripts/verify and .githooks/pre-push on dev, branch protection on
-                   main and dev, and, with --pantheon-home, the repo's Pantheon gate_steps in
-                   pantheon-v2 gods.yaml. Report-only by default; exit 0 = no drift, 1 = drift.
-                   Protection the GitHub plan refuses (private repos) is an advisory
-                   not-enforceable finding, not drift. --fix reapplies only the drifted steps
-                   (seed-dev-branch, configure-branch-policy, protect-branches,
+                   executable scripts/verify and .githooks/pre-push on the working branch, branch
+                   protection on main and the working branch, and, with --pantheon-home, the repo's Pantheon gate_steps in
+                   pantheon-v2 gods.yaml and its working branch -> main promotion (registered
+                   working branch, promo/ PR coverage and staleness, superseded promote.yml PRs,
+                   main lag; defaults 50 commits / 14 days / 7 days; see docs/promotion.md).
+                   Report-only by default; exit 0 = no drift, 1 = drift. Protection the GitHub
+                   plan refuses (private repos) and promotion state (lag, stale or missing promo/
+                   PR, superseded PRs) are advisory findings, not drift. --fix reapplies only the
+                   drifted steps (seed-dev-branch, configure-branch-policy, protect-branches,
                    register-gate-steps PR), then re-checks. Workflows are reported, never removed;
                    scripts/verify and the hook are added by nurse.
   vulcan nurse     <owner/repo> [--json] [--dry] [--no-fix] [--pantheon-home <path>] [--base <branch>]
                    reconciles branch policy/protection/gate drift (via maintain --fix unless --no-fix)
-                   and opens one idempotent PR on dev (or --base) wiring Pantheon Ways of Working
-                   (.claude/rules/, hive.config.yaml Multica adapter, CLAUDE.md pointer) and local
-                   verification (scripts/verify from the repo's stack when it has tests,
-                   .githooks/pre-push). Existing files are never overwritten; an open PR gets what
-                   it lacks. A repo with no detectable tests gets a finding, not a script.
+                   and opens one idempotent PR on the working branch (or --base) wiring Pantheon
+                   Ways of Working (.claude/rules/, hive.config.yaml Multica adapter, CLAUDE.md
+                   pointer) and local verification (scripts/verify from the repo's stack when it
+                   has tests, .githooks/pre-push). Existing files are never overwritten; an open PR
+                   gets what it lacks. A repo with no detectable tests gets a finding, not a script.
   vulcan baseline  [--apply] [--json] [--gods-yaml <path>] [--pantheon-home <path>] [--repos <a/b,c/d>] [--no-multica]
                    audits every active Pantheon/product repo against the full Hive loop baseline
                    (.claude/rules/pantheon-ways-of-working.md, hive.config.yaml Multica adapter,
@@ -355,7 +375,8 @@ async function main() {
       const rep = maintain(pos[0], {
         fix: flags.has('--fix'),
         pantheonHome: pantheonHomeFlag(),
-        gateSteps: gateStepFlags()
+        gateSteps: gateStepFlags(),
+        promotionThresholds: promotionThresholdFlags()
       });
       if (flags.has('--json')) out(rep);
       else console.log(formatMaintainReport(rep));
@@ -365,7 +386,6 @@ async function main() {
     case 'nurse': {
       if (!pos[0]) die('nurse needs <owner/repo>');
       const { slug, repo } = parseSlug(pos[0]);
-      const baseBranch = flagVal('--base') || 'dev';
       const dry = flags.has('--dry');
       const runFix = !flags.has('--no-fix') && !dry;
       const maintainRep = maintain(slug, {
@@ -373,6 +393,10 @@ async function main() {
         pantheonHome: pantheonHomeFlag(),
         gateSteps: gateStepFlags()
       });
+      // PANT-3792: the PR base is the working branch maintain resolved
+      // (registry first, then probes by name), not a hard-coded dev.
+      const baseBranch =
+        flagVal('--base') || maintainRep.workingBranch || resolveWorkingBranch(defaultRun, slug);
       const wowRep = dry
         ? {
             ok: true,

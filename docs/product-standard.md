@@ -1,0 +1,60 @@
+# Product standard
+
+Every product Vulcan provisions or maintains is held to four rules (vulcan#71, PANT-3799):
+
+1. **Full UI.** It has a UI for everything it holds and does: every entity it stores can be seen and edited there, and every action it takes can be started or watched there.
+2. **Runs alone.** It runs on its own, with its own local store, for somebody who has no Pantheon.
+3. **Download.** It ends as an app ordinary people can download (desktop and/or mobile).
+4. **Links optional.** Links to other products go through adapters and are optional: the product still works when none of them is there.
+
+Libraries and one-off tools can be exempt, but only with a written reason.
+
+## Declaring it
+
+A repo declares where it stands in `.pHive/project-profile.yaml`. `vulcan provision` scaffolds the block (every item `unknown`) when it writes the profile, and `vulcan kickoff` fills it in:
+
+```yaml
+kind: product # product | library | tool
+product_standard:
+  ui: web + desktop shell, every entity has a list and a detail screen
+  runs_alone: SQLite in the app data dir, no Pantheon calls needed
+  download: 'planned: PANT-1234'
+  links_optional: flayr and mnemosyne through adapters, both optional
+  exempt_reason: ''
+```
+
+Each item is read as:
+
+| Value                                                            | Read as    |
+| ---------------------------------------------------------------- | ---------- |
+| a description, or `true`                                         | met        |
+| a string starting with `planned` (`"planned: PANT-123"`, quoted) | planned    |
+| `no`, `false`, `none`                                            | not met    |
+| missing, empty, `unknown`                                        | undeclared |
+
+A repo with `kind: library` or `kind: tool` **and** a non-empty `exempt_reason` is exempt. A library or tool without a reason is not exempt: its items are read like a product's and the report says the reason is missing. A repo with no `kind` is a product.
+
+## What `vulcan maintain` reports
+
+[`vulcan maintain`](commands/maintain.md) reads the profile on `dev` (on the default branch while `dev` is missing) and prints one line per repo:
+
+```
+product standard (product): UI yes (web + desktop shell, ...); runs alone yes (...); download planned (planned: PANT-1234); links optional yes (...)
+product standard: exempt (library: shared parser, no end users)
+product standard (product): UI undeclared; runs alone undeclared; download undeclared; links optional undeclared [.pHive/project-profile.yaml missing]
+```
+
+`--json` carries the same as `productStandard`: `{ kind, exempt, reason?, items: [{ key, label, status, detail? }], meets, problem?, profile }`, where `profile` is `present`, `missing`, `unparsable` or `probe failed`. The standard is reported, not drift: it never changes `ok` or the exit code, and `--fix` does nothing about it. Meeting it is product work, done in the product's own tickets.
+
+## A new product without a UI gets a planning ticket
+
+When `vulcan provision` sets up a new product (a repo it creates, or one that gets its profile scaffolded now), it adds the `plan-product-ui` step unless the profile already declares the UI (met or planned) or exempts the repo. That step files one Multica ticket, `[plan] <owner/repo>: plan the full UI before any code is generated`, in the repo's Multica project when it has one. The ticket states the standard and asks for:
+
+- every entity and action, with the screen that shows or does it;
+- the local store it runs on without Pantheon;
+- the download target;
+- the links to other products, as optional adapters;
+- `product_standard` set in the profile (`ui: "planned: <ticket>"`, quoted, until it is built), or `kind: library` / `kind: tool` with an `exempt_reason`;
+- build tickets for the UI, filed from the plan.
+
+No product code is generated for it: the plan comes first. The step runs once per repo (it is recorded in the meta manifest), and re-reads the profile before filing, so a profile that declares the UI by then files nothing.

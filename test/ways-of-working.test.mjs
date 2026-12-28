@@ -72,6 +72,16 @@ test('template captures local testing before PR, local merge gate, and never blo
   assert.match(tpl, /NEVER stop, block, refuse to work/i);
 });
 
+test('template states the product standard and the UI planning-ticket rule', () => {
+  const tpl = fs.readFileSync(WAYS_OF_WORKING_TEMPLATE, 'utf8');
+  assert.match(tpl, /full UI for everything it holds and does/);
+  assert.match(tpl, /runs on its own/);
+  assert.match(tpl, /download/);
+  assert.match(tpl, /adapters and are optional/);
+  assert.match(tpl, /exempt_reason/);
+  assert.match(tpl, /planning ticket, never generated code/);
+});
+
 test('wireWaysOfWorking wires rule doc, hive.config.yaml, and CLAUDE.md on a throwaway clone and opens PR', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-wow-test-'));
   try {
