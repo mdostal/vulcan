@@ -28,7 +28,7 @@ import { installSkill, listSkills, addMcp } from '../lib/capabilities.mjs';
 import { checkProvisionDrift, verifyProvisionBindings } from '../lib/bindings.mjs';
 import { runKickoff } from '../lib/kickoff.mjs';
 import { maintain, formatMaintainReport } from '../lib/maintain.mjs';
-import { wireWaysOfWorking } from '../lib/ways-of-working.mjs';
+import { resolveWorkingBranch, wireWaysOfWorking } from '../lib/ways-of-working.mjs';
 import {
   resolveBaselineRepos,
   runFleetBaseline,
@@ -178,7 +178,7 @@ Usage:
                    register-gate-steps PR), then re-checks. Workflows are reported, never removed.
   vulcan nurse     <owner/repo> [--json] [--dry] [--no-fix] [--pantheon-home <path>] [--base <branch>]
                    reconciles branch policy/gate drift (via maintain --fix unless --no-fix) and opens
-                   an idempotent PR on dev (or --base) wiring Pantheon Ways of Working (.claude/rules/,
+                   an idempotent PR on the working branch (or --base) wiring Pantheon Ways of Working (.claude/rules/,
                    hive.config.yaml Multica adapter, and CLAUDE.md pointer) so agents run autonomously.
   vulcan baseline  [--apply] [--json] [--gods-yaml <path>] [--pantheon-home <path>] [--repos <a/b,c/d>] [--no-multica]
                    audits every active Pantheon/product repo against the full Hive loop baseline
@@ -336,7 +336,6 @@ async function main() {
     case 'nurse': {
       if (!pos[0]) die('nurse needs <owner/repo>');
       const { slug, repo } = parseSlug(pos[0]);
-      const baseBranch = flagVal('--base') || 'dev';
       const dry = flags.has('--dry');
       const runFix = !flags.has('--no-fix') && !dry;
       const maintainRep = maintain(slug, {
@@ -344,6 +343,10 @@ async function main() {
         pantheonHome: pantheonHomeFlag(),
         gateSteps: gateStepFlags()
       });
+      // PANT-3792: the PR base is the working branch maintain resolved
+      // (registry first, then probes by name), not a hard-coded dev.
+      const baseBranch =
+        flagVal('--base') || maintainRep.workingBranch || resolveWorkingBranch(defaultRun, slug);
       const wowRep = dry
         ? {
             ok: true,
