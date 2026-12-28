@@ -20,7 +20,9 @@ import {
   localPathFor,
   parseSlug,
   resolvePaths,
-  sshUrl
+  sshUrl,
+  kickoffStoryTickets,
+  hiveWiringOutcome
 } from '../lib/provision.mjs';
 import { run as defaultRun } from '../lib/exec.mjs';
 import { parseArgs, ArgsError } from '../lib/cli-args.mjs';
@@ -202,13 +204,20 @@ Usage:
                    drifted steps (seed-dev-branch, configure-branch-policy, protect-branches,
                    register-gate-steps PR), then re-checks. Workflows are reported, never removed;
                    scripts/verify and the hook are added by nurse.
-  vulcan nurse     <owner/repo> [--json] [--dry] [--no-fix] [--pantheon-home <path>] [--base <branch>]
+  vulcan nurse     <owner/repo> [--json] [--dry] [--no-fix] [--pantheon-home <path>] [--base <branch>] [--kickoff] [--workspace <name>] [--profile <name>]
                    reconciles branch policy/protection/gate drift (via maintain --fix unless --no-fix)
                    and opens one idempotent PR on the working branch (or --base) wiring Pantheon
                    Ways of Working (.claude/rules/, hive.config.yaml Multica adapter, CLAUDE.md
                    pointer) and local verification (scripts/verify from the repo's stack when it
                    has tests, .githooks/pre-push). Existing files are never overwritten; an open PR
                    gets what it lacks. A repo with no detectable tests gets a finding, not a script.
+                   --kickoff sets the product up completely in that same PR: hive.config.yaml's
+                   shared defaults (missing keys only), .pHive/project-profile.yaml from a repo
+                   scan (an answered profile is never rewritten), CONTEXT.md, cross-cutting
+                   concerns, a team file and scripts/gate-summary; then files every story in
+                   .pHive/epics as a Multica ticket with its blocked-by links (tagged
+                   vulcan_story, so a re-run files nothing new) and assigns the first ready one
+                   to <repo>-build. provision/import --kickoff do the same.
   vulcan baseline  [--apply] [--json] [--gods-yaml <path>] [--pantheon-home <path>] [--repos <a/b,c/d>] [--no-multica]
                    audits every active Pantheon/product repo against the full Hive loop baseline
                    (.claude/rules/pantheon-ways-of-working.md, hive.config.yaml Multica adapter,
@@ -226,7 +235,8 @@ Usage:
                    --provider / VULCAN_AGENT_PROVIDER (default claude), else any online runtime.
                    Existing agents are reported, never changed. --dry creates nothing. Exit 1 unless
                    every mapped agent exists afterwards.
-  vulcan kickoff   <owner/repo>          interactively fill in north_star (goal/audience/scale/pain_points)
+  vulcan kickoff   <owner/repo> [--all]  interactively fill in north_star (goal/audience/scale/pain_points):
+                   asks only what is still unknown and never rewrites an answer; --all re-asks every field
   vulcan verify    <god>                 confirm provisioned god bindings
   vulcan verify    <owner/repo>          smoke-test buildability (branch + commit + push + PR, then clean up)
   vulcan drift-check <god>               report binding drift from the Vulcan manifest
@@ -382,6 +392,9 @@ async function main() {
         pantheonHome: pantheonHomeFlag(),
         gateSteps: gateStepFlags()
       });
+      // --kickoff (PANT-3789): the whole Hive file set in the same PR, then
+      // the repo's .pHive stories filed as Multica tickets.
+      const kickoff = flags.has('--kickoff');
       // PANT-3792: the PR base is the working branch maintain resolved
       // (registry first, then probes by name), not a hard-coded dev.
       const baseBranch =
@@ -390,21 +403,34 @@ async function main() {
         ? {
             ok: true,
             dry: true,
-            detail: `dry-run: would open ways-of-working + local-verification PR into ${baseBranch} for ${slug}`
+            detail: `dry-run: would open ways-of-working + local-verification${kickoff ? ' + kickoff' : ''} PR into ${baseBranch} for ${slug}`
           }
         : wireWaysOfWorking(defaultRun, {
             slug,
             url: sshUrl(slug),
             repo,
             baseBranch,
-            localVerify: true
+            localVerify: true,
+            kickoff
           });
+      const epics = wowRep.ok ? hiveWiringOutcome(wowRep).epics : null;
+      const storyTickets =
+        kickoff && !dry && wowRep.ok && epics
+          ? kickoffStoryTickets(defaultRun, {
+              slug,
+              repo,
+              epics,
+              workspace: flagVal('--workspace'),
+              profile: multicaProfile()
+            })
+          : undefined;
       const combined = {
         slug,
-        ok: wowRep.ok,
+        ok: wowRep.ok && (storyTickets ? storyTickets.ok : true),
         dry,
         maintain: maintainRep,
-        waysOfWorking: wowRep
+        waysOfWorking: wowRep,
+        ...(storyTickets ? { storyTickets } : {})
       };
       out(combined);
       if (!combined.ok) process.exitCode = 1;
@@ -464,7 +490,7 @@ async function main() {
         return answer.trim() === '' && currentValue !== undefined ? currentValue : answer;
       };
       try {
-        const profile = await runKickoff({ local, prompt });
+        const profile = await runKickoff({ local, prompt, all: flags.has('--all') });
         out(profile);
       } catch (e) {
         rl.close();

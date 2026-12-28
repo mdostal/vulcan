@@ -34,7 +34,9 @@ import {
   resolveGateSteps,
   verifyPushedGodEntry,
   dispatchAgentProblems,
-  resolveDispatchAgentModel
+  resolveDispatchAgentModel,
+  storyTicketsDetail,
+  kickoffStoryTickets
 } from '../lib/provision.mjs';
 import { writeMetaEntry } from '../lib/meta-manifest.mjs';
 import { run as execRun } from '../lib/exec.mjs';
@@ -228,7 +230,7 @@ test('planProvision: --no-seed skips seeding (safe wiring-only mode)', () => {
   assert.deepEqual(steps, ['fetch-local', 'register-multica', 'setup-branding']);
 });
 
-test('planProvision: --kickoff appends hive wiring (after setup-branding)', () => {
+test('planProvision: --kickoff appends hive wiring then story tickets (after setup-branding)', () => {
   const steps = planProvision(
     {
       repoExists: true,
@@ -242,7 +244,7 @@ test('planProvision: --kickoff appends hive wiring (after setup-branding)', () =
     },
     { kickoff: true }
   ).map((p) => p.step);
-  assert.deepEqual(steps, ['fetch-local', 'setup-branding', 'hive-wiring']);
+  assert.deepEqual(steps, ['fetch-local', 'setup-branding', 'hive-wiring', 'story-tickets']);
 });
 
 // --- planProvision: seed-dev-branch --------------------------------------
@@ -6046,6 +6048,80 @@ test('verifyPushedGodEntry: empty when the pushed entry matches, names every fie
   assert.match(diff, /multica_project is null, expected "proj-9"/);
   assert.match(diff, /multica_agent is null, expected "sosia-build"/);
   assert.match(verifyPushedGodEntry('gods: []\n', want, 'sosia', 'mdostal/sosia'), /no entry for sosia/);
+});
+
+// --- story-tickets step (PANT-3789) ----------------------------------------
+
+test('storyTicketsDetail: says what was filed, who got the first story, and any findings', () => {
+  assert.equal(
+    storyTicketsDetail({
+      ok: true,
+      created: [{ story: 's-2' }, { story: 's-3' }],
+      existing: [{ story: 's-1' }],
+      assigned: { story: 's-2', id: 'i-2', identifier: 'NR-2', agent: 'newrepo-build' },
+      findings: [{ detail: 'epic later is a draft' }]
+    }),
+    '2 ticket(s) filed, 1 already filed; NR-2 (s-2) assigned to newrepo-build; epic later is a draft'
+  );
+  assert.equal(storyTicketsDetail({ ok: false, error: 'boom' }), 'boom');
+});
+
+test('kickoffStoryTickets: finds the repo project and its build agent, files into the project', () => {
+  const calls = [];
+  const issues = [];
+  const run = (cmd, args) => {
+    calls.push(args);
+    const sub = args
+      .filter((a) => !a.startsWith('-'))
+      .slice(0, 2)
+      .join(' ');
+    if (sub === 'workspace list')
+      return { code: 0, stdout: JSON.stringify([{ id: 'ws-1', slug: 'acme' }]), stderr: '' };
+    if (sub === 'project list') {
+      return { code: 0, stdout: JSON.stringify([{ id: 'proj-9', title: 'Newrepo' }]), stderr: '' };
+    }
+    if (sub === 'agent list') {
+      return {
+        code: 0,
+        stdout: JSON.stringify([
+          { id: '11111111-2222-3333-4444-555555555555', name: 'newrepo-build' }
+        ]),
+        stderr: ''
+      };
+    }
+    if (sub === 'issue list')
+      return { code: 0, stdout: JSON.stringify({ issues: [] }), stderr: '' };
+    if (sub === 'issue create') {
+      issues.push(args);
+      return {
+        code: 0,
+        stdout: JSON.stringify({ id: `i-${issues.length}`, identifier: `NR-${issues.length}` }),
+        stderr: ''
+      };
+    }
+    return { code: 0, stdout: '', stderr: '' };
+  };
+  const res = kickoffStoryTickets(run, {
+    slug: 'acme/newrepo',
+    repo: 'newrepo',
+    workspace: 'acme',
+    epics: [
+      {
+        id: 'e',
+        status: 'active',
+        stories: [{ id: 's-1', epic: 'e', title: 'one', status: 'pending', depends_on: [] }]
+      }
+    ]
+  });
+  assert.equal(res.ok, true, res.detail);
+  assert.equal(
+    res.detail,
+    '1 ticket(s) filed, 0 already filed; NR-1 (s-1) assigned to newrepo-build'
+  );
+  const create = issues[0];
+  assert.equal(create[create.indexOf('--project') + 1], 'proj-9');
+  assert.equal(create[create.indexOf('--workspace-id') + 1], 'ws-1');
+  assert.equal(create[create.indexOf('--assignee-id') + 1], '11111111-2222-3333-4444-555555555555');
 });
 
 test('provision(): plan-product-ui files nothing when the profile it finds already declares the UI', async () => {
