@@ -34,7 +34,8 @@ import {
   resolveGateSteps,
   verifyPushedGodEntry,
   dispatchAgentProblems,
-  resolveDispatchAgentModel
+  resolveDispatchAgentModel,
+  storyTicketsDetail
 } from '../lib/provision.mjs';
 import { writeMetaEntry } from '../lib/meta-manifest.mjs';
 import { run as execRun } from '../lib/exec.mjs';
@@ -225,7 +226,7 @@ test('planProvision: --no-seed skips seeding (safe wiring-only mode)', () => {
   assert.deepEqual(steps, ['fetch-local', 'register-multica', 'setup-branding']);
 });
 
-test('planProvision: --kickoff appends hive wiring (after setup-branding)', () => {
+test('planProvision: --kickoff appends hive wiring then story tickets (after setup-branding)', () => {
   const steps = planProvision(
     {
       repoExists: true,
@@ -239,7 +240,7 @@ test('planProvision: --kickoff appends hive wiring (after setup-branding)', () =
     },
     { kickoff: true }
   ).map((p) => p.step);
-  assert.deepEqual(steps, ['fetch-local', 'setup-branding', 'hive-wiring']);
+  assert.deepEqual(steps, ['fetch-local', 'setup-branding', 'hive-wiring', 'story-tickets']);
 });
 
 // --- planProvision: seed-dev-branch --------------------------------------
@@ -5889,4 +5890,20 @@ test('verifyPushedGodEntry: empty when the pushed entry matches, names every fie
   assert.match(diff, /multica_project is null, expected "proj-9"/);
   assert.match(diff, /multica_agent is null, expected "sosia-build"/);
   assert.match(verifyPushedGodEntry('gods: []\n', want, 'sosia', 'mdostal/sosia'), /no entry for sosia/);
+});
+
+// --- story-tickets step (PANT-3789) ----------------------------------------
+
+test('storyTicketsDetail: says what was filed, who got the first story, and any findings', () => {
+  assert.equal(
+    storyTicketsDetail({
+      ok: true,
+      created: [{ story: 's-2' }, { story: 's-3' }],
+      existing: [{ story: 's-1' }],
+      assigned: { story: 's-2', id: 'i-2', identifier: 'NR-2', agent: 'newrepo-build' },
+      findings: [{ detail: 'epic later is a draft' }]
+    }),
+    '2 ticket(s) filed, 1 already filed; NR-2 (s-2) assigned to newrepo-build; epic later is a draft'
+  );
+  assert.equal(storyTicketsDetail({ ok: false, error: 'boom' }), 'boom');
 });
