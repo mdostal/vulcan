@@ -26,8 +26,10 @@ nurse` and `vulcan provision --kickoff` add `scripts/verify` (detected from
   `working_branch` first, then `dev` / `development` / `develop`, each probed
   by name. The branch list (first 30 only) is no longer read for it, so repos
   with many branches stop reporting a missing `dev`. `maintain`'s
-  `dev-branch` check is now `working-branch`, fixable only when that branch is
-  `dev`; workflows and `scripts/verify` are read on the resolved branch;
+  `dev-branch` check is now `working-branch-remote` (distinct from the
+  promotion audit's registry `working-branch` finding), fixable only when that
+  branch is `dev`; workflows, `scripts/verify`, the pre-push hook, branch
+  protection and the product profile are read on the resolved branch;
   `nurse` opens its PR on it unless `--base` is given. `seedDevBranch`
   refuses when the remote already has `dev`.
 

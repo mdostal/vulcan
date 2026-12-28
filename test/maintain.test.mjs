@@ -713,3 +713,37 @@ test('product standard: a library is exempt only with a reason', () => {
   assert.equal(rep2.productStandard.exempt, false);
   assert.match(rep2.productStandard.problem, /exempt only with product_standard.exempt_reason/);
 });
+
+// PANT-3792 x PANT-3794 / PANT-3801: local verification, protection and the
+// promotion audit use the resolved working branch, not a hard-coded dev.
+test('PANT-3792 a repo on development: verify files and protection are read on development', () => {
+  const { run, calls } = fakeRemote({
+    branches: ['main', 'development'],
+    protection: { main: 'protected', development: 'unprotected' }
+  });
+  const rep = maintain(SLUG, { run });
+  assert.deepEqual(checks(rep.findings), ['branch-protection.development']);
+  assert.ok(!calls.some((c) => c[2] === `repos/${SLUG}/branches/dev/protection`));
+  assert.ok(calls.some((c) => c.some((x) => String(x).includes('ref=development'))));
+});
+
+test('PANT-3792 registered branch missing: one working-branch-remote finding, no duplicate', () => {
+  const { run, pantheonHome } = fakeRemote({
+    gods: godsYaml({ workingBranch: 'development' }),
+    branches: ['main']
+  });
+  const rep = maintain(SLUG, { run, pantheonHome });
+  assert.equal(rep.findings.filter((f) => f.check === 'working-branch-remote').length, 1);
+  assert.ok(!rep.findings.some((f) => f.actual === 'missing on GitHub'));
+});
+
+test('PANT-3792 registry without working_branch: the remedy names the resolved branch', () => {
+  const { run, pantheonHome } = fakeRemote({
+    gods: godsYaml({ workingBranch: null }),
+    branches: ['main', 'development']
+  });
+  const rep = maintain(SLUG, { run, pantheonHome });
+  const wb = rep.findings.find((f) => f.check === 'working-branch');
+  assert.match(wb.detail, /working_branch: development/);
+  assert.equal(rep.workingBranch, 'development');
+});
