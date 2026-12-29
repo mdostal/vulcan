@@ -168,15 +168,65 @@ is not stripped or rewritten; it stays exactly as it was.
   `{ts, actor, layer, field, before, after, weakened_required, file_sha_before, file_sha_after}`
   to `$VULCAN_HOME/settings-history.jsonl` (mode `0600`).
 - A rejection appends only `{ts, actor, path, rule}`.
+- Several fields changed by one `settings set` are still one line: `field` is
+  the comma-joined field names and `before` / `after` are objects keyed by them.
+- Setting a value that is already in effect writes nothing and appends nothing.
+- `settings show` prints the last line as `last change: …`.
 
 ## Commands
 
 ```sh
-vulcan settings show [--json]      # all 16 layers: choice, strictness, why, source
+vulcan settings show [--json] [--repo <owner/repo> [--branch <wb>]]
 vulcan settings get <layer> [--json]
+vulcan settings set <layer> [--choice X] [--strictness Y] [--why "..."] \
+    [--detail k=v ...] [--source S] [--ref NAME ...] [--yes]
+vulcan settings accept-deviation <owner/repo> <layer> [--branch <wb>]
 ```
 
-Both commands only read. Example output with no owner file:
+`show` and `get` only read. `show` prints each layer's source (`shipped:<set>`,
+`owner:<path>` or `override:<repo>@<sha>`) and the last history entry. With
+`--repo` it also applies that repo's `.vulcan/settings.yaml` as read from the
+merged working branch (`origin/dev`, `development` or `develop`, never a PR
+branch or the working tree) and lists any deviations from required layers.
+
+### `settings set`
+
+Changes one layer of the owner file:
+
+1. It refuses inside the Vulcan container (`VULCAN_CONTAINER=1`), when there
+   is no owner file (run `vulcan init` first), and when the owner file is
+   read-only.
+2. It re-reads the file, applies the flags to that layer and validates the
+   whole merged document, secrets scan first. `--detail` merges into the
+   layer's details; `--ref` replaces `refs`. `--source` and `--ref` apply to
+   `models_keys` only, `--choice` to every other layer. A layer the owner file
+   does not hold yet starts from the shipped record; an open layer needs a
+   choice, a strictness and a why.
+3. Lowering a `required` layer (lower strictness, another choice, or another
+   `models_keys` source) asks you to type the layer name. Without a terminal
+   it refuses unless you pass `--yes`. The history line then has
+   `weakened_required: true`.
+4. It checks the file's sha again just before writing. If the file changed
+   since it was read, it refuses rather than lose the other update.
+5. It writes the file atomically with mode `0600` and appends one history line.
+
+A refused value is never printed or logged: the error gives the path and the
+rule only. If a refused value looks like a credential, `set` also warns that
+it came in on the command line and may be in your shell history, so rotate it.
+
+`accepted_deviations` cannot be changed with `set`.
+
+### `settings accept-deviation`
+
+Accepts a repo's override of a required layer. It reads the repo's
+`.vulcan/settings.yaml` from the merged working branch of the checkout at
+`$VULCAN_CODE_ROOT/<repo>`, finds the deviation for that layer and adds
+`{repo, layer, reason_sha256, accepted_at}` to `accepted_deviations`.
+`reason_sha256` is the sha256 of the override's `reason`. When the repo edits
+the reason, the hash no longer matches and the deviation shows as not accepted
+until you run `accept-deviation` again. That replaces the old entry. Running it
+twice on the same reason writes nothing. The container, read-only and
+changed-on-disk refusals of `set` apply here too. Example output with no owner file:
 
 ```text
 settings: shipped:ours (no owner file)
