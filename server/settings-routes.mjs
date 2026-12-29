@@ -7,6 +7,8 @@
 //   GET   /settings/layers/:layer   one layer row, ETag
 //   PATCH /settings/layers/:layer   merge one layer; If-Match + bearer token required
 //   GET   /settings/differences     the vs-08 report plus per-layer counts
+//   GET   /settings/sets            the two shipped sets: description, counts, walk steps (vs-14)
+//   POST  /settings/init            the web first-run walk's one write; bearer token required (vs-14)
 //
 // The settings file is resolved once, when the app is built (S-24): no route
 // parameter, query or body field selects a file. The app-wide Host/Origin
@@ -20,6 +22,7 @@ import {
   LAYER_IDS,
   STRICTNESS,
   MAX_SETTINGS_BYTES,
+  SET_NAMES,
   SettingsError,
   validateSettings,
   validateOwnerChange,
@@ -27,6 +30,7 @@ import {
   loadSettings,
   shippedSettings,
   vulcanHome,
+  loadShippedSet,
   layerRow,
   appendHistory
 } from '../lib/settings.mjs';
@@ -38,6 +42,7 @@ import {
   logRejected,
   historyShape
 } from '../lib/settings-write.mjs';
+import { runSettingsInit, walkSteps } from '../lib/settings-walk.mjs';
 import { settingsDifferences } from '../lib/working-branch.mjs';
 import { resolveBaselineRepos } from '../lib/fleet-baseline.mjs';
 import { resolveProfile } from '../lib/multica-workspace.mjs';
@@ -130,6 +135,24 @@ function layerCounts(rows) {
   return { layers: rows.length, chosen: rows.length - open, open, by_strictness: by };
 }
 
+/**
+ * A shipped set's description: its header comment after the first line, up to
+ * the "Open layers" note. The picker's card text comes from the set file, not UI copy.
+ */
+export function setDescription(text) {
+  const lines = [];
+  for (const line of String(text).split('\n').slice(1)) {
+    if (!line.startsWith('#')) break;
+    const t = line.replace(/^#\s?/, '').trim();
+    if (/^Open layers/i.test(t)) break;
+    if (t) lines.push(t);
+  }
+  return lines.join(' ');
+}
+
+const INIT_KEYS = ['set', 'layers'];
+const INIT_STATUS = { 'owner-file-exists': 409, 'read-only': 409, 'changed-on-disk': 409 };
+
 function reject(reply, code, errors) {
   reply.code(code).send({ errors: errors.map((e) => ({ path: e.path ?? '', rule: e.rule, message: e.message ?? e.rule })) });
 }
@@ -189,7 +212,7 @@ export function settingsRoutes(app, opts, done) {
     if (layer !== undefined && !Object.hasOwn(LAYERS, layer)) {
       return reject(reply, 404, [{ path: 'layer', rule: 'unknown-layer', message: `unknown layer; one of ${LAYER_IDS.join(', ')}` }]);
     }
-    if (request.method !== 'PATCH') return undefined;
+    if (request.method !== 'PATCH' && request.method !== 'POST') return undefined;
     if (!bearerMatches(request.headers.authorization, readServerToken({ env, home }))) {
       return reject(reply, 401, [{ path: '', rule: 'no-token', message: `settings writes need Authorization: Bearer <token> from ${serverTokenPath({ env, home })}` }]);
     }
@@ -237,6 +260,55 @@ export function settingsRoutes(app, opts, done) {
       for (const id of seen) if (id in counts) counts[id]++;
     }
     return { ...report, counts };
+  });
+
+  app.get('/settings/sets', async () => ({
+    sets: SET_NAMES.map((name) => {
+      const steps = walkSteps(name, { setsDir }).map((s) => ({ layer: s.id, title: s.title, open: s.open, record: s.record }));
+      const open = steps.filter((s) => s.open).length;
+      return {
+        name,
+        description: setDescription(loadShippedSet(name, setsDir ? { dir: setsDir } : {}).text),
+        counts: { layers: steps.length, chosen: steps.length - open, open },
+        steps
+      };
+    })
+  }));
+
+  // The web walk's one write (vs-14): the same runSettingsInit() as
+  // `vulcan settings init`, so the same validator and the same single atomic
+  // write (S-11, S-16). Never --force: an existing owner file is a 409.
+  app.post('/settings/init', { bodyLimit: MAX_SETTINGS_BYTES }, async (request, reply) => {
+    const body = request.body;
+    if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+      const errors = [{ path: '', rule: 'not-an-object', message: 'the body is {set, layers}' }];
+      logRejected(errors, histOpts, 'server');
+      return reject(reply, 422, errors);
+    }
+    const unknown = Object.keys(body).filter((k) => !INIT_KEYS.includes(k));
+    if (unknown.length) {
+      const errors = [{ path: '', rule: 'unknown-key', message: `the body takes ${INIT_KEYS.join(' and ')} only` }];
+      logRejected(errors, histOpts, 'server');
+      return reject(reply, 422, errors);
+    }
+    const result = await runSettingsInit({
+      set: body.set,
+      answers: body.layers,
+      actor: 'server',
+      file: settingsFile,
+      env,
+      home,
+      codeRoot,
+      setsDir
+    });
+    if (result.status !== 0) {
+      const errors = result.errors.length ? result.errors : [{ path: '', rule: 'refused', message: 'settings init refused' }];
+      return reject(reply, INIT_STATUS[errors[0].rule] ?? 422, errors);
+    }
+    const after = load();
+    reply.header('ETag', etag(after.sha256));
+    reply.code(201);
+    return { path: settingsFile, base: after.base, sha256: after.sha256, layers: LAYER_IDS.map((id) => layerRow(id, after.merged)) };
   });
 
   app.patch('/settings/layers/:layer', { bodyLimit: MAX_SETTINGS_BYTES }, async (request, reply) => {
