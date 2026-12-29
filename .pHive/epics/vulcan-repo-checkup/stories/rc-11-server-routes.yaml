@@ -1,0 +1,101 @@
+id: rc-11-server-routes
+epic: vulcan-repo-checkup
+title: Server routes for repos, check-ups, answers, panel, marks and pick, on vs-12's hook
+status: planned
+complexity: high
+methodology: classic
+depends_on: [rc-08-tickets, rc-09-archive-and-pick-guard, rc-10-panel-reader-run-pick, vs-12-settings-server-route]
+owner_questions: [Q18]
+gated_on: [owner-plan-approval, Q18]
+notes: "server/ is frozen by ADR 0001; these routes need ADR 0003 accepted (Q18) and vs-12 merged. They do not wait for the drawings. Routes are thin: each calls the lib functions from rc-03..rc-10; no logic lives only in the route."
+
+description: |
+  Add the routes of design §3.12.2 to server/index.mjs (or a module it registers), using vs-12's
+  onRequest Host/Origin hook, bearer token, 64 KiB JSON-only rule and If-Match. Add no token,
+  cookie, session or CORS of its own. Params are checked before any lookup: :owner/:repo by
+  checkSlug, :piece in the registry, :run by ^\d{8}T\d{4,6}Z$, :id by ^[0-9]+[a-z][0-9]+[a-d]$.
+  No request field picks a path, sink, target or key.
+
+  - GET /repos, POST /repos, DELETE /repos/:owner/:repo
+  - GET /repos/:owner/:repo/checkup, POST /repos/:owner/:repo/checkup (409 while one runs)
+  - POST /repos/:owner/:repo/pieces/:piece/answer (If-Match; confirm_replace_pick when needed)
+  - GET /repos/:owner/:repo/panel/:run, GET /repos/:owner/:repo/panel/:run/marks/:id.png
+  - POST /repos/:owner/:repo/panel/:run/pick
+
+  There is no route for `panel run` (CLI only). The marks route serves only cached PNGs that pass
+  the signature and size checks, with fixed safe headers.
+
+acceptance_criteria:
+  - "Given one table walking every route registered by this story, when each non-GET route is called with no bearer token, with Origin https://evil.example and with Host evil.example, then each answers 401, 403 and 400 respectively and calls no lib write (RC-S-40)"
+  - "Given the route list, when inspected, then there is no route that runs the brand kit, and no route, query or body field named sink, target, workspace, path, key or K is read (RC-S-41, RC-S-60)"
+  - "Given :owner/:repo of '..%2Fetc', 'a/b/c' or an over-long slug, when any route is called, then 404 or 422 before any file or gh call; given :piece not in the registry or :run not matching ^\\d{8}T\\d{4,6}Z$ or :id not matching ^[0-9]+[a-z][0-9]+[a-d]$, then 404 (RC-S-10)"
+  - "Given a check-up running for owner/x, when POST /repos/owner/x/checkup is sent again, then 409; a check-up for another repo is not blocked (RC-S-43)"
+  - "Given a marks file whose first 8 bytes are not 89 50 4E 47 0D 0A 1A 0A, or larger than 2 MiB, when GET .../marks/:id.png is called, then 422 and no body bytes are sent; given a valid PNG, then 200 with Content-Type image/png, X-Content-Type-Options nosniff, Content-Security-Policy default-src 'none' and Content-Disposition inline (RC-S-50 route)"
+  - "Given a marks path that is a symlink in the cache or the repo, when requested, then 404 or 422 and the target's bytes are never sent (RC-S-12)"
+  - "Given a stored pick for owner/x and selected.yaml deleted from the repo, when POST .../pieces/logo/answer with rebuild is sent without confirm_replace_pick 'logo', then 409; with it, then the archive and ticket path runs (RC-S-22)"
+  - "Given POST .../answer with a stale If-Match, then 412 and nothing is written; without If-Match, then 428"
+  - "Given POST /repos with body {repo: 'owner/x', sink: 'github-issues', target: 'evil/y'}, when processed, then only repo is used and sink/target are ignored or rejected with 422; no file outside $VULCAN_HOME is touched (RC-S-41)"
+  - "Given no owner settings file and no VULCAN_SETTINGS_SET, when any write route is called, then 412 or 422 is returned and the recording run sees zero gh, git or multica calls (RC-S-23)"
+  - "Given GET /repos/:owner/:repo/checkup, when the stored check-up has unknown pieces, then the body keeps status unknown with its why and the counts never add unknown to missing"
+  - "Given GET responses, when inspected, then they carry vs-12's writable flag"
+  - "Given the server started with any env, when routes are added, then it still binds only 127.0.0.1 (server/index.mjs SERVER_HOST)"
+  - "Given scripts/verify, when run, then it passes with test/server/checkup-routes.test.mjs included"
+
+  - "Given each route in this story, when its handler is read in a test that stubs the lib modules, then it calls the same exported lib function the matching CLI command calls (repos, checkup, offer, panel, pick) and holds no decision logic of its own (#93: UI and CLI share the same code)"
+steps:
+  - id: research
+    description: Read design §3.12.2 and §3.12.4; server/index.mjs (route style 142-428, SERVER_HOST 432-441); vs-12's hook and tests; security review RC-S-10, RC-S-12, RC-S-22, RC-S-23, RC-S-40, RC-S-41, RC-S-43, RC-S-50, RC-S-60
+    agent: researcher
+  - id: implement
+    description: Register the routes calling rc-03..rc-10 lib; param checks first; marks route with signature, cap and headers
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: Route-table test, param tests, 409 concurrency, marks tests, pick 409, If-Match, request-field ignore, zero-call guard; scripts/verify
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Security review against every RC-S id in the acceptance criteria
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push to the epic branch
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - server/index.mjs
+  - server/checkup-routes.mjs
+  - test/server/checkup-routes.test.mjs
+  - docs/checkup.md
+
+cross_cutting:
+  - concern: api-contract-validation
+    action: Every param checked by pattern or registry before lookup; JSON bodies with unknown keys rejected (vs-12's rule).
+  - concern: idempotency
+    action: Answer route uses If-Match; replayed requests with a stale tag get 412.
+  - concern: secret-safety
+    action: No key field anywhere; marks served with fixed safe headers.
+  - concern: documentation
+    action: docs/checkup.md lists the routes and their CLI twins.
+
+metric:
+  applies: false
+  justification: Routes reuse the lib's history lines; no new measure.
+
+references:
+  - path: server/index.mjs
+    lines: "142-167"
+    relevant_excerpt: "app.post('/workspaces', async (request, reply) => { ... app.get('/workspaces', async (_request, reply) => {"
+  - path: server/index.mjs
+    lines: "432-441"
+    relevant_excerpt: "export const SERVER_HOST = '127.0.0.1'; ... await app.listen({ port, host: SERVER_HOST });"
+  - path: .pHive/epics/vulcan-settings/stories/vs-12-settings-server-route.yaml
+    lines: "22-26"
+    relevant_excerpt: "Given app.inject with Host evil.example, when any route is called, then 400 is returned; with a foreign Origin on PATCH, 403 ... with a body over 64 KiB, then 413 ... without If-Match, then 428 (S-26)"
+  - path: .pHive/epics/vulcan-repo-checkup/docs/design-discussion.md
+    lines: "702-732"
+    relevant_excerpt: "§3.12.2 Params: :owner/:repo by checkSlug; :piece in the registry; :run by the UTC pattern; :id by the kit id pattern. No request field picks a path, sink or target. §3.12.4 The marks route checks the PNG signature and the 2 MiB cap"
+  - path: .pHive/epics/vulcan-repo-checkup/docs/security-review.md
+    lines: "95-98, 104"
+    relevant_excerpt: "RC-S-40 (85) every non-GET route behind vs-12's hook; RC-S-41 (75) no request field picks sink or target; RC-S-43 one check-up per repo; RC-S-50 (85) marks served safely"
