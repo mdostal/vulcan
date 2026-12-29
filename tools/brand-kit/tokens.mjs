@@ -63,7 +63,8 @@ export function tokensFrom(brand, motion) {
   };
 }
 
-/** The css made from tokens.json. Light by default, dark when the system asks or data-theme="dark" is set. */
+/** The css made from tokens.json. Light by default, dark when the system asks or data-theme="dark" is set.
+ *  The docs site's Material theme switches with its own toggle, data-md-color-scheme, so that is followed too. */
 export function cssFrom(tokens) {
   const roles = (theme, indent) =>
     Object.entries(theme)
@@ -98,12 +99,19 @@ ${roles(tokens.dark, '    ')}
   }
 }
 
-:root[data-theme='dark'] {
+:root[data-theme='dark'],
+[data-md-color-scheme='slate'] {
+  color-scheme: dark;
 ${roles(tokens.dark, '  ')}
 }
 
 :root[data-theme='light'] {
   color-scheme: light;
+}
+
+[data-md-color-scheme='default'] {
+  color-scheme: light;
+${roles(tokens.light, '  ')}
 }
 
 /* Less motion: nothing travels, fades stay short. See .pHive/brand/motion.yaml. */

@@ -61,6 +61,7 @@ test('the committed tokens and css are what tokens.mjs makes', () => {
 
 test('the css has every role for light and dark', () => {
   const css = cssFrom(tokensFrom(brand(), motion()));
+  // light in :root and for Material's default scheme, dark for the system, data-theme and Material's slate
   for (const k of Object.keys(brand().colors.light))
-    assert.equal(css.split(`--v-${k.replace(/_/g, '-')}:`).length - 1, 3, k);
+    assert.equal(css.split(`--v-${k.replace(/_/g, '-')}:`).length - 1, 4, k);
 });

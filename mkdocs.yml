@@ -32,10 +32,14 @@ theme:
     - search.suggest
     - search.highlight
     - content.code.copy
+  font:
+    text: IBM Plex Sans
+    code: IBM Plex Mono
   icon:
     repo: fontawesome/brands/github
 
 extra_css:
+  - stylesheets/tokens.css
   - stylesheets/extra.css
 
 markdown_extensions:
