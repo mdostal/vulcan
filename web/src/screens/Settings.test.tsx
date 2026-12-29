@@ -5,7 +5,14 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { Settings } from './Settings';
-import { setSettingsToken, type SettingsLayer, type SettingsLayerOptions, type Strictness } from '../api';
+import {
+  setSettingsToken,
+  type SettingsDifferenceRow,
+  type SettingsDifferences,
+  type SettingsLayer,
+  type SettingsLayerOptions,
+  type Strictness
+} from '../api';
 
 const ALL: Strictness[] = ['required', 'preferred', 'allowed', 'off'];
 
@@ -93,10 +100,16 @@ function json(status: number, data: unknown, etag?: string): Response {
 }
 
 let fetchMock: ReturnType<typeof vi.fn>;
+// GET /settings/differences (PANT-4054) is answered on the side, so the
+// GET-then-PATCH sequences below still line up with fetchMock.
+let differences: SettingsDifferences;
 
 beforeEach(() => {
   fetchMock = vi.fn();
-  vi.stubGlobal('fetch', fetchMock);
+  differences = { ok: true, repos: [], counts: {} };
+  vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+    String(url).endsWith('/settings/differences') ? Promise.resolve(json(200, differences)) : fetchMock(url, init)
+  );
   setSettingsToken(null);
 });
 
@@ -345,6 +358,122 @@ describe('Settings', () => {
     renderSettings();
     await screen.findAllByTestId('layer-row');
     expect(screen.queryByRole('link', { name: 'Set up settings' })).toBeNull();
+  });
+});
+
+function drow(layer: string | null, status: string, over: Partial<SettingsDifferenceRow> = {}): SettingsDifferenceRow {
+  return { layer, owner: 'a', repo: 'b', strictness: 'required', reason: null, status, ...over };
+}
+
+describe('PANT-4054: the rack and what needs you', () => {
+  it('draws one rack cell per layer, filled by strictness: 16 gives 16, 17 gives 17', async () => {
+    fetchMock.mockResolvedValue(json(200, body([['brand_new', 'Brand new layer']]), '"abc"'));
+    renderSettings();
+    const rack = await screen.findByTestId('rack');
+    const cells = rack.querySelectorAll('a.cell');
+    expect(cells).toHaveLength(17);
+    expect(rack.querySelector('[data-cell="git"]')).toHaveClass('s-required');
+    expect(rack.querySelector('[data-cell="updates"]')).toHaveClass('s-off');
+    expect(rack.querySelector('[data-cell="licence"]')).toHaveClass('s-not');
+    expect(rack.querySelector('[data-cell="licence"]')).toHaveAttribute('href', '#licence');
+    // The narrow picture says the same, hidden from screen readers.
+    expect(rack.querySelector('.mini')).toHaveAttribute('aria-hidden', 'true');
+    expect(rack.querySelectorAll('[data-mini]')).toHaveLength(17);
+    // The rack is the body's first child, so the band tucks under it as drawn.
+    expect(rack.parentElement!.firstElementChild).toBe(rack);
+  });
+
+  it('Blocking and Not chosen appear only when they have rows', async () => {
+    fetchMock.mockResolvedValue(
+      json(200, body([], { when_python: { open: false, choice: 'x', strictness: 'allowed', why: 'w' }, licence: { open: false, choice: 'mit', strictness: 'required', why: 'w' } }), '"abc"')
+    );
+    renderSettings();
+    await screen.findByTestId('summary');
+    expect(screen.queryByTestId('blocking')).toBeNull();
+    expect(screen.queryByTestId('not-chosen')).toBeNull();
+    expect(screen.getByTestId('differ')).toHaveTextContent('No repo differs from these settings.');
+  });
+
+  it('lists the blocking repos and the open layers first', async () => {
+    differences = {
+      ok: true,
+      repos: [
+        { slug: 'acme/api', rows: [drow('git', 'deviation (blocking)')] },
+        { slug: 'acme/web', rows: [drow(null, 'refused: unknown key')] }
+      ],
+      counts: { git: 1 }
+    };
+    fetchMock.mockResolvedValue(json(200, body(), '"abc"'));
+    renderSettings();
+    const blk = await screen.findByTestId('blocking');
+    expect(blk).toHaveTextContent('Blocking 2 repos');
+    expect(blk).toHaveTextContent('acme/api blocks: Git, its reason waits for your yes');
+    expect(blk).toHaveTextContent('acme/web blocks: Settings file, its settings file was refused');
+    expect(within(blk).getByRole('link', { name: /acme\/api/ })).toHaveAttribute('href', '/settings/differences?layer=git');
+    const opn = screen.getByTestId('not-chosen');
+    expect(opn).toHaveTextContent('2 layers are not chosen');
+    expect(within(opn).getByRole('link', { name: 'Licence' })).toHaveAttribute('href', '#licence');
+    expect(screen.getByTestId('differ')).toHaveTextContent('No other repo differs.');
+  });
+
+  it('"N other repos differ" counts the differences and links there', async () => {
+    differences = {
+      ok: true,
+      repos: [
+        { slug: 'acme/api', rows: [drow('git', 'deviation (blocking)')] },
+        { slug: 'acme/a', rows: [drow('tests', 'applied', { strictness: 'preferred', reason: 'r' })] },
+        { slug: 'acme/b', rows: [drow('tests', 'applied, reason missing (advisory)', { strictness: 'preferred' })] },
+        { slug: 'acme/c', rows: [drow('memory', 'applied', { strictness: 'allowed' })] },
+        { slug: 'acme/d', rows: [drow('memory', 'same as owner', { strictness: 'allowed' })] }
+      ],
+      counts: { git: 1, tests: 2, memory: 1 }
+    };
+    fetchMock.mockResolvedValue(json(200, body(), '"abc"'));
+    renderSettings();
+    const strip = await screen.findByTestId('differ');
+    await within(strip).findByText(/other repos differ/);
+    expect(strip).toHaveTextContent('3 other repos differ:');
+    expect(within(strip).getByText('Advisory').parentElement).toHaveTextContent('Advisory 2');
+    expect(within(strip).getByText('Information').parentElement).toHaveTextContent('Information 1');
+    expect(within(strip).getByRole('link', { name: 'See all repo differences' })).toHaveAttribute('href', '/settings/differences');
+  });
+
+  it('marks the rows and cells that differ or block', async () => {
+    differences = {
+      ok: true,
+      repos: [
+        { slug: 'acme/api', rows: [drow('git', 'deviation (blocking)')] },
+        { slug: 'acme/b', rows: [drow('tests', 'applied, reason missing (advisory)', { strictness: 'preferred' })] },
+        { slug: 'acme/c', rows: [drow('memory', 'applied', { strictness: 'allowed' })] },
+        { slug: 'acme/e', rows: [drow('memory', 'applied', { strictness: 'allowed' })] }
+      ],
+      counts: { git: 1, tests: 1, memory: 2 }
+    };
+    fetchMock.mockResolvedValue(json(200, body(), '"abc"'));
+    renderSettings();
+    await screen.findByTestId('blocking');
+    const rows = screen.getAllByTestId('layer-row');
+    const flag = (id: string) => rows.find((r) => r.id === id)!.querySelector('[data-flag]');
+    expect(flag('git')).toHaveTextContent('Blocking1 repo, waits for your yes');
+    expect(flag('git')).toHaveAttribute('href', '/settings/differences?layer=git');
+    expect(flag('tests')).toHaveTextContent('Advisory1 repo, no reason written');
+    expect(flag('memory')).toHaveTextContent('Information2 repos differ');
+    expect(flag('tickets')).toBeNull();
+    const rack = screen.getByTestId('rack');
+    expect(rack.querySelector('[data-cell="git"] [data-flag="blocking"]')).not.toBeNull();
+    expect(rack.querySelector('[data-cell="tests"] [data-flag="advisory"]')).not.toBeNull();
+    expect(rack.querySelector('[data-cell="memory"] [data-flag]')).toBeNull();
+  });
+
+  it('the layers still show when the differences cannot be read', async () => {
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+      String(url).endsWith('/settings/differences') ? Promise.resolve(json(500, { error: 'boom' })) : fetchMock(url, init)
+    );
+    fetchMock.mockResolvedValue(json(200, body(), '"abc"'));
+    renderSettings();
+    expect(await screen.findAllByTestId('layer-row')).toHaveLength(16);
+    expect(screen.queryByTestId('blocking')).toBeNull();
+    expect(screen.getByRole('link', { name: 'See all repo differences' })).toBeInTheDocument();
   });
 });
 
