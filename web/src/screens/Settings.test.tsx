@@ -333,6 +333,9 @@ describe('Settings', () => {
     renderSettings();
     expect(await screen.findByText('No settings file yet.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Set up settings' })).toHaveAttribute('href', '/settings/setup');
+    // vs-20: plain words, no raw source id, and the band does not name a file that is not there.
+    expect(screen.queryByText(/shipped:/)).toBeNull();
+    expect(screen.getByText('File').nextElementSibling).toHaveTextContent('None yet');
   });
 
   it('vs-14: an existing owner file shows no setup link', async () => {

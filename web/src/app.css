@@ -286,6 +286,7 @@ thead th { font-size: var(--v-size-2); font-weight: var(--v-weight-semibold); }
 .savebar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--v-space-4); }
 .savebar .acts { margin: 0; }
 .setup .over + h2 { margin: var(--v-space-6) 0 var(--v-space-4); }
+.setup .review > h2:first-child { margin: var(--v-space-6) 0 var(--v-space-4); }
 .setup h2 + .layers { margin-top: 0; }
 
 /* ---- differences ---- */
