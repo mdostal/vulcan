@@ -22,6 +22,18 @@ const PATHS = {
       <path d="M5 1h6l4 4v6l-4 4H5l-4-4V5z" />
       <path d="M4.5 8h7" />
     </>
+  ),
+  page: (
+    <>
+      <path d="M3 1.5h7l3 3v10H3z" />
+      <path d="M5.5 7.5h5M5.5 10.5h5" />
+    </>
+  ),
+  info: (
+    <>
+      <circle cx="8" cy="8" r="6.5" />
+      <path d="M8 7.2v4M8 4.6v.2" />
+    </>
   )
 };
 
