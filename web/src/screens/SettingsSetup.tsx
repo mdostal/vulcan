@@ -4,7 +4,9 @@
 //
 // Reads GET /settings (the target path, the layer options and whether an
 // owner file already exists) and GET /settings/sets (the two shipped sets and
-// their walk steps). Pick a set, walk its layers, and the review's Save sends
+// their walk steps). GET /settings/differences is read alongside, without
+// waiting on it, for the walk's "Seen in N repos" hint; if it fails or is
+// slow the hint simply isn't shown. Pick a set, walk its layers, and the review's Save sends
 // everything once to POST /settings/init, which writes through the same lib
 // function as `vulcan settings init` (S-11). Nothing is written before that:
 // leaving early leaves no file. While the walk holds answers, in-app links
@@ -13,9 +15,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   getSettings,
+  getSettingsDifferences,
   getSettingsSets,
   postSettingsInit,
   type Settings as SettingsBody,
+  type SettingsChoiceCounts,
   type SettingsRecord,
   type SettingsSet
 } from '../api';
@@ -57,6 +61,7 @@ export function SettingsSetup() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [walking, setWalking] = useState(false);
+  const [fleet, setFleet] = useState<SettingsChoiceCounts | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -73,6 +78,19 @@ export function SettingsSetup() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // The fleet hint is only a hint: a failed read leaves the counts unknown.
+  useEffect(() => {
+    let live = true;
+    getSettingsDifferences()
+      .then((d) => {
+        if (live) setFleet(d.choice_counts ?? null);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
 
   useLeaveGuard(walking);
 
@@ -150,6 +168,7 @@ export function SettingsSetup() {
           key={set.name}
           set={set}
           options={settings.options}
+          fleet={fleet}
           path={settings.path}
           onBack={() => setWalking(false)}
           onSave={(layers) => save(set.name, layers)}
