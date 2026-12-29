@@ -135,11 +135,39 @@ fn spawn_sidecar(app: &tauri::AppHandle) {
     });
 }
 
+/// vs-21: the running app's window icon follows the owner's `app.icon`
+/// choice. The web shell calls this (through `__TAURI_INTERNALS__.invoke`)
+/// on start and whenever the choice is saved. The two pictures are the
+/// brand's own tiles (`.pHive/brand/logo/<name>/favicon/app-icon-1024.png`
+/// at 128 px), compiled in, so no file is read at run time and no other
+/// name can be asked for.
+///
+/// Windows and Linux show the new icon on the window and in the taskbar.
+/// macOS has no per-window icon and Tauri can't change the dock icon, so
+/// there the call is a harmless no-op and the settings screen says so. The
+/// installed app's icon (Finder, Start menu, launcher) is the bundle's and
+/// stays the maker on every platform.
+#[tauri::command]
+fn set_app_icon(app: tauri::AppHandle, icon: String) -> Result<(), String> {
+    let image = match icon.as_str() {
+        "maker" => tauri::include_image!("icons/window/maker.png"),
+        "furnace" => tauri::include_image!("icons/window/furnace.png"),
+        _ => return Err("icon must be one of maker, furnace".into()),
+    };
+    for window in app.webview_windows().values() {
+        window
+            .set_icon(image.clone())
+            .map_err(|err| format!("could not set the window icon: {err}"))?;
+    }
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
         .manage(SidecarState(Mutex::new(None)))
+        .invoke_handler(tauri::generate_handler![set_app_icon])
         .setup(|app| {
             if cfg!(debug_assertions) {
                 app.handle().plugin(
