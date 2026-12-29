@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { SettingsDifferences } from './SettingsDifferences';
+import { SettingsDifferences, acceptedOn, checkedWhen } from './SettingsDifferences';
 import type { SettingsDifferences as Body, SettingsDifferenceRepo } from '../api';
 
 const SHA = '7d0e4b1aa2b3c4d5e6f708192a3b4c5d6e7f8091';
@@ -231,6 +231,92 @@ describe('SettingsDifferences', () => {
     expect(row.dataset.kind).toBe('blocking');
     expect(within(row).getByText('Settings file')).toBeInTheDocument();
     expect(within(row).getByTestId('server-status')).toHaveTextContent('refused: overrides[0].layer [unknown-layer]');
+  });
+
+  it('shows the summary line from the server totals (PANT-4055)', async () => {
+    serve({ ...report(FULL), totals: { checked: 15, follow: 8, differ: 7, block: 2, unread: 0 } });
+    renderAt();
+    expect(await screen.findByTestId('differences-count')).toHaveTextContent(
+      '15 repos checked: 8 follow every layer, 7 differ, 2 of those block.'
+    );
+  });
+
+  it('says a reasoned blocking difference waits for your yes, and when you accepted one (PANT-4055)', async () => {
+    serve(
+      report([
+        {
+          slug: 'example/orders',
+          ref: 'dev',
+          commit_sha: SHA,
+          rows: [
+            { layer: 'models_keys', owner: 'portunus', repo: 'file', strictness: 'required', reason: 'The payment provider hands out its key as a file.', status: 'deviation (blocking)', reason_state: 'waiting' }
+          ]
+        },
+        {
+          slug: 'example/site',
+          ref: 'dev',
+          commit_sha: SHA,
+          rows: [
+            { layer: 'git', owner: 'dev-then-main-merge', repo: 'trunk', strictness: 'required', reason: 'One page, one author.', status: 'deviation, accepted (advisory)', reason_state: 'accepted', accepted_at: `${new Date().getFullYear()}-12-12T12:00:00Z` }
+          ]
+        },
+        {
+          slug: 'example/shop',
+          ref: 'dev',
+          commit_sha: SHA,
+          rows: [{ layer: 'merge_gate', owner: 'a', repo: 'b', strictness: 'required', reason: null, status: 'deviation (blocking), reason missing (advisory)', reason_state: 'missing' }]
+        }
+      ])
+    );
+    renderAt();
+    const [orders, site, shop] = await screen.findAllByTestId('difference-row');
+    expect(within(orders).getByTestId('waiting')).toHaveTextContent('Waits for your yes.');
+    expect(within(orders).queryByTestId('accepted-on')).toBeNull();
+    expect(within(site).getByTestId('accepted-on')).toHaveTextContent('Accepted by you on 12 December.');
+    expect(within(site).queryByTestId('waiting')).toBeNull();
+    // No reason yet: nothing to say yes to.
+    expect(within(shop).queryByTestId('waiting')).toBeNull();
+    expect(within(shop).getByText('No reason written.')).toBeInTheDocument();
+  });
+
+  it('lists a rule file the repo wrote itself as Information, filterable as Rule file (PANT-4055)', async () => {
+    serve(
+      report([
+        FULL[2],
+        { slug: 'example/archive', ref: 'dev', commit_sha: SHA, rows: [], rule_file: { path: '.claude/rules/pantheon-ways-of-working.md', state: 'repo_owned' } },
+        { slug: 'example/plain', ref: 'dev', commit_sha: SHA, rows: [], rule_file: { path: '.claude/rules/pantheon-ways-of-working.md', state: 'current' } }
+      ])
+    );
+    renderAt();
+    const rows = await screen.findAllByTestId('difference-row');
+    expect(rows).toHaveLength(2);
+    const archive = rows[1];
+    expect(archive.dataset.kind).toBe('information');
+    expect(within(archive).getByRole('rowheader')).toHaveTextContent('example/archive');
+    expect(within(archive).getByText('Rule file')).toBeInTheDocument();
+    expect(within(archive).getByText('Its own file')).toBeInTheDocument();
+    expect(within(archive).getByText('The file Vulcan writes')).toBeInTheDocument();
+    expect(within(archive).getByTestId('repo-owned')).toHaveTextContent('The repo wrote this file itself, so Vulcan does not replace it.');
+    expect(within(archive).queryByText('No reason written.')).toBeNull();
+    expect(within(archive).getByTestId('server-status')).toHaveTextContent(/^repo_owned$/);
+    expect(within(archive).getByTestId('server-status')).toHaveAttribute('title', '.claude/rules/pantheon-ways-of-working.md');
+    expect(screen.getByTestId('differences-count')).toHaveTextContent('3 repos checked: 1 follows every layer, 2 differ, 0 of those block.');
+
+    const user = userEvent.setup();
+    await user.selectOptions(screen.getByLabelText('Layer'), 'rule_file');
+    expect(screen.getAllByTestId('difference-row')).toHaveLength(1);
+    await user.selectOptions(screen.getByLabelText('Layer'), '');
+    await user.click(screen.getByLabelText('No reason'));
+    expect(screen.queryAllByTestId('difference-row')).toHaveLength(0);
+  });
+
+  it('says when it last checked as "today at HH:MM"', async () => {
+    serve(report(FULL));
+    renderAt();
+    expect(await screen.findByText(/^Last checked today at \d\d:\d\d$/)).toBeInTheDocument();
+    expect(checkedWhen(new Date(2026, 11, 28, 9, 5), new Date(2026, 11, 29, 10, 0))).toBe('on 28 December at 09:05');
+    expect(acceptedOn('2025-12-12T12:00:00Z', new Date(2026, 11, 29))).toBe('12 December 2025');
+    expect(acceptedOn('not a date')).toBeNull();
   });
 
   it('says so when the differences cannot be read, and reads again on Check again', async () => {
