@@ -25,6 +25,7 @@ import { probeState, localPathFor, resolvePaths, VISION_SCAFFOLD_RELPATH } from 
 import { countInPlace } from '../lib/project-checklist.mjs';
 import { slugFromRemote } from '../lib/reap.mjs';
 import { run as defaultRun } from '../lib/exec.mjs';
+import { settingsRoutes, ensureServerToken } from './settings-routes.mjs';
 
 // hive.config.yaml lives at this project's own repo root — there's no
 // existing constant for it (grep confirms no other module reads this file
@@ -90,6 +91,31 @@ export function buildServer(opts = {}) {
   const run = opts.run || defaultRun;
   const app = Fastify({ logger: false });
   app.decorate('vulcanPaths', paths);
+
+  // S-21 (vs-12): every route, settings or not. A Host other than
+  // 127.0.0.1/localhost is DNS rebinding and gets a 400; a state-changing
+  // request from a browser page outside ALLOWED_ORIGINS is CSRF and gets a
+  // 403. No Origin at all (the CLI, curl) is allowed. The port is checked
+  // once it is known: `opts.port`, else the port the app is listening on;
+  // app.inject() before listen() checks the name only. There is no CORS
+  // header anywhere (S-9): the web dev server reaches this through its proxy.
+  const allowedOrigins = new Set([...ALLOWED_ORIGINS, ...(opts.allowedOrigins || [])]);
+  app.addHook('onRequest', async (request, reply) => {
+    const port = opts.port ?? (app.server.listening ? app.server.address()?.port : undefined);
+    if (!hostAllowed(request.headers.host, port)) {
+      reply.code(400).send({ error: 'Host not allowed: this server answers to 127.0.0.1 and localhost only' });
+      return reply;
+    }
+    const origin = request.headers.origin;
+    if (origin !== undefined && !SAFE_METHODS.has(request.method)) {
+      const own = port !== undefined && (origin === `http://127.0.0.1:${port}` || origin === `http://localhost:${port}`);
+      if (!own && !allowedOrigins.has(origin)) {
+        reply.code(403).send({ error: 'Origin not allowed' });
+        return reply;
+      }
+    }
+    return undefined;
+  });
 
   // Top-level error handler: any unexpected thrown error (i.e. anything not
   // already handled by a route's own try/catch below) becomes a clean JSON
@@ -439,7 +465,35 @@ export function buildServer(opts = {}) {
     reply.code(200).send(next);
   });
 
+  // vs-12: /settings, /settings/layers/:layer, /settings/differences.
+  app.register(settingsRoutes, {
+    env: opts.env || process.env,
+    home: opts.home,
+    codeRoot,
+    run,
+    setsDir: opts.setsDir,
+    differenceEntries: opts.differenceEntries
+  });
+
   return app;
+}
+
+// S-21 allowlist: the Tauri shell's origins and the Vite dev server.
+export const ALLOWED_ORIGINS = Object.freeze([
+  'tauri://localhost',
+  'http://tauri.localhost',
+  'https://tauri.localhost',
+  'http://127.0.0.1:5173',
+  'http://localhost:5173'
+]);
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/** `127.0.0.1[:port]` or `localhost[:port]`; the port must equal `port` when that is known. */
+export function hostAllowed(host, port) {
+  const m = /^(127\.0\.0\.1|localhost)(?::(\d{1,5}))?$/i.exec(String(host ?? ''));
+  if (!m) return false;
+  if (port === undefined) return true;
+  return Number(m[2] ?? 80) === Number(port);
 }
 
 // Entrypoint guard mirrors lib/adapters/pantheon-reconcile.mjs's own
@@ -467,6 +521,8 @@ export const SERVER_HOST = '127.0.0.1';
  */
 export async function startServer({ port = 4200, env = process.env, log = console.log, ...opts } = {}) {
   const app = buildServer({ ...opts, env });
+  // S-22: a fresh bearer token for settings writes on every start.
+  ensureServerToken({ env, home: opts.home });
   await app.listen({ port, host: SERVER_HOST });
   const { port: bound } = app.server.address();
   const { codeRoot, metaRepo, workspacesFile } = app.vulcanPaths;
