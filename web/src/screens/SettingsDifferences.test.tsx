@@ -278,7 +278,8 @@ describe('SettingsDifferences', () => {
       ])
     );
     renderAt();
-    const [orders, site, shop] = await screen.findAllByTestId('difference-row');
+    // Blocking rows come first (vs-20, PANT-4054): orders and shop block, site is advice.
+    const [orders, shop, site] = await screen.findAllByTestId('difference-row');
     expect(within(orders).getByTestId('waiting')).toHaveTextContent('Waits for your yes.');
     expect(within(orders).queryByTestId('accepted-on')).toBeNull();
     expect(within(site).getByTestId('accepted-on')).toHaveTextContent('Accepted by you on 12 December.');
