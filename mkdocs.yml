@@ -12,6 +12,8 @@ use_directory_urls: true
 
 theme:
   name: material
+  logo: assets/app-icon.svg
+  favicon: assets/favicon.svg
   palette:
     - scheme: default
       primary: custom

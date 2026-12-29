@@ -17,6 +17,7 @@ description: |
 acceptance_criteria:
   - "Given the seven screens, when drawn, then each has light, dark and 390 wide pictures in .pHive/design/ and uses only brand roles"
   - "Given empty, loading, error, not chosen, a repo that differs with a reason and one without, when drawn, then each has words that say what happened and what to do"
+  - "Given /settings, when drawn, then it has the choice of icon (vs-21): both icons as pictures with their names, the maker chosen"
   - "Given Ariadne on every drawing in light and dark, when run, then no text is below WCAG AA, no target below 44 px and no text below 13 px"
   - "Given the drawings, when done, then the owner is sent them on the ticket; building goes on meanwhile"
 

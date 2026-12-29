@@ -21,7 +21,7 @@ blocked_on_owner: []
 
 # All questions were answered on 2026-12-28: docs/owner-questions.md, "Answers of the owner".
 owner_gates:
-  logo_pick: vs-17-brand   # the only thing that still waits for the owner
+  logo_pick: answered 2026-12-28   # maker (6g5c) is the icon, furnace (3o3b) can be chosen: vs-21
   vs-10_release_gated_on: [pantheon-dispatcher-change]
 
 adr:
@@ -169,4 +169,10 @@ stories:
     title: The built app is judged and polished
     complexity: medium
     depends_on: [vs-13-settings-screen-read-edit, vs-14-set-picker-and-walk-screen, vs-15-differences-screen]
+    gated_on: []
+
+  - id: vs-21-icon-choice
+    title: Choose your icon, the maker or the furnace
+    complexity: medium
+    depends_on: [vs-13-settings-screen-read-edit, vs-19-app-look]
     gated_on: []

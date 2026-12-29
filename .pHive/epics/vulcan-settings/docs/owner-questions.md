@@ -22,6 +22,8 @@ section and a proposal differ, this section counts.
   longer applies.
 - **B15 is replaced:** the app goes through the whole brand process first (brand, logo,
   motion, tokens, drawings in light and dark), like Sosia did. See vs-17 to vs-20.
+- **Icon (2026-12-28):** the maker in his helmet (6g5c) goes live. The furnace with one eye (3o3b)
+  can be chosen in the settings instead. See vs-21.
 
 "Ours" first has to equal today's output (vs-01 to vs-11). The new answers and `memory:
 required` change that output on purpose, so they come in one separate, visible step: vs-16.

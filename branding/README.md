@@ -14,13 +14,13 @@ into something built to spec).
   without a reason each have a word and a shape, never only a color.
 - **Typography:** Space Grotesk (display) / IBM Plex Sans (body) / IBM Plex Mono (repo
   names, paths, commands).
-- **Logo:** still the **Wordmark + Symbol** from September, a hammer beside the "VULCAN"
-  wordmark in Space Grotesk Bold, in use on the GitHub Pages site. `concept_directions` in
-  the YAML holds three ideas for a new mark. None has been drawn or chosen yet.
+- **Logo:** the **maker**: Vulcan holding up the inside of his own helmet, picked by the owner
+  on 2026-12-28. The **furnace**, a brick furnace with one eye and its door open, is the
+  second icon; whoever uses Vulcan can choose it in the settings. Every file and the rules
+  for using them: [`.pHive/brand/logo/USAGE.md`](../.pHive/brand/logo/USAGE.md).
 
 The brand was refreshed on 2026-12-28. The end of the guide lists what changed and why. The
-docs site now takes its colours from the tokens; the logo on it and the app icon stay the
-September ones until the owner picks a new mark.
+docs site and the desktop app icon use the maker and take their colours from the tokens.
 
 - **Tokens:** `.pHive/brand/tokens.json` is made from `brand-system.yaml`, and
   `web/src/tokens.css` and `docs/stylesheets/tokens.css` from it, by

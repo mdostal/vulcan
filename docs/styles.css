@@ -44,14 +44,22 @@ body {
 }
 
 .hero h1 {
-    margin: 0 0 0.5rem;
-    line-height: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 1.5rem;
+    margin: 0 0 1.5rem;
 }
 
 .hero h1 .brand-mark {
-    display: inline-block;
-    max-width: 100%;
-    height: auto;
+    height: 172px;
+    width: auto;
+}
+
+.hero h1 .brand-name {
+    font: 700 clamp(3.5rem, 12vw, 6rem) / 1 'Space Grotesk', sans-serif;
+    letter-spacing: -0.03em;
 }
 
 .tagline {

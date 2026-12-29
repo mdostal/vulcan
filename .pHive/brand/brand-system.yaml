@@ -186,18 +186,22 @@ personality:
     - "A repo may differ. Say how and why, and leave it alone."
     - "The forge is in the look, never in the words: a button says Save, not Strike."
 logo:
-  present: "Wordmark + Symbol: a hammer beside the name, chosen in September and in use on the docs site. It stays until the owner picks another."
-  weakness: "Beside the name the hammer reads as a letter T. The next mark should have a head with two different ends, a flat face and a wedge."
+  present: "The maker: Vulcan holding up the inside of his own helmet (6g5c), picked by the owner on 2026-12-28. It replaces the hammer from September."
+  alternative: "The furnace: a brick furnace with one eye and its door open (3o3b). Whoever uses Vulcan can choose it as the icon in the settings. The maker is the default."
+  files: "logo/USAGE.md"
   rules:
-    - "On charcoal or black the hammer is Orange Heat #F47B36, not Forge Ember, which is only 2.36 to 1 there."
-    - "Vesta's mark is a V in three courses with the top one lit. A new mark for Vulcan is not a V and has no lit top."
+    - "The shapes are the owner's pick and are never redrawn. Only the colours follow light and dark."
+    - "On the steel bar the logo sits on its ash tile: its own steel would disappear there."
+    - "Orange Heat on ash is allowed inside the logo, where the ember beside it carries the shape. Not for text or buttons."
+    - "Vesta's mark is a V in three courses with the top one lit. Vulcan's has no letter in it."
     - "It has to work at 16 px and in one colour."
 revised:  # against the September brand
-  - "Kept: Forge Ember, Temper Steel, Anvil Charcoal and Ash Parchment to the digit, both fonts, spacing, radius, and the hammer."
+  - "Kept: Forge Ember, Temper Steel, Anvil Charcoal and Ash Parchment to the digit, both fonts, spacing and radius."
+  - "Logo: the maker in his helmet instead of the hammer, which read as a letter T beside the name."
   - "Page: Cold Ash instead of Ash Parchment, which now lies on top of it. Vesta has nearly the same ember (#C2410C) and cream (#FAF6F0), so the two looked alike."
   - "Balance: steel is now the large colour and ember is one button. For the same reason."
   - "New: a dark theme, a role for every job, and measured contrast."
-  - "New: Orange Heat, because the hammer and small ember words on charcoal were only 2.36 to 1."
+  - "New: Orange Heat, because the September hammer and small ember words on charcoal were only 2.36 to 1."
   - "Type: 12 px became 13, the smallest allowed. 72 and a mono font were added."
   - "Strictness: iron and bars instead of the ember, steel and charcoal outlines proposed in the settings notes. Ten ember badges in a list would hide the one ember button."
   - "PMS: Black 7 C for charcoal (4995 C is a mauve), 167 C for ember and 653 C for steel, which are closer. Still by eye."
@@ -259,7 +263,6 @@ contrast:  # WCAG 2 ratios, computed, rounded down; text needs 4.5, outlines and
   - {ground: link_pale, use: focus, needs: 3, light: 7.99, dark: 8.39}
   - {ground: bar, use: focus_on_bar, needs: 3, light: 5.98, dark: 9.18}
   # line is decoration and has no minimum
-concept_directions:
-  - "Flat vector app icon, seen straight on, centred on a plain cold-ash #E6E4E0 background: one solid charcoal #3A3532 square block with slightly rounded corners is a casting mould, cut by one continuous opening that runs straight down from the middle of its top edge as a channel and widens low in the block into a broad cavity, and this whole opening is filled edge to edge with flat orange #F47B36, so the metal poured into the mould is at the same time a blacksmith's hammer standing on its head, narrow haft above reaching the top edge, heavy head below with a square flat face at the left and a blunt wedge at the right, only these three flat colours, thick shapes that at 16 px still read as a dark square with a bright hammer in it, no gradient, no glow, no outline, no letter V, no text."
-  - "Flat vector symbol, seen straight on, centred on a plain cold-ash #E6E4E0 background: one solid charcoal #3A3532 silhouette is a blacksmith's anvil and a volcano at once, with a flat top, one short thick horn curving to a point at the left, a square heel at the right, a short waist, and a broad foot whose two sides run down and outward as straight mountain slopes, and exactly where the crater would be one flat ember #C1440E square block, a third as wide as the anvil's top, stands above the flat top with a thin ash gap below it, the new piece just made, only these three flat colours, thick shapes that at 16 px still read as a dark anvil with one hot square on it, no smoke, no lava, no flame, no sparks, no gradient, no letter V, no text."
-  - "Flat vector symbol, seen straight on, centred on a plain cold-ash #E6E4E0 background: one upright blacksmith's hammer whose heavy horizontal head starts at the left as three separate stacked charcoal #3A3532 bars, equal in length and thickness, with clear ash gaps between them, and ends at the right as one solid ember #C1440E block exactly as tall as the three bars and their gaps together, the bars running straight into the block so that three layers are struck into one piece, with one short thick temper-steel #3E6690 haft centred below the head and a thin ash gap between head and haft, only these four flat colours, square ends, thick shapes that at 16 px still read as a hammer with a striped left half and a solid bright right half, no gradient, no sparks, no outline, no letter V, no letter E, no text."
+concept_directions:  # the two that were picked, from the second round
+  - "The maker inside the helmet: He made the armour; others got the glory. An ancient helmet seen from the front is empty, and its opening for eyes and nose is a small, sturdy man standing inside, arms spread, holding up the brow. What is missing is the maker himself. Two curved cheek plates, one warm figure between them. No crest, no menace."
+  - "The one-eyed helper: The Cyclopes worked his fire. A round, bald, good-natured head with one large eye is also a furnace with its door open: the heavy eyelid is the arch, the iris is the heat inside. It looks at your project, sees what is missing, and lights up. A squat dome, one opening, one glow; curious, never a monster."

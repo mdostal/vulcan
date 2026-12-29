@@ -108,7 +108,7 @@ movements:
     trigger: "Vulcan waits on something whose end is not known (a remote answer)"
     duration_ms: 1200
     easing: even
-    does: "three bars light one after the other, the hammer mark at rest; it loops until the answer comes"
+    does: "three bars light one after the other, the logo at rest; it loops until the answer comes"
     means: "Still waiting. Nothing is stuck."
     reduced: "The three bars stay lit and the word Waiting is shown; nothing loops."
   repo_differs:
