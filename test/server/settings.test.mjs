@@ -11,6 +11,7 @@ import yaml from 'js-yaml';
 import { buildServer, startServer, hostAllowed, SERVER_HOST } from '../../server/index.mjs';
 import { ensureServerToken, readServerToken } from '../../server/settings-routes.mjs';
 import { validateSettings, LAYER_IDS } from '../../lib/settings.mjs';
+import { runSettingsInit } from '../../lib/settings-walk.mjs';
 import { CREDENTIAL_FIXTURES, leakOf } from '../fixtures/credentials.mjs';
 
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
@@ -518,4 +519,140 @@ test('a rejected PATCH appends exactly one line with no value (S-41)', async () 
   assert.equal(lines.length, 1);
   assert.deepEqual(lines[0], { ts: lines[0].ts, actor: 'server', path: 'layers.tickets.strictness', rule: 'bad-strictness' });
   assert.ok(!sb.historyText().includes('sometimes'));
+});
+
+// ---------------------------------------------------------------------------
+// vs-14: GET /settings/sets and POST /settings/init (the web first-run walk)
+// ---------------------------------------------------------------------------
+
+async function setsOf(sb) {
+  const r = await sb.app.inject({ method: 'GET', url: '/settings/sets' });
+  assert.equal(r.statusCode, 200);
+  return r.json().sets;
+}
+
+async function answersFor(sb, name) {
+  const set = (await setsOf(sb)).find((s) => s.name === name);
+  return Object.fromEntries(set.steps.map((s) => [s.layer, s.record]));
+}
+
+function init(sb, body, { auth = true, headers = {}, raw } = {}) {
+  const h = { 'content-type': 'application/json', ...headers };
+  if (auth) h.authorization = `Bearer ${sb.token}`;
+  return sb.app.inject({ method: 'POST', url: '/settings/init', headers: h, payload: raw ?? JSON.stringify(body) });
+}
+
+test('GET /settings/sets: both sets, description from the set file, counts, steps in LAYERS order', async () => {
+  const sb = sandbox({ owner: null });
+  const sets = await setsOf(sb);
+  assert.deepEqual(sets.map((s) => s.name), ['ours', 'plain']);
+  for (const set of sets) {
+    assert.deepEqual(set.steps.map((s) => s.layer), LAYER_IDS);
+    assert.equal(set.counts.chosen + set.counts.open, LAYER_IDS.length);
+    assert.equal(set.counts.open, set.steps.filter((s) => s.open).length);
+    assert.ok(set.description.length > 10, 'card text comes from the set file');
+    for (const step of set.steps) if (step.open) assert.deepEqual(step.record, { not_chosen: true });
+  }
+  const plain = sets.find((s) => s.name === 'plain');
+  assert.match(plain.description, /neutral starting point/);
+  assert.equal(plain.steps.find((s) => s.layer === 'tickets').open, true, 'plain leaves tickets not chosen');
+  assert.equal(plain.steps.find((s) => s.layer === 'way_of_working').record.choice, 'hive');
+});
+
+test('POST /settings/init writes the owner file once, 0600, with base, and one server history line (S-16, S-41)', async () => {
+  const sb = sandbox({ owner: null });
+  const layers = await answersFor(sb, 'plain');
+  layers.way_of_working = { not_chosen: true };
+  const r = await init(sb, { set: 'plain', layers });
+  assert.equal(r.statusCode, 201, r.body);
+  const doc = yaml.load(fs.readFileSync(sb.ownerFile, 'utf8'));
+  assert.equal(doc.base, 'plain');
+  assert.deepEqual(doc.layers.way_of_working, { not_chosen: true }, 'a skip saves {not_chosen: true}');
+  assert.deepEqual(doc.layers.tickets, { not_chosen: true });
+  assert.equal(fs.statSync(sb.ownerFile).mode & 0o777, 0o600);
+  assert.equal(r.headers.etag, `"${sha256(fs.readFileSync(sb.ownerFile))}"`);
+  const lines = sb.history();
+  assert.equal(lines.length, 1);
+  assert.equal(lines[0].actor, 'server');
+  assert.equal(lines[0].field, 'init');
+  assert.equal(lines[0].base, 'plain');
+  assert.ok(lines[0].not_chosen.includes('way_of_working'));
+  const get = (await sb.app.inject({ method: 'GET', url: '/settings' })).json();
+  assert.equal(get.exists, true);
+  assert.equal(get.writable, true);
+});
+
+test('POST /settings/init writes the same file as `vulcan settings init` (the same lib function, S-11)', async () => {
+  const web = sandbox({ owner: null });
+  const r = await init(web, { set: 'plain', layers: await answersFor(web, 'plain') });
+  assert.equal(r.statusCode, 201, r.body);
+  const cli = sandbox({ owner: null });
+  const res = await runSettingsInit({ set: 'plain', yes: true, env: cli.env, home: cli.home });
+  assert.equal(res.status, 0, res.err.join('\n'));
+  assert.deepEqual(web.bytes(), cli.bytes());
+  const src = fs.readFileSync(new URL('../../server/settings-routes.mjs', import.meta.url), 'utf8');
+  assert.match(src, /import \{[^}]*runSettingsInit[^}]*\} from '\.\.\/lib\/settings-walk\.mjs'/);
+});
+
+test('POST /settings/init refuses when an owner file exists: 409, the file is unchanged, nothing logged', async () => {
+  const sb = sandbox();
+  const before = sb.bytes();
+  const r = await init(sb, { set: 'plain', layers: await answersFor(sb, 'plain') });
+  assert.equal(r.statusCode, 409);
+  assert.equal(r.json().errors[0].rule, 'owner-file-exists');
+  assert.deepEqual(sb.bytes(), before);
+  assert.equal(sb.history().length, 0);
+});
+
+test('POST /settings/init without the bearer token, with a wrong one, or as text/plain is refused before the body (S-22, S-23)', async () => {
+  const sb = sandbox({ owner: null });
+  const layers = await answersFor(sb, 'ours');
+  assert.equal((await init(sb, { set: 'ours', layers }, { auth: false })).statusCode, 401);
+  assert.equal((await init(sb, { set: 'ours', layers }, { auth: false, headers: { authorization: 'Bearer nope' } })).statusCode, 401);
+  const text = await sb.app.inject({
+    method: 'POST',
+    url: '/settings/init',
+    headers: { authorization: `Bearer ${sb.token}`, 'content-type': 'text/plain' },
+    payload: JSON.stringify({ set: 'ours', layers })
+  });
+  assert.equal(text.statusCode, 415);
+  assert.equal(fs.existsSync(sb.ownerFile), false);
+});
+
+test('POST /settings/init from a foreign Origin is 403; in the container it is 409 read-only (S-21, S-33)', async () => {
+  const sb = sandbox({ owner: null });
+  const layers = await answersFor(sb, 'ours');
+  const r = await init(sb, { set: 'ours', layers }, { headers: { origin: 'https://evil.example' } });
+  assert.equal(r.statusCode, 403);
+  const box = sandbox({ owner: null, env: { VULCAN_CONTAINER: '1' } });
+  const c = await init(box, { set: 'ours', layers });
+  assert.equal(c.statusCode, 409);
+  assert.equal(c.json().errors[0].rule, 'read-only');
+  assert.equal(fs.existsSync(sb.ownerFile) || fs.existsSync(box.ownerFile), false);
+});
+
+test('POST /settings/init runs the one validator: bad records, unknown layers, prototype keys, secrets and missing layers are 422 with one line', async () => {
+  const sb = sandbox({ owner: null });
+  const good = await answersFor(sb, 'ours');
+  const leak = CREDENTIAL_FIXTURES.find((f) => f.where === 'why');
+  const cases = [
+    [{ set: 'ours', layers: { ...good, tickets: { choice: 'multica', strictness: 'sometimes', why: 'x' } } }, 'bad-strictness'],
+    [{ set: 'ours', layers: { ...good, nope: { not_chosen: true } } }, null],
+    [{ set: 'ours', layers: { ...good, tickets: { choice: 'multica', strictness: 'preferred', why: leak.value } } }, null],
+    [{ set: 'ours', layers: Object.fromEntries(Object.entries(good).filter(([k]) => k !== 'tickets')) }, 'missing-layer'],
+    [{ set: 'mine', layers: good }, 'bad-base'],
+    [{ set: 'ours', layers: good, force: true }, 'unknown-key'],
+    [{ set: 'ours', layers: [] }, 'not-an-object']
+  ];
+  for (const [body, rule] of cases) {
+    const r = await init(sb, body);
+    assert.equal(r.statusCode, 422, JSON.stringify(r.json()));
+    if (rule) assert.equal(r.json().errors[0].rule, rule);
+    if (body.layers?.tickets?.why === leak.value) assert.ok(!r.body.includes(leak.value), 'a secret is never echoed');
+  }
+  const proto = await init(sb, null, { raw: `{"set":"ours","layers":{"__proto__":{"not_chosen":true}}}` });
+  assert.equal(proto.statusCode, 422);
+  assert.equal(fs.existsSync(sb.ownerFile), false, 'nothing written on any refusal');
+  assert.ok(sb.history().every((l) => l.actor === 'server' && l.rule && !('after' in l)));
+  assert.ok(!sb.historyText().includes(leak.value));
 });

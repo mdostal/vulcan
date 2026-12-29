@@ -521,8 +521,42 @@ any details and where the value comes from. A layer nobody has chosen shows
 - Saving needs the server token from `$VULCAN_HOME/server-token`. When the
   server asks for it (401), paste it into the row. The page keeps it in memory
   only, never in browser storage, until Vulcan is closed.
-- With no owner file, or a read-only one, the rows show without Edit. Run
-  `vulcan settings init` to make the file.
+- With no owner file, or a read-only one, the rows show without Edit. With no
+  owner file the page says so and links to **Set up settings** (below); running
+  `vulcan settings init` in a terminal does the same.
+
+### Setting up from the app
+
+**Set up settings** (`/settings/setup`) is the app's version of
+`vulcan settings init`. It only appears while there is no owner file; with one,
+it points back to Settings.
+
+1. **Pick a set**: Ours or Plain. Each card's description and its chosen / not
+   chosen counts come from the server's `GET /settings/sets`, which reads the
+   shipped set files.
+2. **Walk the layers** in the same order as the CLI. The page shows "Step N of
+   M" and a step list. Each step is filled in from the set. **Keep and
+   continue** keeps it, and once anything changes the button reads **Save
+   choice and continue**. A layer the set leaves open shows empty fields.
+   **Skip this layer** records `{not_chosen: true}`, and if the layer has a
+   value it asks first. **Back** keeps later answers, and you can jump back
+   to any step you have already seen from the step list.
+3. **Review** shows each layer with Kept / Changed / Not chosen and an
+   **Edit** button. It also shows the path the file will be written to.
+   **Save settings** is the only write.
+
+The save sends `{set, layers}` to `POST /settings/init`. That route calls the
+same `runSettingsInit` as the CLI, so the file goes through the same validator
+and is written the same way: atomically, mode `0600`, with `base` recorded. It
+appends one history line, with `actor: "server"` and `field: "init"`. The route
+needs the server token and the app's Host/Origin. It answers 409 when an owner
+file already exists or Vulcan is running in the container, and it never
+overwrites a file (there is no `force`). A 422 names the failing layer, and the
+page goes back to that step and shows the message there.
+
+Nothing is written before **Save settings**. If you leave the walk early, there
+is still no file. While the walk holds answers, an in-app link or closing the
+tab asks first. There are no drafts in this version.
 
 **App icon**, above the layers, picks the app's icon: **The maker** (the
 default) or **The furnace**. Both are shown as pictures with their names in a

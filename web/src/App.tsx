@@ -4,8 +4,9 @@
 //
 // Six routes: WorkspaceList (d-02) at "/", WorkspaceDetail (d-04) at
 // "/workspaces/:id", ProjectMap (d-06) at "/workspaces/:id/map", Settings
-// (vs-13) at "/settings", the read-only repo differences (vs-15) at
-// "/settings/differences" and Config (d-05) at "/config". The shell is the one from
+// (vs-13) at "/settings", its first-run setup (vs-14) at "/settings/setup",
+// the read-only repo differences (vs-15) at "/settings/differences" and
+// Config (d-05) at "/config". The shell is the one from
 // .pHive/design/app-look/: a skip link, the steel bar with the logo and the
 // main menu, and <main id="main"> that each screen fills with its band and
 // body. Workspaces stays the current menu item on a workspace and its map,
@@ -19,6 +20,7 @@ import { ProjectMap } from './screens/ProjectMap';
 import { Config } from './screens/Config';
 import { Settings } from './screens/Settings';
 import { APP_ICON_FILES, AppIconProvider, useAppIcon } from './appIcon';
+import { SettingsSetup } from './screens/SettingsSetup';
 import { SettingsDifferences } from './screens/SettingsDifferences';
 
 function Shell() {
@@ -65,6 +67,7 @@ function Shell() {
           <Route path="/workspaces/:id" element={<WorkspaceDetail />} />
           <Route path="/workspaces/:id/map" element={<ProjectMap />} />
           <Route path="/settings" element={<Settings />} />
+          <Route path="/settings/setup" element={<SettingsSetup />} />
           <Route path="/settings/differences" element={<SettingsDifferences />} />
           <Route path="/config" element={<Config />} />
         </Routes>
