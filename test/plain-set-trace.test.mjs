@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { makeRecordingFakes, summarizeRecords } from './helpers/recording-fakes.mjs';
+import { makeRecordingFakes, normalizer, summarizeRecords } from './helpers/recording-fakes.mjs';
 import { planProvision } from '../lib/provision.mjs';
 import { loadSettings } from '../lib/settings.mjs';
 import { renderRules } from '../lib/rule-file.mjs';
@@ -21,7 +21,12 @@ const PLAIN = { VULCAN_SETTINGS_SET: 'plain' };
 const NODE_TREE = {
   'README.md': '# plain-app\n\nA small Node package with tests.\n',
   'package.json': `${JSON.stringify(
-    { name: 'plain-app', version: '1.0.0', type: 'module', scripts: { test: 'node --test test/*.test.js' } },
+    {
+      name: 'plain-app',
+      version: '1.0.0',
+      type: 'module',
+      scripts: { test: 'node --test test/*.test.js' }
+    },
     null,
     2
   )}\n`,
@@ -31,9 +36,12 @@ const NODE_TREE = {
     "import { add } from '../src/index.js';\ntest('add', () => assert.equal(add(1, 2), 3));\n"
 };
 
-/** Every trace hit in one run's records: where it was and the line. */
-function traces(records) {
-  const { calls, pushes, prs } = summarizeRecords(records);
+/**
+ * Every trace hit in one run's records: where it was and the line. Temp and
+ * sandbox paths are normalised first: they are the host's, not Vulcan's.
+ */
+function traces(f, records) {
+  const { calls, pushes, prs } = normalizer({ root: f.root })(summarizeRecords(records));
   const hits = [];
   const scan = (where, text) => {
     for (const line of String(text ?? '').split('\n')) {
@@ -88,7 +96,7 @@ for (const { slug, seed } of [
         const r = f.vulcan(args, { env: PLAIN });
         first.push({ args, r });
         assert.deepEqual(
-          traces(r.records),
+          traces(f, r.records),
           [],
           `vulcan ${args[0]} left a trace under plain (exit ${r.code})\n${r.stderr}`
         );
@@ -108,7 +116,7 @@ for (const { slug, seed } of [
         const { pushes, prs } = summarizeRecords(r.records);
         assert.deepEqual(pushes, [], `second vulcan ${args[0]} pushed`);
         assert.deepEqual(prs, [], `second vulcan ${args[0]} opened a PR`);
-        assert.deepEqual(traces(r.records), [], `second vulcan ${args[0]} left a trace`);
+        assert.deepEqual(traces(f, r.records), [], `second vulcan ${args[0]} left a trace`);
       }
     } finally {
       f.cleanup();
