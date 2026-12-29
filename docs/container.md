@@ -84,7 +84,7 @@ fail.
 | SSH key (alternative for git) | git clone/push over `git@github.com:`. Set `VULCAN_GIT_SSH=1` to keep SSH remotes when `GH_TOKEN` is also set. | `-v ~/.ssh:/home/node/.ssh:ro` |
 | `MULTICA_TOKEN`, `MULTICA_SERVER_URL`, `MULTICA_WORKSPACE_ID` | `multica` steps (register repo, project, dispatch agent). | `-e MULTICA_TOKEN -e MULTICA_SERVER_URL -e MULTICA_WORKSPACE_ID` |
 | Multica profile (alternative) | Same, from a saved CLI profile. Pick it with `--profile <name>` or `VULCAN_MULTICA_PROFILE`. | `-v ~/.multica:/home/node/.multica` |
-| `PANTHEON_API_URL`, `PANTHEON_CALLER_TOKEN` | Pantheon core-api base URL and Vulcan caller token for Consus decision writes (`POST /api/consus/decisions`) and Mnemosyne scope/lane calls (`GET /api/memory/scopes`, `POST /api/memory/lanes`, only with `--pantheon-home`). Alternatively mount the token file via `PANTHEON_CALLER_TOKEN_FILE` or `PANTHEON_SECRETS_DIR` (`caller-token`). Vulcan never calls Consus or Mnemosyne directly; if either variable is unset, those steps fail with an error naming the missing variable. | `-e PANTHEON_API_URL -e PANTHEON_CALLER_TOKEN` |
+| `PANTHEON_API_URL`, `PANTHEON_CALLER_TOKEN` | Pantheon core-api base URL and Vulcan caller token for Consus decision writes (`POST /api/consus/decisions`) and Mnemosyne scope/lane calls (`GET /api/memory/scopes`, `POST /api/memory/lanes`, only with `--pantheon-home`). Alternatively mount the token file via `PANTHEON_CALLER_TOKEN_FILE` or `PANTHEON_SECRETS_DIR` (`caller-token`), or name a Portunus reference in `PANTHEON_CALLER_TOKEN_REF` (see `docs/core-api-token.md`). Vulcan never calls Consus or Mnemosyne directly; if either variable is unset, those steps fail with an error naming the missing variable. | `-e PANTHEON_API_URL -e PANTHEON_CALLER_TOKEN` |
 
 ## Other settings
 
@@ -98,9 +98,14 @@ fail.
 The container runs as the unprivileged `node` user. Mount a volume at `/work`
 to keep checkouts and the run log after the container exits.
 
-## CI
+## Image smoke test
 
 `.github/workflows/docker.yml` builds the image on every PR into `dev` and
 `main`, then smoke-tests it without credentials: `--help`, the tool versions,
 a `provision --dry --json` plan against a fixture slug (one JSON document,
 `ok: true`), and a failing run (non-zero exit, `ok: false`).
+
+GitHub Actions is not used, but this workflow stays for now: it is listed
+under `workflow_exceptions` in vulcan's `pantheon.gods.yaml` entry because the
+Pantheon gate host does not run Docker yet. Its local equivalent is
+`docker build -t vulcan . && docker run --rm vulcan --help`.

@@ -60,6 +60,7 @@ gods:
 
   - name: newrepo
     repo: mdostal/newrepo
+    human_merge: false
     local: newrepo
     role: "TODO: one-line responsibility (registered by Vulcan; fill in before merge)"
     phase: building

@@ -18,11 +18,19 @@ import { dispatchAndDefer } from '../lib/dispatch.mjs';
 import { resolveWorkspaceId } from '../lib/multica-workspace.mjs';
 import { dispatch as multicaAdapter } from '../lib/adapters/multica.mjs';
 import { writeMetaEntry } from '../lib/meta-manifest.mjs';
+import { fileStoryTickets } from '../lib/story-tickets.mjs';
+import { fileDriftTickets } from '../lib/fleet-check.mjs';
 import { parseHelpFlags, COMMANDS } from '../scripts/refresh-multica-flags.mjs';
 import { mkMulticaHome } from './helpers/multica-home.mjs';
+import { findUntrackedIssues } from '../lib/webhook.mjs';
+import { branchesReply } from './helpers/gh-branches.mjs';
 
 // The host may set VULCAN_MULTICA_PROFILE; these tests pin the profile themselves.
 delete process.env.VULCAN_MULTICA_PROFILE;
+// PANT-3788: dispatchAndDefer creates its ticket only once core-api config
+// resolves, so the dispatch scenarios need a (fake) one to reach issue create.
+process.env.PANTHEON_API_URL = 'http://core-api.test:3000';
+process.env.PANTHEON_CALLER_TOKEN = 'argv-contract-test-token';
 
 const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = JSON.parse(
@@ -64,8 +72,12 @@ export function checkMulticaArgv(args, fixture = FIXTURE) {
     const tok = String(args[i]);
     if (!tok.startsWith('-') || tok === '-') {
       positionals.push(tok);
-      if (!command && positionals.length === 2) {
-        command = positionals.join(' ');
+      // Two words name most subcommands; a group such as `issue metadata`
+      // takes a third (`issue metadata set`).
+      const joined = positionals.join(' ');
+      const isGroup = Object.keys(fixture.commands).some((c) => c.startsWith(`${joined} `));
+      if (!command && positionals.length >= 2 && !(positionals.length === 2 && isGroup)) {
+        command = joined;
         if (!fixture.commands[command]) {
           errors.push(`unknown subcommand \`multica ${command}\` (not in the flag fixture)`);
         }
@@ -115,7 +127,7 @@ function makeRecordingRun(answers = {}) {
       return { code: 0, stdout: '{"name":"newrepo"}', stderr: '' };
     }
     if (cmd === 'gh' && args[0] === 'api' && String(args[1]).includes('/branches')) {
-      return { code: 0, stdout: '[{"name":"main"},{"name":"dev"}]', stderr: '' };
+      return branchesReply(args, ['main', 'dev']);
     }
     if (cmd === 'gh' && args[0] === 'api' && args[1] === 'repos/mdostal/newrepo') {
       return {
@@ -137,29 +149,59 @@ function makeRecordingRun(answers = {}) {
 const REFERENCE_AGENT_ID = '84c1c48c-1425-49d9-8dc4-e841f2034654';
 
 /** `multica` answers for a world where nothing Multica-side exists yet, so
- * provision() plans (and executes) every multica-writing step. */
-const EMPTY_MULTICA_WORLD = {
-  'workspace list': () => [{ id: 'ws-1', slug: 'my-workspace', name: 'My Workspace' }],
-  'repo list': () => [],
-  'repo add': () => ({ ok: true }),
-  'project list': () => [],
-  'project create': () => ({ id: 'proj-1' }),
-  // The reference agent is looked up by name here, then read by id; its
-  // instructions carry its own id, so the step also runs `agent update`
-  // (PANT-1313).
-  'agent list': () => [{ id: REFERENCE_AGENT_ID, name: 'auriga-build', archived_at: null }],
-  'agent get': () => ({
-    id: REFERENCE_AGENT_ID,
-    name: 'auriga-build',
-    runtime_id: 'rt-1',
-    instructions:
-      'You are an Auriga build agent for mdostal/auriga. ' +
-      `Trailer: "Pantheon-Agent: auriga-build (${REFERENCE_AGENT_ID})".`
-  }),
-  'agent create': () => ({ id: 'agent-1' }),
-  'agent update': () => ({ id: 'agent-1' }),
-  'issue create': () => ({ id: 'task-1' })
-};
+ * provision() plans (and executes) every multica-writing step. Stateful
+ * where Vulcan reads its own write back (PANT-3788): `project list` shows a
+ * project once `project create` made it, and `agent get` of the created
+ * agent returns what `agent create` was given. */
+function emptyMulticaWorld() {
+  const projects = [];
+  let createdAgent = null;
+  const flag = (args, name) => {
+    const i = args.indexOf(name);
+    return i >= 0 ? args[i + 1] : undefined;
+  };
+  return {
+    'workspace list': () => [{ id: 'ws-1', slug: 'my-workspace', name: 'My Workspace' }],
+    'repo list': () => [],
+    'repo add': () => ({ ok: true }),
+    'project list': () => projects,
+    'project create': (args) => {
+      const p = { id: 'proj-1', title: flag(args, '--title') };
+      projects.push(p);
+      return p;
+    },
+    // The reference agent is looked up by name here, then read by id; its
+    // instructions carry its own id, so the step also runs `agent update`
+    // (PANT-1313).
+    'agent list': () => [{ id: REFERENCE_AGENT_ID, name: 'auriga-build', archived_at: null }],
+    'agent get': (args) =>
+      createdAgent && args.includes(createdAgent.id)
+        ? createdAgent
+        : {
+            id: REFERENCE_AGENT_ID,
+            name: 'auriga-build',
+            runtime_id: 'rt-1',
+            model: 'claude-opus-5-5',
+            instructions:
+              'You are an Auriga build agent for mdostal/auriga. ' +
+              `Trailer: "Pantheon-Agent: auriga-build (${REFERENCE_AGENT_ID})".`
+          },
+    'agent create': (args) => {
+      createdAgent = {
+        id: 'agent-1',
+        name: flag(args, '--name'),
+        permission_mode: flag(args, '--permission-mode'),
+        invocation_targets: args.includes('--public-to-workspace')
+          ? [{ target_type: 'workspace', target_id: 'ws-1' }]
+          : [],
+        model: flag(args, '--model')
+      };
+      return createdAgent;
+    },
+    'agent update': () => ({ id: 'agent-1' }),
+    'issue create': () => ({ id: 'task-1' })
+  };
+}
 
 const fakeRunHttp = async () => ({
   code: 200,
@@ -206,11 +248,78 @@ function setupWorld() {
 
 const SCENARIOS = [
   {
+    name: 'fileStoryTickets(): issue list + issue create + issue metadata set (PANT-3789)',
+    requiresProfile: true,
+    async record() {
+      let n = 0;
+      const rec = makeRecordingRun({
+        'issue list': () => ({ has_more: false, issues: [] }),
+        'issue create': () => ({ id: `issue-${++n}`, identifier: `NR-${n}` }),
+        'issue metadata set': () => ({ ok: true })
+      });
+      const story = (id, depends_on = []) => ({
+        id,
+        epic: 'first',
+        title: id,
+        status: 'pending',
+        depends_on,
+        acceptance_criteria: ['works']
+      });
+      const r = fileStoryTickets(rec.run, {
+        repo: 'newrepo',
+        epics: [{ id: 'first', status: 'active', stories: [story('s-1'), story('s-2', ['s-1'])] }],
+        projectId: 'proj-1',
+        workspaceId: 'ws-1',
+        profile: PROFILE,
+        agentId: 'agent-1',
+        agentName: 'newrepo-build'
+      });
+      assert.equal(r.ok, true, r.error);
+      assert.equal(r.created.length, 2);
+      return rec.multicaCalls();
+    }
+  },
+  {
+    name: 'fileDriftTickets(): issue list + issue create + metadata set + comment add (PANT-3795)',
+    requiresProfile: true,
+    async record() {
+      const rec = makeRecordingRun({
+        'issue list': (args) =>
+          args.includes('vulcan_fleet_drift=o/old')
+            ? [{ id: 'old-1', identifier: 'NR-1', status: 'todo', metadata: { vulcan_fleet_drift: 'o/old' } }]
+            : [],
+        'issue create': () => ({ id: 'issue-2', identifier: 'NR-2' }),
+        'issue metadata set': () => ({ ok: true }),
+        'issue comment add': () => ({ id: 'c-1' })
+      });
+      const row = (slug, extra = {}) => ({
+        slug,
+        mode: 'managed',
+        status: 'drift',
+        workingBranch: 'dev',
+        baseline: { missingItems: ['ways-of-working:drifted'] },
+        maintain: { drift: [] },
+        newDrift: ['baseline:ways-of-working:drifted'],
+        firstSeen: false,
+        ...extra
+      });
+      const r = fileDriftTickets(
+        rec.run,
+        { results: [row('o/new', { firstSeen: true }), row('o/old')] },
+        { workspaceId: 'ws-1', profile: PROFILE, projectId: 'proj-1' }
+      );
+      assert.equal(r.ok, true, JSON.stringify(r.errors));
+      assert.equal(r.created.length, 1);
+      assert.equal(r.commented.length, 1);
+      return rec.multicaCalls();
+    }
+  },
+  {
     name: 'provision(): register-multica + create-multica-project + create-dispatch-agent',
     requiresProfile: true,
     async record() {
       const world = setupWorld();
-      const rec = makeRecordingRun(EMPTY_MULTICA_WORLD);
+      const rec = makeRecordingRun(emptyMulticaWorld());
       try {
         const rep = await provision(undefined, {
           name: 'mdostal/newrepo',
@@ -240,8 +349,13 @@ const SCENARIOS = [
     // PANT-891: provision() forwards its profile into dispatchAndDefer.
     requiresProfile: true,
     async record() {
-      const rec = makeRecordingRun(EMPTY_MULTICA_WORLD);
-      await provision(undefined, { run: rec.run, runHttp: fakeRunHttp, profile: PROFILE, multicaHome: MULTICA_HOME });
+      const rec = makeRecordingRun(emptyMulticaWorld());
+      await provision(undefined, {
+        run: rec.run,
+        runHttp: fakeRunHttp,
+        profile: PROFILE,
+        multicaHome: MULTICA_HOME
+      });
       return rec.multicaCalls();
     }
   },
@@ -249,7 +363,7 @@ const SCENARIOS = [
     name: 'dispatchAndDefer(): issue create with a body',
     requiresProfile: false,
     async record() {
-      const rec = makeRecordingRun(EMPTY_MULTICA_WORLD);
+      const rec = makeRecordingRun(emptyMulticaWorld());
       await dispatchAndDefer({
         taskBrief: { title: 'Name the repo', body: 'Pick a name.' },
         decisionSpec: { decision_type: 'naming', title: 'Name', options: [] },
@@ -263,7 +377,7 @@ const SCENARIOS = [
     name: 'resolveWorkspaceId(): workspace list',
     requiresProfile: true,
     async record() {
-      const rec = makeRecordingRun(EMPTY_MULTICA_WORLD);
+      const rec = makeRecordingRun(emptyMulticaWorld());
       resolveWorkspaceId(rec.run, 'my-workspace', PROFILE);
       return rec.multicaCalls();
     }
@@ -272,7 +386,7 @@ const SCENARIOS = [
     name: 'multica adapter: createWorkspace / getWorkspace / syncProject',
     requiresProfile: true,
     async record() {
-      const rec = makeRecordingRun(EMPTY_MULTICA_WORLD);
+      const rec = makeRecordingRun(emptyMulticaWorld());
       const params = { workspace: 'my-workspace', profile: PROFILE };
       await multicaAdapter(
         { method: 'createWorkspace', params: { ...params, name: 'newrepo' } },
@@ -283,6 +397,22 @@ const SCENARIOS = [
         { method: 'syncProject', params: { ...params, repoSlug: 'mdostal/newrepo' } },
         rec
       );
+      return rec.multicaCalls();
+    }
+  },
+  {
+    name: 'findUntrackedIssues(): issue list --metadata (maintain / provision board check)',
+    requiresProfile: false,
+    async record() {
+      const rec = makeRecordingRun(emptyMulticaWorld());
+      const run = (cmd, args = []) => {
+        if (cmd === 'gh' && args[0] === 'api' && args[1] === '--paginate') {
+          rec.calls.push({ cmd, args: [...args] });
+          return { code: 0, stdout: 'https://github.com/mdostal/newrepo/issues/1\n', stderr: '' };
+        }
+        return rec.run(cmd, args);
+      };
+      findUntrackedIssues(run, 'mdostal/newrepo');
       return rec.multicaCalls();
     }
   }
@@ -337,7 +467,10 @@ test('checkMulticaArgv: accepts real argv shapes, global flags before or after t
     ]).errors,
     []
   );
-  assert.deepEqual(checkMulticaArgv(['agent', 'get', REFERENCE_AGENT_ID, '--output=json']).errors, []);
+  assert.deepEqual(
+    checkMulticaArgv(['agent', 'get', REFERENCE_AGENT_ID, '--output=json']).errors,
+    []
+  );
 });
 
 test('checkMulticaArgv: a flag value that looks like a flag is consumed as the value', () => {

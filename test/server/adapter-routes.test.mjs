@@ -26,6 +26,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildServer } from '../../server/index.mjs';
 import { addProjectToWorkspace } from '../../lib/workspace.mjs';
+import { branchesReply } from '../helpers/gh-branches.mjs';
 
 const FAKE_SYNC_ADAPTER_PATH = fileURLToPath(
   new URL('../fixtures/fake-sync-adapter.mjs', import.meta.url)
@@ -50,7 +51,7 @@ function makeFakeRun({ repoExists = true } = {}) {
         : { code: 1, stdout: '', stderr: 'not found' };
     }
     if (cmd === 'gh' && args[0] === 'api' && String(args[1]).includes('/branches')) {
-      return { code: 0, stdout: '[{"name":"main"},{"name":"dev"}]', stderr: '' };
+      return branchesReply(args, ['main', 'dev']);
     }
     if (cmd === 'gh' && args[0] === 'api') {
       return {
@@ -125,10 +126,7 @@ test('POST /workspaces/:id/sync: happy path -- all projects succeed, checklist u
   assert.equal(res.statusCode, 200);
   const body = res.json();
   assert.equal(body.length, 2);
-  assert.deepEqual(
-    body.map((r) => r.repoSlug).sort(),
-    ['mdostal/repo-a', 'mdostal/repo-b']
-  );
+  assert.deepEqual(body.map((r) => r.repoSlug).sort(), ['mdostal/repo-a', 'mdostal/repo-b']);
   for (const r of body) {
     assert.equal(r.ok, true);
     assert.equal(r.result.projectId, `fake-${r.repoSlug}`);
@@ -164,7 +162,7 @@ test('POST /workspaces/:id/sync: partial failure -- mixed results, still 200, ch
   assert.equal(status.json().has_adapters, 'done');
 });
 
-test('POST /workspaces/:id/sync: unknown adapter name/path returns 400 with the loader\'s own message', async (t) => {
+test("POST /workspaces/:id/sync: unknown adapter name/path returns 400 with the loader's own message", async (t) => {
   const app = buildTestAppWithFile();
   t.after(() => app.close());
 
@@ -199,7 +197,7 @@ test('POST /workspaces/:id/sync: unknown workspace id returns 404', async (t) =>
 
 // --- GET /workspaces/:id/projects/:owner/:repo/status ---------------------
 
-test('GET /workspaces/:id/projects/:owner/:repo/status: happy path returns probeState()\'s shape', async (t) => {
+test("GET /workspaces/:id/projects/:owner/:repo/status: happy path returns probeState()'s shape", async (t) => {
   const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-server-adapter-code-'));
   const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-server-adapter-meta-'));
   t.after(() => {

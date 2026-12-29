@@ -17,6 +17,8 @@ Every piece of work across every Pantheon and product repo runs the complete Hiv
 
 - **Run the full local test, lint, typecheck, and build suite BEFORE opening or updating any PR.** Never push untested code and wait for GitHub Actions to tell you whether it passes — that is lazy, bad engineering practice, and wastes CI minutes and money.
 - In your PR description / ticket handoff, list every acceptance criterion with exact verification commands and pass/fail results.
+- **`scripts/verify` is the one local check.** It runs the repo's build, lint, typecheck and tests and is the same script the Pantheon gate runs. Never make it pass trivially: a repo with no tests gets tests, not an empty script.
+- **Enable the pre-push hook once per clone:** `git config core.hooksPath .githooks`. `.githooks/pre-push` runs `scripts/verify` before every push and refuses direct pushes to `main` and the working branch.
 
 ## 3. Pantheon merge gate (run by Pantheon agents, not GitHub Actions)
 
@@ -42,7 +44,16 @@ Every piece of work across every Pantheon and product repo runs the complete Hiv
 - **Secrets (Portunus):** Never commit or print secrets, tokens, or personal credentials. Resolve runtime secrets through Pantheon's `core-api` `/api/secrets/inject` facade.
 - **When to escalate (Consus) vs. decide:** Only escalate genuine human decisions (live money/billing switches, brand/product direction, irreversible external actions). Do **not** stop to ask basic process, git-flow, CI, or tooling questions answered here.
 
-## 7. Use the hive's skills, by name (mandatory)
+## 7. Product standard: full UI, runs on its own, ends as a download
+
+- **Every product has a full UI for everything it holds and does.** Every entity it stores can be seen and edited there, and every action it takes can be started or watched there.
+- **It runs on its own**, with its own local store, for somebody who has no Pantheon.
+- **It ends as an app ordinary people can download** (desktop and/or mobile).
+- **Links to other products go through adapters and are optional.** The product still works when none of them is there.
+- Declare where the repo stands in `.pHive/project-profile.yaml` (`kind`, and `product_standard`: `ui`, `runs_alone`, `download`, `links_optional`). Libraries and one-off tools set `kind: library` / `kind: tool` and are exempt only with a written `exempt_reason`. `vulcan maintain` reports each item for every repo.
+- **A new product without a UI plan gets a planning ticket, never generated code.** Plan the UI (entities, actions, screens, local store, download target, optional links) first; build tickets come from that plan. See Vulcan's `docs/product-standard.md`.
+
+## 8. Use the hive's skills, by name (mandatory)
 
 Work runs through the `plugin-hive` skills. Do not do by hand what a skill below covers, and never swap in your own version of a skill the owner named: its agents, steps and output files are the point.
 

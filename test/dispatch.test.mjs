@@ -17,7 +17,8 @@ async function withCoreApiEnv(overrides, fn) {
     'PANTHEON_API_URL',
     'PANTHEON_CALLER_TOKEN',
     'PANTHEON_CALLER_TOKEN_FILE',
-    'PANTHEON_SECRETS_DIR'
+    'PANTHEON_SECRETS_DIR',
+    'PANTHEON_CALLER_TOKEN_REF'
   ];
   const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
   for (const k of keys) {
@@ -144,50 +145,88 @@ test('dispatchAndDefer: no body means no --description flag at all', async () =>
 });
 
 test('dispatchAndDefer: Multica dispatch failure short-circuits before any core-api call', async () => {
-  const fakeRun = () => ({ code: 1, stdout: '', stderr: 'multica: not authenticated' });
-  let runHttpCalled = false;
-  const fakeRunHttp = async () => {
-    runHttpCalled = true;
-    return { code: 201, stdout: '{}', stderr: '' };
-  };
+  await withCoreApiEnv(
+    { PANTHEON_API_URL: CORE_API_URL, PANTHEON_CALLER_TOKEN: CALLER_TOKEN },
+    async () => {
+      const fakeRun = () => ({ code: 1, stdout: '', stderr: 'multica: not authenticated' });
+      let runHttpCalled = false;
+      const fakeRunHttp = async () => {
+        runHttpCalled = true;
+        return { code: 201, stdout: '{}', stderr: '' };
+      };
 
-  const result = await dispatchAndDefer({
-    taskBrief,
-    decisionSpec,
-    run: fakeRun,
-    runHttp: fakeRunHttp
-  });
+      const result = await dispatchAndDefer({
+        taskBrief,
+        decisionSpec,
+        run: fakeRun,
+        runHttp: fakeRunHttp
+      });
 
-  assert.equal(result.ok, false);
-  assert.equal(result.stage, 'dispatch');
-  assert.match(result.error, /not authenticated/);
-  assert.equal(result.taskId, undefined);
-  assert.equal(runHttpCalled, false, 'runHttp must never be called when the dispatch fails');
+      assert.equal(result.ok, false);
+      assert.equal(result.stage, 'dispatch');
+      assert.match(result.error, /not authenticated/);
+      assert.equal(result.taskId, undefined);
+      assert.equal(runHttpCalled, false, 'runHttp must never be called when the dispatch fails');
+    }
+  );
 });
 
-test('dispatchAndDefer: missing core-api config fails cleanly naming the missing variable and never calls runHttp', async () => {
+test('dispatchAndDefer: missing core-api config creates no ticket (PANT-3788) and says how to get a token', async () => {
   await withCoreApiEnv({}, async () => {
-    const fakeRun = () => ({ code: 0, stdout: JSON.stringify({ id: 'task-404' }), stderr: '' });
+    const runCalls = [];
+    const fakeRun = (cmd, args) => {
+      runCalls.push({ cmd, args });
+      return { code: 0, stdout: JSON.stringify({ id: 'task-404' }), stderr: '' };
+    };
     let runHttpCalled = false;
     const fakeRunHttp = async () => {
       runHttpCalled = true;
       return { code: 201, stdout: '{}', stderr: '' };
     };
 
-    const result = await dispatchAndDefer({
-      taskBrief,
-      decisionSpec,
-      run: fakeRun,
-      runHttp: fakeRunHttp
-    });
-
-    assert.equal(result.ok, false);
-    assert.equal(result.stage, 'decision');
-    assert.equal(result.taskId, 'task-404');
-    assert.match(result.error, /PANTHEON_API_URL/);
-    assert.match(result.error, /PANTHEON_CALLER_TOKEN/);
+    // Twice: a rerun must not leave a second stray ticket either.
+    for (let i = 0; i < 2; i++) {
+      const result = await dispatchAndDefer({
+        taskBrief,
+        decisionSpec,
+        run: fakeRun,
+        runHttp: fakeRunHttp
+      });
+      assert.equal(result.ok, false);
+      assert.equal(result.stage, 'config');
+      assert.equal(result.taskId, undefined);
+      assert.match(result.error, /PANTHEON_API_URL/);
+      assert.match(result.error, /PANTHEON_CALLER_TOKEN/);
+      assert.match(result.error, /portunus drop/);
+      assert.match(result.error, /PANTHEON_CALLER_TOKEN_REF/);
+    }
+    assert.deepEqual(runCalls, [], 'no multica issue create without a token');
     assert.equal(runHttpCalled, false);
   });
+});
+
+test('dispatchAndDefer: token from a Portunus reference is used, and the ticket comes after it resolved', async () => {
+  await withCoreApiEnv(
+    { PANTHEON_API_URL: CORE_API_URL, PANTHEON_CALLER_TOKEN_REF: 'vulcan-caller-token' },
+    async () => {
+      const runCalls = [];
+      const fakeRun = (cmd, args) => {
+        runCalls.push({ cmd, args });
+        if (cmd === 'portunus') return { code: 0, stdout: 'tok-from-portunus\n', stderr: '' };
+        return { code: 0, stdout: JSON.stringify({ id: 'task-7' }), stderr: '' };
+      };
+      let auth;
+      const fakeRunHttp = async (method, url, opts) => {
+        auth = opts.headers.Authorization;
+        return { code: 201, stdout: JSON.stringify({ id: 'dec-7', url: 'u' }), stderr: '' };
+      };
+      const result = await dispatchAndDefer({ taskBrief, decisionSpec, run: fakeRun, runHttp: fakeRunHttp });
+      assert.equal(result.ok, true);
+      assert.equal(auth, 'Bearer tok-from-portunus');
+      assert.deepEqual(runCalls.map((c) => c.cmd), ['portunus', 'multica']);
+      assert.ok(runCalls[0].args.includes('VULCAN_CALLER_TOKEN={{secret:vulcan-caller-token}}'));
+    }
+  );
 });
 
 test('dispatchAndDefer: core-api failure after successful dispatch includes taskId', async () => {

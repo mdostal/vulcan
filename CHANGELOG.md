@@ -4,7 +4,83 @@ All notable changes to Vulcan are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **`vulcan reap`, report-only (PANT-3800, vulcan#55).** Lists the linked
+  worktrees under the code root whose PR is merged (or closed past a grace
+  period), with nothing unpushed (`HEAD` is the PR's `headRefOid` or an
+  ancestor, so squash merges count), no tracked changes and no process or
+  systemd unit using them, plus stale scratch caches and merged task dirs.
+  Prints the commands a removal would run, the bytes it would free and
+  everything kept with its reason, and alerts (exit 1) at 85% disk use. It
+  removes nothing; `--apply` is refused until the plan has been checked.
+
+- **One fleet-wide process check (PANT-3795, vulcan#62).** New `vulcan fleet`
+  runs baseline's Ways of Working audit and maintain's checks (branch policy,
+  workflows, local verification, branch protection, gate_steps/promotion with
+  `--pantheon-home`) for every repo and prints one row per repo. It is
+  report-only by default. `--apply` runs `maintain --fix` plus nurse's
+  idempotent PR on managed repos, and needs `--repos` or `--fleet-wide`.
+  A `fleet: managed|audit-only|exclude` key on `pantheon.gods.yaml` and
+  `pantheon.client-repos.yaml` entries sets each repo's mode. Client repos
+  default to audit-only, `--audit-only`/`--exclude` override, and
+  `vulcan baseline` honours the key too. A state file
+  (`$VULCAN_HOME/fleet-state.json`) shows new and resolved drift.
+  `--file-tickets` files one Multica ticket per drifted managed repo, tagged
+  `vulcan_fleet_drift`; a re-run files nothing and adds only new drift as a
+  comment. A systemd user timer in `scripts/schedule/` runs the check daily
+  without GitHub Actions.
+
+- **One-command product setup (PANT-3789, vulcan#70).** `--kickoff` on
+  `provision`, `import` and now `nurse` writes the whole Hive file set in the
+  one ways-of-working PR: `hive.config.yaml` shared defaults (missing keys
+  only, every existing value and comment kept), `.pHive/project-profile.yaml`
+  from a repo scan (never rewriting an answer), `CONTEXT.md`, cross-cutting
+  concerns, a team file and `scripts/gate-summary` (vulcan#59). It then files
+  every story in `.pHive/epics` as a Multica ticket with `--blocked-by` links,
+  tagged `vulcan_story` metadata so a re-run files nothing, and assigns the
+  first ready story to `<repo>-build`. `vulcan kickoff` asks only the
+  north-star questions still open (`--all` re-asks).
+
+- **GitHub Actions migration (PANT-3796, vulcan#60).** `vulcan maintain`
+  classifies each `.github/workflows` file as gate, promotion, deploy, release
+  or other (one `github-workflows.<file>` finding each, with its `kind` and
+  `action`) instead of reporting the directory. `vulcan nurse` opens a PR
+  (branch `vulcan/remove-github-actions`) removing gate and promotion
+  workflows only once the repo's replacement is registered (`gate_steps`, and
+  `working_branch` for promotion), dropping README/docs badges and links to
+  them in the same PR and listing remaining prose mentions. Deploy, release
+  and other workflows are never removed automatically; a `workflow_exceptions`
+  list (`{ file, reason, replacement? }`) on the repo's `pantheon.gods.yaml`
+  entry keeps a file explicitly. New read-only `vulcan workflows
+[<owner/repo>...]` reports the classification fleet-wide. Vulcan itself now
+  carries `scripts/verify` and `.githooks/pre-push`.
+- **Local verification scaffold and audit (PANT-3794, vulcan#59).** `vulcan
+nurse` and `vulcan provision --kickoff` add `scripts/verify` (detected from
+  the stack: node, python, go, rust or a Makefile `test` target) and a
+  `.githooks/pre-push` that runs it and refuses direct pushes to `main` and the
+  working branch, in the one ways-of-working PR; an already-open PR gets the
+  missing files pushed onto its branch. Existing files are never overwritten. A
+  repo with no detectable tests gets a finding, not a script that passes
+  trivially. `vulcan maintain` reports `verify-script`, `pre-push-hook` and
+  `branch-protection.<branch>` drift; `--fix` protects unprotected branches,
+  and a plan that can't protect them gets an advisory `not-enforceable`
+  finding that doesn't fail the check.
+
 ### Changed
+
+- **One working-branch resolver; no false dev-branch drift (PANT-3792).**
+  `maintain`, `nurse`, `provision` and the ways-of-working wiring resolve the
+  working branch through `lib/working-branch.mjs`: the registry's
+  `working_branch` first, then `dev` / `development` / `develop`, each probed
+  by name. The branch list (first 30 only) is no longer read for it, so repos
+  with many branches stop reporting a missing `dev`. `maintain`'s
+  `dev-branch` check is now `working-branch-remote` (distinct from the
+  promotion audit's registry `working-branch` finding), fixable only when that
+  branch is `dev`; workflows, `scripts/verify`, the pre-push hook, branch
+  protection and the product profile are read on the resolved branch;
+  `nurse` opens its PR on it unless `--base` is given. `seedDevBranch`
+  refuses when the remote already has `dev`.
 
 - **No GitHub Actions scaffold; Pantheon gate steps instead (PANT-2260).**
   GitHub Actions is not used (operator ruling 2026-12-12): tests run locally
@@ -21,6 +97,25 @@ All notable changes to Vulcan are documented in this file.
   (fixable by `--fix`).
 
 ### Added
+
+- **Connect a product's GitHub issues to the Pantheon board (PANT-3790).**
+  With `--pantheon-home` and `PANTHEON_WEBHOOK_URL` set, `provision`/`import`
+  install one Pantheon webhook for `issues`, signed with the Portunus secret
+  `github-webhook` (piped to `gh` on stdin, never in argv). The first ping must
+  be answered `202`. Issues that were already open are then backfilled through
+  core-api's idempotent `issues/import-open` route. `vulcan maintain`
+  reports a missing or failing hook (`issues-webhook`) and open issues without
+  a ticket (`untracked-issues`); `--fix` repairs both. A healthy repo is left
+  untouched, so a second run changes nothing. `maintain()` is now async.
+  `run()` accepts `opts.input` for stdin.
+- **`vulcan agents provision` (PANT-3797, vulcan#16).** Creates the Multica
+  agents a workspace is missing: one per god that `pantheon.gods.yaml` maps to
+  a `multica_agent`, so a fresh workspace (runtimes online, zero agents) can
+  dispatch tickets. Each new agent is open to the workspace, has a model
+  (`--model` / `VULCAN_AGENT_MODEL`) and runs on an online runtime of the
+  preferred provider (`--runtime-id`, `--provider`, default claude). It counts
+  only after it is read back. Existing agents are reported, never changed;
+  `--dry` creates nothing. See `docs/commands/agents.md`.
 
 - **`vulcan maintain <owner/repo> [--json] [--fix]` (PANT-2115).** The first
   slice of the BuilderContract `maintain()`: a one-shot drift check of the
@@ -68,6 +163,16 @@ All notable changes to Vulcan are documented in this file.
 - Applies the epic's planned minor version bump (0.4.0 → 0.5.0).
 
 ### Fixed
+
+- **maintain `gate-steps` reads pantheon-v2's real working branch (PANT-3793,
+  vulcan#58).** pantheon-v2's default branch now comes from GitHub or the
+  remote's HEAD before the checkout's stale `origin/HEAD`, and a branch whose
+  fetch fails is read through the GitHub API. Registration PRs
+  (`register-gods-yaml`, `register-gate-steps`) refuse to target `main` or
+  `master`. The `host:` entry and `pantheon.client-repos.yaml` count as
+  registrations (the promotion audit reads a client's `branch`), and a repo
+  registered only in Multica gets a distinct finding that says where to
+  register it.
 
 - **`create-dispatch-agent` finds its reference agent and gives the new agent
   its own identity (PANT-1313).** The step ran `multica agent get auriga-build`,

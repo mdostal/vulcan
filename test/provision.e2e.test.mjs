@@ -15,6 +15,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { provision, probeState, verify } from '../lib/provision.mjs';
 import { mkMulticaHome } from './helpers/multica-home.mjs';
+import { branchesReply } from './helpers/gh-branches.mjs';
 
 // The host may set VULCAN_MULTICA_PROFILE; these tests pin the profile themselves.
 delete process.env.VULCAN_MULTICA_PROFILE;
@@ -41,9 +42,9 @@ function makeFakeRun(world) {
     }
     if (cmd === 'gh' && args[0] === 'api' && String(args[1]).includes('/branches')) {
       const branches = [];
-      if (world.hasDefaultBranch) branches.push({ name: 'main' });
-      if (world.hasDevBranch) branches.push({ name: 'dev' });
-      return { code: 0, stdout: JSON.stringify(branches), stderr: '' };
+      if (world.hasDefaultBranch) branches.push('main');
+      if (world.hasDevBranch) branches.push('dev');
+      return branchesReply(args, branches);
     }
     if (cmd === 'gh' && args[0] === 'api' && args.includes('-X') && args.includes('PATCH')) {
       // configure-branch-policy's PATCH — flips the world's merge-button
@@ -92,6 +93,11 @@ function makeFakeRun(world) {
     if (cmd === 'multica' && args.includes('add')) {
       world.multicaRepos.push(args[args.indexOf('add') + 1]);
       return { code: 0, stdout: 'added', stderr: '' };
+    }
+    if (cmd === 'multica' && args[0] === 'issue' && args[1] === 'create') {
+      // plan-product-ui (PANT-3799): the UI planning ticket for a new product.
+      world.uiPlanTickets = (world.uiPlanTickets || 0) + 1;
+      return { code: 0, stdout: '{"id":"ui-plan-1"}', stderr: '' };
     }
     if (cmd === 'git' && args[0] === 'clone') {
       // A real `git clone` would populate the destination; fake it by creating
@@ -164,7 +170,8 @@ test('provision(): greenfield repo runs create -> seed -> clone -> register -> r
       'configure-branch-policy',
       'register-multica',
       'record-meta',
-      'setup-vision'
+      'setup-vision',
+      'plan-product-ui'
     ]
   );
   assert.deepEqual(
@@ -563,7 +570,7 @@ function makeMutationGuardRun(world) {
       String(args[1] || '').includes('/branches') &&
       !args.includes('-X')
     ) {
-      return { code: 0, stdout: JSON.stringify(world.branches || []), stderr: '' };
+      return branchesReply(args, (world.branches || []).map((b) => b.name ?? b));
     }
     if (
       cmd === 'gh' &&

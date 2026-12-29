@@ -68,6 +68,7 @@ test("buildGodEntry: registry schema, in the file's key order, with defaults", (
   assert.deepEqual(NEWREPO, {
     name: 'newrepo',
     repo: 'mdostal/newrepo',
+    human_merge: false,
     local: 'newrepo',
     role: ROLE_PLACEHOLDER,
     phase: 'building',
@@ -108,13 +109,14 @@ test('appendGodEntryText: every original line survives, in order, and only the e
     assert.ok(after.includes(line), `comment lost: ${line}`);
   }
   // The entry lands inside gods:, after the last god and before the
-  // runners: comment block; cutting its 9 lines (plus the blank separator it
+  // runners: comment block; cutting its 10 lines (plus the blank separator it
   // brought) gives back the original exactly.
   const entryAt = after.indexOf('  - name: newrepo');
   assert.ok(entryAt > after.indexOf('  - name: proteus'));
   assert.ok(entryAt < after.findIndex((l) => l.startsWith('# Runner registry')));
-  assert.equal(after[entryAt + 8], '    multica_project: null');
-  assert.deepEqual([...after.slice(0, entryAt), ...after.slice(entryAt + 10)], before);
+  assert.equal(after[entryAt + 2], '    human_merge: false');
+  assert.equal(after[entryAt + 9], '    multica_project: null');
+  assert.deepEqual([...after.slice(0, entryAt), ...after.slice(entryAt + 11)], before);
   // And the parsed document is the original plus exactly this entry.
   const parsedBefore = readGodsYaml(COMMENTED);
   const parsedAfter = readGodsYaml(after.join('\n'));
@@ -128,7 +130,7 @@ test('appendGodEntryText: gods: is the last key -- entry appended at the end, tr
   assert.equal(
     appendGodEntryText(text, buildGodEntry({ slug: 'o/b', repo: 'b' })),
     '# header\ngods:\n  - name: a\n    repo: o/a\n' +
-      '  - name: b\n    repo: o/b\n    local: b\n' +
+      '  - name: b\n    repo: o/b\n    human_merge: false\n    local: b\n' +
       `    role: "${ROLE_PLACEHOLDER}"\n` +
       '    phase: building\n    shape: service\n    working_branch: dev\n' +
       '    multica_agent: null\n    multica_project: null\n' +

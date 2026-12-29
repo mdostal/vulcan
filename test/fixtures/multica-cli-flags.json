@@ -29,6 +29,53 @@
     }
   },
   "commands": {
+    "issue comment add": {
+      "--allow-external-file": {
+        "type": "bool",
+        "required": false
+      },
+      "--attachment": {
+        "type": "bool",
+        "required": false
+      },
+      "--content": {
+        "type": "string",
+        "required": false
+      },
+      "--content-file": {
+        "type": "string",
+        "required": false
+      },
+      "--content-stdin": {
+        "type": "bool",
+        "required": false
+      },
+      "--help": {
+        "type": "bool",
+        "required": false,
+        "short": "-h"
+      },
+      "--idempotency-key": {
+        "type": "string",
+        "required": false
+      },
+      "--output": {
+        "type": "string",
+        "required": false
+      },
+      "--parent": {
+        "type": "string",
+        "required": false
+      },
+      "--steer": {
+        "type": "strings",
+        "required": false
+      },
+      "--steer-active": {
+        "type": "bool",
+        "required": false
+      }
+    },
     "issue create": {
       "--allow-duplicate": {
         "type": "bool",
@@ -120,6 +167,108 @@
         "required": false
       },
       "--title": {
+        "type": "string",
+        "required": true
+      }
+    },
+    "issue list": {
+      "--assignee": {
+        "type": "string",
+        "required": false
+      },
+      "--assignee-id": {
+        "type": "string",
+        "required": false
+      },
+      "--blocked": {
+        "type": "bool",
+        "required": false
+      },
+      "--direction": {
+        "type": "string",
+        "required": false
+      },
+      "--fields": {
+        "type": "string",
+        "required": false
+      },
+      "--full-id": {
+        "type": "bool",
+        "required": false
+      },
+      "--help": {
+        "type": "bool",
+        "required": false,
+        "short": "-h"
+      },
+      "--include-closed": {
+        "type": "bool",
+        "required": false
+      },
+      "--limit": {
+        "type": "int",
+        "required": false
+      },
+      "--metadata": {
+        "type": "strings",
+        "required": false
+      },
+      "--offset": {
+        "type": "int",
+        "required": false
+      },
+      "--output": {
+        "type": "string",
+        "required": false
+      },
+      "--priority": {
+        "type": "string",
+        "required": false
+      },
+      "--project": {
+        "type": "string",
+        "required": false
+      },
+      "--property": {
+        "type": "stringArray",
+        "required": false
+      },
+      "--sort": {
+        "type": "string",
+        "required": false
+      },
+      "--status": {
+        "type": "string",
+        "required": false
+      },
+      "--updated-since": {
+        "type": "string",
+        "required": false
+      },
+      "--updated-until": {
+        "type": "string",
+        "required": false
+      }
+    },
+    "issue metadata set": {
+      "--help": {
+        "type": "bool",
+        "required": false,
+        "short": "-h"
+      },
+      "--key": {
+        "type": "string",
+        "required": true
+      },
+      "--output": {
+        "type": "string",
+        "required": false
+      },
+      "--type": {
+        "type": "string",
+        "required": false
+      },
+      "--value": {
         "type": "string",
         "required": true
       }
