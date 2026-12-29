@@ -168,3 +168,28 @@ test('wireWaysOfWorking adopts an already-open PR without duplicating', () => {
   assert.equal(res.adopted, true);
   assert.equal(res.prUrl, 'https://github.com/acme/demo/pull/9');
 });
+
+test('the template names the plugin-hive skill for each kind of work', () => {
+  const template = fs.readFileSync(WAYS_OF_WORKING_TEMPLATE, 'utf8');
+  for (const skill of [
+    'kickoff',
+    'triage',
+    'plan',
+    'execute',
+    'brand-system',
+    'logo-exploration',
+    'design-system',
+    'design',
+    'design-review',
+    'visual-qa',
+    'polish-audit',
+    'test',
+    'review',
+    'security-review',
+    'verify',
+    'ship'
+  ]) {
+    assert.ok(template.includes(`\`/plugin-hive:${skill}\``), `template does not name ${skill}`);
+  }
+  assert.match(patchClaudeMd('# X\n').content, /plugin-hive/);
+});
