@@ -610,6 +610,11 @@ export interface SettingsDifferenceRow {
   strictness: Strictness | 'open' | null;
   reason: string | null;
   status: string;
+  /** accepted: the owner accepted this reason; waiting: a reason waits on
+   *  accept-deviation; missing: no reason; given: nothing waits on it. */
+  reason_state?: 'given' | 'missing' | 'waiting' | 'accepted';
+  /** On an accepted deviation: the owner file's accepted_at (ISO 8601). */
+  accepted_at?: string;
 }
 
 /** A maintain-shaped finding; `advisory` absent means it blocks. */
@@ -630,11 +635,24 @@ export interface SettingsDifferenceRepo {
   error?: string;
   rows: SettingsDifferenceRow[];
   findings?: SettingsDifferenceFinding[];
+  /** The repo's rule file against Vulcan's render (lib/known-outputs.mjs);
+   *  `repo_owned` means the repo wrote it and Vulcan leaves it. */
+  rule_file?: { path: string; state: 'missing' | 'current' | 'drifted' | 'repo_owned' };
+}
+
+/** The header's numbers (lib/working-branch.mjs differenceTotals()). */
+export interface SettingsDifferenceTotals {
+  checked: number;
+  follow: number;
+  differ: number;
+  block: number;
+  unread: number;
 }
 
 export interface SettingsDifferences {
   ok: boolean;
   repos: SettingsDifferenceRepo[];
+  totals?: SettingsDifferenceTotals;
   /** Repos that differ, per layer id. */
   counts: Record<string, number>;
 }
