@@ -15,7 +15,7 @@ Vulcan is not a long-running service: each run does one job and exits. See [ADR 
 - **Repo provisioning** — creates GitHub repos, seeds branches, configures merge settings, sets up CI workflow stubs
 - **Capability management** — installs Claude Code skills and MCP servers into a project's workspace
 - **Workspace sync** — pushes workspace metadata out to Multica, Pantheon, Linear, or Jira via pluggable adapters
-- **Desktop app** — a Tauri-wrapped dashboard for visual workspace management (frozen: bug fixes only)
+- **Desktop app** — a Tauri-wrapped dashboard for visual workspace management (frozen except settings, ADR 0002: bug fixes only elsewhere)
 
 ## Quick navigation
 

@@ -41,7 +41,7 @@ a story.
   triggers it on an event (an unprovisioned `target_repo`); it provisions that
   repo and exits. It is not a long-running service. Auriga's unwired
   `vulcan-hook.mjs` is deleted.
-- **UI:** `web/`, `server/` and `src-tauri/` are frozen: bug fixes only.
+- **UI:** `web/`, `server/` and `src-tauri/` are frozen except settings (ADR 0002): bug fixes only outside the settings screens.
 - **Next capability:** `maintain()` comes before `teardown()`, and its first
   check is branch-policy and CI scaffold drift.
 - **Housekeeping:** Multica project ownership (PANT-2110) and routing Consus and
@@ -56,7 +56,7 @@ a story.
 - **One-shot runner**: no container or event trigger yet (PANT-2113, PANT-2117).
 
 A signed release/distribution pipeline for the desktop app is out of scope while
-the UI is frozen.
+the UI is frozen (settings excepted, ADR 0002).
 
 ## Roadmap
 

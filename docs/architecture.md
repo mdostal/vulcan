@@ -115,8 +115,8 @@ The workspace sync command (`vulcan workspace sync`) reads `workspaces.yaml`, lo
 
 ## Desktop app (Tauri)
 
-!!! note "Frozen: bug fixes only (PANT-899)"
-    `web/`, `server/` and `src-tauri/` get bug fixes only, no new UI features. See [ADR 0001](decisions/0001-pant-899-runtime-ui-maintain.md).
+!!! note "Frozen except settings (PANT-899, ADR 0002)"
+    `web/`, `server/` and `src-tauri/` get bug fixes only, no new UI features, except the settings screens. See [ADR 0001](decisions/0001-pant-899-runtime-ui-maintain.md) and [ADR 0002](decisions/0002-vulcan-settings-ui.md).
 
 The `web/` directory contains a dashboard UI (Vite + React). The `server/index.mjs` is a Fastify API server that mirrors the workspace commands over HTTP. These two are bundled into a native desktop app using Tauri:
 
