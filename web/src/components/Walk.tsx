@@ -97,14 +97,16 @@ interface Props {
   onBack: () => void;
   /** POST /settings/init. Throws a SettingsError when the server refuses. */
   onSave: (layers: Record<string, SettingsRecord>) => Promise<void>;
+  /** "Review all 16 now" opens on the review with every layer as the set has it. */
+  startOnReview?: boolean;
 }
 
-export function Walk({ set, options, path, onBack, onSave }: Props) {
+export function Walk({ set, options, path, onBack, onSave, startOnReview = false }: Props) {
   const steps = set.steps;
   const total = steps.length;
   const optionsOf = new Map(options.map((o) => [o.layer, o]));
-  const [index, setIndex] = useState(0);
-  const [reached, setReached] = useState(0);
+  const [index, setIndex] = useState(startOnReview ? total : 0);
+  const [reached, setReached] = useState(startOnReview ? total : 0);
   const [entries, setEntries] = useState<Record<string, Entry>>({});
   const [draft, setDraft] = useState<Draft>(() => draftOf(steps[0]?.record));
   const [askSkip, setAskSkip] = useState(false);

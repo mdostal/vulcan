@@ -19,7 +19,7 @@ import {
   type SettingsRecord,
   type SettingsSet
 } from '../api';
-import { SetPicker, setLabel } from '../components/SetPicker';
+import { SetCompare, SetPicker, setLabel } from '../components/SetPicker';
 import { Walk } from '../components/Walk';
 import { Band, Icon, Waiting, plainError } from '../parts';
 
@@ -57,6 +57,7 @@ export function SettingsSetup() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [walking, setWalking] = useState(false);
+  const [reviewFirst, setReviewFirst] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -151,6 +152,7 @@ export function SettingsSetup() {
           set={set}
           options={settings.options}
           path={settings.path}
+          startOnReview={reviewFirst}
           onBack={() => setWalking(false)}
           onSave={(layers) => save(set.name, layers)}
         />
@@ -172,7 +174,9 @@ export function SettingsSetup() {
           className="over"
           onSubmit={(event) => {
             event.preventDefault();
-            if (set) setWalking(true);
+            if (!set) return;
+            setReviewFirst(false);
+            setWalking(true);
           }}
         >
           <SetPicker sets={sets} value={picked} onChange={setPicked} />
@@ -180,11 +184,29 @@ export function SettingsSetup() {
             <button className="btn go" type="submit" disabled={!set}>
               {set ? `Continue with ${setLabel(set.name)}` : 'Pick a set'}
             </button>
+            {set && (
+              <button
+                className="btn"
+                type="button"
+                aria-describedby="allh"
+                onClick={() => {
+                  setReviewFirst(true);
+                  setWalking(true);
+                }}
+              >
+                Review all {set.steps.length} now
+              </button>
+            )}
             <Link className="btn txt" to="/settings">
               Leave
             </Link>
+            <p className="hint" id="allh">
+              Step by step, or all {set?.steps.length ?? 0} on one page. Neither saves anything: that is the last button of
+              the review.
+            </p>
           </div>
         </form>
+        {sets.length > 1 && <SetCompare sets={sets} />}
       </div>
     </div>
   );

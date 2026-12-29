@@ -48,7 +48,24 @@ export const SHOTS = {
   ],
   'first-run': [
     { name: '8-settings-no-file', path: '/settings', ready: waitText('settings') },
-    { name: '2-setup', path: '/settings/setup', ready: waitText('Ours') },
+    {
+      name: '2-setup',
+      path: '/settings/setup',
+      ready: waitText('Ours'),
+      steps: async (page) => {
+        await page.getByText('Compare the two sets').click();
+        await page.waitForTimeout(300);
+      }
+    },
+    {
+      name: '2c-setup-review',
+      path: '/settings/setup',
+      ready: waitText('Ours'),
+      steps: async (page) => {
+        await page.getByRole('button', { name: /^Review all/ }).click();
+        await page.waitForTimeout(600);
+      }
+    },
     {
       name: '2b-setup-step',
       path: '/settings/setup',

@@ -143,6 +143,34 @@ describe('SettingsSetup: set picker', () => {
     expect(screen.getByLabelText('Source')).toHaveValue('env');
   });
 
+  it('compares the two sets layer by layer, an open layer reading Not chosen (vs-20)', async () => {
+    const user = userEvent.setup();
+    route();
+    renderSetup();
+    await user.click(await screen.findByText('Compare the two sets'));
+    const rows = screen.getAllByTestId('compare-row');
+    expect(rows).toHaveLength(4);
+    const tickets = within(rows[1]).getAllByRole('cell');
+    expect(tickets[0]).toHaveTextContent('multica');
+    expect(tickets[0]).toHaveTextContent('Preferred');
+    expect(tickets[1]).toHaveTextContent('Not chosen');
+    expect(within(rows[2]).getAllByRole('cell')[1]).toHaveTextContent('source env');
+  });
+
+  it('Review all 4 now opens the review with every layer as the set has it, saving nothing yet (vs-20)', async () => {
+    const user = userEvent.setup();
+    route();
+    renderSetup();
+    await user.click(await screen.findByRole('radio', { name: /^plain/i }));
+    await user.click(screen.getByRole('button', { name: 'Review all 4 now' }));
+    expect(screen.getByText('Based on: Plain. 2 kept, 0 changed, 2 not chosen.')).toBeInTheDocument();
+    expect(posts()).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: 'Save settings' }));
+    await screen.findByText('Settings screen');
+    expect(postBody().set).toBe('plain');
+    expect(postBody().layers.tickets).toEqual({ not_chosen: true });
+  });
+
   it('an existing owner file shows a note with a link to Settings, not the picker', async () => {
     route(true);
     renderSetup();
