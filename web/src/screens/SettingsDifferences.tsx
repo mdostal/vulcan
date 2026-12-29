@@ -24,66 +24,11 @@ import {
   type SettingsDifferenceRow,
   type SettingsDifferences as DifferencesBody
 } from '../api';
+import { KIND, differencesOf, type Difference, type Kind } from '../differences';
 import { NotChosenPill, StrictnessBadge } from '../components/StrictnessBadge';
-import { Band, Icon, Waiting, plainError, type IconName } from '../parts';
+import { Band, Icon, Waiting, plainError } from '../parts';
 
 export const ACCEPT_COMMAND = 'vulcan settings accept-deviation';
-
-type Kind = 'blocking' | 'advisory' | 'information';
-
-const KIND: Record<Kind, { word: string; icon: IconName }> = {
-  blocking: { word: 'Blocking', icon: 'octagon' },
-  advisory: { word: 'Advisory', icon: 'page' },
-  information: { word: 'Information', icon: 'info' }
-};
-
-/** One difference: a row the server sent that isn't the same as the owner's. */
-interface Difference {
-  key: string;
-  repo: SettingsDifferenceRepo;
-  row: SettingsDifferenceRow;
-  kind: Kind;
-  /** A required layer the repo differs on, not accepted yet: the CLI can accept it. */
-  waits: boolean;
-}
-
-/**
- * Which word a server status reads as (lib/settings.mjs resolveRepoOverride):
- * a refused file or an unaccepted deviation blocks; an accepted deviation, a
- * Preferred layer or a missing reason is advice; anything else is information.
- */
-function kindOf(row: SettingsDifferenceRow): Kind {
-  const s = row.status;
-  if (row.layer === null || s.startsWith('refused') || s.startsWith('deviation (blocking)')) return 'blocking';
-  if (s.startsWith('deviation, accepted') || row.strictness === 'preferred' || s.includes('reason missing')) return 'advisory';
-  return 'information';
-}
-
-/** Rows equal to the owner's don't differ; the server's per-layer counts skip them too. */
-function differs(row: SettingsDifferenceRow): boolean {
-  return !row.status.startsWith('same as owner');
-}
-
-function differencesOf(body: DifferencesBody): Difference[] {
-  const out: Difference[] = [];
-  for (const repo of body.repos) {
-    if (repo.error) continue;
-    repo.rows.filter(differs).forEach((row, i) => {
-      out.push({
-        key: `${repo.slug}:${row.layer ?? 'file'}:${i}`,
-        repo,
-        row,
-        kind: kindOf(row),
-        waits: row.status.startsWith('deviation (blocking)')
-      });
-    });
-  }
-  // Blocking rows first, then Advisory, then Information, as drawn (vs-20);
-  // within a kind the server's order stays.
-  return out.sort((x, y) => KIND_ORDER[x.kind] - KIND_ORDER[y.kind]);
-}
-
-const KIND_ORDER: Record<Kind, number> = { blocking: 0, advisory: 1, information: 2 };
 
 const SLUG = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const SHA = /^[0-9a-f]{7,64}$/i;

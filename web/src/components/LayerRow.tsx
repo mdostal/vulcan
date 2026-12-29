@@ -6,6 +6,7 @@
 // lowersRequired) and then sends confirm_weaken. Every string from the server
 // is rendered as React text, never as HTML (S-27).
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import {
   SettingsError,
   setSettingsToken,
@@ -15,6 +16,7 @@ import {
   type SettingsProblem,
   type Strictness
 } from '../api';
+import { KIND, type LayerFlag } from '../differences';
 import { Icon, Mark, plainError } from '../parts';
 import { ConfirmDialog } from './ConfirmDialog';
 import { setLabel } from './SetPicker';
@@ -107,9 +109,11 @@ interface Props {
   canEdit: boolean;
   /** Sends the change with If-Match; the screen handles 412 (reload) itself and rethrows. */
   onSave: (layer: string, change: SettingsLayerChange) => Promise<void>;
+  /** PANT-4054: how other repos differ on this layer, from GET /settings/differences. */
+  flag?: LayerFlag;
 }
 
-export function LayerRow({ row, options, canEdit, onSave }: Props) {
+export function LayerRow({ row, options, canEdit, onSave, flag }: Props) {
   const id = row.layer;
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(() => draftOf(row, options));
@@ -212,6 +216,15 @@ export function LayerRow({ row, options, canEdit, onSave }: Props) {
           )}
           <p className="why" title={row.source}>From {sourceText(row.source)}</p>
         </div>
+        {flag && (
+          <Link className="rd" to={`/settings/differences?layer=${encodeURIComponent(id)}`} data-flag={flag.kind}>
+            <span className={`badge b-${flag.kind}`}>
+              <Icon name={flag.kind === 'advisory' && flag.noReason ? 'blank' : KIND[flag.kind].icon} />
+              {KIND[flag.kind].word}
+            </span>
+            <span>{flag.text}</span>
+          </Link>
+        )}
       </div>
       <div className="ls">{row.open || !row.strictness ? <NotChosenPill /> : <StrictnessBadge strictness={row.strictness} />}</div>
       {canEdit && (

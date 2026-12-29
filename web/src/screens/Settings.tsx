@@ -13,23 +13,34 @@
 // vs-21: an "App icon" section above the layers picks the maker or the
 // furnace (PATCH /settings/app, same ETag). It is the app's own preference,
 // never a layer, so it is not in the layer count.
+//
+// PANT-4054: the rack, the Blocking and Not chosen panels and the "N other
+// repos differ" line sit over the list, as drawn. The rack and Not chosen
+// come from GET /settings; Blocking, the line and each row's mark from
+// GET /settings/differences. When that one can't be read the screen still
+// works: the marks and panels it feeds are left out.
 import { setLabel } from '../components/SetPicker';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   getSettings,
+  getSettingsDifferences,
   patchAppIcon,
   patchSettingsLayer,
   type AppIconName,
   SettingsError,
   type Settings as SettingsBody,
+  type SettingsDifferences as DifferencesBody,
   type SettingsLayer,
   type SettingsLayerChange,
   type SettingsLayerOptions
 } from '../api';
 import { useAppIcon } from '../appIcon';
 import { IconPicker } from '../components/IconPicker';
+import { LayerRack } from '../components/LayerRack';
 import { LayerRow } from '../components/LayerRow';
+import { SettingsSummary } from '../components/SettingsSummary';
+import { layerFlags, summaryOf } from '../differences';
 import { Band, Icon, Waiting, plainError } from '../parts';
 
 const ALL_STRICTNESS: SettingsLayerOptions['strictness'] = [
@@ -67,6 +78,7 @@ export function Settings() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [said, setSaid] = useState('');
+  const [differences, setDifferences] = useState<DifferencesBody | null>(null);
   const { setIcon } = useAppIcon();
 
   const load = useCallback(async () => {
@@ -81,7 +93,12 @@ export function Settings() {
 
   useEffect(() => {
     void load();
+    // The summary is a nicety: the layers work without it.
+    getSettingsDifferences().then(setDifferences, () => setDifferences(null));
   }, [load]);
+
+  const flags = useMemo(() => (differences ? layerFlags(differences) : new Map()), [differences]);
+  const summary = useMemo(() => (differences ? summaryOf(differences) : null), [differences]);
 
   async function saveLayer(layer: string, change: SettingsLayerChange) {
     if (!settings?.etag)
@@ -193,11 +210,18 @@ export function Settings() {
             )}
           </dl>
         </div>
-        <p className="count">
-          {countLine(settings.layers)} <Link to="/settings/differences">See repo differences</Link>
-        </p>
+        <p className="count">{countLine(settings.layers)}</p>
       </Band>
       <div className="in body">
+        <LayerRack
+          cells={settings.layers.map((l) => ({
+            layer: l.layer,
+            title: l.title,
+            strictness: l.open ? null : l.strictness,
+            flag: flags.get(l.layer)
+          }))}
+        />
+        <SettingsSummary layers={settings.layers} summary={summary} />
         {!settings.exists && (
           <div className="note n-info" role="status">
             <Icon name="question" />
@@ -253,6 +277,7 @@ export function Settings() {
                 options={options.get(row.layer) ?? fallbackOptions(row)}
                 canEdit={canEdit}
                 onSave={saveLayer}
+                flag={flags.get(row.layer)}
               />
             ))}
           </ol>

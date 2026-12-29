@@ -29,6 +29,8 @@ const PATHS = {
       <path d="M5.5 7.5h5M5.5 10.5h5" />
     </>
   ),
+  /** The page with no lines: advice about a difference that has no reason written. */
+  blank: <path d="M3 1.5h7l3 3v10H3z" />,
   info: (
     <>
       <circle cx="8" cy="8" r="6.5" />
