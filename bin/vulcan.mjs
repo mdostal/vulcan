@@ -610,7 +610,8 @@ async function main() {
               url: sshUrl(slug),
               repo,
               baseBranch,
-              workflows: removable
+              workflows: removable,
+              settings
             });
       const epics = wowRep.ok ? hiveWiringOutcome(wowRep).epics : null;
       const storyTickets =
