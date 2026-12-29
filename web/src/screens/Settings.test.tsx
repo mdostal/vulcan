@@ -319,3 +319,16 @@ describe('Settings', () => {
     expect(screen.queryByRole('button', { name: /edit/i })).toBeNull();
   });
 });
+
+describe('S-27: server text is never HTML', () => {
+  it('no source file in web/src uses dangerouslySetInnerHTML', () => {
+    const sources = import.meta.glob(['/src/**/*.{ts,tsx}', '!/src/**/*.test.{ts,tsx}'], {
+      query: '?raw',
+      import: 'default',
+      eager: true
+    }) as Record<string, string>;
+    expect(Object.keys(sources).length).toBeGreaterThan(10);
+    const bad = Object.entries(sources).filter(([, text]) => text.includes('dangerouslySetInner' + 'HTML'));
+    expect(bad.map(([file]) => file)).toEqual([]);
+  });
+});
