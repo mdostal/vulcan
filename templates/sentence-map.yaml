@@ -1,0 +1,248 @@
+# templates/sentence-map.yaml -- the rule file, CLAUDE.md pointer and PR text as
+# a sentence map (vulcan-settings vs-04, design §5 Stage 3, grill H4).
+# lib/rule-file.mjs renders it from the merged settings; see docs/settings.md.
+#
+# Every leaf is {text, owners, plain}:
+#   owners  one or more conditions, all of which must hold for `text` to render:
+#             layer               the layer is chosen (not not_chosen, not off)
+#             layer:choice        ...with that choice (models_keys: that source)
+#             layer.detail=value  ...with that detail value
+#   plain   what renders when an owner does not hold ("" renders nothing).
+# A node is a leaf, {parts: [node]} (joined as is) or {list: [node], sep, two,
+# last, prefix, suffix} (non-empty items joined like "a, b, and c"; prefix and
+# suffix only when an item renders).
+# Lines in a block join with a newline, blocks with a blank line. A section
+# whose heading renders empty, or whose blocks all render empty, is dropped.
+# `{n}` in a heading is the section's number among the sections that render;
+# `{rule_path}` is the rule file's path. The merged layers' `reason` (repo
+# override text) is never read (S-6).
+schema: 1
+
+rules:
+  - heading: { text: '# Pantheon Ways of Working', owners: [merge_gate:verify-plus-pantheon-gate], plain: '# Ways of Working' }
+    blocks:
+      - - parts:
+            - { text: '> Managed by Vulcan (`vulcan baseline --apply` / `vulcan nurse` / `vulcan provision --kickoff`).', owners: [way_of_working], plain: '' }
+            - { text: ' Applies to every Pantheon and product repo', owners: [merge_gate:verify-plus-pantheon-gate], plain: ' Applies to every repo' }
+            - { text: ' and mirrors the top-level operator rules stored in Mnemosyne (`scope: top`).', owners: [memory:mnemosyne], plain: '.' }
+
+  - heading: { text: '## {n}. The Full Hive Loop (mandatory for every repo)', owners: [way_of_working:hive], plain: '' }
+    blocks:
+      - - parts:
+            - { text: 'Every piece of work across every ', owners: [way_of_working:hive], plain: '' }
+            - { text: 'Pantheon and product repo', owners: [merge_gate:verify-plus-pantheon-gate], plain: 'repo' }
+            - { text: ' runs the complete Hive loop — never skip steps or jump straight into ad-hoc untested code:', owners: [way_of_working:hive], plain: '' }
+      - - parts:
+            - { text: '1. **Plan:** Define the epic/story spec, acceptance criteria, ', owners: [way_of_working:hive], plain: '' }
+            - { text: 'system boundaries, and Multica tickets', owners: [tickets:multica], plain: 'and system boundaries' }
+            - { text: ' before writing code. Track planning artifacts and decisions in `.pHive/` / `docs/`', owners: [way_of_working:hive], plain: '' }
+            - { text: ' and Multica', owners: [tickets:multica], plain: '' }
+            - { text: '.', owners: [way_of_working:hive], plain: '' }
+        - parts:
+            - { text: '2. **Grill:** Pressure-test and collaboratively review the plan and architecture before building — challenge assumptions, trust boundaries, scope creep, ', owners: [way_of_working:hive], plain: '' }
+            - { text: 'edge cases, and Pantheon contracts', owners: [merge_gate:verify-plus-pantheon-gate], plain: 'and edge cases' }
+            - { text: ' early while changes are cheap.', owners: [way_of_working:hive], plain: '' }
+        - parts:
+            - { text: "3. **Execute:** Branch from the repo's working branch (`dev` / `development`) as `<ticket-id>-<short-slug>`, push immediately, commit small focused increments referencing the ticket, and keep `.pHive/`", owners: [way_of_working:hive], plain: '' }
+            - { text: ' and Multica', owners: [tickets:multica], plain: '' }
+            - { text: ' updated as you go.', owners: [way_of_working:hive], plain: '' }
+        - { text: '4. **Test (local, mandatory before every PR):** Run the full local test, lint, typecheck, and build suite **before** opening or updating any PR. Cite the exact commands and pass/fail results.', owners: [way_of_working:hive], plain: '' }
+        - parts:
+            - { text: '5. **Verify (local ', owners: [way_of_working:hive], plain: '' }
+            - { text: 'Pantheon ', owners: [merge_gate:verify-plus-pantheon-gate], plain: '' }
+            - { text: 'integration gate + independent review):** Run the full local integration test gate hitting all parts of the app before merge, and obtain an independent reviewer verdict backed by live evidence. Absent evidence never counts as a pass.', owners: [way_of_working:hive], plain: '' }
+        - parts:
+            - { text: '6. **Ship & feed back', owners: [way_of_working:hive], plain: '' }
+            - { text: ' into Pantheon', owners: [merge_gate:verify-plus-pantheon-gate], plain: '' }
+            - { text: ':** Review closer merges approved PRs to the working branch (`dev` / `development`); promote to `main` via release PR after full integration verification. Feed ', owners: [way_of_working:hive], plain: '' }
+            - list:
+                - { text: 'progress', owners: [way_of_working:hive], plain: '' }
+                - { text: 'durable decisions/lessons (Mnemosyne)', owners: [memory:mnemosyne], plain: '' }
+                - { text: 'ticket states (Multica)', owners: [tickets:multica], plain: '' }
+                - { text: 'god/product registry updates (`pantheon.gods.yaml`)', owners: [merge_gate:verify-plus-pantheon-gate], plain: '' }
+              sep: ', '
+              two: ' and '
+              last: ', and '
+            - { text: ' back into Pantheon so the whole swarm stays aligned.', owners: [merge_gate:verify-plus-pantheon-gate], plain: ' back so the whole team stays aligned.' }
+
+  - heading: { text: '## {n}. Local testing before every PR (non-negotiable)', owners: [merge_gate], plain: '' }
+    blocks:
+      - - { text: '- **Run the full local test, lint, typecheck, and build suite BEFORE opening or updating any PR.** Never push untested code and wait for GitHub Actions to tell you whether it passes — that is lazy, bad engineering practice, and wastes CI minutes and money.', owners: [merge_gate], plain: '' }
+        - { text: '- In your PR description / ticket handoff, list every acceptance criterion with exact verification commands and pass/fail results.', owners: [merge_gate], plain: '' }
+        - parts:
+            - { text: "- **`scripts/verify` is the one local check.** It runs the repo's build, lint, typecheck and tests and is the same script the ", owners: [merge_gate], plain: '' }
+            - { text: 'Pantheon gate', owners: [merge_gate:verify-plus-pantheon-gate], plain: 'merge gate' }
+            - { text: ' runs. Never make it pass trivially: a repo with no tests gets tests, not an empty script.', owners: [merge_gate], plain: '' }
+        - { text: '- **Enable the pre-push hook once per clone:** `git config core.hooksPath .githooks`. `.githooks/pre-push` runs `scripts/verify` before every push and refuses direct pushes to `main` and the working branch.', owners: [merge_gate], plain: '' }
+
+  - heading: { text: '## {n}. Pantheon merge gate (run by Pantheon agents, not GitHub Actions)', owners: [merge_gate:verify-plus-pantheon-gate], plain: '' }
+    blocks:
+      - - { text: "- The repo's merge gate is its **Pantheon gate steps**: the tenant registry's `gate_steps` (seeded from the repo's `pantheon.gods.yaml` entry, registered by Vulcan; by default `verify` → `scripts/verify`). The build lane runs them and reports them in the PR body's `<!-- pantheon-gate -->` block.", owners: [merge_gate:verify-plus-pantheon-gate], plain: '' }
+        - { text: "- The review closer merges into the working branch (`dev` / `development`) only on a fresh GATE-PASS for the PR's head commit.", owners: [merge_gate:verify-plus-pantheon-gate], plain: '' }
+
+  - heading: { text: '## {n}. GitHub Actions is not used', owners: [merge_gate.no_github_actions=true], plain: '' }
+    blocks:
+      - - parts:
+            - { text: '- Do **not** add `.github/workflows` (no `ci.yml`, no `promote.yml`). Tests run locally', owners: [merge_gate.no_github_actions=true], plain: '' }
+            - { text: ' and the merge gate runs through Pantheon', owners: [merge_gate:verify-plus-pantheon-gate], plain: ' and so does the merge gate' }
+            - { text: '. `vulcan maintain` reports an existing `.github/workflows` directory as drift to remove.', owners: [merge_gate.no_github_actions=true], plain: '' }
+        - parts:
+            - { text: '- **NEVER stop, block, refuse to work, refuse to review, refuse to merge, or escalate because a GitHub Actions run is missing.** There is none to wait for; your local tests', owners: [merge_gate.no_github_actions=true], plain: '' }
+            - { text: ' and the Pantheon gate', owners: [merge_gate:verify-plus-pantheon-gate], plain: '' }
+            - { text: ' are the evidence.', owners: [merge_gate.no_github_actions=true], plain: '' }
+
+  - heading: { text: '## {n}. Git flow & PR hygiene', owners: [git], plain: '' }
+    blocks:
+      - - { text: "- Branch from the repo's working branch (`dev` unless the repo's own docs say `development` or `develop`) as `<ticket-id>-<short-slug>`, push immediately, commit and push as you go.", owners: [git:dev-then-main-merge], plain: '- Branch from `main` as `<ticket-id>-<short-slug>`, push immediately, commit and push as you go.' }
+        - { text: '- Update with `git merge origin/<working-branch>` — **never rebase, never force-push**.', owners: [git], plain: '' }
+        - { text: '- Target PRs to the working branch (`dev` / `development`). Releases promote the working branch → `main` via a release PR after full integration testing.', owners: [git:dev-then-main-merge], plain: '- Target PRs to `main`.' }
+        - { text: '- Use real git identities and ticket-referenced commit messages; never placeholder authors (`x@x`, `t@t`).', owners: [git], plain: '' }
+
+  - heading:
+      parts:
+        - { text: '## {n}. ', owners: [way_of_working], plain: '' }
+        - { text: 'Pantheon systems', owners: [merge_gate:verify-plus-pantheon-gate], plain: 'Systems' }
+        - { text: ' & autonomous execution', owners: [way_of_working], plain: '' }
+    blocks:
+      - - { text: '- **Task tracking (Multica):** `hive.config.yaml` uses `task_tracking.adapter: multica`. Track work, status transitions, and handoff comments on the Multica ticket.', owners: [tickets:multica], plain: '' }
+        - { text: "- **Memory (Mnemosyne):** Recall `top` and this repo's Mnemosyne scope before making architectural assumptions; record durable decisions, progress milestones, and corrections so lessons persist across the swarm.", owners: [memory:mnemosyne], plain: '' }
+        - parts:
+            - { text: '- **Secrets', owners: [models_keys], plain: '' }
+            - { text: ' (Portunus)', owners: [models_keys:portunus], plain: '' }
+            - { text: ':** Never commit or print secrets, tokens, or personal credentials.', owners: [models_keys], plain: '' }
+            - { text: " Resolve runtime secrets through Pantheon's `core-api` `/api/secrets/inject` facade.", owners: [models_keys:portunus], plain: '' }
+            - { text: ' Read runtime keys from environment variables.', owners: [models_keys:env], plain: '' }
+        - parts:
+            - { text: '- **When to escalate', owners: [way_of_working], plain: '' }
+            - { text: ' (Consus)', owners: [way_of_working.escalation=consus], plain: '' }
+            - { text: ' vs. decide:** Only escalate genuine human decisions (live money/billing switches, brand/product direction, irreversible external actions). Do **not** stop to ask basic process, git-flow, CI, or tooling questions answered here.', owners: [way_of_working], plain: '' }
+
+  - heading: { text: '## {n}. Product standard: full UI, runs on its own, ends as a download', owners: [interface], plain: '' }
+    blocks:
+      - - { text: '- **Every product has a full UI for everything it holds and does.** Every entity it stores can be seen and edited there, and every action it takes can be started or watched there.', owners: [interface], plain: '' }
+        - parts:
+            - { text: '- **It runs on its own**, with its own local store', owners: [interface], plain: '' }
+            - { text: ', for somebody who has no Pantheon', owners: [merge_gate:verify-plus-pantheon-gate], plain: '' }
+            - { text: '.', owners: [interface], plain: '' }
+        - { text: '- **It ends as an app ordinary people can download** (desktop and/or mobile).', owners: [interface], plain: '' }
+        - { text: '- **Links to other products go through adapters and are optional.** The product still works when none of them is there.', owners: [interface], plain: '' }
+        - { text: '- Declare where the repo stands in `.pHive/project-profile.yaml` (`kind`, and `product_standard`: `ui`, `runs_alone`, `download`, `links_optional`). Libraries and one-off tools set `kind: library` / `kind: tool` and are exempt only with a written `exempt_reason`. `vulcan maintain` reports each item for every repo.', owners: [interface], plain: '' }
+        - { text: "- **A new product without a UI plan gets a planning ticket, never generated code.** Plan the UI (entities, actions, screens, local store, download target, optional links) first; build tickets come from that plan. See Vulcan's `docs/product-standard.md`.", owners: [interface], plain: '' }
+
+  - heading: { text: "## {n}. Use the hive's skills, by name (mandatory)", owners: [way_of_working:hive], plain: '' }
+    blocks:
+      - - { text: 'Work runs through the `plugin-hive` skills. Do not do by hand what a skill below covers, and never swap in your own version of a skill the owner named: its agents, steps and output files are the point.', owners: [way_of_working:hive], plain: '' }
+      - - { text: '| Work                                   | Skill                                                                                         |', owners: [way_of_working:hive], plain: '' }
+        - { text: '| -------------------------------------- | --------------------------------------------------------------------------------------------- |', owners: [way_of_working:hive], plain: '' }
+        - { text: '| Set up a repo or project               | `/plugin-hive:kickoff`                                                                        |', owners: [way_of_working:hive], plain: '' }
+        - { text: '| New bug or idea                        | `/plugin-hive:triage`                                                                         |', owners: [way_of_working:hive], plain: '' }
+        - { text: '| Plan anything larger than a small fix  | `/plugin-hive:plan` (it calls `grill`)                                                        |', owners: [way_of_working:hive], plain: '' }
+        - { text: '| Build planned stories                  | `/plugin-hive:execute`                                                                        |', owners: [way_of_working:hive], plain: '' }
+        - { text: '| Colours, type, spacing, voice          | `/plugin-hive:brand-system`                                                                   |', owners: [way_of_working:hive], plain: '' }
+        - { text: '| Logo                                   | `/plugin-hive:logo-exploration`                                                               |', owners: [way_of_working:hive], plain: '' }
+        - { text: '| Design tokens                          | `/plugin-hive:design-system`                                                                  |', owners: [way_of_working:hive], plain: '' }
+        - { text: '| New screen, flow or page               | `/plugin-hive:design`, then `/plugin-hive:design-review`                                      |', owners: [way_of_working:hive], plain: '' }
+        - { text: '| Built screen against its design        | `/plugin-hive:visual-qa`                                                                      |', owners: [way_of_working:hive], plain: '' }
+        - { text: '| Motion and finish                      | `/plugin-hive:polish-audit`                                                                   |', owners: [way_of_working:hive], plain: '' }
+        - { text: '| Tests                                  | `/plugin-hive:test`                                                                           |', owners: [way_of_working:hive], plain: '' }
+        - { text: '| Review of a change                     | `/plugin-hive:review`; `/plugin-hive:security-review` when it touches trust, secrets or input |', owners: [way_of_working:hive], plain: '' }
+        - { text: '| Evidence for each acceptance criterion | `/plugin-hive:verify`                                                                         |', owners: [way_of_working:hive], plain: '' }
+        - { text: '| Release                                | `/plugin-hive:ship`                                                                           |', owners: [way_of_working:hive], plain: '' }
+      - - parts:
+            - { text: '- **Order for anything with a UI:** brand, logo, tokens and motion rules are settled before the first screen is built, so every screen is built with them.', owners: [way_of_working:hive], plain: '' }
+            - { text: ' Ariadne judges contrast in light and dark, and motion once its motion grading is available, before release.', owners: [look_and_motion:brand-first-ariadne], plain: '' }
+        - parts:
+            - { text: '- **A tool the skill needs is missing** (an MCP server, an image model): run the same skill with another provider', owners: [way_of_working:hive], plain: '' }
+            - { text: ' through Portunus', owners: [models_keys:portunus], plain: '' }
+            - { text: '. If that fails too, say which step did not run. Do not quietly replace the step.', owners: [way_of_working:hive], plain: '' }
+        - { text: "- **No plugin in your harness** (Codex, Gemini and others): read the skill's `SKILL.md` from the plugin and follow it step by step.", owners: [way_of_working:hive], plain: '' }
+        - { text: '- In the PR or ticket, name the skills you ran.', owners: [way_of_working:hive], plain: '' }
+
+# Where the rule file lives and the branch its PR comes from (B11).
+paths:
+  rule_path: { text: '.claude/rules/pantheon-ways-of-working.md', owners: [merge_gate:verify-plus-pantheon-gate], plain: '.claude/rules/ways-of-working.md' }
+  branch: { text: 'vulcan/pantheon-ways-of-working', owners: [merge_gate:verify-plus-pantheon-gate], plain: 'vulcan/ways-of-working' }
+
+# The section appended to an existing CLAUDE.md.
+pointer:
+  parts:
+    - { text: "\n## ", owners: [way_of_working], plain: "\n## " }
+    - { text: 'Pantheon Ways of Working', owners: [merge_gate:verify-plus-pantheon-gate], plain: 'Ways of Working' }
+    - { text: "\n\nFollow `{rule_path}`", owners: [way_of_working], plain: "\n\nFollow `{rule_path}`" }
+    - list:
+        - { text: 'full Hive loop, run through the named `plugin-hive` skills: plan → grill → execute → test → verify → ship', owners: [way_of_working:hive], plain: '' }
+        - { text: 'local tests before every PR', owners: [merge_gate], plain: '' }
+        - { text: 'Pantheon gate steps as the merge gate', owners: [merge_gate:verify-plus-pantheon-gate], plain: '`scripts/verify` as the merge gate' }
+        - { text: 'GitHub Actions not used', owners: [merge_gate.no_github_actions=true], plain: '' }
+        - list:
+            - { text: 'Multica', owners: [tickets:multica], plain: '' }
+            - { text: 'Mnemosyne', owners: [memory:mnemosyne], plain: '' }
+            - { text: 'Portunus', owners: [models_keys:portunus], plain: '' }
+          sep: ' + '
+          two: ' + '
+          last: ' + '
+          suffix: ' rules'
+      sep: '; '
+      two: '; '
+      last: '; '
+      prefix: ' ('
+      suffix: ')'
+    - { text: ".\n", owners: [way_of_working], plain: ".\n" }
+
+# Commit message and PR title (one per kind of run) and the PR body's fixed lines.
+pr:
+  title:
+    parts:
+      - { text: 'chore: wire ', owners: [way_of_working], plain: 'chore: wire ' }
+      - { text: 'Pantheon ', owners: [merge_gate:verify-plus-pantheon-gate], plain: '' }
+      - { text: 'ways of working', owners: [way_of_working], plain: 'ways of working' }
+      - { text: ' and Multica hive config', owners: [tickets:multica], plain: '' }
+      - { text: ' (Vulcan)', owners: [way_of_working], plain: ' (Vulcan)' }
+  title_local_verify:
+    parts:
+      - { text: 'chore: wire ', owners: [way_of_working], plain: 'chore: wire ' }
+      - { text: 'Pantheon ', owners: [merge_gate:verify-plus-pantheon-gate], plain: '' }
+      - list:
+          - { text: 'ways of working', owners: [way_of_working], plain: 'ways of working' }
+          - { text: 'local verification', owners: [merge_gate], plain: 'local verification' }
+          - { text: 'Multica hive config', owners: [tickets:multica], plain: '' }
+        sep: ', '
+        two: ' and '
+        last: ' and '
+      - { text: ' (Vulcan)', owners: [way_of_working], plain: ' (Vulcan)' }
+  title_kickoff:
+    parts:
+      - { text: 'chore: set the product up', owners: [way_of_working], plain: 'chore: set the product up' }
+      - { text: ' for Pantheon', owners: [merge_gate:verify-plus-pantheon-gate], plain: '' }
+      - { text: ': ', owners: [way_of_working], plain: ': ' }
+      - list:
+          - { text: 'ways of working', owners: [way_of_working], plain: 'ways of working' }
+          - { text: 'local gate', owners: [merge_gate], plain: 'local gate' }
+          - { text: 'Hive files', owners: [way_of_working:hive], plain: '' }
+          - { text: 'Multica', owners: [tickets:multica], plain: '' }
+        sep: ', '
+        two: ' and '
+        last: ' and '
+      - { text: ' (Vulcan kickoff)', owners: [way_of_working], plain: ' (Vulcan kickoff)' }
+  commit_update_suffix: { text: ': add what the open PR lacks', owners: [way_of_working], plain: ': add what the open PR lacks' }
+  body_intro:
+    parts:
+      - { text: 'Wires ', owners: [way_of_working], plain: 'Wires ' }
+      - { text: 'Pantheon ', owners: [merge_gate:verify-plus-pantheon-gate], plain: '' }
+      - { text: 'ways of working ({files}):', owners: [way_of_working], plain: 'ways of working ({files}):' }
+  body_lines:
+    - parts:
+        - { text: '- Mandates the full Hive loop (plan → grill → execute → test → verify → ship', owners: [way_of_working:hive], plain: '' }
+        - { text: ' + Pantheon feedback', owners: [merge_gate:verify-plus-pantheon-gate], plain: '' }
+        - { text: ')', owners: [way_of_working:hive], plain: '' }
+    - parts:
+        - { text: '- Requires running full local tests before every PR', owners: [merge_gate], plain: '' }
+        - { text: ' and Pantheon local integration gate before merge', owners: [merge_gate:verify-plus-pantheon-gate], plain: '' }
+    - parts:
+        - { text: '- States the merge gate is the Pantheon gate steps', owners: [merge_gate:verify-plus-pantheon-gate], plain: '' }
+        - { text: '; GitHub Actions is not used', owners: [merge_gate:verify-plus-pantheon-gate, merge_gate.no_github_actions=true], plain: '' }
+  body_hive_config: { text: '- Configures `hive.config.yaml` with `task_tracking.adapter: multica`', owners: [tickets:multica], plain: '' }
+  verify_line:
+    parts:
+      - { text: '- Adds `scripts/verify`, the one entry point for build, lint, typecheck and test', owners: [merge_gate], plain: '- Adds `scripts/verify`, the one entry point for build, lint, typecheck and test' }
+      - { text: '; the Pantheon gate step `verify` runs it once this merges', owners: [merge_gate:verify-plus-pantheon-gate], plain: '' }
