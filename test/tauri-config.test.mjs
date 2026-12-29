@@ -131,3 +131,31 @@ test('root package.json declares the tauri script and @tauri-apps/cli devDepende
   assert.equal(pkg.scripts.tauri, 'tauri');
   assert.ok(pkg.devDependencies['@tauri-apps/cli'], 'expected @tauri-apps/cli in devDependencies');
 });
+
+// vs-13 (ADR 0002/0003, S-27): the app has a content security policy, and it is
+// at least ADR 0003's floor. Repo text is rendered as text; this is the net
+// under that rule.
+function cspDirectives(csp) {
+  return Object.fromEntries(
+    csp
+      .split(';')
+      .map((d) => d.trim().split(/\s+/))
+      .filter((parts) => parts[0])
+      .map(([name, ...values]) => [name, values])
+  );
+}
+
+test('tauri.conf.json sets a content security policy (csp is not null)', () => {
+  const conf = readJson(TAURI_CONF_PATH);
+  const csp = conf.app.security.csp;
+  assert.notEqual(csp, null, 'app.security.csp must not be null');
+  assert.equal(typeof csp, 'string');
+  const d = cspDirectives(csp);
+  assert.deepEqual(d['default-src'], ["'self'"]);
+  assert.deepEqual(d['script-src'], ["'self'"], 'no inline or remote script in the built app');
+  assert.deepEqual(d['object-src'], ["'none'"]);
+  assert.deepEqual(d['frame-src'], ["'none'"]);
+  assert.ok(d['img-src'].every((v) => v === "'self'" || v === 'data:'), 'images only from the app or data: URLs');
+  assert.ok(d['connect-src'].includes('http://127.0.0.1:4200'), "the app must reach Vulcan's local server");
+  assert.ok(!Object.values(d).flat().includes('*'), 'no wildcard source');
+});
