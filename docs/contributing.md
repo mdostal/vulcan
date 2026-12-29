@@ -64,14 +64,14 @@ test/          Test files (mirrors lib/)
   adapters/    Adapter tests
   server/      API server tests
 server/        Fastify API server
-web/           Vite + React dashboard (Tauri front-end), frozen
-src-tauri/     Tauri shell, frozen
+web/           Vite + React dashboard (Tauri front-end), frozen except settings (ADR 0002)
+src-tauri/     Tauri shell, frozen except settings (ADR 0002)
 docs/          MkDocs source (you are here)
 ```
 
 ## UI frozen: bug fixes only (PANT-899)
 
-`web/`, `server/` and `src-tauri/` are frozen. PRs there should fix bugs only; new UI features will be declined. Put new capability work in the CLI and `lib/`. See [ADR 0001](decisions/0001-pant-899-runtime-ui-maintain.md).
+`web/`, `server/` and `src-tauri/` are frozen except for the settings screens. PRs there should fix bugs only; new UI features outside Settings will be declined. Put new capability work in the CLI and `lib/`. See [ADR 0001](decisions/0001-pant-899-runtime-ui-maintain.md) and [ADR 0002](decisions/0002-vulcan-settings-ui.md), which reopens the UI for the settings screens only.
 
 ## Branching and PR flow
 

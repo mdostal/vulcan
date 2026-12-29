@@ -129,7 +129,7 @@ anything else) — a real third adapter is a drop-in against the same contract
 documented in `lib/adapters/base.mjs`.
 
 A small local API server mirrors this same surface over HTTP for the
-dashboard (frozen, see below):
+dashboard (frozen except settings, see below):
 
 ```bash
 npm run dev:server   # binds 127.0.0.1:4200 by default (PORT env var to override)
@@ -148,9 +148,10 @@ workspace` commands also read `VULCAN_WORKSPACES_FILE`.
 
 ### 4. Desktop App (Tauri)
 
-> **UI frozen: bug fixes only (PANT-899).** `web/`, `server/` and `src-tauri/`
-> get bug fixes only, no new UI features. See
-> [ADR 0001](docs/decisions/0001-pant-899-runtime-ui-maintain.md).
+> **UI frozen except settings (PANT-899, ADR 0002).** `web/`, `server/` and
+> `src-tauri/` get bug fixes only, no new UI features, except the settings
+> screens. See [ADR 0001](docs/decisions/0001-pant-899-runtime-ui-maintain.md)
+> and [ADR 0002](docs/decisions/0002-vulcan-settings-ui.md).
 
 Vulcan's dashboard (`web/`) and its API server (`server/index.mjs`) also ship
 as a native desktop app, wrapped with [Tauri](https://tauri.app) — matching
@@ -169,7 +170,7 @@ npm run tauri build -- --debug # unoptimized build, much faster, still a real la
 This requires a local Rust/Cargo toolchain (and, on macOS, the Xcode command
 line tools — `xcode-select -p` should print a path) in addition to Node.
 A signed release/distribution pipeline is not shipped, and is out of scope
-while the UI is frozen.
+while the UI is frozen (settings excepted, ADR 0002).
 
 ## Contract
 

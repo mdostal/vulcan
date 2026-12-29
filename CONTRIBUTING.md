@@ -16,7 +16,7 @@ First off, thank you for considering contributing to Vulcan!
 - `test/` - Unit and integration tests
 
 ## UI frozen: bug fixes only (PANT-899)
-`web/`, `server/` and `src-tauri/` are frozen. PRs there should fix bugs only; new UI features will be declined. Put new capability work in the CLI and `lib/`. See ADR 0001 (`docs/decisions/0001-pant-899-runtime-ui-maintain.md`).
+`web/`, `server/` and `src-tauri/` are frozen except for the settings screens (ADR 0002). PRs there should fix bugs only; new UI features outside Settings will be declined. Put new capability work in the CLI and `lib/`. See ADR 0001 (`docs/decisions/0001-pant-899-runtime-ui-maintain.md`) and ADR 0002 (`docs/decisions/0002-vulcan-settings-ui.md`), which reopens the UI for the settings screens only.
 
 ## Branching and PRs
 - Work on `dev` branch or a feature branch targeting `dev`. 
