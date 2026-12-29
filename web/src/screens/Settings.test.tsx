@@ -272,7 +272,7 @@ describe('Settings', () => {
     expect(screen.getByText('<img src=x onerror=alert(1)>')).toBeInTheDocument();
     expect(container.querySelector('script')).toBeNull();
     // The only pictures are the icon picker's own (vs-21); the why text adds none.
-    expect([...container.querySelectorAll('img')].every((img) => img.closest('.ipp'))).toBe(true);
+    expect(Array.from(container.querySelectorAll('img')).every((img) => img.closest('.ipp'))).toBe(true);
     expect(container.querySelector('img[src="x"]')).toBeNull();
     expect(container.querySelector('strong, a[href^="javascript"]')).toBeNull();
   });

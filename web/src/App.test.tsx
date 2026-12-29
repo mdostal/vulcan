@@ -34,4 +34,13 @@ describe('App menu', () => {
     expect(within(nav).getByRole('link', { name: 'Workspaces' })).not.toHaveAttribute('aria-current');
     expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
   });
+
+  it('routes /settings/differences to the repo differences screen, with Settings current', async () => {
+    stubFetch();
+    window.history.pushState({}, '', '/settings/differences');
+    render(<App />);
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    expect(within(nav).getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Repo differences' })).toBeInTheDocument();
+  });
 });

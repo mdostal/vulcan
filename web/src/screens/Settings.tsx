@@ -14,6 +14,7 @@
 // furnace (PATCH /settings/app, same ETag). It is the app's own preference,
 // never a layer, so it is not in the layer count.
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   getSettings,
   patchAppIcon,
@@ -160,7 +161,9 @@ export function Settings() {
             )}
           </dl>
         </div>
-        <p className="count">{countLine(settings.layers)}</p>
+        <p className="count">
+          {countLine(settings.layers)} <Link to="/settings/differences">See repo differences</Link>
+        </p>
       </Band>
       <div className="in body">
         {!settings.exists && (
