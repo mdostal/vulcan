@@ -14,6 +14,8 @@
 //   vulcan agents provision         create the agents pantheon.gods.yaml maps
 //   vulcan metrics                  summarize the local run log (TTR, success rate)
 //   vulcan settings show|get <layer> read the owner settings (read-only)
+//   vulcan settings set <layer> ...  change one layer (validated, history, weaken confirm)
+//   vulcan settings accept-deviation <owner/repo> <layer>  accept a required-layer deviation
 //   vulcan reap                     report merged worktrees and stale scratch (report-only)
 //
 // Provisioning shells out to gh / git / multica; all of it is idempotent.
@@ -65,6 +67,14 @@ import { oneShotResult } from '../lib/one-shot.mjs';
 import { GOD_PHASES, GOD_SHAPES } from '../lib/gods-yaml.mjs';
 import { runAgentsProvision } from '../lib/agent-provision.mjs';
 import { planReap, formatReapReport, DEFAULTS as REAP_DEFAULTS } from '../lib/reap.mjs';
+import {
+  runSettingsSet,
+  runAcceptDeviation,
+  readMergedOverride,
+  withRepoOverride,
+  lastHistoryEntry,
+  formatHistoryEntry
+} from '../lib/settings-write.mjs';
 import {
   loadSettings,
   provenance,
@@ -374,12 +384,23 @@ Usage:
                    summarize the local run log (\${VULCAN_HOME:-~/.vulcan}/runs.jsonl) that every
                    provision/import/verify/skill install run appends to: run count, success rate,
                    p50/p95 Time-To-Ready of successful provisions, per-step failure counts.
-  vulcan settings show [--json] [--code-root <dir>]
+  vulcan settings show [--json] [--repo <owner/repo>] [--code-root <dir>]
   vulcan settings get <layer> [--json]
                    read-only view of the owner settings: VULCAN_SETTINGS, else
                    \${VULCAN_HOME:-~/.vulcan}/settings.yaml, else the shipped "ours" set.
-                   show prints all 16 layers with choice, strictness, why and source;
-                   open layers print "open (not chosen yet)". get prints one layer.
+                   show prints all 16 layers with choice, strictness, why and source
+                   (shipped, owner, or override@sha with --repo) and the last history
+                   entry; open layers print "open (not chosen yet)". get prints one layer.
+  vulcan settings set <layer> [--choice X] [--strictness Y] [--why "..."] [--detail k=v]...
+                   [--source S] [--ref R]... [--yes]
+                   change one layer of the owner file: the whole result is validated, the
+                   file is written atomically (0600) only if nobody changed it meanwhile,
+                   and one line goes to settings-history.jsonl. Lowering a required layer
+                   asks for confirmation (or --yes). Refused inside the container
+                   (VULCAN_CONTAINER=1) and on a read-only file.
+  vulcan settings accept-deviation <owner/repo> <layer> [--branch <b>] [--code-root <dir>]
+                   accept a repo's override of a required layer: records the hash of the
+                   reason in its merged .vulcan/settings.yaml (origin/<working branch>).
                    See docs/settings.md.
 
 Provision makes a repo whose build stories LAND: repo exists, has a default
@@ -1011,26 +1032,100 @@ async function main() {
       break;
     }
     case 'settings': {
-      // Read-only (vs-02): no command reads settings yet; nothing is written.
       const sub = pos[0];
-      if (sub !== 'show' && sub !== 'get') die('usage: vulcan settings show [--json] | vulcan settings get <layer> [--json]');
+      const codeRootFlag = flagVal('--code-root') || undefined;
+      const readSettings = (mutating = false) => loadSettings({ codeRoot: codeRootFlag, mutating });
+      const readOwner = () => readSettings(true);
+      const emit = (r) => {
+        for (const l of r.out) console.log(l);
+        for (const l of r.err) console.error(l.startsWith('  ') || l.startsWith('warning') ? l : `vulcan: ${l}`);
+        process.exitCode = r.status;
+      };
+      if (sub === 'set') {
+        const layer = pos[1];
+        if (!LAYER_IDS.includes(layer)) die(`unknown layer "${layer ?? ''}" (one of: ${LAYER_IDS.join(', ')})`);
+        const interactive = process.stdin.isTTY && process.stderr.isTTY;
+        const confirm = interactive
+          ? async (l) => {
+              const { createInterface } = await import('node:readline/promises');
+              const rl = createInterface({ input: process.stdin, output: process.stderr });
+              try {
+                const a = await rl.question(`${l} is required; this lowers it. Type the layer name to confirm: `);
+                return a.trim() === l;
+              } finally {
+                rl.close();
+              }
+            }
+          : null;
+        emit(
+          await runSettingsSet({
+            readOwner,
+            layer,
+            change: {
+              choice: flagVal('--choice'),
+              strictness: flagVal('--strictness'),
+              why: flagVal('--why'),
+              details: flagVals('--detail'),
+              source: flagVal('--source'),
+              refs: flagVals('--ref')
+            },
+            yes: flags.has('--yes'),
+            confirm,
+            codeRoot: codeRootFlag
+          })
+        );
+        break;
+      }
+      if (sub === 'accept-deviation') {
+        emit(await runAcceptDeviation({ readOwner, repo: pos[1], layer: pos[2], branch: flagVal('--branch'), codeRoot: codeRootFlag }));
+        break;
+      }
+      if (sub !== 'show' && sub !== 'get') {
+        die('usage: vulcan settings show|get|set|accept-deviation (see vulcan help)');
+      }
       let loaded;
       try {
-        loaded = loadSettings({ codeRoot: flagVal('--code-root') || undefined });
+        loaded = readSettings();
       } catch (e) {
         die(e.message);
         break;
       }
       if (sub === 'show') {
+        const repo = flagVal('--repo');
+        let view = { ...loaded, override: null, deviations: [] };
+        if (repo) {
+          try {
+            const override = readMergedOverride(repo, { codeRoot: paths().codeRoot, branch: flagVal('--branch') });
+            view = withRepoOverride(loaded, override);
+          } catch (e) {
+            die(e.message);
+            break;
+          }
+        }
+        const last = lastHistoryEntry();
         if (flags.has('--json')) {
           out({
-            source: loaded.source,
-            base: loaded.base,
-            sha256: loaded.sha256,
-            schema_version: loaded.schema_version,
-            layers: LAYER_IDS.map((id) => layerRow(id, loaded.merged))
+            source: view.source,
+            base: view.base,
+            sha256: view.sha256,
+            schema_version: view.schema_version,
+            override: view.override
+              ? { repo: view.override.repo, ref: view.override.ref, commit_sha: view.override.commit_sha, sha256: view.override.sha256 }
+              : null,
+            deviations: view.deviations.map(({ repo: r, layer, choice, effective, reason_sha256, accepted }) => ({
+              repo: r,
+              layer,
+              choice,
+              effective,
+              reason_sha256,
+              accepted
+            })),
+            last_change: last,
+            layers: LAYER_IDS.map((id) => layerRow(id, view.merged))
           });
-        } else console.log(formatSettingsShow(loaded));
+        } else {
+          console.log(formatSettingsShow(view, { lastChange: formatHistoryEntry(last), override: view.override, deviations: view.deviations }));
+        }
         break;
       }
       const id = pos[1];
