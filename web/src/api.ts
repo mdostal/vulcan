@@ -644,7 +644,7 @@ export interface SettingsDifferences {
   /** Repos that differ, per layer id. */
   counts: Record<string, number>;
   /** Repos that use each choice, per layer id. Repos that couldn't be read are left out. */
-  choice_counts: SettingsChoiceCounts;
+  choice_counts?: SettingsChoiceCounts;
 }
 
 /** GET /settings/differences. */
