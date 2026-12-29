@@ -4,8 +4,8 @@
 //   node recording-fake-bin.mjs <gh|git|multica> <argv...>
 // It appends one JSON line per call to $FAKE_STATE/record.jsonl and answers:
 //
-// - git: real git, with every GitHub remote URL rewritten to a local bare repo
-//   under $FAKE_STATE/remotes/<owner>/<repo>.git. A `push` also records what
+// - git: real git; the fakes' global config maps every GitHub URL onto a local
+//   bare repo under $FAKE_STATE/remotes/<owner>/<repo>.git (url.insteadOf). A `push` also records what
 //   reached the remote: per updated ref, the new commits' messages and every
 //   changed file's bytes, read from the pushed objects (not the working tree).
 // - gh: a small GitHub emulator over those bare repos (repo view/create, the
@@ -173,35 +173,48 @@ function slugForUrl(url) {
 }
 
 // --- git ---------------------------------------------------------------------
+// GitHub URLs reach the bare remotes through `url.<file>.insteadOf` in the
+// fakes' global git config, so checkouts keep their GitHub-looking origin.
+// `remote get-url` answers with that configured URL (real git would expand it).
+function slugOfUrl(url) {
+  const gh = String(url || '').match(GITHUB_URL);
+  if (gh) return `${gh[1]}/${gh[2]}`;
+  return slugForUrl(url);
+}
+
 function runGit() {
-  const rewritten = argv.map((a) => {
-    const m = a.match(GITHUB_URL);
-    return m ? `file://${remoteDir(`${m[1]}/${m[2]}`)}` : a;
-  });
-  // Global options before the subcommand.
   let i = 0;
   let cwd = process.cwd();
-  while (i < rewritten.length && rewritten[i].startsWith('-')) {
-    if (rewritten[i] === '-C') {
-      cwd = path.resolve(cwd, rewritten[i + 1]);
+  while (i < argv.length && argv[i].startsWith('-')) {
+    if (argv[i] === '-C') {
+      cwd = path.resolve(cwd, argv[i + 1]);
       i += 2;
-    } else if (['-c', '--git-dir', '--work-tree'].includes(rewritten[i])) i += 2;
+    } else if (['-c', '--git-dir', '--work-tree'].includes(argv[i])) i += 2;
     else i += 1;
   }
-  const sub = rewritten[i];
+  const sub = argv[i];
+  const entry = { bin, argv, cwd: process.cwd() };
+
+  if (sub === 'remote' && argv[i + 1] === 'get-url' && !argv.includes('--push')) {
+    const name = argv[i + 2] || 'origin';
+    const url = gitTry(['-C', cwd, 'config', '--get', `remote.${name}.url`]);
+    record({ ...entry, code: url === null ? 2 : 0 });
+    if (url === null) finish({ code: 2, stderr: `error: No such remote '${name}'\n` });
+    finish({ code: 0, stdout: url });
+  }
 
   let pushSlug = null;
   let before = null;
   if (sub === 'push') {
-    const rest = rewritten.slice(i + 1).filter((a) => !a.startsWith('-'));
+    const rest = argv.slice(i + 1).filter((a) => !a.startsWith('-'));
     const remote = rest[0] || 'origin';
-    const url = gitTry(['-C', cwd, 'remote', 'get-url', remote])?.trim() || remote;
-    pushSlug = slugForUrl(url);
-    if (pushSlug) before = refsOf(pushSlug);
+    const url = gitTry(['-C', cwd, 'config', '--get', `remote.${remote}.url`])?.trim() || remote;
+    pushSlug = slugOfUrl(url);
+    if (pushSlug && remoteExists(pushSlug)) before = refsOf(pushSlug);
+    else pushSlug = null;
   }
 
-  const r = spawnSync(REAL_GIT, rewritten, { encoding: 'utf8', stdio: ['inherit', 'pipe', 'pipe'] });
-  const entry = { bin, argv, cwd: process.cwd() };
+  const r = spawnSync(REAL_GIT, argv, { encoding: 'utf8', stdio: ['inherit', 'pipe', 'pipe'] });
   if (pushSlug && r.status === 0) {
     const after = refsOf(pushSlug);
     const gitDir = remoteDir(pushSlug);
@@ -232,7 +245,7 @@ function runGit() {
     }
     entry.push = { repo: pushSlug, refs };
   }
-  record(entry);
+  record({ ...entry, code: r.status ?? 1 });
   finish({ code: r.status ?? 1, stdout: r.stdout, stderr: r.stderr });
 }
 
