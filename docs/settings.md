@@ -231,6 +231,9 @@ stderr for each load.
   `{ts, actor, layer, field, before, after, weakened_required, file_sha_before, file_sha_after}`
   to `$VULCAN_HOME/settings-history.jsonl` (mode `0600`).
 - A rejection appends only `{ts, actor, path, rule}`.
+- `settings init` appends one line for the whole walk:
+  `{ts, actor: "init", field: "init", base, kept, changed, not_chosen, weakened_required, file_sha_before, file_sha_after}`,
+  where `kept`, `changed` and `not_chosen` are lists of layer ids.
 - Several fields changed by one `settings set` are still one line: `field` is
   the comma-joined field names and `before` / `after` are objects keyed by them.
 - Setting a value that is already in effect writes nothing and appends nothing.
@@ -239,6 +242,7 @@ stderr for each load.
 ## Commands
 
 ```sh
+vulcan settings init [--set ours|plain] [--yes] [--force]
 vulcan settings show [--json] [--repo <owner/repo> [--branch <wb>]]
 vulcan settings get <layer> [--json]
 vulcan settings set <layer> [--choice X] [--strictness Y] [--why "..."] \
@@ -252,12 +256,49 @@ vulcan settings accept-deviation <owner/repo> <layer> [--branch <wb>]
 merged working branch (`origin/dev`, `development` or `develop`, never a PR
 branch or the working tree) and lists any deviations from required layers.
 
+### `settings init`
+
+Writes the owner file the first time, by walking the 16 layers in order
+(the same order as the UI). `--set` picks the shipped set the walk starts from
+(`ours` by default). Each step shows the layer, its possible choices, the set's
+value with its strictness and why, and asks once:
+
+- **Enter** keeps the set's value.
+- **Typing** a choice (for `models_keys`, a source) changes it. The walk then
+  asks for the strictness (Enter keeps the set's), and a one-line why, which
+  is required. For `models_keys` it also asks for reference names. The set's
+  why and details are not carried over to a changed choice.
+- **`s`** skips the layer and records `{not_chosen: true}`. A skipped layer is
+  never written as off, none or an empty string.
+
+A layer the set leaves open (`not_chosen` in the set file) is shown with no
+value. Enter or `s` leaves it not chosen; typing a choice chooses it, with
+`preferred` as the default strictness. An answered layer is only ever
+prefilled from the set file, never from what repos use.
+
+When the walk ends, the whole document is validated once, secrets scan first,
+and written once, atomically, with mode `0600` and `base` set to the set's
+name. Places come from that base. A refused answer is never printed or
+logged: the error names the path and the rule, and nothing is written.
+Interrupting the walk (Ctrl-C, or end of input) also writes nothing and exits
+with status 130.
+
+`--set X --yes` writes set X unchanged without asking anything.
+
+`init` refuses inside the Vulcan container (`VULCAN_CONTAINER=1`), and when
+the owner file is inside the code root. If an owner file already exists it
+refuses and points at `vulcan settings set`. `--force` walks again and
+replaces the file; the walk still starts from the chosen set, not from the old
+file. A read-only file or a file that changed during the walk is refused, and
+lowering a `required` layer of the old file is listed in the output and
+recorded as `weakened_required: true`.
+
 ### `settings set`
 
 Changes one layer of the owner file:
 
 1. It refuses inside the Vulcan container (`VULCAN_CONTAINER=1`), when there
-   is no owner file (run `vulcan init` first), and when the owner file is
+   is no owner file (run `vulcan settings init` first), and when the owner file is
    read-only.
 2. It re-reads the file, applies the flags to that layer and validates the
    whole merged document, secrets scan first. `--detail` merges into the
