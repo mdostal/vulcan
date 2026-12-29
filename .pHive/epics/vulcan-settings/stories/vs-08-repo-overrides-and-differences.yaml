@@ -1,0 +1,82 @@
+id: vs-08-repo-overrides-and-differences
+epic: vulcan-settings
+title: Repo overrides from the merged branch, deviations and settings differences
+status: planned
+complexity: high
+methodology: classic
+depends_on: [vs-03-commands-read-settings, vs-05-never-overwrite]
+owner_questions: [B3, B4, B5]
+gated_on: []
+
+description: |
+  A repo may hold .vulcan/settings.yaml with {layer, choice, reason} entries (design §6.3).
+  Vulcan reads it only from the merged working branch via git show
+  origin/<working-branch>:.vulcan/settings.yaml (lib/working-branch.mjs), never from the
+  working tree, a PR branch or a Vulcan-pushed branch. Preferred/allowed layers apply; a
+  required layer is a deviation (blocking finding, output unchanged) unless accepted in the
+  owner file by reason hash. Differences become maintain/fleet findings and a new CLI
+  `vulcan settings differences`. maintain --fix never writes over an override.
+
+acceptance_criteria:
+  - "Given a merged override on a preferred layer with a reason, when provision or baseline runs for that repo, then the repo's output uses the override and the result lists the override with {repo, ref, commit_sha, sha256}"
+  - "Given a merged override on a required layer, when renderRules, the hive config renderer and planProvision run, then their outputs are identical to the owner-only run and maintain reports exactly one blocking deviation finding (S-1)"
+  - "Given that required deviation listed in accepted_deviations with the matching reason_sha256, when maintain runs, then the finding is advisory and output still unchanged; when the repo edits the reason, then the hash differs and the finding is blocking again (S-2)"
+  - "Given an override that exists only on an open PR branch or in the working tree, when any command runs, then it is ignored and the merged-branch override (if any) is used with its commit_sha recorded (S-3)"
+  - "Given wireWaysOfWorking's PR-branch clone, when it needs the override, then it reads from the working branch, not the clone (S-3)"
+  - "Given an override containing places.meta_repo, places.code_root, schema_version, base, accepted_deviations or any unknown key, when read, then the whole file is rejected, a finding names the path, and no entry is applied (S-4)"
+  - "Given an override with a credential-shaped value or YAML anchors, when read, then it is refused, the repo gets a blocking finding naming the path without the value (S-13, S-14, S-15, S-50), using the shared fixture table entry point override"
+  - "Given an override reason with newlines, control characters, over 500 chars or an @mention, when shown in maintain, fleet or differences, then it is one line, at most 500 chars, stripped and @-escaped, and it never appears in rule file, pointer or PR text (S-6)"
+  - "Given fleet-state.json, when an override is new or its hash changed, then fleet reports it as its own finding (S-7)"
+  - "Given a preferred override with no reason, when maintain runs, then an advisory reason-missing finding is reported"
+  - "Given `maintain --fix` on a repo with an override, when it runs, then the fakes record no write to .vulcan/settings.yaml or over the overridden value"
+  - "Given `vulcan settings differences`, when run, then it lists each repo, layer, owner value, repo value, strictness, reason and finding status"
+  - "Given scripts/verify, when run, then it passes"
+
+steps:
+  - id: research
+    description: Read lib/working-branch.mjs, ways-of-working.mjs:313-321, maintain advisory findings and fleet-state.json handling
+    agent: researcher
+  - id: implement
+    description: Override reader, deviation logic, accepted_deviations check, reason sanitiser, fleet override hash, differences CLI
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: Security acceptance checks S-1, S-3, S-4 with fixture repos and recording fakes; credential table override entry; scripts/verify
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Security review of trust boundary (repo to owner) and no partial application
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push to the epic branch
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - lib/settings.mjs
+  - lib/working-branch.mjs
+  - lib/ways-of-working.mjs
+  - lib/maintain.mjs
+  - lib/fleet-baseline.mjs
+  - bin/vulcan.mjs
+  - test/settings-overrides.test.mjs
+  - docs/settings.md
+
+cross_cutting:
+  - concern: secret-safety
+    action: Override files pass the same scanner; refused on a hit.
+  - concern: idempotency
+    action: maintain --fix never rewrites an override; repeated runs give the same findings.
+  - concern: documentation
+    action: docs/settings.md covers overrides, deviations and acceptance.
+
+metric:
+  applies: false
+  justification: Trust-boundary behaviour proven by fixture tests; no runtime metric.
+
+references:
+  - path: .pHive/epics/vulcan-settings/docs/security-review.md
+    relevant_excerpt: "S-1, S-2, S-3, S-4, S-13, S-15 (80+); S-6, S-7, S-50 hardening; acceptance checks"
+  - path: .pHive/epics/vulcan-settings/docs/owner-questions.md
+    relevant_excerpt: "B3 override location and merged branch only; B4 deviations"

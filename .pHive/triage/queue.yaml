@@ -1,7 +1,7 @@
 version: 1
 items:
   - id: t-001
-    state: prioritized
+    state: plan-ready
     kind: feature
     title: "Settings: choose a preference for every layer once, and set up every repo from it"
     description: |
@@ -10,13 +10,13 @@ items:
       Known: the hive plugin is required, Node.js is preferred, Python is allowed. A choice marked "to ask" is
       asked, never filled in from what the repos happen to use. ADR 0001 froze the UI; the plan starts with a new
       ADR for the owner, because the settings need a screen.
-    reporter: "owner"
-    reported_at: 2026-12-29T02:29:42Z
+    reporter: owner
+    reported_at: "2026-12-29T02:29:42Z"
     priority: p1
     severity: high
     assignee: null
-    linked_epic: null
-    linked_story: null
+    linked_epic: vulcan-settings
+    linked_story: [vs-01-parity-goldens, vs-02-settings-model-and-show, vs-03-commands-read-settings, vs-04-rule-file-generator, vs-05-never-overwrite, vs-06-cli-set-and-history, vs-07-first-run-walk, vs-08-repo-overrides-and-differences, vs-09-plain-set-no-trace, vs-10-container-fail-closed, vs-11-fleet-parity-evidence, vs-12-settings-server-route, vs-13-settings-screen-read-edit, vs-14-set-picker-and-walk-screen, vs-15-differences-screen]
     closed_reason: null
     closed_at: null
     state_history:
@@ -26,3 +26,5 @@ items:
         at: 2026-12-29T02:29:42Z
       - state: prioritized
         at: 2026-12-29T02:29:42Z
+      - state: plan-ready
+        at: 2026-12-29T03:09:16.801Z
