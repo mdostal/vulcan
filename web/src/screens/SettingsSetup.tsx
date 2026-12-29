@@ -151,7 +151,7 @@ export function SettingsSetup() {
           key={set.name}
           set={set}
           options={settings.options}
-          path={settings.path}
+          path={settings.shown_path ?? settings.path}
           startOnReview={reviewFirst}
           onBack={() => setWalking(false)}
           onSave={(layers) => save(set.name, layers)}

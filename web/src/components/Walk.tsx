@@ -45,7 +45,8 @@ interface Draft {
 const MARK_WORD: Record<Mark, string> = { kept: 'Kept', changed: 'Changed', skipped: 'Not chosen' };
 
 function draftOf(record: SettingsRecord | undefined): Draft {
-  if (!record || record.not_chosen) return { choice: '', source: '', refs: '', strictness: null, why: '' };
+  if (!record || record.not_chosen)
+    return { choice: '', source: '', refs: '', strictness: null, why: '' };
   return {
     choice: record.choice ?? '',
     source: record.source ?? '',
@@ -56,7 +57,13 @@ function draftOf(record: SettingsRecord | undefined): Draft {
 }
 
 function sameDraft(a: Draft, b: Draft): boolean {
-  return a.choice === b.choice && a.source === b.source && a.refs === b.refs && a.strictness === b.strictness && a.why === b.why;
+  return (
+    a.choice === b.choice &&
+    a.source === b.source &&
+    a.refs === b.refs &&
+    a.strictness === b.strictness &&
+    a.why === b.why
+  );
 }
 
 function hasValue(d: Draft): boolean {
@@ -78,7 +85,8 @@ function recordOf(draft: Draft, step: SettingsSetStep, keyless: boolean): Settin
   }
   if (draft.strictness) record.strictness = draft.strictness;
   if (draft.why.trim()) record.why = draft.why.trim();
-  if (!keyless && step.record.details && draft.choice === step.record.choice) record.details = step.record.details;
+  if (!keyless && step.record.details && draft.choice === step.record.choice)
+    record.details = step.record.details;
   return record;
 }
 
@@ -199,7 +207,9 @@ export function Walk({ set, options, path, onBack, onSave, startOnReview = false
       if (err instanceof SettingsError && err.status === 401) {
         setTokenAsk(err.problems[0]?.message ?? 'Vulcan’s server needs its token to save.');
       } else if (err instanceof SettingsError && err.problems.length) {
-        const first = steps.findIndex((s) => err.problems.some((p) => layerOfPath(p.path) === s.layer));
+        const first = steps.findIndex((s) =>
+          err.problems.some((p) => layerOfPath(p.path) === s.layer)
+        );
         if (first >= 0) {
           const byLayer: Record<string, SettingsProblem[]> = {};
           for (const p of err.problems) {
@@ -233,7 +243,8 @@ export function Walk({ set, options, path, onBack, onSave, startOnReview = false
       <ol aria-hidden="true">
         {steps.map((s, i) => {
           const e = entries[s.layer];
-          const cls = i === index ? 'here' : e ? (e.mark === 'skipped' ? 'skipped' : 'answered') : '';
+          const cls =
+            i === index ? 'here' : e ? (e.mark === 'skipped' ? 'skipped' : 'answered') : '';
           return <li key={s.layer} className={cls} />;
         })}
       </ol>
@@ -250,7 +261,13 @@ export function Walk({ set, options, path, onBack, onSave, startOnReview = false
               <span className="no">{i + 1}</span>
               <span className="sn">{s.title}</span>
               <span className="sw">
-                {i === index ? 'You are here' : e ? MARK_WORD[e.mark] : <span className="sr">Not reached yet</span>}
+                {i === index ? (
+                  'You are here'
+                ) : e ? (
+                  MARK_WORD[e.mark]
+                ) : (
+                  <span className="sr">Not reached yet</span>
+                )}
               </span>
             </>
           );
@@ -296,118 +313,155 @@ export function Walk({ set, options, path, onBack, onSave, startOnReview = false
   );
 
   if (onReview) {
+    const reviewRow = (s: SettingsSetStep, i: number) => {
+      const rec = layers[s.layer];
+      const mark = entries[s.layer]?.mark ?? (s.open ? 'skipped' : 'kept');
+      const value = rec.not_chosen
+        ? null
+        : (rec.choice ?? (rec.source ? `source ${rec.source}` : null));
+      return (
+        <li
+          key={s.layer}
+          className={`layer${rec.not_chosen ? ' empty' : ''}`}
+          data-testid="review-row"
+        >
+          <h3 className="ln">{s.title}</h3>
+          <button className="btn le" type="button" onClick={() => goTo(i)}>
+            {rec.not_chosen ? 'Choose' : 'Edit'}
+            <span className="sr"> {s.title}</span>
+          </button>
+          <div className="lb">
+            {value ? (
+              <p className="ch">{value}</p>
+            ) : (
+              <p className="why">Vulcan writes and checks nothing here until you choose.</p>
+            )}
+          </div>
+          <p className={`did d-${mark}`}>{MARK_WORD[mark]}</p>
+          <div className="ls">
+            {rec.not_chosen || !rec.strictness ? (
+              <NotChosenPill />
+            ) : (
+              <StrictnessBadge strictness={rec.strictness} />
+            )}
+          </div>
+        </li>
+      );
+    };
+    const markOf = (s: SettingsSetStep) => entries[s.layer]?.mark ?? (s.open ? 'skipped' : 'kept');
+    const indexed = steps.map((s, i) => ({ s, i }));
+    const open = indexed.filter(({ s }) => markOf(s) !== 'kept');
+    const kept = indexed.filter(({ s }) => markOf(s) === 'kept');
     return (
       <>
         <Band>
-          <h1>Set up settings</h1>
+          <h1 id="rev-h" tabIndex={-1} ref={headingRef}>
+            Review
+          </h1>
           <p className="say">This is how every repo will be made. Nothing is saved yet.</p>
-          {progress}
+          <p className="count">
+            Based on {setLabel(set.name)}: {counts.kept} kept, {counts.changed} changed,{' '}
+            {counts.skipped} not chosen.
+          </p>
         </Band>
         <div className="in body">
-          <div className="walk over">
-            <section className="card" aria-labelledby="rev-h">
-              <h2 id="rev-h" tabIndex={-1} ref={headingRef}>
-                Review
-              </h2>
-              <p className="count">
-                Based on: {setLabel(set.name)}. {counts.kept} kept, {counts.changed} changed, {counts.skipped} not chosen.
-              </p>
-              <ol role="list" className="layers rev">
-                {steps.map((s, i) => {
-                  const rec = layers[s.layer];
-                  const mark = entries[s.layer]?.mark ?? (s.open ? 'skipped' : 'kept');
-                  const value = rec.not_chosen ? null : (rec.choice ?? (rec.source ? `source ${rec.source}` : null));
-                  return (
-                    <li key={s.layer} className={`layer${rec.not_chosen ? ' empty' : ''}`} data-testid="review-row">
-                      <h3 className="ln">{s.title}</h3>
-                      <button className="btn le" type="button" onClick={() => goTo(i)}>
-                        {rec.not_chosen ? 'Choose' : 'Edit'}
-                        <span className="sr"> {s.title}</span>
-                      </button>
-                      <div className="lb">
-                        {value ? (
-                          <p className="ch">{value}</p>
-                        ) : (
-                          <p className="why">Vulcan writes and checks nothing here until you choose.</p>
-                        )}
-                      </div>
-                      <p className={`did d-${mark}`}>{MARK_WORD[mark]}</p>
-                      <div className="ls">
-                        {rec.not_chosen || !rec.strictness ? <NotChosenPill /> : <StrictnessBadge strictness={rec.strictness} />}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
-              {saveProblems.length > 0 && (
-                <div className="note n-error" role="alert">
-                  <Icon name="cross" />
-                  <div>
-                    <p>
-                      <b>Not saved.</b> Vulcan’s server refused the settings:
-                    </p>
-                    <ul>
-                      {saveProblems.map((p, i) => (
-                        <li key={i}>
-                          {p.path && <code>{p.path}</code>} {p.message}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-              )}
-              {saveError && (
-                <p className="err" role="alert">
-                  <Icon name="cross" />
-                  <span>Not saved. {saveError}</span>
-                </p>
-              )}
-              {tokenAsk && (
-                <div className="note n-info" role="alert">
-                  <Icon name="question" />
-                  <div>
-                    <p>
-                      <b>Vulcan needs its token to save.</b> {tokenAsk}
-                    </p>
-                    <p>Paste it here. It is kept only until you close Vulcan.</p>
-                    <div className="f">
-                      <label className="fl" htmlFor="setup-token">
-                        Server token
-                      </label>
-                      <input
-                        className="field"
-                        id="setup-token"
-                        type="password"
-                        autoComplete="off"
-                        value={token}
-                        onChange={(e) => setToken(e.target.value)}
-                      />
-                    </div>
-                    <div className="acts">
-                      <button className="btn go" type="button" disabled={!token.trim() || saving} onClick={applyToken}>
-                        Use token and save
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-              <div className="savebar">
-                <p>
-                  Saves to <span className="mono">{path}</span>.
-                </p>
-                <div className="acts">
-                  <button className="btn back" type="button" onClick={back}>
-                    <Icon name="left" />
-                    Back
-                  </button>
-                  <button className="btn go" type="button" disabled={saving} onClick={() => void save()}>
-                    {saving ? 'Saving…' : 'Save settings'}
-                  </button>
+          <section className="review" aria-labelledby="rev-h">
+            {open.length > 0 && (
+              <>
+                <h2>Changed or not chosen</h2>
+                <ol role="list" className="layers rev">
+                  {open.map(({ s, i }) => reviewRow(s, i))}
+                </ol>
+              </>
+            )}
+            {kept.length > 0 && (
+              <details className="fold kept" open>
+                <summary>
+                  {kept.length} kept from {setLabel(set.name)}
+                </summary>
+                <ol role="list" className="layers rev">
+                  {kept.map(({ s, i }) => reviewRow(s, i))}
+                </ol>
+              </details>
+            )}
+            {saveProblems.length > 0 && (
+              <div className="note n-error" role="alert">
+                <Icon name="cross" />
+                <div>
+                  <p>
+                    <b>Not saved.</b> Vulcan’s server refused the settings:
+                  </p>
+                  <ul>
+                    {saveProblems.map((p, i) => (
+                      <li key={i}>
+                        {p.path && <code>{p.path}</code>} {p.message}
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               </div>
-            </section>
-            {rail}
-          </div>
+            )}
+            {saveError && (
+              <p className="err" role="alert">
+                <Icon name="cross" />
+                <span>Not saved. {saveError}</span>
+              </p>
+            )}
+            {tokenAsk && (
+              <div className="note n-info" role="alert">
+                <Icon name="question" />
+                <div>
+                  <p>
+                    <b>Vulcan needs its token to save.</b> {tokenAsk}
+                  </p>
+                  <p>Paste it here. It is kept only until you close Vulcan.</p>
+                  <div className="f">
+                    <label className="fl" htmlFor="setup-token">
+                      Server token
+                    </label>
+                    <input
+                      className="field"
+                      id="setup-token"
+                      type="password"
+                      autoComplete="off"
+                      value={token}
+                      onChange={(e) => setToken(e.target.value)}
+                    />
+                  </div>
+                  <div className="acts">
+                    <button
+                      className="btn go"
+                      type="button"
+                      disabled={!token.trim() || saving}
+                      onClick={applyToken}
+                    >
+                      Use token and save
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+            <div className="savebar">
+              <p>
+                Saves one file, <span className="mono">{path}</span>. No repo changes until the next
+                run.
+              </p>
+              <div className="acts">
+                <button className="btn back" type="button" onClick={back}>
+                  <Icon name="left" />
+                  Back
+                </button>
+                <button
+                  className="btn go"
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void save()}
+                >
+                  {saving ? 'Saving…' : 'Save settings'}
+                </button>
+              </div>
+            </div>
+          </section>
         </div>
       </>
     );
@@ -431,10 +485,13 @@ export function Walk({ set, options, path, onBack, onSave, startOnReview = false
               <span className="sr">{`Step ${index + 1} of ${total}: `}</span> {step.title}
             </h2>
             {step.open ? (
-              <p className="prefill">We haven’t chosen this yet. Choose now, or skip to leave it not chosen.</p>
+              <p className="prefill">
+                We haven’t chosen this yet. Choose now, or skip to leave it not chosen.
+              </p>
             ) : (
               <p className="prefill">
-                {set.name === 'ours' ? 'Our' : `${setLabel(set.name)}’s`} choice is filled in. Keep it, change it or skip it.
+                {set.name === 'ours' ? 'Our' : `${setLabel(set.name)}’s`} choice is filled in. Keep
+                it, change it or skip it.
               </p>
             )}
             <div className="two">
@@ -565,10 +622,20 @@ export function Walk({ set, options, path, onBack, onSave, startOnReview = false
               <button className="btn go" type="submit">
                 {changed ? 'Save choice and continue' : 'Keep and continue'}
               </button>
-              <button className="btn" type="button" aria-describedby={`${id}-skip-h`} onClick={skip}>
+              <button
+                className="btn"
+                type="button"
+                aria-describedby={`${id}-skip-h`}
+                onClick={skip}
+              >
                 Skip this layer
               </button>
-              <button className="btn txt" type="button" aria-describedby={`${id}-skip-h`} onClick={() => goTo(total)}>
+              <button
+                className="btn txt"
+                type="button"
+                aria-describedby={`${id}-skip-h`}
+                onClick={() => goTo(total)}
+              >
                 Review all {total} now
               </button>
               <button className="btn back" type="button" onClick={back}>
@@ -576,8 +643,8 @@ export function Walk({ set, options, path, onBack, onSave, startOnReview = false
                 Back
               </button>
               <p className="hint" id={`${id}-skip-h`}>
-                Skipping records “Not chosen”. You can choose later in Settings. The review opens with the layers you
-                have not answered as this set has them. It saves nothing.
+                Skipping records “Not chosen”. You can choose later in Settings. The review opens
+                with the layers you have not answered as this set has them. It saves nothing.
               </p>
             </div>
           </form>

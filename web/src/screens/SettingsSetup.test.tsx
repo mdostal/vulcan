@@ -163,7 +163,7 @@ describe('SettingsSetup: set picker', () => {
     renderSetup();
     await user.click(await screen.findByRole('radio', { name: /^plain/i }));
     await user.click(screen.getByRole('button', { name: 'Review all 4 now' }));
-    expect(screen.getByText('Based on: Plain. 2 kept, 0 changed, 2 not chosen.')).toBeInTheDocument();
+    expect(screen.getByText('Based on Plain: 2 kept, 0 changed, 2 not chosen.')).toBeInTheDocument();
     expect(posts()).toHaveLength(0);
     await user.click(screen.getByRole('button', { name: 'Save settings' }));
     await screen.findByText('Settings screen');
@@ -179,8 +179,14 @@ describe('SettingsSetup: set picker', () => {
     await skip(user);
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Skip' }));
     await user.click(screen.getByRole('button', { name: 'Review all 4 now' }));
-    expect(screen.getByText('Based on: Ours. 3 kept, 0 changed, 1 not chosen.')).toBeInTheDocument();
+    expect(screen.getByText('Based on Ours: 3 kept, 0 changed, 1 not chosen.')).toBeInTheDocument();
     expect(posts()).toHaveLength(0);
+    // The skipped layer comes first under its own heading; the kept ones fold open below.
+    const changed = screen.getByRole('heading', { level: 2, name: 'Changed or not chosen' });
+    expect(changed.nextElementSibling?.querySelectorAll('[data-testid="review-row"]')).toHaveLength(1);
+    const fold = screen.getByText('3 kept from Ours').closest('details');
+    expect(fold).toHaveAttribute('open');
+    expect(fold?.querySelectorAll('[data-testid="review-row"]')).toHaveLength(3);
   });
 
   it('an existing owner file shows a note with a link to Settings, not the picker', async () => {
@@ -220,7 +226,7 @@ describe('SettingsSetup: walk', () => {
     await keep(user);
     await keep(user);
     await keep(user);
-    expect(screen.getByText('Based on: Ours. 3 kept, 0 changed, 1 not chosen.')).toBeInTheDocument();
+    expect(screen.getByText('Based on Ours: 3 kept, 0 changed, 1 not chosen.')).toBeInTheDocument();
     expect(posts()).toHaveLength(0);
     await user.click(screen.getByRole('button', { name: 'Save settings' }));
     expect(await screen.findByText('Settings screen')).toBeInTheDocument();
@@ -241,7 +247,7 @@ describe('SettingsSetup: walk', () => {
     await user.click(screen.getByRole('button', { name: 'Save choice and continue' }));
     await keep(user);
     await keep(user);
-    expect(screen.getByText('Based on: Ours. 3 kept, 1 changed, 0 not chosen.')).toBeInTheDocument();
+    expect(screen.getByText('Based on Ours: 3 kept, 1 changed, 0 not chosen.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Save settings' }));
     await screen.findByText('Settings screen');
     const sent = postBody();
@@ -363,6 +369,6 @@ describe('SettingsSetup: saving and leaving', () => {
     for (let i = 0; i < 4; i += 1) await keep(user);
     await user.click(screen.getByRole('button', { name: 'Save settings' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('an owner settings file already exists');
-    expect(screen.getByText(/Saves to/)).toHaveTextContent('Saves to /home/me/.vulcan/settings.yaml.');
+    expect(screen.getByText(/Saves one file/)).toHaveTextContent('Saves one file, /home/me/.vulcan/settings.yaml. No repo changes until the next run.');
   });
 });
