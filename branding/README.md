@@ -19,7 +19,15 @@ into something built to spec).
   the YAML holds three ideas for a new mark. None has been drawn or chosen yet.
 
 The brand was refreshed on 2026-12-28. The end of the guide lists what changed and why. The
-docs site and the app icon still use the September look.
+docs site now takes its colours from the tokens; the logo on it and the app icon stay the
+September ones until the owner picks a new mark.
+
+- **Tokens:** `.pHive/brand/tokens.json` is made from `brand-system.yaml`, and
+  `web/src/tokens.css` and `docs/stylesheets/tokens.css` from it, by
+  `node tools/brand-kit/tokens.mjs`. `scripts/verify` fails if they differ or a pair falls
+  below 4.5 to 1 (text) or 3 to 1 (outlines).
+- **Motion:** `.pHive/brand/motion.yaml`: every movement with its trigger, duration, what it
+  means, and what happens when the system asks for less motion.
 
 Open [`brand-guide.html`](./brand-guide.html) for the full guide: palette, every role in light
 and dark, contrast, states, type, spacing, and the settings screen as an example. The other
