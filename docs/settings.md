@@ -504,6 +504,24 @@ the menu) shows the same layers as `vulcan settings show`, read from the
 server's `GET /settings`. The app keeps no list of layers: every row, title,
 choice list and strictness comes from the server.
 
+Above the rows, a **rack** of cells shows every layer at once, one cell per
+layer the server sends, filled by its strictness (a dashed cell is Not chosen).
+A cell jumps to its row. At 390 px wide the rack shrinks to a small picture,
+since the rows say the same in words. Under it:
+
+- **Blocking** lists each repo that blocks and why ("example/shop blocks:
+  Merge gate, no reason written"), linking to that layer on Repo differences.
+- **Not chosen** lists the open layers, linking to their rows.
+- One line says how many (other) repos differ, by Advisory and Information,
+  and links to **See all repo differences**.
+
+Each panel shows only when it has rows. A row a repo differs on carries a
+Blocking, Advisory or Information badge and "1 repo, no reason written" or
+"3 repos differ", linking to Repo differences for that layer; the rack cell
+of a Blocking or Advisory layer carries a small mark. This all comes from
+`GET /settings/differences`; when that can't be read, the layers still show.
+The setup review (below) shows the same rack over its rows.
+
 Each row shows the choice, its strictness as a word with bars, the why line,
 any details and where the value comes from. A layer nobody has chosen shows
 **Not chosen**, never "no", "none", "off" or a blank.

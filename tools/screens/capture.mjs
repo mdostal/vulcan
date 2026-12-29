@@ -26,11 +26,14 @@ const only = (arg('--only', '') || '').split(',').filter(Boolean);
 const setName = arg('--set', 'main');
 
 const waitText = (text) => async (page) => page.getByText(text, { exact: false }).first().waitFor({ timeout: 15000 });
+// The settings rack (PANT-4054) repeats each layer's title in a cell that is
+// hidden at 390 wide, so wait for the row's heading instead.
+const waitHeading = (name) => async (page) => page.getByRole('heading', { name }).first().waitFor({ timeout: 15000 });
 
 /** One picture: a route, what to wait for, and optional steps before it. */
 export const SHOTS = {
   main: [
-    { name: '1-settings', path: '/settings', ready: waitText('Way of working') },
+    { name: '1-settings', path: '/settings', ready: waitHeading('Way of working') },
     { name: '3-differences', path: '/settings/differences', ready: waitText('example/shop') },
     { name: '4-workspaces', path: '/', ready: waitText('Example studio') },
     { name: '5-workspace', path: '/workspaces/example-studio', ready: waitText('example/shop') },
@@ -39,7 +42,7 @@ export const SHOTS = {
     {
       name: '1b-settings-edit',
       path: '/settings',
-      ready: waitText('Way of working'),
+      ready: waitHeading('Way of working'),
       steps: async (page) => {
         await page.getByRole('button', { name: /edit/i }).first().click();
         await page.waitForTimeout(600);

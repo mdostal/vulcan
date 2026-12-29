@@ -6,6 +6,14 @@ All notable changes to Vulcan are documented in this file.
 
 ### Added
 
+- **Settings summary (PANT-4054).** Settings and the setup review open with
+  a rack of 16 cells, one per layer the server sends, filled by strictness.
+  Settings then lists the repos that block and the layers not chosen (each
+  panel only when it has rows), says how many other repos differ by
+  Advisory and Information with a link to Repo differences, and marks each
+  row a repo differs on. Everything comes from `GET /settings` and
+  `GET /settings/differences`. See `docs/settings.md`.
+
 - **Set up settings from the app (PANT-3963, vs-14).** With no owner settings
   file, `/settings` says so and links to `/settings/setup`. There you pick
   Ours or Plain, walk the 16 layers with the set's choice filled in (Skip
