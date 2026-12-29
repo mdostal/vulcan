@@ -2,17 +2,22 @@
 // (App.tsx). Look: .pHive/design/app-look/3-differences.html; words:
 // .pHive/epics/vulcan-settings/docs/ui-notes.md §4 and §7.
 //
-// It draws GET /settings/differences (server/settings-routes.mjs, vs-08's
-// report): per repo and override entry, the owner value, the repo value,
+// It draws the last check's report (GET /settings/differences/last,
+// server/settings-routes.mjs, vs-08's report): per repo and override entry, the owner value, the repo value,
 // strictness, reason, the commit it was read at, and the status the server
 // gave; where each reason stands (waiting, or accepted on a date); a rule file
 // the repo wrote itself; and the header totals. Only server fields are shown;
-// the one thing worked out here is which of the three words (Blocking,
-// Advisory, Information) a status reads as.
+// which of the three words (Blocking, Advisory, Information) a status reads
+// as is worked out in ../differences.
+//
+// PANT-4057 (.pHive/design/app-look/8-states.html): opening the screen does
+// not check. Before any check it says "Not checked yet"; a check runs on the
+// server one repo at a time, and the bar follows the repos that are done.
 //
 // Read-only. The screen never writes a repo override and never accepts a
 // deviation: that stays `vulcan settings accept-deviation` (B8, S-25), and the
-// screen shows the command. Its controls only filter rows and read again.
+// screen shows the command. Its controls only filter rows and start a check,
+// which reads repos and writes nothing.
 //
 // Reasons come from other repos' files, so they are text and only text
 // (S-6, S-27): React escapes them, nothing is parsed as HTML or Markdown, and
@@ -20,8 +25,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
+  getLastDifferences,
   getSettings,
-  getSettingsDifferences,
+  type DifferencesCheck,
+  type LastDifferences,
   type SettingsDifferenceRepo,
   type SettingsDifferenceRow,
   type SettingsDifferenceTotals,
@@ -29,7 +36,7 @@ import {
   type SettingsLayerOptions
 } from '../api';
 import { ChoiceText } from '../components/ChoiceText';
-import { KIND, RULE_FILE, differencesOf, type Difference, type Kind } from '../differences';
+import { KIND, RULE_FILE, differencesOf, useDifferencesCheck, type Difference, type Kind } from '../differences';
 import { NotChosenPill, StrictnessBadge } from '../components/StrictnessBadge';
 import { Band, Icon, Waiting, plainError } from '../parts';
 
@@ -100,32 +107,49 @@ function countLine({ checked: n, follow, differ, block, unread }: SettingsDiffer
 
 type Show = 'all' | 'noreason' | 'required';
 
+/** The bar follows the repos that are done, never a timer. Without a count it only says Waiting. */
+function Checking({ state }: { state: DifferencesCheck }) {
+  if (!state.total) return <Waiting testId="differences-checking">Waiting</Waiting>;
+  return (
+    <div className="working" data-testid="differences-checking">
+      <p>
+        <b>
+          Checking {state.total} {state.total === 1 ? 'repo' : 'repos'}.
+        </b>{' '}
+        {state.done ?? 0} done
+        {state.current && (
+          <>
+            , now <span className="mono">{state.current}</span>
+          </>
+        )}
+      </p>
+      <progress max={state.total} value={state.done ?? 0} aria-label="Repos checked" />
+    </div>
+  );
+}
+
 export function SettingsDifferences() {
   const [params] = useSearchParams();
-  const [body, setBody] = useState<DifferencesBody | null>(null);
+  const [last, setLast] = useState<LastDifferences | null>(null);
   const [titles, setTitles] = useState<Map<string, string>>(new Map());
+  const [readError, setReadError] = useState<string | null>(null);
   const [options, setOptions] = useState<Map<string, SettingsLayerOptions>>(new Map());
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [checking, setChecking] = useState(false);
-  const [checkedAt, setCheckedAt] = useState<Date | null>(null);
   const [layer, setLayer] = useState<string>(params.get('layer') ?? '');
   const [show, setShow] = useState<Show>('all');
+  const check = useDifferencesCheck();
+  const checking = !!check.state?.running;
 
-  const load = useCallback(async () => {
-    setChecking(true);
+  const read = useCallback(async () => {
     try {
-      setBody(await getSettingsDifferences());
-      setCheckedAt(new Date());
-      setLoadError(null);
+      setLast(await getLastDifferences());
+      setReadError(null);
     } catch (err) {
-      setLoadError(plainError(err, 'Check again, or run vulcan settings differences.'));
-    } finally {
-      setChecking(false);
+      setReadError(plainError(err, 'Try again, or run vulcan settings differences.'));
     }
   }, []);
 
   useEffect(() => {
-    void load();
+    void read();
     // Layer titles and choice words are a nicety: the list works on ids if settings can't be read.
     getSettings().then(
       (s) => {
@@ -134,8 +158,16 @@ export function SettingsDifferences() {
       },
       () => {}
     );
-  }, [load]);
+  }, [read]);
 
+  // A check that ends while the screen is open: read its report.
+  useEffect(() => {
+    if (check.finished) void read();
+  }, [check.finished, read]);
+
+  const body = last?.report ?? null;
+  const checkedAt = last?.checked_at ? new Date(last.checked_at) : null;
+  const loadError = check.error;
   const diffs = useMemo(() => (body ? differencesOf(body) : []), [body]);
   const title = (id: string | null) => (id === null ? 'Settings file' : id === RULE_FILE ? 'Rule file' : titles.get(id) ?? id);
 
@@ -155,7 +187,7 @@ export function SettingsDifferences() {
     </Band>
   );
 
-  if (!body && loadError) {
+  if (!last && readError) {
     return (
       <div className="differences">
         {band}
@@ -164,15 +196,26 @@ export function SettingsDifferences() {
             <Icon name="cross" />
             <div>
               <p>
-                <b>Repo differences could not be read.</b> {loadError}
+                <b>Repo differences could not be read.</b> {readError}
               </p>
               <div className="acts">
-                <button className="btn" type="button" onClick={() => void load()}>
-                  Check again
+                <button className="btn" type="button" onClick={() => void read()}>
+                  Try again
                 </button>
               </div>
             </div>
           </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!last || !check.state) {
+    return (
+      <div className="differences">
+        {band}
+        <div className="in body">
+          <Waiting testId="differences-loading">Reading the last check…</Waiting>
         </div>
       </div>
     );
@@ -183,7 +226,29 @@ export function SettingsDifferences() {
       <div className="differences">
         {band}
         <div className="in body">
-          <Waiting testId="differences-loading">Reading each repo’s settings…</Waiting>
+          {loadError && (
+            <div className="note n-error" role="alert">
+              <Icon name="cross" />
+              <div>
+                <p>
+                  <b>The check did not work.</b> {loadError}
+                </p>
+              </div>
+            </div>
+          )}
+          {checking ? (
+            <Checking state={check.state} />
+          ) : (
+            <div className="blank" data-testid="differences-never">
+              <h2 className="big">Not checked yet</h2>
+              <p>Vulcan has not looked at your repos, so it cannot say which ones differ.</p>
+              <div className="acts">
+                <button className="btn go" type="button" onClick={() => void check.start()}>
+                  Check the repos
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     );
@@ -281,11 +346,13 @@ export function SettingsDifferences() {
             <p className="hint">
               {checking ? 'Checking…' : checkedAt ? `Last checked ${checkedWhen(checkedAt)}` : 'Never checked.'}
             </p>
-            <button className="btn" type="button" onClick={() => void load()} disabled={checking}>
+            <button className="btn" type="button" onClick={() => void check.start()} disabled={checking}>
               Check again
             </button>
           </div>
         </form>
+
+        {checking && <Checking state={check.state} />}
 
         {diffs.length === 0 && unread.length === 0 ? (
           <div className="note n-done" role="status" data-testid="differences-empty">

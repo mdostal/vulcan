@@ -5,6 +5,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { SettingsDifferences, acceptedOn, checkedWhen } from './SettingsDifferences';
+import { checkPoll } from '../differences';
 import type { SettingsDifferences as Body, SettingsDifferenceRepo } from '../api';
 
 const SHA = '7d0e4b1aa2b3c4d5e6f708192a3b4c5d6e7f8091';
@@ -51,9 +52,37 @@ function json(status: number, data: unknown): Response {
 
 let fetchMock: ReturnType<typeof vi.fn>;
 
-function serve(diff: Body | (() => Response)) {
-  fetchMock.mockImplementation(async (url: string) => {
-    if (String(url).endsWith('/settings/differences')) return typeof diff === 'function' ? diff() : json(200, diff);
+// Now, so "Last checked today at" holds on any day the tests run.
+const CHECKED_AT = new Date().toISOString();
+const IDLE = { running: false, total: null, done: null, current: null, checked_at: CHECKED_AT, error: null };
+
+/**
+ * `diff` is the last report (null: never checked). A started check shows
+ * `steps[run.at]` until the test moves `run.at` on; past the last step it ends
+ * with `after` as the new report.
+ */
+function serve(
+  diff: Body | null | (() => Response),
+  { steps = [] as Array<{ done: number; current: string }>, total = 15, after = diff as Body | null } = {}
+) {
+  let report = diff;
+  let started = false;
+  const run = { at: 0 };
+  fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+    const u = String(url);
+    if (u.endsWith('/settings/differences/last')) {
+      if (typeof report === 'function') return report();
+      return json(200, report ? { checked_at: CHECKED_AT, report } : { checked_at: null, report: null });
+    }
+    if (u.endsWith('/settings/differences/check')) {
+      if (init?.method === 'POST') started = true;
+      if (started && run.at < steps.length) return json(init?.method === 'POST' ? 202 : 200, { ...IDLE, running: true, total, ...steps[run.at] });
+      if (started) {
+        report = after;
+        started = false;
+      }
+      return json(200, report ? IDLE : { ...IDLE, checked_at: null });
+    }
     if (String(url).endsWith('/settings'))
       return json(200, {
         layers: [
@@ -66,9 +95,11 @@ function serve(diff: Body | (() => Response)) {
       });
     return json(404, { error: 'not found' });
   });
+  return run;
 }
 
 beforeEach(() => {
+  checkPoll.ms = 5;
   fetchMock = vi.fn();
   vi.stubGlobal('fetch', fetchMock);
 });
@@ -166,8 +197,9 @@ describe('SettingsDifferences', () => {
     await user.click(screen.getByLabelText('No reason'));
     await user.click(screen.getByRole('button', { name: 'Check again' }));
     await screen.findAllByText(/Last checked/);
-    const methods = fetchMock.mock.calls.map(([, init]) => (init?.method ?? 'GET') as string);
-    expect(methods.every((m) => m === 'GET')).toBe(true);
+    // Only GETs, and the POST that starts a check, which reads repos and writes nothing.
+    const writes = fetchMock.mock.calls.filter(([, init]) => (init?.method ?? 'GET') !== 'GET').map(([url]) => String(url));
+    expect(writes.every((u) => u.endsWith('/settings/differences/check'))).toBe(true);
   });
 
   it('filters by layer from ?layer= and by reason or strictness', async () => {
@@ -329,14 +361,56 @@ describe('SettingsDifferences', () => {
     expect(acceptedOn('not a date')).toBeNull();
   });
 
-  it('says so when the differences cannot be read, and reads again on Check again', async () => {
+  it('says so when the differences cannot be read, and reads again on Try again', async () => {
     let n = 0;
-    serve(() => (n++ === 0 ? json(500, { error: 'internal error' }) : json(200, report(FULL))));
+    serve(() => (n++ === 0 ? json(500, { error: 'internal error' }) : json(200, { checked_at: CHECKED_AT, report: report(FULL) })));
     renderAt();
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Repo differences could not be read.');
-    await userEvent.setup().click(within(alert).getByRole('button', { name: 'Check again' }));
+    await userEvent.setup().click(within(alert).getByRole('button', { name: 'Try again' }));
     expect(await screen.findAllByTestId('difference-row')).toHaveLength(4);
+  });
+
+  it('says "Not checked yet" before any check, and does not check on its own (8-states)', async () => {
+    serve(null);
+    renderAt();
+    const never = await screen.findByTestId('differences-never');
+    expect(within(never).getByRole('heading', { name: 'Not checked yet' })).toBeInTheDocument();
+    expect(never).toHaveTextContent('Vulcan has not looked at your repos, so it cannot say which ones differ.');
+    expect(screen.queryByTestId('differences-empty')).toBeNull();
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
+  });
+
+  it('Check the repos shows a bar that follows the repos done, then the report (8-states)', async () => {
+    const run = serve(null, { steps: [{ done: 0, current: 'example/shop' }, { done: 9, current: 'example/notes' }], after: report(FULL) });
+    renderAt();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Check the repos' }));
+    let bar = await screen.findByTestId('differences-checking');
+    expect(bar).toHaveTextContent('Checking 15 repos. 0 done, now example/shop');
+    const progress = within(bar).getByRole('progressbar', { name: 'Repos checked' });
+    expect(progress).toHaveAttribute('max', '15');
+    expect(progress).toHaveAttribute('value', '0');
+
+    run.at = 1;
+    await screen.findByText('example/notes');
+    bar = screen.getByTestId('differences-checking');
+    expect(bar).toHaveTextContent('Checking 15 repos. 9 done, now example/notes');
+    expect(within(bar).getByRole('progressbar')).toHaveAttribute('value', '9');
+
+    run.at = 2;
+
+    expect(await screen.findAllByTestId('difference-row')).toHaveLength(4);
+    expect(screen.queryByTestId('differences-checking')).toBeNull();
+  });
+
+  it('says Waiting, not a sweep, while the count is not known', async () => {
+    serve(null, { steps: [{ done: 0, current: '' }], total: 0 });
+    renderAt();
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Check the repos' }));
+    const waiting = await screen.findByTestId('differences-checking');
+    expect(waiting).toHaveTextContent('Waiting');
+    expect(waiting.querySelector('progress')).toBeNull();
   });
 
   it('PANT-4053: shows choice labels for the owner and repo values, keeping the id as a hint', async () => {

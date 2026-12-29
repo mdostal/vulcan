@@ -2,12 +2,12 @@
 // <dialog> opened with showModal(), so focus is trapped and Escape cancels;
 // the safe answer has focus first. Where showModal is missing (jsdom), it
 // falls back to the open attribute.
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 
 interface Props {
   open: boolean;
   title: string;
-  body: string;
+  body: ReactNode;
   confirmLabel: string;
   cancelLabel: string;
   onConfirm: () => void;

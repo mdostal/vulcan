@@ -3,7 +3,10 @@
 // invented example data, so every screen can be opened, crawled and pictured
 // without touching the owner's files or GitHub.
 //
-//   node tools/screens/sandbox.mjs [--port 4210] [--dir <sandbox dir>] [--no-owner-file]
+//   node tools/screens/sandbox.mjs [--port 4210] [--dir <sandbox dir>] [--no-owner-file] [--web-origin <url>]
+//
+// --web-origin lets the web app on another port save (PANT-4057's capture
+// saves a layer); the server's own list only has :5173. Default :5183.
 //
 // --no-owner-file starts with no settings file, as on a first run: /settings
 // shows its empty state and /settings/setup the set picker.
@@ -76,7 +79,7 @@ export function exampleRun(cmd, args = []) {
   return { code: 0, stdout: Buffer.from(text).toString('base64'), stderr: '' };
 }
 
-export async function startSandbox({ port = 4210, dir = null, ownerFile = true, log = console.log } = {}) {
+export async function startSandbox({ port = 4210, dir = null, ownerFile = true, webOrigin = 'http://127.0.0.1:5183', log = console.log } = {}) {
   const root = dir ? path.resolve(dir) : fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-sandbox-'));
   const home = path.join(root, 'home');
   const codeRoot = path.join(root, 'code');
@@ -112,6 +115,7 @@ export async function startSandbox({ port = 4210, dir = null, ownerFile = true, 
     workspacesFile,
     hiveConfigPath,
     run: exampleRun,
+    allowedOrigins: [webOrigin],
     probeStateOpts: { run: exampleRun, codeRoot, metaRepo },
     differenceEntries: Object.keys(EXAMPLE_OVERRIDES).map((slug) => ({ slug }))
   });
@@ -120,7 +124,12 @@ export async function startSandbox({ port = 4210, dir = null, ownerFile = true, 
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  startSandbox({ port: Number(arg('--port', 4210)), dir: arg('--dir', null), ownerFile: !process.argv.includes('--no-owner-file') }).catch((err) => {
+  startSandbox({
+    port: Number(arg('--port', 4210)),
+    dir: arg('--dir', null),
+    ownerFile: !process.argv.includes('--no-owner-file'),
+    webOrigin: arg('--web-origin', 'http://127.0.0.1:5183')
+  }).catch((err) => {
     console.error(err);
     process.exit(1);
   });

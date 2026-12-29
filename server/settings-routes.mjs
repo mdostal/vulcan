@@ -7,6 +7,9 @@
 //   GET   /settings/layers/:layer   one layer row, ETag
 //   PATCH /settings/layers/:layer   merge one layer; If-Match + bearer token required
 //   GET   /settings/differences     the vs-08 report plus per-layer counts and per-choice repo counts
+//   POST  /settings/differences/check   start a check in the background; no token (it writes nothing)
+//   GET   /settings/differences/check   that check's progress: {running, total, done, current, checked_at, error}
+//   GET   /settings/differences/last    the last check's report, or {checked_at: null} (PANT-4057)
 //   GET   /settings/sets            the two shipped sets: description, counts, walk steps (vs-14)
 //   POST  /settings/init            the web first-run walk's one write; bearer token required (vs-14)
 //   GET   /settings/app             the app's own preferences: {icon, icons} (vs-21)
@@ -51,7 +54,7 @@ import {
   historyShape
 } from '../lib/settings-write.mjs';
 import { runSettingsInit, walkSteps } from '../lib/settings-walk.mjs';
-import { settingsDifferences } from '../lib/working-branch.mjs';
+import { differenceTotals, settingsDifferences } from '../lib/working-branch.mjs';
 import { ruleFileState } from '../lib/ways-of-working.mjs';
 import { knownHashes, renderedLogPath } from '../lib/known-outputs.mjs';
 import { resolveBaselineRepos } from '../lib/fleet-baseline.mjs';
@@ -264,6 +267,8 @@ export function settingsRoutes(app, opts, done) {
       return reject(reply, 404, [{ path: 'layer', rule: 'unknown-layer', message: `unknown layer; one of ${LAYER_IDS.join(', ')}` }]);
     }
     if (request.method !== 'PATCH' && request.method !== 'POST') return undefined;
+    // Starting a check reads repos and writes nothing, like GET /settings/differences.
+    if (request.routeOptions?.url === '/settings/differences/check') return undefined;
     if (!bearerMatches(request.headers.authorization, readServerToken({ env, home }))) {
       return reject(reply, 401, [{ path: '', rule: 'no-token', message: `settings writes need Authorization: Bearer <token> from ${serverTokenPath({ env, home })}` }]);
     }
@@ -367,13 +372,13 @@ export function settingsRoutes(app, opts, done) {
     return layerRow(request.params.layer, loaded.merged);
   });
 
-  app.get('/settings/differences', async () => {
-    const loaded = load();
-    // Each repo's rule file too, so one the repo wrote itself is listed (PANT-4055).
+  // Each repo's rule file too, so one the repo wrote itself is listed (PANT-4055).
+  function ruleFiles() {
     const known = knownHashes('rule_file', { logFile: renderedLogPath({ env, home }) });
-    const report = settingsDifferences(run, differenceEntries(), loaded, {
-      ruleFile: (slug, branch, settings) => ruleFileState(run, { slug, branch, settings, known })
-    });
+    return { ruleFile: (slug, branch, settings) => ruleFileState(run, { slug, branch, settings, known }) };
+  }
+
+  function withCounts(report) {
     const counts = Object.fromEntries(LAYER_IDS.map((id) => [id, 0]));
     for (const repo of report.repos) {
       const seen = new Set();
@@ -383,7 +388,82 @@ export function settingsRoutes(app, opts, done) {
       for (const id of seen) if (id in counts) counts[id]++;
     }
     return { ...report, counts, choice_counts: choiceCounts(report.repos) };
+  }
+
+  // PANT-4057: the last report and the check under way live in this process
+  // only. After a restart nothing has been checked, and the screen says so.
+  let last = null; // { checked_at, report }
+  let check = null; // { total, done, current }
+  let checkError = null;
+
+  function remember(report) {
+    last = { checked_at: new Date().toISOString(), report };
+    return report;
+  }
+
+  /** One repo at a time, yielding between repos so progress can be read while it runs. */
+  function startCheck() {
+    if (check) return;
+    checkError = null;
+    let entries;
+    let loaded;
+    let options;
+    try {
+      entries = differenceEntries();
+      loaded = load();
+      options = ruleFiles();
+    } catch (err) {
+      checkError = err.message;
+      return;
+    }
+    const repos = [];
+    check = { total: entries.length, done: 0, current: entries[0]?.slug ?? null };
+    const next = (i) => {
+      if (i >= entries.length) {
+        const blocking = repos.some((r) => r.error || (r.findings || []).some((f) => !f.advisory));
+        remember(withCounts({ ok: !blocking, repos, totals: differenceTotals(repos) }));
+        check = null;
+        return;
+      }
+      check.current = entries[i].slug;
+      setImmediate(() => {
+        try {
+          repos.push(...settingsDifferences(run, [entries[i]], loaded, options).repos);
+        } catch (err) {
+          repos.push({ slug: entries[i].slug, error: err.message, rows: [] });
+        }
+        check.done = i + 1;
+        next(i + 1);
+      });
+    };
+    next(0);
+  }
+
+  function checkState() {
+    return {
+      running: !!check,
+      total: check ? check.total : null,
+      done: check ? check.done : null,
+      current: check ? check.current : null,
+      checked_at: last ? last.checked_at : null,
+      error: checkError
+    };
+  }
+
+  app.get('/settings/differences', async () => {
+    const loaded = load();
+    return remember(withCounts(settingsDifferences(run, differenceEntries(), loaded, ruleFiles())));
   });
+
+  app.post('/settings/differences/check', async (_request, reply) => {
+    startCheck();
+    reply.code(checkError ? 500 : 202);
+    return checkState();
+  });
+
+  app.get('/settings/differences/check', async () => checkState());
+
+  app.get('/settings/differences/last', async () => (last ? last : { checked_at: null, report: null }));
 
   app.get('/settings/sets', async () => ({
     sets: SET_NAMES.map((name) => {

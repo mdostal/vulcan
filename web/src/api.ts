@@ -688,3 +688,44 @@ export async function getSettingsDifferences(): Promise<SettingsDifferences> {
   if (!res.ok) throw await settingsError(res);
   return (await res.json()) as SettingsDifferences;
 }
+
+// PANT-4057: a check runs in the background on the server, one repo at a
+// time, and its last report is kept until the server stops. Starting one
+// writes nothing.
+
+export interface DifferencesCheck {
+  running: boolean;
+  /** Repos in the check under way; null when none runs. */
+  total: number | null;
+  done: number | null;
+  current: string | null;
+  /** When the last check finished; null if none has since the server started. */
+  checked_at: string | null;
+  error: string | null;
+}
+
+export interface LastDifferences {
+  checked_at: string | null;
+  report: SettingsDifferences | null;
+}
+
+/** POST /settings/differences/check: start a check, or join the one under way. */
+export async function startDifferencesCheck(): Promise<DifferencesCheck> {
+  const res = await fetch(`${BASE_URL}/settings/differences/check`, { method: 'POST' });
+  if (!res.ok) throw await settingsError(res);
+  return (await res.json()) as DifferencesCheck;
+}
+
+/** GET /settings/differences/check */
+export async function getDifferencesCheck(): Promise<DifferencesCheck> {
+  const res = await fetch(`${BASE_URL}/settings/differences/check`);
+  if (!res.ok) throw await settingsError(res);
+  return (await res.json()) as DifferencesCheck;
+}
+
+/** GET /settings/differences/last: the last report, without checking again. */
+export async function getLastDifferences(): Promise<LastDifferences> {
+  const res = await fetch(`${BASE_URL}/settings/differences/last`);
+  if (!res.ok) throw await settingsError(res);
+  return (await res.json()) as LastDifferences;
+}

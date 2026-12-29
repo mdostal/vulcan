@@ -19,13 +19,23 @@
 // come from GET /settings; Blocking, the line and each row's mark from
 // GET /settings/differences. When that one can't be read the screen still
 // works: the marks and panels it feeds are left out.
-import { setLabel } from '../components/SetPicker';
+//
+// PANT-4057 (8-states.html): with no settings file the note offers Set up
+// settings and the two shipped sets "as is" (GET /settings/sets, then POST
+// /settings/init with each step's record). A differences check that ends while the screen is open brings a notice that
+// stays until it is closed. The last check's report also goes to each row, so
+// the lowering question can name the repos it touches.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  getLastDifferences,
   getSettings,
   getSettingsDifferences,
+  getSettingsSets,
   patchAppIcon,
+  postSettingsInit,
+  setSettingsToken,
+  type LastDifferences,
   patchSettingsLayer,
   type AppIconName,
   SettingsError,
@@ -36,11 +46,12 @@ import {
   type SettingsLayerOptions
 } from '../api';
 import { useAppIcon } from '../appIcon';
+import { checkCountsOf, layerFlags, summaryOf, useDifferencesCheck } from '../differences';
 import { IconPicker } from '../components/IconPicker';
 import { LayerRack } from '../components/LayerRack';
 import { LayerRow } from '../components/LayerRow';
+import { setLabel } from '../components/SetPicker';
 import { SettingsSummary } from '../components/SettingsSummary';
-import { layerFlags, summaryOf } from '../differences';
 import { Band, Icon, Waiting, plainError } from '../parts';
 
 const ALL_STRICTNESS: SettingsLayerOptions['strictness'] = [
@@ -73,13 +84,29 @@ function countLine(layers: SettingsLayer[]): string {
   return `${layers.length} ${layers.length === 1 ? 'layer' : 'layers'}: ${parts.join(', ')}.`;
 }
 
+/** "7 differ, 2 of them block." for the finished-check notice. */
+function doneLine({ differ, block }: { differ: number; block: number }): string {
+  if (!differ) return 'None differ.';
+  const differs = differ === 1 ? '1 differs' : `${differ} differ`;
+  if (!block) return `${differs}, none of them block.`;
+  if (differ === 1) return '1 differs, and it blocks.';
+  return `${differs}, ${block} of them ${block === 1 ? 'blocks' : 'block'}.`;
+}
+
 export function Settings() {
   const [settings, setSettings] = useState<SettingsBody | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [said, setSaid] = useState('');
+  const [quick, setQuick] = useState<string | null>(null);
+  const [quickError, setQuickError] = useState<string | null>(null);
+  const [tokenAsk, setTokenAsk] = useState<{ set: string; message: string } | null>(null);
+  const [token, setToken] = useState('');
+  const [last, setLast] = useState<LastDifferences | null>(null);
+  const [done, setDone] = useState<{ repos: number; differ: number; block: number } | null>(null);
   const [differences, setDifferences] = useState<DifferencesBody | null>(null);
   const { setIcon } = useAppIcon();
+  const check = useDifferencesCheck();
 
   const load = useCallback(async () => {
     try {
@@ -99,6 +126,60 @@ export function Settings() {
 
   const flags = useMemo(() => (differences ? layerFlags(differences) : new Map()), [differences]);
   const summary = useMemo(() => (differences ? summaryOf(differences) : null), [differences]);
+
+  // The last check, read on open and again when a check ends while the screen is open.
+  const { finished } = check;
+  useEffect(() => {
+    let live = true;
+    getLastDifferences()
+      .then((next) => {
+        if (!live) return;
+        setLast(next);
+        if (finished && next.report) {
+          setDone(checkCountsOf(next.report));
+          // The finished check's report also refreshes the summary and marks.
+          setDifferences(next.report);
+        }
+      })
+      .catch(() => {
+        /* the rows then say the repos are not known */
+      });
+    return () => {
+      live = false;
+    };
+  }, [finished]);
+
+  /** "Use Ours as is": the set's own record for every layer, written in one go. */
+  async function takeAsIs(set: string) {
+    setQuick(set);
+    setQuickError(null);
+    try {
+      const found = (await getSettingsSets()).find((s) => s.name === set);
+      if (!found) throw new Error(`Vulcan has no set called ${set}.`);
+      await postSettingsInit(set, Object.fromEntries(found.steps.map((s) => [s.layer, s.record])));
+      setTokenAsk(null);
+      setSaid(`Saved. Your settings are ${setLabel(set)} as is.`);
+      await load();
+    } catch (err) {
+      if (err instanceof SettingsError && err.status === 401) {
+        setTokenAsk({
+          set,
+          message: err.problems[0]?.message ?? 'Vulcan’s server needs its token to save.'
+        });
+      } else {
+        setQuickError(plainError(err, 'Try again, or set up settings step by step.'));
+      }
+    } finally {
+      setQuick(null);
+    }
+  }
+
+  function applyToken() {
+    if (!tokenAsk) return;
+    setSettingsToken(token);
+    setToken('');
+    void takeAsIs(tokenAsk.set);
+  }
 
   async function saveLayer(layer: string, change: SettingsLayerChange) {
     if (!settings?.etag)
@@ -223,20 +304,72 @@ export function Settings() {
         />
         <SettingsSummary layers={settings.layers} summary={summary} />
         {!settings.exists && (
-          <div className="note n-info" role="status">
+          <div className="note n-info" role="status" data-testid="settings-none">
             <Icon name="question" />
             <div>
               <p>
                 <b>No settings file yet.</b> There is no file at{' '}
                 <span className="mono">{settings.shown_path ?? settings.path}</span>, so these are
                 the shipped settings{settings.base ? `, ${setLabel(settings.base)}` : ''}. To change
-                them, set up your own file first: pick a set and go through its layers.
+                them, set up your own file first: pick a set and go through its layers, or take a
+                shipped set as it is.
               </p>
               <div className="acts">
                 <Link className="btn go" to="/settings/setup">
                   Set up settings
                 </Link>
+                {['ours', 'plain'].map((set) => (
+                  <button
+                    key={set}
+                    className="btn"
+                    type="button"
+                    disabled={quick !== null}
+                    onClick={() => void takeAsIs(set)}
+                  >
+                    {quick === set ? 'Saving…' : `Use ${setLabel(set)} as is`}
+                  </button>
+                ))}
               </div>
+              {quickError && (
+                <p className="err" role="alert">
+                  <Icon name="cross" />
+                  <span>Not saved. {quickError}</span>
+                </p>
+              )}
+              {tokenAsk && (
+                <div className="note n-info" role="alert">
+                  <Icon name="question" />
+                  <div>
+                    <p>
+                      <b>Vulcan needs its token to save.</b> {tokenAsk.message}
+                    </p>
+                    <p>Paste it here. It is kept only until you close Vulcan.</p>
+                    <div className="f">
+                      <label className="fl" htmlFor="quick-token">
+                        Server token
+                      </label>
+                      <input
+                        className="field"
+                        id="quick-token"
+                        type="password"
+                        autoComplete="off"
+                        value={token}
+                        onChange={(e) => setToken(e.target.value)}
+                      />
+                    </div>
+                    <div className="acts">
+                      <button
+                        className="btn go"
+                        type="button"
+                        disabled={!token.trim() || quick !== null}
+                        onClick={applyToken}
+                      >
+                        Use token and save
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
               <p className="hint">Or in a terminal:</p>
               <pre className="cmd">
                 <code>vulcan settings init</code>
@@ -263,6 +396,23 @@ export function Settings() {
             </div>
           </div>
         )}
+        {done && (
+          <div className="notice" role="status" data-testid="check-done">
+            <Icon name="info" />
+            <p>
+              <b>
+                The check of {done.repos} {done.repos === 1 ? 'repo' : 'repos'} is done.
+              </b>{' '}
+              {doneLine(done)}{' '}
+              <Link className="lk" to="/settings/differences">
+                See repo differences
+              </Link>
+            </p>
+            <button className="btn txt" type="button" onClick={() => setDone(null)}>
+              Close
+            </button>
+          </div>
+        )}
         <p className="sr" role="status" aria-live="polite">
           {said}
         </p>
@@ -278,6 +428,7 @@ export function Settings() {
                 canEdit={canEdit}
                 onSave={saveLayer}
                 flag={flags.get(row.layer)}
+                differences={last}
               />
             ))}
           </ol>
