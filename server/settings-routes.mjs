@@ -7,6 +7,11 @@
 //   GET   /settings/layers/:layer   one layer row, ETag
 //   PATCH /settings/layers/:layer   merge one layer; If-Match + bearer token required
 //   GET   /settings/differences     the vs-08 report plus per-layer counts
+//   GET   /settings/app             the app's own preferences: {icon, icons} (vs-21)
+//   PATCH /settings/app             {icon}; If-Match + bearer token required
+//
+// `app` is a preference of the app, not a rule for repos: it never enters a
+// layer row, a difference count or a run's provenance (lib/settings.mjs).
 //
 // The settings file is resolved once, when the app is built (S-24): no route
 // parameter, query or body field selects a file. The app-wide Host/Origin
@@ -28,7 +33,10 @@ import {
   shippedSettings,
   vulcanHome,
   layerRow,
-  appendHistory
+  appendHistory,
+  APP_ICONS,
+  appIcon,
+  saveAppIcon
 } from '../lib/settings.mjs';
 import {
   writeRefusal,
@@ -215,8 +223,75 @@ export function settingsRoutes(app, opts, done) {
       sha256: exists ? loaded.sha256 : null,
       layers: rows,
       options: layerOptions(),
-      counts: layerCounts(rows)
+      counts: layerCounts(rows),
+      app: appBody(loaded)
     };
+  });
+
+  function appBody(loaded) {
+    return { icon: appIcon(loaded.doc), icons: [...APP_ICONS] };
+  }
+
+  // GET /settings/app: the shell reads this on start. A file it can't read
+  // still opens the app, with the maker (the default).
+  app.get('/settings/app', async () => {
+    try {
+      return appBody(load());
+    } catch (e) {
+      if (!(e instanceof SettingsError)) throw e;
+      return { icon: APP_ICONS[0], icons: [...APP_ICONS] };
+    }
+  });
+
+  app.patch('/settings/app', { bodyLimit: MAX_SETTINGS_BYTES }, async (request, reply) => {
+    const refuse = (code, errors) => {
+      logRejected(errors, histOpts, 'server');
+      return reject(reply, code, errors);
+    };
+    const ro = writeRefusal(settingsFile, { env });
+    if (ro) return reject(reply, 409, [{ path: '', rule: 'read-only', message: ro }]);
+    if (!fs.existsSync(settingsFile)) {
+      return reject(reply, 409, [{ path: '', rule: 'no-owner-file', message: 'no owner settings file to change; create one first (vulcan settings init)' }]);
+    }
+    const ifMatch = request.headers['if-match'];
+    if (ifMatch === undefined) {
+      return refuse(428, [{ path: '', rule: 'if-match-required', message: 'send If-Match with the ETag from GET /settings' }]);
+    }
+    const body = request.body;
+    if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+      return refuse(422, [{ path: 'app', rule: 'not-an-object', message: 'the body is {icon}' }]);
+    }
+    const doc = { schema_version: 1, app: Object.assign(Object.create(null), body) };
+    const shape = validateSettings(doc, { kind: 'owner' });
+    if (!shape.ok) return refuse(422, shape.errors);
+    if (!('icon' in body)) return refuse(422, [{ path: 'app.icon', rule: 'missing-key', message: 'is required' }]);
+
+    let loaded;
+    try {
+      loaded = load();
+    } catch (e) {
+      if (!(e instanceof SettingsError)) throw e;
+      return refuse(409, e.errors);
+    }
+    const current = ifMatchTags(ifMatch);
+    if (!current.includes('*') && !current.includes(loaded.sha256)) {
+      return refuse(412, [{ path: '', rule: 'changed-on-disk', message: 'the settings file changed since your GET; reload and try again' }]);
+    }
+    let saved;
+    try {
+      saved = saveAppIcon(settingsFile, body.icon, { env, home, codeRoot, expectedSha: loaded.sha256 });
+    } catch (e) {
+      if (!(e instanceof SettingsError)) throw e;
+      return refuse(e.errors.some((x) => x.rule === 'changed-on-disk') ? 412 : 422, e.errors);
+    }
+    if (saved.changed) {
+      appendHistory(
+        { actor: 'server', app: true, before: saved.before, after: saved.icon, file_sha_before: saved.sha256_before, file_sha_after: saved.sha256_after },
+        histOpts
+      );
+    }
+    reply.header('ETag', etag(saved.sha256_after));
+    return { changed: saved.changed, icon: saved.icon, icons: [...APP_ICONS], sha256: saved.sha256_after };
   });
 
   app.get('/settings/layers/:layer', async (request, reply) => {
