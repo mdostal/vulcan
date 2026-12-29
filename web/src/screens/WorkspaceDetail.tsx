@@ -42,7 +42,7 @@ import {
   type SyncResult,
   type Workspace
 } from '../api';
-import { Band, Icon, Mark, Waiting, type IconName } from '../parts';
+import { Band, EmberScope, Icon, Mark, Waiting, useEmber, type IconName } from '../parts';
 
 function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
@@ -169,6 +169,7 @@ function EditableField({
   }
 
   const changed = draft !== value;
+  const { go, touch } = useEmber(id, changed);
   const describedBy = [hint ? `${id}-h` : '', error ? `${id}-e` : ''].filter(Boolean).join(' ') || undefined;
   return (
     <div className={`editable-field${changed ? ' changed' : ''}${error ? ' failed' : ''}`}>
@@ -190,9 +191,10 @@ function EditableField({
           onChange={(event) => {
             setDraft(event.target.value);
             setSaved(false);
+            touch();
           }}
         />
-        <button className={`btn${changed ? ' go' : ''}`} type="button" onClick={handleSave} disabled={saving || !changed}>
+        <button className={`btn${go ? ' go' : ''}`} type="button" onClick={handleSave} disabled={saving || !changed}>
           {saving ? 'Saving…' : 'Save'}
           <span className="sr"> {label}</span>
         </button>
@@ -467,7 +469,7 @@ export function WorkspaceDetail() {
   }
 
   return (
-    <>
+    <EmberScope>
       <Band>
         {back}
         <h1>{workspace.name}</h1>
@@ -574,6 +576,6 @@ export function WorkspaceDetail() {
           </div>
         </div>
       </div>
-    </>
+    </EmberScope>
   );
 }

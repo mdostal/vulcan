@@ -1,7 +1,7 @@
 // The small parts every screen shares (vs-19), after .pHive/design/app-look/parts.js:
 // the line icons, the place under a field where "Changed" and "Saved" take
 // turns, and the band at the top of a screen.
-import type { ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 
 const PATHS = {
   pencil: <path d="M2 14l1-4 8-8 3 3-8 8z" />,
@@ -68,4 +68,18 @@ export function Band({ children }: { children: ReactNode }) {
       <div className="in">{children}</div>
     </div>
   );
+}
+
+/** Which field was changed last: only its Save is the ember one, so a screen never shows two. */
+const EmberContext = createContext<{ id: string | null; set: (id: string) => void }>({ id: null, set: () => {} });
+
+export function EmberScope({ children }: { children: ReactNode }) {
+  const [id, set] = useState<string | null>(null);
+  return <EmberContext.Provider value={{ id, set }}>{children}</EmberContext.Provider>;
+}
+
+/** For one field: whether its Save is the ember one, and the call to make when it is changed. */
+export function useEmber(fieldId: string, changed: boolean): { go: boolean; touch: () => void } {
+  const ember = useContext(EmberContext);
+  return { go: changed && ember.id === fieldId, touch: () => ember.set(fieldId) };
 }
