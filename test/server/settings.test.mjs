@@ -156,6 +156,47 @@ test('GET /settings/differences returns the vs-08 report and per-layer counts', 
   assert.ok(calls.length > 0, 'the injected runner was used');
 });
 
+test('POST /settings/differences/check runs a check in the background with progress, no token (PANT-4057)', async () => {
+  const sb = sandbox();
+  const run = () => ({ status: 1, stdout: '', stderr: 'offline in tests' });
+  const entries = [{ slug: 'acme/app' }, { slug: 'acme/site' }];
+  const app = buildServer({ env: sb.env, home: sb.home, workspacesFile: path.join(sb.root, 'w2.yaml'), run, differenceEntries: entries });
+
+  const never = await app.inject({ method: 'GET', url: '/settings/differences/last' });
+  assert.deepEqual(never.json(), { checked_at: null, report: null });
+  assert.equal((await app.inject({ method: 'GET', url: '/settings/differences/check' })).json().running, false);
+
+  const started = await app.inject({ method: 'POST', url: '/settings/differences/check' });
+  assert.equal(started.statusCode, 202);
+  assert.deepEqual(started.json(), { running: true, total: 2, done: 0, current: 'acme/app', checked_at: null, error: null });
+  // A second start while one runs joins it.
+  assert.equal((await app.inject({ method: 'POST', url: '/settings/differences/check' })).json().total, 2);
+
+  let state;
+  for (let i = 0; i < 50; i++) {
+    state = (await app.inject({ method: 'GET', url: '/settings/differences/check' })).json();
+    if (!state.running) break;
+    await new Promise((r) => setImmediate(r));
+  }
+  assert.equal(state.running, false);
+  assert.ok(state.checked_at);
+  const last = (await app.inject({ method: 'GET', url: '/settings/differences/last' })).json();
+  assert.equal(last.checked_at, state.checked_at);
+  assert.deepEqual(last.report.repos.map((r) => r.slug), ['acme/app', 'acme/site']);
+  assert.equal(last.report.ok, false);
+  assert.deepEqual(Object.keys(last.report.counts), LAYER_IDS);
+});
+
+test('GET /settings/differences is remembered as the last check (PANT-4057)', async () => {
+  const sb = sandbox();
+  const run = () => ({ status: 1, stdout: '', stderr: 'offline in tests' });
+  const app = buildServer({ env: sb.env, home: sb.home, workspacesFile: path.join(sb.root, 'w2.yaml'), run, differenceEntries: [{ slug: 'acme/app' }] });
+  await app.inject({ method: 'GET', url: '/settings/differences' });
+  const last = (await app.inject({ method: 'GET', url: '/settings/differences/last' })).json();
+  assert.ok(last.checked_at);
+  assert.equal(last.report.repos[0].slug, 'acme/app');
+});
+
 // ---------------------------------------------------------------------------
 // Host / Origin / CORS (S-20, S-21, S-9)
 // ---------------------------------------------------------------------------
