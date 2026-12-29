@@ -80,7 +80,7 @@ rules:
         - { text: '- In your PR description / ticket handoff, list every acceptance criterion with exact verification commands and pass/fail results.', owners: [merge_gate], plain: '' }
         - owners: [merge_gate]
           parts:
-            - { text: "- **`scripts/verify` is the one local check.** It runs the repo's build, lint, typecheck and tests and is the same script the ", owners: [merge_gate], plain: '' }
+            - { text: "- **`scripts/verify` is the one local check.** It runs whichever of build, lint, typecheck and tests the repo has, and is the same script the ", owners: [merge_gate], plain: '' }
             - { text: 'Pantheon gate', owners: [merge_gate:verify-plus-pantheon-gate], plain: 'merge gate' }
             - { text: ' runs. Never make it pass trivially: a repo with no tests gets tests, not an empty script.', owners: [merge_gate], plain: '' }
         - { text: '- **Enable the pre-push hook once per clone:** `git config core.hooksPath .githooks`. `.githooks/pre-push` runs `scripts/verify` before every push and refuses direct pushes to `main` and the working branch.', owners: [merge_gate], plain: '' }
@@ -260,5 +260,5 @@ pr:
   body_hive_config: { text: '- Configures `hive.config.yaml` with `task_tracking.adapter: multica`', owners: [tickets:multica], plain: '' }
   verify_line:
     parts:
-      - { text: '- Adds `scripts/verify`, the one entry point for build, lint, typecheck and test', owners: [merge_gate], plain: '- Adds `scripts/verify`, the one entry point for build, lint, typecheck and test' }
+      - { text: '- Adds `scripts/verify`, the one entry point for the checks available in this repo', owners: [merge_gate], plain: '- Adds `scripts/verify`, the one entry point for the checks available in this repo' }
       - { text: '; the Pantheon gate step `verify` runs it once this merges', owners: [merge_gate:verify-plus-pantheon-gate], plain: '' }
