@@ -503,7 +503,7 @@ export function Walk({ set, options, path, onBack, onSave }: Props) {
                           className="field"
                           id={`${id}-choice`}
                           value={draft.choice}
-                          aria-describedby={`${id}-choice-a`}
+                          aria-describedby={draft.choice && choiceWords(opt, draft.choice).about ? `${id}-choice-a` : undefined}
                           onChange={(e) => setDraft({ ...draft, choice: e.target.value })}
                         >
                           {!draft.choice && <option value="">Pick a choice</option>}

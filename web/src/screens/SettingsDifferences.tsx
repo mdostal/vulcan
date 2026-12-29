@@ -151,7 +151,7 @@ export function SettingsDifferences() {
     getSettings().then(
       (s) => {
         setTitles(new Map(s.layers.map((l) => [l.layer, l.title])));
-        setOptions(new Map(s.options.map((o) => [o.layer, o])));
+        setOptions(new Map((s.options ?? []).map((o) => [o.layer, o])));
       },
       () => {}
     );

@@ -274,7 +274,7 @@ export function LayerRow({ row, options, canEdit, onSave }: Props) {
                         className="field"
                         id={`${id}-choice`}
                         value={draft.choice}
-                        aria-describedby={`${id}-choice-a`}
+                        aria-describedby={draft.choice && choiceWords(options, draft.choice).about ? `${id}-choice-a` : undefined}
                         onChange={(e) => setDraft({ ...draft, choice: e.target.value })}
                       >
                         {!draft.choice && <option value="">Pick a choice</option>}
