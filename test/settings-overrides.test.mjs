@@ -454,6 +454,9 @@ function overrideWorld(devOverride) {
   return { f, devSha };
 }
 
+// vs-10: a changing run with no owner file needs an explicit set (S-31).
+const AS_DISPATCHED = { VULCAN_SETTINGS_SET: 'ours' };
+
 const overrideWrites = (records) =>
   records.filter(
     (r) =>
@@ -466,7 +469,7 @@ const overrideWrites = (records) =>
 test('CLI maintain --fix: one blocking deviation, dev override only, no write to the override (S-1, S-3, AC11)', () => {
   const { f, devSha } = overrideWorld(REQUIRED);
   try {
-    const r = f.vulcan(['maintain', 'mdostal/ov-app', '--fix', '--json']);
+    const r = f.vulcan(['maintain', 'mdostal/ov-app', '--fix', '--json'], { env: AS_DISPATCHED });
     const out = JSON.parse(r.stdout);
     const deviations = (list) =>
       list.filter((x) => x.check.startsWith('settings-deviation') && !x.advisory);
@@ -510,7 +513,7 @@ test('CLI baseline --apply: wire renders under the working-branch override, not 
       '--no-multica',
       '--repos',
       'mdostal/ov-app'
-    ]);
+    ], { env: AS_DISPATCHED });
     const out = JSON.parse(r.stdout);
     const row = out.results[0];
     const meta = {

@@ -30,12 +30,67 @@ docker run --rm vulcan provision mdostal/my-new-repo --dry --json
 docker run --rm \
   -e GH_TOKEN \
   -e MULTICA_TOKEN -e MULTICA_SERVER_URL -e MULTICA_WORKSPACE_ID \
+  -v ~/.vulcan/settings.yaml:/etc/vulcan/settings.yaml:ro \
   -v vulcan-work:/work \
   vulcan provision mdostal/my-new-repo --json
 ```
 
 The entrypoint passes every argument to `vulcan`, so any command and flag from
 the CLI works (`status`, `import --verify-only --json`, `--profile`, ...).
+
+## Owner settings
+
+The image reads your owner settings file (see [Settings](settings.md)) from
+`/etc/vulcan/settings.yaml` (`VULCAN_SETTINGS`). Mount it read-only, outside
+`/work`:
+
+```bash
+-v ~/.vulcan/settings.yaml:/etc/vulcan/settings.yaml:ro
+```
+
+Keep it out of `/work` on purpose: `/work` holds the checkouts Vulcan writes
+to, and the owner file must never sit where a target repo's files could reach
+it. Per-repo overrides come from each repo's own git history, never from a
+mount.
+
+**Changing runs fail closed.** `provision`, `import`, `kickoff`,
+`baseline --apply`, `maintain --fix`, `nurse` and `fleet --apply` refuse
+before their first `gh`, `git` or `multica` call when no owner file resolves.
+The error names every path it tried. This applies everywhere, not only in the
+container: the interim fallback to shipped **ours** for changing runs is gone.
+
+The only way to run a changing command without an owner file is to name a
+shipped set on purpose: `-e VULCAN_SETTINGS_SET=ours` (or `plain`), or
+`--settings-set ours|plain`. The result and `runs.jsonl` record it in
+`settings.source`, e.g. `shipped:plain (VULCAN_SETTINGS_SET)` or
+`shipped:plain (--settings-set)`.
+
+Report-only runs (`status`, `maintain`, `baseline` without `--apply`,
+`fleet` without `--apply`) and `--dry` / `--verify-only` runs keep going on
+shipped **ours** and label it `shipped:ours (no owner file)`.
+
+**Settings are read-only in the container.** The image sets
+`VULCAN_CONTAINER=1`, so `vulcan settings init`, `settings set` and
+`settings accept-deviation` refuse. Edit the file on the host.
+
+## S-12: Vulcan never runs target-repo code
+
+Vulcan reads, writes and pushes files in target repos, but it never runs
+target-repo code: no install scripts, builds, tests or hooks from a checkout.
+That invariant (S-12) is why a read-only mount is enough to protect the owner
+file. Any future story that would run target-repo code inside the container
+must first move the owner settings out of that process's reach.
+
+## Rollout order
+
+1. The Pantheon dispatcher change lands first: PANT-4060 (pantheon-v2 PR
+   #1091, merged). `provisionDockerArgs` passes `-e VULCAN_SETTINGS_SET=ours`,
+   or mounts `$VULCAN_SETTINGS_HOST_FILE` at
+   `/etc/vulcan/settings.yaml:ro` when that variable is set.
+2. Then this image (PANT-3955), which fails closed without an owner file.
+
+Shipping the image before the dispatcher change would make every dispatched
+changing run refuse.
 
 ## The `--json` result
 
@@ -93,6 +148,9 @@ fail.
 | `VULCAN_CODE_ROOT` | `/work/code` | Where checkouts land. |
 | `VULCAN_META_REPO` | `<code-root>/Dostal-Pantheon-Hive-v1` | Meta manifest repo (`repos.yaml`). |
 | `VULCAN_HOME` | `/work/.vulcan` | Run log directory. |
+| `VULCAN_SETTINGS` | `/etc/vulcan/settings.yaml` | Owner settings file. Mount it read-only (see [Owner settings](#owner-settings)). |
+| `VULCAN_SETTINGS_SET` | unset | `ours` or `plain`: run changing commands on a shipped set when no owner file is mounted. Recorded in `settings.source`. |
+| `VULCAN_CONTAINER` | `1` | Makes `settings init` / `set` / `accept-deviation` refuse. |
 | `VULCAN_GIT_NAME`, `VULCAN_GIT_EMAIL` | `Vulcan`, `vulcan@users.noreply.github.com` | Commit identity when no `~/.gitconfig` is mounted. `GIT_AUTHOR_*` / `GIT_COMMITTER_*` override it. |
 
 The container runs as the unprivileged `node` user. Mount a volume at `/work`

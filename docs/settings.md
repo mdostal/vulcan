@@ -29,9 +29,18 @@ atomically, with mode `0600`.
 
 A command that changes things refuses to run in two cases:
 
-- There is no owner file at all. Set `VULCAN_SETTINGS_SET=ours` or
-  `VULCAN_SETTINGS_SET=plain` to run on a shipped set on purpose.
+- There is no owner file at all. It stops before its first `gh`, `git` or
+  `multica` call and names the paths it tried. Set `VULCAN_SETTINGS_SET=ours`
+  or `VULCAN_SETTINGS_SET=plain` (or pass `--settings-set ours|plain`) to run
+  on a shipped set on purpose; `settings.source` then reads
+  `shipped:<set> (VULCAN_SETTINGS_SET)` or `shipped:<set> (--settings-set)`.
 - The owner file has no `base:`.
+
+Changing commands are `provision`, `import`, `kickoff`, `baseline --apply`,
+`maintain --fix`, `nurse` and `fleet --apply`. Report-only runs and `--dry` /
+`--verify-only` keep going on shipped ours, labelled
+`shipped:ours (no owner file)`. In the container, see
+[Owner settings](container.md#owner-settings).
 
 A read-only command such as `settings show` treats a file with no `base:` as
 based on ours and says so.

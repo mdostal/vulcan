@@ -45,6 +45,8 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund && npm cache clean --force
 COPY bin ./bin
 COPY lib ./lib
+# The shipped sets (ours, plain) lib/settings.mjs reads when there is no owner file.
+COPY settings ./settings
 # configure-branch-policy scaffolds these two into target repos
 # (CANONICAL_WORKFLOWS_DIR in lib/provision.mjs).
 COPY .github/workflows/ci.yml .github/workflows/promote.yml ./.github/workflows/
@@ -52,9 +54,15 @@ COPY docker/entrypoint.sh /usr/local/bin/vulcan-entrypoint
 
 # Checkouts and the meta repo land under /work (mount a volume there to keep
 # them); the run log goes to $VULCAN_HOME/runs.jsonl.
+# The owner settings come in read-only at /etc/vulcan/settings.yaml, outside
+# /work (vs-10, S-32): -v ~/.vulcan/settings.yaml:/etc/vulcan/settings.yaml:ro.
+# With no file there, changing commands refuse unless VULCAN_SETTINGS_SET=ours|plain
+# (S-30, S-31). VULCAN_CONTAINER=1 makes `settings set|init` refuse (S-33).
 ENV NODE_ENV=production \
     VULCAN_CODE_ROOT=/work/code \
-    VULCAN_HOME=/work/.vulcan
+    VULCAN_HOME=/work/.vulcan \
+    VULCAN_SETTINGS=/etc/vulcan/settings.yaml \
+    VULCAN_CONTAINER=1
 RUN install -d -o node -g node /work
 USER node
 WORKDIR /work

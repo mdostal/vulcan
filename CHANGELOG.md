@@ -6,6 +6,17 @@ All notable changes to Vulcan are documented in this file.
 
 ### Added
 
+- **Changing runs fail closed without an owner settings file (PANT-3955).**
+  `provision`, `import`, `kickoff`, `baseline --apply`, `maintain --fix`,
+  `nurse` and `fleet --apply` now refuse before any `gh`, `git` or `multica`
+  call when no owner file resolves, and name the paths tried. The interim
+  fallback to shipped ours for changing runs is gone. `VULCAN_SETTINGS_SET=ours|plain`
+  or the new `--settings-set ours|plain` flag is the only explicit fallback, and
+  `settings.source` records it. The image now ships `settings/`, sets
+  `VULCAN_SETTINGS=/etc/vulcan/settings.yaml` and `VULCAN_CONTAINER=1`, and
+  `docs/container.md` documents the read-only mount, the S-12 invariant and
+  the rollout order (dispatcher change PANT-4060 first).
+
 - **Settings summary (PANT-4054).** Settings and the setup review open with
   a rack of 16 cells, one per layer the server sends, filled by strictness.
   Settings then lists the repos that block and the layers not chosen (each
