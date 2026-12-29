@@ -5,3 +5,6 @@ package-lock.json
 .pHive
 .gitignore
 .prettierignore
+# made by tools/brand-kit/tokens.mjs; scripts/verify checks them byte for byte
+web/src/tokens.css
+docs/stylesheets/tokens.css

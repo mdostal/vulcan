@@ -28,3 +28,7 @@ Every key goes in as the environment variable `K`, never as an argument.
 - `PLAYWRIGHT` is a `package.json` of a project that has Playwright. `PERSONAS` is `personas-30.md` from the `ariadne-ui-overhaul` skill.
 - The models often draw four logos in one picture. `prepare.mjs` cuts them apart (`1g0a` to `1g0d`); look at the contact sheet, and use `--whole` if it cut a logo in two.
 - `--score` and `--argue` only ask the judges whose answer is missing, so run them again after an error. For a new pick, remove the folder `panel` first.
+
+## Tokens
+
+`node tokens.mjs` makes `.pHive/brand/tokens.json` from `brand-system.yaml`, then `web/src/tokens.css` and `docs/stylesheets/tokens.css` from the tokens. Run it after every change to the brand or to `motion.yaml`. `node tokens.mjs --check` changes nothing; `scripts/verify` runs it and fails if a file differs, a pair in `contrast` falls below its limit or is written with a ratio that does not measure true, a role lacks a light or dark value, or a movement lacks its trigger, duration, meaning or less-motion fallback.

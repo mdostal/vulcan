@@ -11,6 +11,9 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 echo "== build"
 npm run --silent build
 
+echo "== brand"
+node tools/brand-kit/tokens.mjs --check
+
 echo "== lint"
 npm run --silent lint
 
