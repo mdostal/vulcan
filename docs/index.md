@@ -25,6 +25,7 @@ Vulcan is not a long-running service: each run does one job and exits. See [ADR 
 | Provision a new repo               | [provision](commands/provision.md) |
 | Check a repo's state               | [status](commands/status.md)    |
 | Install a skill or MCP             | [skill](commands/skill.md) / [mcp](commands/mcp.md) |
+| Know what a repo check-up checks   | [Repo check-up rules](checkup.md) |
 | Understand the internals           | [Architecture](architecture.md) |
 | Add a new adapter                  | [Workspace Adapters](adapters.md) |
 | Contribute                         | [Contributing](contributing.md) |

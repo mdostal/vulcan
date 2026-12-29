@@ -47,6 +47,10 @@ Facts checked on this branch (from `dev` at `fed917f`):
 
 ### Q4 is superseded for the repo check-up screens only
 
+This ADR lifts ADR 0001 Q4 for `/repos*` only. It opens exactly three screens, `/repos`,
+`/repos/:owner/:repo` and `/repos/:owner/:repo/panel/:run`, and no other. Every new route sits
+behind ADR 0002's guards, which come with vs-12 (next section).
+
 New UI work is allowed in `web/`, `server/` and `src-tauri/` for exactly these items:
 
 - **`/repos`**: every repo Vulcan knows, with status counts (unknown is never counted as
@@ -90,7 +94,8 @@ A check-up makes only GET calls to GitHub. It imports no write function. A test 
 `checkup` and `checkup --all` with a recording runner and fails on any non-GET `gh` call, any
 `git push`, and any Multica call that changes something. The check-up may write one file
 outside the repo, `$VULCAN_HOME/checkups/<owner>__<name>.json`. Every local file the epic
-writes is listed in `docs/checkup.md`.
+writes is listed in [Repo check-up: the rules](../checkup.md#local-files), the one page that
+says what a check-up does.
 
 ### The panel reads the kit's run folders and serves only checked PNGs
 
