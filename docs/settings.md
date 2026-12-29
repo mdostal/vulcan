@@ -157,6 +157,37 @@ From lowest to highest precedence:
 A layer missing from the owner file comes from the recorded base only. With
 `base: plain`, a missing layer is never filled in from ours.
 
+## Repo overrides in maintain, baseline and fleet
+
+Vulcan reads `.vulcan/settings.yaml` only from the repo's merged working
+branch, through the GitHub API. It pins the branch head to a commit
+(`gh api repos/<repo>/commits/<branch>`) and then reads the file at that
+commit (`contents/.vulcan/settings.yaml?ref=<sha>`). An override that exists
+only on a PR branch, in a local working tree or in a throwaway clone is
+ignored. The applied override is recorded as `{repo, ref, commit_sha, sha256}`
+in the result's `override` key and in `settings.overrides` (provenance).
+
+- The top level holds only `schema_version` (the file format, `1`) and
+  `overrides`. An entry holds only `layer`, `choice`, `details` and `reason`.
+  `places`, `base`, `accepted_deviations`, an unknown key at the top level, or
+  `schema_version`, `base` or `places` inside an entry rejects the whole file.
+  The `settings-override` finding names the path and says no entry applied.
+- A credential shape (the same checks as the owner file) or YAML anchors and
+  aliases refuse the file. The finding names the path and the rule, never the
+  value.
+- A required-layer override changes nothing Vulcan writes. `maintain` reports
+  it as one blocking `settings-deviation.<layer>` finding. It is advisory when
+  the owner file's `accepted_deviations` lists the repo, the layer and the
+  sha256 of the current `reason`.
+- A preferred or allowed override with no `reason` still applies and gets an
+  advisory `settings-override-reason.<layer>` finding.
+- `maintain --fix` never writes, edits or removes `.vulcan/settings.yaml`.
+- `fleet` stores each repo's override `{sha256, commit_sha}` in its state file
+  and reports a new, changed or removed override as an advisory
+  `settings-override-new|changed|removed` finding. This is separate from drift.
+- A `reason` is shown as one line of at most 500 characters, with control
+  characters stripped and `@` escaped as `\@`.
+
 ## What the rule file says
 
 `vulcan baseline --apply` (and the other commands that write the
@@ -289,6 +320,7 @@ vulcan settings get <layer> [--json]
 vulcan settings set <layer> [--choice X] [--strictness Y] [--why "..."] \
     [--detail k=v ...] [--source S] [--ref NAME ...] [--yes]
 vulcan settings accept-deviation <owner/repo> <layer> [--branch <wb>]
+vulcan settings differences [<owner/repo> ...] [--repos a/b,c/d] [--gods-yaml <path>] [--no-multica] [--json]
 ```
 
 `show` and `get` only read. `show` prints each layer's source (`shipped:<set>`,
@@ -360,6 +392,21 @@ rule only. If a refused value looks like a credential, `set` also warns that
 it came in on the command line and may be in your shell history, so rotate it.
 
 `accepted_deviations` cannot be changed with `set`.
+
+### `settings differences`
+
+Lists, for each repo, every override entry on its merged working branch:
+layer, owner value, repo value, strictness, reason (sanitised) and status
+(`applied`, `applied, reason missing (advisory)`, `deviation (blocking)`,
+`deviation, accepted (advisory)` or `refused: …`). With no repo arguments it
+reads the same repo list as `baseline`. It exits 1 when a repo can't be read,
+an override is refused or a deviation is blocking.
+
+```text
+mdostal/ov-app (origin/dev@0123456789ab):
+  - merge_gate: owner verify-plus-pantheon-gate, repo verify-local, required; deviation (blocking); reason: no gate yet
+acme/plain (origin/dev@89abcdef0123): no override
+```
 
 ### `settings accept-deviation`
 
