@@ -6,7 +6,8 @@ import type { ChoiceWords, SettingsLayerOptions } from './api';
 
 /** The words for one choice or source id of a layer. */
 export function choiceWords(options: SettingsLayerOptions | undefined, id: string): ChoiceWords {
-  const words = options?.labels && Object.hasOwn(options.labels, id) ? options.labels[id] : undefined;
+  const words =
+    options?.labels && Object.hasOwn(options.labels, id) ? options.labels[id] : undefined;
   return words ?? { label: id };
 }
 
@@ -19,14 +20,21 @@ export function detailLabel(options: SettingsLayerOptions | undefined, key: stri
 }
 
 /** A detail value in words: yes/no for a boolean, the server's label for an enum value. */
-export function detailValue(options: SettingsLayerOptions | undefined, key: string, value: string | boolean): string {
+export function detailValue(
+  options: SettingsLayerOptions | undefined,
+  key: string,
+  value: string | boolean
+): string {
   if (typeof value === 'boolean') return value ? 'yes' : 'no';
   const labels = options?.details?.[key]?.labels;
   return labels && Object.hasOwn(labels, value) ? labels[value].label : value;
 }
 
 /** "Pull requests: One commit each · Review depth: Standard". */
-export function detailsText(options: SettingsLayerOptions | undefined, details: Record<string, string | boolean>): string {
+export function detailsText(
+  options: SettingsLayerOptions | undefined,
+  details: Record<string, string | boolean>
+): string {
   return Object.entries(details)
     .map(([k, v]) => `${detailLabel(options, k)}: ${detailValue(options, k, v)}`)
     .join(' · ');
@@ -54,7 +62,12 @@ export function valueWords(
     else {
       const pairs = inside.split(', ').map((p) => /^(\S+) (.*)$/.exec(p));
       rest = pairs.every((p) => p && options.details && Object.hasOwn(options.details, p[1]))
-        ? pairs.map((p) => `${detailLabel(options, p![1])}: ${detailValue(options, p![1], p![2] === 'true' ? true : p![2] === 'false' ? false : p![2])}`).join(' · ')
+        ? pairs
+            .map(
+              (p) =>
+                `${detailLabel(options, p![1])}: ${detailValue(options, p![1], p![2] === 'true' ? true : p![2] === 'false' ? false : p![2])}`
+            )
+            .join(' · ')
         : inside;
     }
   }

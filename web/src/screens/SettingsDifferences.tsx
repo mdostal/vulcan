@@ -22,8 +22,10 @@ import {
   getSettingsDifferences,
   type SettingsDifferenceRepo,
   type SettingsDifferenceRow,
-  type SettingsDifferences as DifferencesBody
+  type SettingsDifferences as DifferencesBody,
+  type SettingsLayerOptions
 } from '../api';
+import { ChoiceText } from '../components/ChoiceText';
 import { NotChosenPill, StrictnessBadge } from '../components/StrictnessBadge';
 import { Band, Icon, Waiting, plainError, type IconName } from '../parts';
 
@@ -123,6 +125,7 @@ export function SettingsDifferences() {
   const [params] = useSearchParams();
   const [body, setBody] = useState<DifferencesBody | null>(null);
   const [titles, setTitles] = useState<Map<string, string>>(new Map());
+  const [options, setOptions] = useState<Map<string, SettingsLayerOptions>>(new Map());
   const [loadError, setLoadError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [checkedAt, setCheckedAt] = useState<Date | null>(null);
@@ -144,9 +147,12 @@ export function SettingsDifferences() {
 
   useEffect(() => {
     void load();
-    // Layer titles are a nicety: the list works on layer ids if settings can't be read.
+    // Layer titles and choice words are a nicety: the list works on ids if settings can't be read.
     getSettings().then(
-      (s) => setTitles(new Map(s.layers.map((l) => [l.layer, l.title]))),
+      (s) => {
+        setTitles(new Map(s.layers.map((l) => [l.layer, l.title])));
+        setOptions(new Map(s.options.map((o) => [o.layer, o])));
+      },
       () => {}
     );
   }, [load]);
@@ -370,10 +376,14 @@ export function SettingsDifferences() {
                           <span className="ly">{title(d.row.layer)}</span>
                         </td>
                         <td role="cell" data-l="The repo has">
-                          <span className="ch">{d.row.repo ?? '—'}</span>
+                          <span className="ch">
+                            {d.row.repo ? <ChoiceText options={d.row.layer ? options.get(d.row.layer) : undefined} value={d.row.repo} /> : '—'}
+                          </span>
                         </td>
                         <td role="cell" data-l="Your setting">
-                          <span>{d.row.owner ?? '—'}</span>
+                          <span>
+                            {d.row.owner ? <ChoiceText options={d.row.layer ? options.get(d.row.layer) : undefined} value={d.row.owner} /> : '—'}
+                          </span>
                           {d.row.strictness && (
                             <span className="str">
                               <Strictness value={d.row.strictness} />

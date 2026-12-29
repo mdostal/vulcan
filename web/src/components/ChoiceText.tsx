@@ -4,7 +4,13 @@
 import type { SettingsLayerOptions } from '../api';
 import { valueWords } from '../words';
 
-export function ChoiceText({ options, value }: { options: SettingsLayerOptions | undefined; value: string }) {
+export function ChoiceText({
+  options,
+  value
+}: {
+  options: SettingsLayerOptions | undefined;
+  value: string;
+}) {
   const w = valueWords(options, value);
   return (
     <span title={w.id ?? undefined} data-choice-id={w.id ?? undefined}>
