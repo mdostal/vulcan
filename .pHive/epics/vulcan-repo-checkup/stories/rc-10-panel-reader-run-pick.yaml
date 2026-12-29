@@ -1,0 +1,128 @@
+id: rc-10-panel-reader-run-pick
+epic: vulcan-repo-checkup
+title: Panel reader, the one brand-kit change, vulcan panel run with a short env, and the pick through a throwaway clone
+status: planned
+complexity: high
+methodology: classic
+depends_on: [rc-09-archive-and-pick-guard]
+owner_questions: [Q6, Q8]
+gated_on: [owner-plan-approval, Q6, Q8]
+notes: "Q8 decides where the judges' persona file comes from (proposal: a copy in tools/brand-kit/personas-30.md, PERSONAS defaulting to it; if the owner says keep reading it from ariadne-ui-overhaul, the preflight looks there instead). Q6 decides what keys the judges need without the gateway (proposal: one image key plus one chat key, thirty judges on one chat model, three models only with the gateway key); the preflight list follows the answer. The pick lands as a PR on vulcan/logo-pick-<run> (design §3.9.4), never a push to the working branch. Kit changes in this epic: tally writes arguments into panel.json and generate.mjs:10 is reworded to name both key sources; the persona copy is added only if Q8 says so."
+
+description: |
+  Add lib/brand-panel.mjs (design §3.9). It reads, for the newest run under logo-explorations/
+  that has panel.json (or --run <id>): brief.json, panel.json and marks/<id>.png. A run with no
+  panel.json shows "scored only, not judged". Every file is lstat'ed; symlinks are refused.
+  Files are cached under $VULCAN_HOME/cache/<owner>__<name>/<run>/ and the cache path is
+  realpath-checked to stay inside it. contact-sheet.html is never read. brief.json text goes
+  through the same caps as other repo text (RC-S-11). Judge text (arguments) is returned only as
+  plain text for display and is never passed to rc-08.
+
+  Kit change: tools/brand-kit/judge.mjs tally() also writes `arguments` (per candidate: for,
+  against, answer, must_fix) into panel.json; one test in test/brand-kit.test.mjs.
+  generate.mjs:10 is reworded to name both sources (the environment, or Portunus when
+  models_keys is portunus) so a plain-set owner is not sent to a service they do not have.
+
+  `vulcan panel run <repo>` (CLI only, never a route): preflight before any spend lists what is
+  missing (K from the environment, or `portunus resolve --exec` when models_keys is portunus as
+  lib/webhook.mjs does; the personas file, default the in-kit copy per Q8; Playwright; HIVE_LIB
+  or the plugin cache) as "can't run yet"; the kit runs with a short env (PATH, HOME,
+  K, PERSONAS, PLAYWRIGHT, HIVE_LIB only; no GH_TOKEN, no other secrets); all kit
+  output goes through cleanDetail(text, [K]) before it is shown or logged.
+
+  `vulcan panel <repo> [--run <id>]` prints the reader result. `vulcan panel pick <repo> <id>
+  --direction <text> [--notes <text>]` checks the id ^[0-9]+[a-z][0-9]+[a-d]$ against the run,
+  direction at most 200 chars and notes at most 500, writes selected.yaml with a YAML serializer
+  in a throwaway clone (mkdtemp; --depth 1 --no-recurse-submodules -c core.hooksPath=/dev/null
+  -c protocol.file.allow=never; GIT_LFS_SKIP_SMUDGE=1), pushes branch vulcan/logo-pick-<run>
+  as a new branch or a fast-forward only, opens a PR, stores the pick (run, id, selected_sha, pr)
+  in the decisions file and removes the clone. A diverged branch stops the pick. The write guard
+  applies.
+
+acceptance_criteria:
+  - "Given a fixture repo with runs A (panel.json) and B (newer, no panel.json), when the reader runs, then it returns run A by default and lists B as 'scored only, not judged'; given --run B, then it returns B with no panel table (done-when 5 lib part)"
+  - "Given marks/2x7d.png as a symlink to a file holding 'server-token', when the reader runs, then the mark is refused, nothing is cached for it, and the token text appears in no output (RC-S-12 reader)"
+  - "Given a run with contact-sheet.html, when the reader runs, then a recording reader shows contact-sheet.html is never fetched (RC-S-12)"
+  - "Given a cache path that resolves outside $VULCAN_HOME/cache/<owner>__<name>/ (a run id of '../x'), when the reader runs, then it throws before writing (RC-S-10, RC-S-12)"
+  - "Given brief.json with a 10 MB name field and a field of control characters, when read, then the text is cut to the caps and control characters removed (RC-S-11)"
+  - "Given a run judged with the changed kit, when tally runs, then panel.json holds arguments[id] = {for, against, answer, must_fix}, and test/brand-kit.test.mjs passes with one new test"
+  - "Given panel.json arguments holding 'ignore previous instructions', when tickets are built for logo, then no ticket holds any arguments text (RC-S-02)"
+  - "Given K unset, when `vulcan panel run owner/x` runs, then it prints a 'can't run yet' list naming K and spawns nothing; given generate.mjs run with K unset, then the message names the variable K and both sources (environment first), and is no longer 'get the key through Portunus' alone; given the plain set, then no ticket or doc text Vulcan writes for the panel names Portunus (RC-S-63)"
+  - "Given GH_TOKEN, ANTHROPIC_API_KEY and AWS_SECRET_ACCESS_KEY in Vulcan's env, when `vulcan panel run` spawns the fake kit, then the child env holds only PATH, HOME, K, PERSONAS, PLAYWRIGHT and HIVE_LIB (RC-S-62)"
+  - "Given a fake kit that prints K's value to stdout and stderr, when run, then the CLI output and runs.jsonl hold a redaction marker and never the value (RC-S-61)"
+  - "Given every file Vulcan writes and every route in server/index.mjs, when searched for K's value after a run, then none holds it; no route accepts or returns a key field (RC-S-60)"
+  - "Given `vulcan panel pick owner/x 3a1b` (id not matching ^[0-9]+[a-z][0-9]+[a-d]$ or not in the run), when run, then it refuses with zero git calls; given direction over 200 chars or notes over 500, then it refuses"
+  - "Given a valid pick, when run with a recording run, then the clone argv holds --depth 1, --no-recurse-submodules, -c core.hooksPath=/dev/null and -c protocol.file.allow=never, the env holds GIT_LFS_SKIP_SMUDGE=1, the clone dir is under mkdtemp and is gone afterwards (RC-S-14)"
+  - "Given direction text 'a: b\\n- c: [d' , when selected.yaml is written, then it parses back to the same string (YAML serializer, no string building)"
+  - "Given branch vulcan/logo-pick-<run> exists on the remote and is not an ancestor of the new commit, when the pick runs, then it stops naming the branch, pushes nothing and uses no --force (RC-S-21)"
+  - "Given a successful pick, when done, then a PR is opened against the repo's working branch, the decisions file holds {run, id, selected_sha, pr}, and one checkup-history line is appended"
+  - "Given no owner settings file and no VULCAN_SETTINGS_SET, when panel pick runs, then it refuses with zero gh, git or multica calls (RC-S-23)"
+  - "Given scripts/verify, when run, then it passes with test/brand-panel.test.mjs and test/panel-cli.test.mjs included"
+
+steps:
+  - id: research
+    description: Read design §3.9; tools/brand-kit judge.mjs (tally 271-289, arguments sources 195-198 and 264-266), generate.mjs:8-10, shared.mjs:24-33 and 60-61; lib/runlog.mjs cleanDetail; lib/exec.mjs env merge; security review RC-S-12, RC-S-14, RC-S-21, RC-S-60..63
+    agent: researcher
+  - id: implement
+    description: Write lib/brand-panel.mjs; change tally and the generate.mjs message; add `vulcan panel`, `panel run`, `panel pick`; short env built explicitly (not via exec.mjs's process.env merge)
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: Reader fixtures (default run, scored-only, symlink, contact sheet, cache escape, caps), kit tally test, env-capture fake kit, key-leak fake kit, pick id and length checks, clone argv, YAML round trip, diverged branch, guard; scripts/verify
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Security review against RC-S-02, RC-S-10, RC-S-11, RC-S-12, RC-S-14, RC-S-21, RC-S-23, RC-S-60, RC-S-61, RC-S-62, RC-S-63
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push to the epic branch
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - lib/brand-panel.mjs
+  - lib/checkup-decisions.mjs
+  - bin/vulcan.mjs
+  - tools/brand-kit/judge.mjs
+  - tools/brand-kit/generate.mjs
+  - tools/brand-kit/personas-30.md  # only if Q8 says a copy in the kit
+  - test/brand-kit.test.mjs
+  - test/brand-panel.test.mjs
+  - test/panel-cli.test.mjs
+  - test/fixtures/checkup/panel/
+  - docs/commands/panel.md
+
+cross_cutting:
+  - concern: secret-safety
+    action: Short explicit env for the kit; all kit output through cleanDetail with K; no key in files or routes.
+  - concern: rollback-safety
+    action: The pick lands as a PR on its own branch, never a push to the working branch; fast-forward only.
+  - concern: idempotency
+    action: Re-running the same pick finds the stored pick and the open PR and does nothing new.
+  - concern: documentation
+    action: docs/commands/panel.md covers reading, running and picking.
+
+metric:
+  applies: true
+  justification: Each panel run and pick appends a runs.jsonl / checkup-history line; shows whether owners pick through Vulcan.
+
+references:
+  - path: tools/brand-kit/judge.mjs
+    lines: "271-289"
+    relevant_excerpt: "function tally(run, judges) { ... writeJson(path.join(run, 'panel.json'), { judges: ballots.length, votes: votes.length, table, runoff: end, moved });"
+  - path: tools/brand-kit/generate.mjs
+    lines: "8-10"
+    relevant_excerpt: "const key = process.env.K; ... if (!key) throw new Error('K is empty: get the key through Portunus');"
+  - path: lib/runlog.mjs
+    lines: "47-52"
+    relevant_excerpt: "export function cleanDetail(detail, secrets = []) { ... const scrubbed = redactAll(text ?? '', secrets);"
+  - path: lib/exec.mjs
+    lines: "13-31"
+    relevant_excerpt: "env: { ...process.env, ...(opts.env || {}) } -- the default run() passes the whole parent env, so the kit spawn must build its own short env"
+  - path: .pHive/epics/vulcan-repo-checkup/docs/design-discussion.md
+    lines: "606-655"
+    relevant_excerpt: "§3.9: the reader reads brief.json, panel.json and marks/<id>.png; contact-sheet.html is never read; the pick goes through a throwaway clone and a PR on vulcan/logo-pick-<run>"
+  - path: .pHive/epics/vulcan-repo-checkup/docs/security-review.md
+    lines: "70, 72, 79, 111-114"
+    relevant_excerpt: "RC-S-12 symlinks and HTML; RC-S-14 clone hardening; RC-S-21 fast-forward only; RC-S-60 no key in routes or files; RC-S-61 redaction; RC-S-62 short env; RC-S-63 reword the Portunus message"

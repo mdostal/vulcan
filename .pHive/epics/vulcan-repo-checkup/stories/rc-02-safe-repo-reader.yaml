@@ -23,7 +23,7 @@ description: |
   (lib/ways-of-working.mjs) call the reader's encoder in place, so there is one encoder.
 
 acceptance_criteria:
-  - "Given checkSlug, when given 'mdostal/vulcan', 'a-b/c.d_e-f', it accepts; when given 'a/..', 'a/.', '-/x' with an over-long owner (40 chars), 'a/b/c', 'a b/c' or 'a/b?x=1', it refuses before any run call (RC-S-10)"
+  - "Given checkSlug, when given 'mdostal/vulcan' or 'a-b/c.d_e-f', then it accepts; when given 'a/..', 'a/.', an over-long owner (40 chars), 'a/b/c', 'a b/c' or 'a/b?x=1', then it refuses before any run call (RC-S-10)"
   - "Given a fake run where the resolved default branch is 'dev&per_page=1' and a requested path is '../../user', when the reader is asked for either, then the path request is refused before argv is built and the ref reaches argv only as 'dev%26per_page%3D1' (recording run asserts no raw '&' or '..' in any argv element) (RC-S-10)"
   - "Given the existing private fetchFile in lib/local-verify.mjs and fetchGitHubFile in lib/ways-of-working.mjs, when called with a path segment containing '?' or '#' or a ref containing '&', then argv holds the encoded form, and their existing tests in test/local-verify.test.mjs and test/ways-of-working.test.mjs pass unchanged (RC-S-10)"
   - "Given a fake run answering 404, when a file is read, then the result is {state: missing}; given 403, a rate-limit body, a timeout or a non-zero exit with no status, then the result is {state: unknown, why} with why from the fixed table and never missing"
