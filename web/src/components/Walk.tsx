@@ -447,10 +447,6 @@ export function Walk({ set, options, path, onBack, onSave, startOnReview = false
                 run.
               </p>
               <div className="acts">
-                <button className="btn back" type="button" onClick={back}>
-                  <Icon name="left" />
-                  Back
-                </button>
                 <button
                   className="btn go"
                   type="button"
@@ -458,6 +454,10 @@ export function Walk({ set, options, path, onBack, onSave, startOnReview = false
                   onClick={() => void save()}
                 >
                   {saving ? 'Saving…' : 'Save settings'}
+                </button>
+                <button className="btn back" type="button" onClick={back}>
+                  <Icon name="left" />
+                  Back
                 </button>
               </div>
             </div>
