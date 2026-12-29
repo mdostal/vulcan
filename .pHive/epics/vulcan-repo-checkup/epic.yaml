@@ -1,0 +1,175 @@
+name: vulcan-repo-checkup
+title: Repo check-up - take in a repo, show which of the 14 pieces it has, offer the missing ones, file tickets, read the logo panel and pick
+target_codebase: vulcan
+methodology: classic
+version_bump: minor
+sidecar_retention: committed
+
+git_flow:
+  base_branch: dev
+  branch_strategy: per-epic
+
+source:
+  github_issue: "mdostal/vulcan#93"
+  triage_item: t-002
+  multica_ticket: PANT-3966
+
+status: planned
+
+# No story is built until the owner says yes to this plan (A0 in docs/owner-questions.md).
+blocked_on_owner: true
+
+owner_gates:
+  owner-plan-approval: "no story is built until the owner says yes to this plan (A0)"
+  Q1: rc-03-repo-list
+  Q2: rc-07-offers-and-decisions
+  Q4: [rc-01-adr-and-checkup-doc, rc-04-checkup-core]
+  Q5: [rc-08-tickets, rc-15-pantheon-free-proof]
+  Q6: [rc-10-panel-reader-run-pick, rc-15-pantheon-free-proof]
+  Q7: rc-08-tickets
+  Q8: rc-10-panel-reader-run-pick
+  Q9: rc-06-settings-additions
+  Q10: rc-05-look-pieces
+  Q16: rc-08-tickets
+  Q17: rc-09-archive-and-pick-guard
+  Q18: [rc-11-server-routes, rc-12-list-and-checkup-screens, rc-13-panel-screen, rc-14-screens-judged]
+  Q20: [rc-10b-screen-drawings, rc-12-list-and-checkup-screens]
+  Q21: rc-12-list-and-checkup-screens
+  Q22: rc-12-list-and-checkup-screens
+  Q26: [rc-12-list-and-checkup-screens, rc-13-panel-screen]
+  Q27: [rc-10b-screen-drawings, rc-14-screens-judged]
+  Q28: rc-13-panel-screen
+  # Q15 gates no story in this epic (it decides a follow-up epic).
+
+# Stories that also wait for unmerged vulcan-settings work (see depends_on):
+# rc-04, rc-06 (vs-02), rc-07 (vs-10), rc-08 (vs-09 + PLAIN_TRACE_WORDS export), rc-10b (vs-19),
+# rc-11 (vs-12), rc-12 (vs-13).
+
+adr:
+  path: docs/decisions/0003-repo-checkup-screens.md
+  status: proposed
+
+planning_team:
+  matched_tags: [architecture, ui, security, data, accessibility]
+  roster: [researcher, technical-writer, tpm, architect, ui-designer, security-reviewer, accessibility-specialist]
+  has_ui: true
+  per_tag_reasoning:
+    architecture: "New check-up core, piece registry, safe repo reader, ticket sinks and panel reader; reuses product-standard, fleet-baseline, maintain, kickoff-setup and ways-of-working checks."
+    ui: "Three new screens (/repos, /repos/:owner/:repo, panel) need ADR 0003 and drawings through the hive's design skills."
+    security: "Untrusted repo bytes flow into tickets, local paths and the UI; writes (archive refs, pick PR, tickets) and an image/chat key."
+    data: "New local files in $VULCAN_HOME: checkups/, repos.yaml, checkup-decisions.json, checkup-history.jsonl, cache/."
+    accessibility: "Status must read without colour; 390 wide; 44 px targets; axe on every screen and state."
+  confidence: 0.85
+  gate_decisions:
+    sign_off_gates: skipped
+    collaborative_review: "false in hive.config.yaml; not run"
+    phase_d_tracker_publish: "not run until the owner says yes to this plan (owner-plan-approval)"
+
+docs:
+  research_brief: .pHive/epics/vulcan-repo-checkup/docs/research-brief.md
+  design: .pHive/epics/vulcan-repo-checkup/docs/design-discussion.md
+  grill_record: .pHive/epics/vulcan-repo-checkup/docs/grill-record.md
+  security_review: .pHive/epics/vulcan-repo-checkup/docs/security-review.md
+  ui_notes: .pHive/epics/vulcan-repo-checkup/docs/ui-notes.md
+  horizontal_plan: .pHive/epics/vulcan-repo-checkup/docs/horizontal-plan.md
+  vertical_plan: .pHive/epics/vulcan-repo-checkup/docs/vertical-plan.md
+  structured_outline: .pHive/epics/vulcan-repo-checkup/docs/structured-outline.md
+  owner_questions: .pHive/epics/vulcan-repo-checkup/docs/owner-questions.md
+  traceability: .pHive/epics/vulcan-repo-checkup/docs/traceability.md
+
+stories:
+  - id: rc-01-adr-and-checkup-doc
+    title: ADR 0003 (Proposed) and docs/checkup.md, the rules a check-up follows
+    complexity: low
+    depends_on: []
+    gated_on: [owner-plan-approval, Q4]
+
+  - id: rc-02-safe-repo-reader
+    title: Safe repo reader lib/repo-read.mjs; fetchFile and fetchGitHubFile fixed in place
+    complexity: medium
+    depends_on: []
+    gated_on: [owner-plan-approval]
+
+  - id: rc-03-repo-list
+    title: Repo list - repos.yaml, listKnownRepos, vulcan repos add/remove, import appends
+    complexity: medium
+    depends_on: [rc-02-safe-repo-reader]
+    gated_on: [owner-plan-approval, Q1]
+
+  - id: rc-04-checkup-core
+    title: Check-up core - result, piece registry, reused pieces, state map, snapshot, vulcan checkup, argv test
+    complexity: high
+    depends_on: [rc-02-safe-repo-reader, rc-03-repo-list, vs-02-settings-model-and-show]
+    gated_on: [owner-plan-approval, Q4]
+
+  - id: rc-05-look-pieces
+    title: Look pieces - brand, logo, logo_files, motion, tokens, drawings, judgement with brand-branch fixtures
+    complexity: medium
+    depends_on: [rc-04-checkup-core]
+    gated_on: [owner-plan-approval, Q10]
+
+  - id: rc-06-settings-additions
+    title: Settings additions - CHOICE_ABOUT, tests and look_and_motion details, set values
+    complexity: low
+    depends_on: [vs-02-settings-model-and-show]
+    gated_on: [owner-plan-approval, Q9]
+
+  - id: rc-07-offers-and-decisions
+    title: Offers, decisions file, checkup-history.jsonl, vulcan offer (incl. --all --defaults), write guard
+    complexity: high
+    depends_on: [rc-04-checkup-core, rc-06-settings-additions, vs-10-container-fail-closed]
+    gated_on: [owner-plan-approval, Q2]
+
+  - id: rc-08-tickets
+    title: Tickets - templates, full order, skills, three sinks, scanner and trace check, ticket records, --tickets
+    complexity: high
+    depends_on: [rc-07-offers-and-decisions, vs-09-plain-set-no-trace]
+    gated_on: [owner-plan-approval, Q5, Q7, Q16]
+
+  - id: rc-09-archive-and-pick-guard
+    title: Archive refs (create-only) and the picked-logo guard
+    complexity: medium
+    depends_on: [rc-05-look-pieces, rc-07-offers-and-decisions]
+    gated_on: [owner-plan-approval, Q17]
+
+  - id: rc-10-panel-reader-run-pick
+    title: Panel reader, the one brand-kit change, vulcan panel run with a short env, and the pick through a throwaway clone
+    complexity: high
+    depends_on: [rc-09-archive-and-pick-guard]
+    gated_on: [owner-plan-approval, Q6, Q8]
+
+  - id: rc-10b-screen-drawings
+    title: Draw the repo list, check-up and panel screens in the app's look, then design-review them
+    complexity: medium
+    depends_on: [rc-01-adr-and-checkup-doc, vs-19-app-look]
+    gated_on: [owner-plan-approval, Q20, Q27]
+
+  - id: rc-11-server-routes
+    title: Server routes for repos, check-ups, answers, panel, marks and pick, on vs-12's hook
+    complexity: high
+    depends_on: [rc-08-tickets, rc-09-archive-and-pick-guard, rc-10-panel-reader-run-pick, vs-12-settings-server-route]
+    gated_on: [owner-plan-approval, Q18]
+
+  - id: rc-12-list-and-checkup-screens
+    title: Repo list and check-up screens, offer in the row, tickets section, and the Tauri CSP
+    complexity: high
+    depends_on: [rc-11-server-routes, rc-10b-screen-drawings, vs-13-settings-screen-read-edit]
+    gated_on: [owner-plan-approval, Q18, Q20, Q21, Q22, Q26]
+
+  - id: rc-13-panel-screen
+    title: Panel screen - candidates, scores, runoff, arguments and the pick
+    complexity: medium
+    depends_on: [rc-12-list-and-checkup-screens]
+    gated_on: [owner-plan-approval, Q18, Q26, Q28]
+
+  - id: rc-14-screens-judged
+    title: The built screens are judged and polished - visual-qa, Ariadne or fallback, axe, polish-audit
+    complexity: medium
+    depends_on: [rc-12-list-and-checkup-screens, rc-13-panel-screen]
+    gated_on: [owner-plan-approval, Q18, Q27]
+
+  - id: rc-15-pantheon-free-proof
+    title: Pantheon-free proof run and user docs
+    complexity: medium
+    depends_on: [rc-08-tickets, rc-10-panel-reader-run-pick, rc-14-screens-judged]
+    gated_on: [owner-plan-approval, Q5, Q6]
