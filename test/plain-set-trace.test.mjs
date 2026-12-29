@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { makeRecordingFakes, normalizer, summarizeRecords } from './helpers/recording-fakes.mjs';
-import { planProvision } from '../lib/provision.mjs';
+import { META_REPO_NAME, planProvision } from '../lib/provision.mjs';
 import { loadSettings } from '../lib/settings.mjs';
 import { renderRules } from '../lib/rule-file.mjs';
 
@@ -108,6 +108,11 @@ for (const { slug, seed } of [
       if (seed) f.createRemote(slug, { branches: seed });
       const code = path.join(f.root, 'code');
       fs.mkdirSync(code);
+      // A meta repo where ours would look for one: plain (meta_repo '')
+      // must neither record into it nor clone one.
+      const metaFile = path.join(code, META_REPO_NAME, 'repos.yaml');
+      fs.mkdirSync(path.dirname(metaFile));
+      fs.writeFileSync(metaFile, '');
 
       const first = [];
       for (const args of commands(slug, code)) {
@@ -124,6 +129,8 @@ for (const { slug, seed } of [
           `vulcan ${args[0]} spawned multica under plain`
         );
       }
+      assert.equal(fs.readFileSync(metaFile, 'utf8'), '', 'repos.yaml was written under plain');
+      assert.deepEqual(fs.readdirSync(path.dirname(metaFile)), ['repos.yaml']);
       // Something was actually written: the scan above is not vacuous.
       const pushed = first.flatMap(({ r }) => summarizeRecords(r.records).pushes);
       assert.ok(pushed.length > 0, 'the first pass pushed nothing');
@@ -165,7 +172,9 @@ test('plain set: planProvision leaves out every Pantheon-only step', () => {
     'hive-wiring',
     'record-meta',
     'register-mnemosyne-scope',
-    'setup-branding'
+    'setup-branding',
+    'create-multica-project',
+    'create-dispatch-agent'
   ]) {
     assert.ok(!steps.includes(step), `${step} planned under plain: ${steps.join(', ')}`);
   }
