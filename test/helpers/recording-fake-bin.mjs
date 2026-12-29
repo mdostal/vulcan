@@ -458,7 +458,10 @@ function fields(args) {
 }
 
 function ghApi(args) {
-  const target = args.find((a, i) => i > 0 && !a.startsWith('-') && !/^-/.test(args[i - 1] || ''));
+  const VALUE_FLAGS = ['-X', '--method', '--jq', '-q', '-f', '-F', '--field', '--raw-field', '-H', '--header', '--input', '-t', '--template'];
+  const target = args.find(
+    (a, i) => i > 0 && !a.startsWith('-') && !VALUE_FLAGS.includes(args[i - 1])
+  );
   const method = (flagValue(args, '-X') || flagValue(args, '--method') || 'GET').toUpperCase();
   const jq = flagValue(args, '--jq');
   const url = new URL(`https://x/${String(target || '').replace(/^\//, '')}`);
@@ -474,7 +477,11 @@ function ghApi(args) {
   if (!remoteExists(slug)) return notFound();
   const s = readSettings(slug);
   if (method === 'PATCH' && rest === '') {
-    writeSettings(slug, { ...s, ...fields(args) });
+    // GitHub stores repo settings as booleans whichever way gh sent them.
+    const patch = Object.fromEntries(
+      Object.entries(fields(args)).map(([k, v]) => [k, v === 'true' ? true : v === 'false' ? false : v])
+    );
+    writeSettings(slug, { ...s, ...patch });
     return { code: 0, stdout: applyJq({ full_name: slug, ...fields(args) }, jq) };
   }
   const prot = rest.match(/^branches\/([^/]+)\/protection$/);
