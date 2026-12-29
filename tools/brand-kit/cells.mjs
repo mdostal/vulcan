@@ -27,7 +27,11 @@ export function cells(width, height, solid) {
           cols[x]++;
           rows[y]++;
         }
-    return { cols: cols.map((n) => n > 1), rows: rows.map((n) => n > 1) };
+    // a few specks in the background are not a logo
+    return {
+      cols: cols.map((n) => n > 1 + (y1 - y0) * 0.006),
+      rows: rows.map((n) => n > 1 + (x1 - x0) * 0.006)
+    };
   };
   const trim = (b) => {
     const { cols, rows } = box(b);
@@ -37,13 +41,16 @@ export function cells(width, height, solid) {
   };
   const whole = trim([0, 0, width - 1, height - 1]);
   if (!whole) return [];
-  const [, top, , bottom] = whole;
-  const columns = runs(box(whole).cols, width * 0.025);
-  const sizes = columns.map(([a, b]) => b - a + 1);
-  const alike = Math.max(...sizes) < 1.8 * Math.min(...sizes);
-  if (columns.length < 2 || !alike) return [whole];
-  // the empty band nearest the middle of the height, in every column at once
-  const bands = runs(box(whole).rows, height * 0.01);
+  const [left, top, right, bottom] = whole;
+  // the marks beside each other in one row, or nothing when they are too different to be a sheet
+  const across = (y0, y1) => {
+    const found = runs(box([left, y0, right, y1]).cols, width * 0.012);
+    const sizes = found.map(([a, b]) => b - a + 1);
+    return Math.max(...sizes) < 1.8 * Math.min(...sizes)
+      ? found.map(([x0, x1]) => trim([x0, y0, x1, y1])).filter(Boolean)
+      : [];
+  };
+  const bands = runs(box(whole).rows, height * 0.008);
   const middle = bands
     .slice(1)
     .map(([start], i) => ({
@@ -52,15 +59,10 @@ export function cells(width, height, solid) {
       off: Math.abs((bands[i][1] + start) / 2 - (top + bottom) / 2)
     }))
     .sort((a, b) => a.off - b.off)[0];
-  const split = columns.length === 2 && middle && middle.off < (bottom - top) * 0.15;
-  if (!split && columns.length === 2) return [whole];
-  const lines = split
-    ? [
-        [top, middle.from],
-        [middle.to, bottom]
-      ]
-    : [[top, bottom]];
-  return lines
-    .flatMap(([y0, y1]) => columns.map(([x0, x1]) => trim([x0, y0, x1, y1])))
-    .filter(Boolean);
+  if (middle && middle.off < (bottom - top) * 0.15) {
+    const rows = [across(top, middle.from), across(middle.to, bottom)];
+    if (rows.every((r) => r.length === 2 || r.length === 3)) return rows.flat();
+  }
+  const strip = across(top, bottom);
+  return strip.length > 2 ? strip : [whole];
 }

@@ -25,6 +25,16 @@ test('a sheet of four is cut into four, also when a mark has a gap in its height
   ]);
 });
 
+test('a sheet whose two rows do not line up is cut too', () => {
+  const four = [
+    [10, 10, 95, 80],
+    [110, 10, 190, 80],
+    [10, 110, 85, 190],
+    [92, 110, 190, 190]
+  ];
+  assert.deepEqual(cells(200, 200, inside(four)), four);
+});
+
 test('a strip of four is cut, a mark of two halves is not', () => {
   const strip = [0, 50, 100, 150].map((x) => [x, 80, x + 40, 120]);
   assert.equal(cells(200, 200, inside(strip)).length, 4);
@@ -37,6 +47,17 @@ test('a strip of four is cut, a mark of two halves is not', () => {
     cells(200, 200, () => false),
     []
   );
+});
+
+test('specks in the background do not keep a sheet together', () => {
+  const four = [
+    [20, 20, 90, 90],
+    [110, 20, 180, 90],
+    [20, 110, 90, 180],
+    [110, 110, 180, 180]
+  ];
+  const specks = [0, 40, 99, 100, 101, 199].map((n) => [n, n, n, n]);
+  assert.equal(cells(200, 200, inside([...four, ...specks])).length, 4);
 });
 
 test('the runoff drops the last one until somebody has more than half', () => {

@@ -78,32 +78,37 @@ async function makeSheets(run, judges, picks) {
     picks.map((id) => [id, dataUrl(path.join(run, 'marks', `${id}.png`))])
   );
   const b = await browser();
-  const p = await b.newPage({ viewport: { width: 1500, height: 900 } });
-  await p.setContent(
-    `<style>body{margin:0;padding:16px;background:#fff;font:700 26px system-ui;display:grid;grid-template-columns:repeat(5,1fr);gap:14px}div{border:1px solid #ccc;padding:8px;text-align:center}.big{width:170px;height:170px;display:block;margin:auto}p{display:flex;justify-content:space-between;align-items:center;margin:8px 0 0}canvas{width:60px;height:60px;image-rendering:pixelated}i{background:#141716;padding:6px}i img{width:48px;display:block}.one{width:52px;filter:brightness(0)}</style>`
-  );
-  for (const { i } of judges) {
-    const key = Object.fromEntries(shuffled(picks, i).map((id, n) => [LETTERS[n], id]));
-    await p.evaluate(
-      async ([key, images]) => {
-        document.body.innerHTML = Object.entries(key)
-          .map(
-            ([l, id]) =>
-              `<div>${l}<img class="big" src="${images[id]}"><p><img width="48" src="${images[id]}"><canvas width="18" height="18"></canvas><i><img src="${images[id]}"></i><img class="one" src="${images[id]}"></p></div>`
-          )
-          .join('');
-        await Promise.all([...document.images].map((m) => m.decode()));
-        for (const d of document.querySelectorAll('div')) {
-          const x = d.querySelector('canvas').getContext('2d');
-          x.imageSmoothingQuality = 'high';
-          x.drawImage(d.querySelector('.big'), 0, 0, 18, 18);
-        }
-      },
-      [key, images]
+  const queue = [...judges];
+  const work = async () => {
+    const p = await b.newPage({ viewport: { width: 1500, height: 900 } });
+    await p.setContent(
+      `<style>body{margin:0;padding:16px;background:#fff;font:700 26px system-ui;display:grid;grid-template-columns:repeat(5,1fr);gap:14px}div{border:1px solid #ccc;padding:8px;text-align:center}.big{width:170px;height:170px;display:block;margin:auto}p{display:flex;justify-content:space-between;align-items:center;margin:8px 0 0}canvas{width:60px;height:60px;image-rendering:pixelated}i{background:#141716;padding:6px}i img{width:48px;display:block}.one{width:52px;filter:brightness(0)}</style>`
     );
-    await p.screenshot({ path: path.join(dir, `sheet-${i}.png`), fullPage: true });
-    writeJson(path.join(dir, `key-${i}.json`), key);
-  }
+    for (let j = queue.shift(); j; j = queue.shift()) {
+      const { i } = j;
+      const key = Object.fromEntries(shuffled(picks, i).map((id, n) => [LETTERS[n], id]));
+      await p.evaluate(
+        async ([key, images]) => {
+          document.body.innerHTML = Object.entries(key)
+            .map(
+              ([l, id]) =>
+                `<div>${l}<img class="big" src="${images[id]}"><p><img width="48" src="${images[id]}"><canvas width="18" height="18"></canvas><i><img src="${images[id]}"></i><img class="one" src="${images[id]}"></p></div>`
+            )
+            .join('');
+          await Promise.all([...document.images].map((m) => m.decode()));
+          for (const d of document.querySelectorAll('div')) {
+            const x = d.querySelector('canvas').getContext('2d');
+            x.imageSmoothingQuality = 'high';
+            x.drawImage(d.querySelector('.big'), 0, 0, 18, 18);
+          }
+        },
+        [key, images]
+      );
+      await p.screenshot({ path: path.join(dir, `sheet-${i}.png`), fullPage: true });
+      writeJson(path.join(dir, `key-${i}.json`), key);
+    }
+  };
+  await Promise.all([work(), work(), work(), work()]);
   await b.close();
 }
 

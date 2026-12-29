@@ -49,8 +49,15 @@ const cut = async ([src, cellsSource, sheets]) => {
     ...a.slice(i * 4, i * 4 + 3)
   ]);
   const bg = [0, 1, 2].map((k) => corners.map((q) => q[k]).sort((m, n) => m - n)[1]);
+  // some models paint a light, speckled ground: then everything light and grey is ground
+  const edge = Array.from({ length: c.width }, (_, n) => a[n * 4]);
+  const speckled = Math.min(...bg) > 190 && Math.max(...edge) - Math.min(...edge) > 24;
   for (let i = 0; i < a.length; i += 4) {
-    const far = Math.hypot(a[i] - bg[0], a[i + 1] - bg[1], a[i + 2] - bg[2]);
+    const rgb = [a[i], a[i + 1], a[i + 2]];
+    const low = Math.min(...rgb);
+    const far = speckled
+      ? Math.max(200 - low, Math.max(...rgb) - low - 6)
+      : Math.hypot(...rgb.map((v, k) => v - bg[k]));
     a[i + 3] = Math.max(0, Math.min(255, ((far - 18) / 34) * 255));
   }
   x.putImageData(d, 0, 0);
