@@ -271,7 +271,9 @@ describe('Settings', () => {
     expect(await screen.findByText(`Why: ${evil}`)).toBeInTheDocument();
     expect(screen.getByText('<img src=x onerror=alert(1)>')).toBeInTheDocument();
     expect(container.querySelector('script')).toBeNull();
-    expect(container.querySelector('img')).toBeNull();
+    // The only pictures are the icon picker's own (vs-21); the why text adds none.
+    expect([...container.querySelectorAll('img')].every((img) => img.closest('.ipp'))).toBe(true);
+    expect(container.querySelector('img[src="x"]')).toBeNull();
     expect(container.querySelector('strong, a[href^="javascript"]')).toBeNull();
   });
 
