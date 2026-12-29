@@ -483,3 +483,6 @@ progress::-moz-progress-bar { background: var(--v-link); }
   progress { forced-color-adjust: none; border-color: CanvasText; } progress::-webkit-progress-bar { background: Canvas; } progress::-webkit-progress-value { background: Highlight; }
   .s-required, .b-required, .b-blocking { border-color: CanvasText; }
 }
+
+/* ---- web only: what the drawings do not need ---- */
+.acts + .note { margin-top: var(--v-space-4); }
