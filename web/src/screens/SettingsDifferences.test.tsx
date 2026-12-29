@@ -328,4 +328,34 @@ describe('SettingsDifferences', () => {
     await userEvent.setup().click(within(alert).getByRole('button', { name: 'Check again' }));
     expect(await screen.findAllByTestId('difference-row')).toHaveLength(4);
   });
+
+  it('PANT-4053: shows choice labels for the owner and repo values, keeping the id as a hint', async () => {
+    serve(report(FULL));
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (!String(url).endsWith('/settings')) return base(url, init);
+      return json(200, {
+        layers: [{ layer: 'git', title: 'Git' }],
+        options: [
+          {
+            layer: 'git',
+            title: 'Git',
+            keyless: false,
+            choices: ['dev-then-main-merge', 'trunk'],
+            sources: null,
+            strictness: ['required'],
+            details: null,
+            labels: { 'dev-then-main-merge': { label: 'Into dev first, then main' }, trunk: { label: 'Straight into main' } }
+          }
+        ],
+        sha256: null
+      });
+    });
+    renderAt();
+    const rows = await screen.findAllByTestId('difference-row');
+    const site = rows.find((r) => within(r).queryByText('example/site'))!;
+    expect(await within(site).findByText('Straight into main')).toHaveAttribute('title', 'trunk');
+    expect(within(site).getByText('Into dev first, then main')).toHaveAttribute('title', 'dev-then-main-merge');
+    expect(within(site).queryByText('trunk')).toBeNull();
+  });
 });
