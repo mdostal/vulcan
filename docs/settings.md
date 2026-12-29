@@ -157,6 +157,51 @@ From lowest to highest precedence:
 A layer missing from the owner file comes from the recorded base only. With
 `base: plain`, a missing layer is never filled in from ours.
 
+## What the rule file says
+
+`vulcan baseline --apply` (and the other commands that write the
+ways-of-working rule file) renders the file from the effective settings over
+`templates/sentence-map.yaml`. The same map renders the CLAUDE.md pointer,
+the rule file's path and branch, the commit message, the PR title and the PR
+body. Under the `ours` set the output is byte-for-byte the rule file Vulcan
+always wrote. Changing a layer changes the sentences it owns, with no code
+change.
+
+Each heading, sentence and bullet in the map names its owning layers and a
+plain text:
+
+- `layer`: holds when the layer is chosen. An open layer (`not_chosen`) or one
+  set to `strictness: off` holds nothing.
+- `layer:choice`: holds when the layer has that choice. For `models_keys` this
+  compares the key source (`portunus`, `env`, `none`).
+- `layer.detail=value`: holds when the detail has that value.
+
+A line renders its text when all its owners hold and its plain text otherwise.
+The plain text may be empty, and an empty line is left out. A whole sentence (a `parts` or `list` node) may carry its own owners as a
+guard. When the guard fails, the sentence renders nothing, so a fragment's
+plain text never survives without the sentence around it. A section whose
+lines all end up empty is dropped, and the sections after it renumber.
+
+| Rule-file section | Owning layers |
+| --- | --- |
+| Title, preamble | `merge_gate` (Pantheon gate), `way_of_working` |
+| §1 The full Hive loop | `way_of_working`, `tickets` (Multica tickets), `memory` (Mnemosyne), `merge_gate` |
+| §2 Local testing before every PR | `merge_gate` |
+| §3 Merge gate | `merge_gate` |
+| §4 GitHub Actions is not used | `merge_gate` (`no_github_actions: true`) |
+| §5 Git flow & PR hygiene | `git` |
+| §6 Systems & autonomous execution | `tickets`, `memory`, `models_keys` (Portunus or env keys), `way_of_working` (escalation) |
+| §7 Product standard | `interface` |
+| §8 Use the hive's skills | `way_of_working` (`hive`), `look_and_motion` (Ariadne), `models_keys` (Portunus) |
+
+Under the `plain` set the file is `.claude/rules/ways-of-working.md`, its PR
+branch is `vulcan/ways-of-working`, and it names no Pantheon system. With
+`tickets: {not_chosen: true}` over `ours`, the Multica sentences in §1 and §6
+and the Multica part of the PR title are left out.
+
+A repo override's `reason` is never rendered into the rule file, the pointer
+or the PR text.
+
 ## Secrets never go in settings
 
 Every key and string value is scanned before the schema check. Vulcan refuses

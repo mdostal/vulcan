@@ -7,12 +7,12 @@ import { execFileSync } from 'node:child_process';
 import {
   WAYS_OF_WORKING_BRANCH,
   WAYS_OF_WORKING_REL_PATH,
-  WAYS_OF_WORKING_TEMPLATE,
   patchClaudeMd,
   patchHiveConfig,
   wireWaysOfWorking
 } from '../lib/ways-of-working.mjs';
 import { run as realRun } from '../lib/exec.mjs';
+import { renderRules } from '../lib/rule-file.mjs';
 
 test('patchHiveConfig creates minimal multica config when absent', () => {
   const res = patchHiveConfig(null);
@@ -63,7 +63,7 @@ test('patchClaudeMd appends pointer once and stays idempotent', () => {
 });
 
 test('template captures local testing before PR, local merge gate, and never blocking on GHA', () => {
-  const tpl = fs.readFileSync(WAYS_OF_WORKING_TEMPLATE, 'utf8');
+  const tpl = renderRules();
   assert.match(tpl, /BEFORE opening or updating any PR/i);
   assert.match(tpl, /gate_steps/);
   assert.match(tpl, /GitHub Actions is not used/);
@@ -73,7 +73,7 @@ test('template captures local testing before PR, local merge gate, and never blo
 });
 
 test('template states the product standard and the UI planning-ticket rule', () => {
-  const tpl = fs.readFileSync(WAYS_OF_WORKING_TEMPLATE, 'utf8');
+  const tpl = renderRules();
   assert.match(tpl, /full UI for everything it holds and does/);
   assert.match(tpl, /runs on its own/);
   assert.match(tpl, /download/);
@@ -170,7 +170,7 @@ test('wireWaysOfWorking adopts an already-open PR without duplicating', () => {
 });
 
 test('the template names the plugin-hive skill for each kind of work', () => {
-  const template = fs.readFileSync(WAYS_OF_WORKING_TEMPLATE, 'utf8');
+  const template = renderRules();
   for (const skill of [
     'kickoff',
     'triage',

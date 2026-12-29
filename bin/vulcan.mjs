@@ -321,8 +321,8 @@ Usage:
                    excepted, manual). With no repos, audits the same fleet as baseline.
   vulcan baseline  [--apply] [--json] [--gods-yaml <path>] [--pantheon-home <path>] [--repos <a/b,c/d>] [--no-multica]
                    audits every active Pantheon/product repo against the full Hive loop baseline
-                   (.claude/rules/pantheon-ways-of-working.md, hive.config.yaml Multica adapter,
-                   CLAUDE.md pointer). Report-only by default; --apply opens idempotent PRs on
+                   (the rule file rendered from the owner settings, .claude/rules/pantheon-ways-of-working.md
+                   under "ours"; hive.config.yaml Multica adapter; CLAUDE.md pointer). Report-only by default; --apply opens idempotent PRs on
                    every drifted repo's working branch without touching local checkouts.
                    --repos audits only those repos. --gods-yaml must exist. --pantheon-home is
                    the same directory maintain/provision take (pantheon-v2's parent or the
