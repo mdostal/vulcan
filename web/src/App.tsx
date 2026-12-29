@@ -1,37 +1,68 @@
-// Root route wiring (d-02). Routing library: react-router-dom — the
-// standard, well-supported choice for a client-side React router; nothing
-// about this app's small route count argues for hand-rolling one instead,
-// and using the standard library keeps later stories (d-06 project map,
-// etc. — see .pHive/epics/vulcan-brand-and-dashboard/) from having to
-// invent route matching, params, and links themselves.
+// Root route wiring (d-02), dressed by vs-19. Routing library:
+// react-router-dom — the standard, well-supported choice for a client-side
+// React router.
 //
 // Four routes: WorkspaceList (d-02) at "/", WorkspaceDetail (d-04) at
 // "/workspaces/:id", ProjectMap (d-06) at "/workspaces/:id/map", and Config
-// (d-05) at "/config" — a persistent nav bar above <Routes> links to the
-// top-level screens (WorkspaceDetail and ProjectMap are reached via
-// WorkspaceList's/WorkspaceDetail's own per-workspace links, not this nav).
-// Later screens add their own <Route> entries (and nav links, if top-level)
-// here.
-import { BrowserRouter, Routes, Route, Link } from 'react-router-dom';
+// (d-05) at "/config". The shell is the one from
+// .pHive/design/app-look/: a skip link, the steel bar with the logo and the
+// main menu, and <main id="main"> that each screen fills with its band and
+// body. Workspaces stays the current menu item on a workspace and its map,
+// as drawn. Settings is in the drawings' menu but has no screen yet; it
+// joins the menu with its route.
+import { BrowserRouter, Routes, Route, Link, useLocation } from 'react-router-dom';
 import { WorkspaceList } from './screens/WorkspaceList';
 import { WorkspaceDetail } from './screens/WorkspaceDetail';
 import { ProjectMap } from './screens/ProjectMap';
 import { Config } from './screens/Config';
+import appIcon from './assets/app-icon.svg';
+
+function Shell() {
+  const { pathname } = useLocation();
+  const onConfig = pathname.startsWith('/config');
+  return (
+    <>
+      <a className="skip" href="#main">
+        Skip to the content
+      </a>
+      <header className="bar">
+        <div className="in">
+          <Link className="brand" to="/">
+            <img src={appIcon} width={32} height={32} alt="Vulcan" />
+            <span aria-hidden="true">Vulcan</span>
+          </Link>
+          <nav aria-label="Main">
+            <ul role="list">
+              <li>
+                <Link to="/" aria-current={onConfig ? undefined : 'page'}>
+                  Workspaces
+                </Link>
+              </li>
+              <li>
+                <Link to="/config" aria-current={onConfig ? 'page' : undefined}>
+                  Repo config
+                </Link>
+              </li>
+            </ul>
+          </nav>
+        </div>
+      </header>
+      <main id="main" tabIndex={-1}>
+        <Routes>
+          <Route path="/" element={<WorkspaceList />} />
+          <Route path="/workspaces/:id" element={<WorkspaceDetail />} />
+          <Route path="/workspaces/:id/map" element={<ProjectMap />} />
+          <Route path="/config" element={<Config />} />
+        </Routes>
+      </main>
+    </>
+  );
+}
 
 export function App() {
   return (
     <BrowserRouter>
-      <nav>
-        <Link to="/">Workspaces</Link>
-        {' | '}
-        <Link to="/config">Config</Link>
-      </nav>
-      <Routes>
-        <Route path="/" element={<WorkspaceList />} />
-        <Route path="/workspaces/:id" element={<WorkspaceDetail />} />
-        <Route path="/workspaces/:id/map" element={<ProjectMap />} />
-        <Route path="/config" element={<Config />} />
-      </Routes>
+      <Shell />
     </BrowserRouter>
   );
 }
