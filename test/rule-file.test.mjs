@@ -68,7 +68,7 @@ test('under "ours" the PR titles, commit message and PR body match the static te
   assert.equal(prText(ours(), { kickoff: true }).bodyLines.length, 3);
   assert.equal(
     t.verifyLine,
-    '- Adds `scripts/verify`, the one entry point for build, lint, typecheck and test; the Pantheon gate step `verify` runs it once this merges'
+    '- Adds `scripts/verify`, the one entry point for the checks available in this repo; the Pantheon gate step `verify` runs it once this merges'
   );
 });
 
@@ -140,6 +140,7 @@ test('under "plain" the rule path is .claude/rules/ways-of-working.md on vulcan/
   assert.match(pointer, /Follow `\.claude\/rules\/ways-of-working\.md`/);
   assert.doesNotMatch(pointer, /Pantheon|Multica/);
   assert.equal(prText(plain()).title, 'chore: wire ways of working (Vulcan)');
+  assert.equal(prText(plain()).verifyLine, '- Adds `scripts/verify`, the one entry point for the checks available in this repo');
 });
 
 test('repo override reason text never renders in the rule file, pointer or PR text (S-6)', () => {

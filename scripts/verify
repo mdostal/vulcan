@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The one verification entry point: build, lint, typecheck and test.
+# The one verification entry point for this repo: build, brand tokens, lint and tests.
 # The pre-push hook (.githooks/pre-push) and the Pantheon merge gate (gate_steps) run it.
 # Scaffolded by Vulcan from the repo's node setup; extend it as the repo grows.
 # GitHub Actions is not used. Exits non-zero on the first failure.
