@@ -1,0 +1,1274 @@
+{
+  "scenario": "nurse-kickoff-pantheon-home",
+  "description": "nurse --kickoff with a pantheon home: kickoff PR plus workflow-removal PR",
+  "args": [
+    "nurse",
+    "mdostal/node-app",
+    "--kickoff",
+    "--json",
+    "--pantheon-home",
+    "<ROOT>/pantheon"
+  ],
+  "exit": 0,
+  "stdout": {
+    "slug": "mdostal/node-app",
+    "ok": true,
+    "dry": false,
+    "maintain": {
+      "ok": false,
+      "slug": "mdostal/node-app",
+      "findings": [
+        {
+          "check": "branch-policy.allow_rebase_merge",
+          "expected": false,
+          "actual": true,
+          "fixable": true,
+          "step": "configure-branch-policy"
+        },
+        {
+          "check": "branch-policy.allow_squash_merge",
+          "expected": false,
+          "actual": true,
+          "fixable": true,
+          "step": "configure-branch-policy"
+        },
+        {
+          "check": "github-workflows.ci.yml",
+          "expected": "absent",
+          "actual": "gate",
+          "fixable": false,
+          "kind": "gate",
+          "action": "remove",
+          "detail": "dev:.github/workflows/ci.yml: gate workflow (node checks), replaced by the repo's registered gate_steps (scripts/verify); `vulcan nurse` opens the PR that removes it"
+        },
+        {
+          "check": "github-workflows.deploy.yml",
+          "expected": "absent",
+          "actual": "deploy",
+          "fixable": false,
+          "kind": "deploy",
+          "action": "excepted",
+          "advisory": true,
+          "detail": "dev:.github/workflows/deploy.yml: deploy workflow kept by a pantheon.gods.yaml workflow_exceptions entry: production deploy has no local replacement yet (replacement: Pantheon deploy lane (planned))"
+        },
+        {
+          "check": "verify-script",
+          "expected": "present and executable",
+          "actual": "missing",
+          "fixable": false,
+          "detail": "run `vulcan nurse` to open the PR that adds it (node: lint, test)"
+        },
+        {
+          "check": "pre-push-hook",
+          "expected": "present and executable",
+          "actual": "missing",
+          "fixable": false,
+          "detail": "run `vulcan nurse` to open the PR that adds it; each clone enables it with `git config core.hooksPath .githooks`"
+        },
+        {
+          "check": "branch-protection.main",
+          "expected": "protected",
+          "actual": "unprotected",
+          "fixable": true,
+          "step": "protect-branches"
+        },
+        {
+          "check": "branch-protection.dev",
+          "expected": "protected",
+          "actual": "unprotected",
+          "fixable": true,
+          "step": "protect-branches"
+        },
+        {
+          "fixable": false,
+          "advisory": true,
+          "check": "promotion-pr",
+          "expected": "an open promo/<date> -> main PR",
+          "actual": "none open",
+          "detail": "dev is 1 commit(s) ahead of main. Pantheon opens the PR after the review closer's next merge into dev; merges made outside the closer are not promoted until then"
+        },
+        {
+          "check": "issues-webhook",
+          "expected": "one Pantheon issues webhook, last delivery answered 2xx",
+          "actual": "missing",
+          "fixable": true,
+          "step": "install-issues-webhook",
+          "detail": "issues opened on this repo never become tickets"
+        }
+      ],
+      "workingBranch": "dev",
+      "gateCheck": "checked",
+      "promotionCheck": "checked",
+      "promotion": {
+        "policy": {
+          "source": "pantheon-v2 dev:pantheon.gods.yaml",
+          "registered": true,
+          "entryKind": "god",
+          "workingBranch": "dev",
+          "humanMerge": false,
+          "promotionMerge": {
+            "mode": "human",
+            "reason": "pantheon-v2's review closer never merges a promo/ PR; the operator does (PANT-3801 option A)"
+          }
+        },
+        "thresholds": {
+          "lagCommits": 50,
+          "lagDays": 14,
+          "staleDays": 7
+        },
+        "defaultBranch": "main",
+        "openPrsIntoMain": [],
+        "workingBranch": "dev",
+        "workingBranchHead": "f665d7aa9126f6c737dc512b0981398e9e2459c6",
+        "aheadBy": 1,
+        "behindBy": 0,
+        "oldestUnpromotedDays": 0
+      },
+      "productStandard": {
+        "profile": "missing",
+        "kind": "product",
+        "exempt": false,
+        "items": [
+          {
+            "key": "ui",
+            "label": "UI",
+            "status": "undeclared"
+          },
+          {
+            "key": "runs_alone",
+            "label": "runs alone",
+            "status": "undeclared"
+          },
+          {
+            "key": "download",
+            "label": "download",
+            "status": "undeclared"
+          },
+          {
+            "key": "links_optional",
+            "label": "links optional",
+            "status": "undeclared"
+          }
+        ],
+        "meets": false
+      },
+      "workflows": {
+        "ref": "dev",
+        "items": [
+          {
+            "file": "ci.yml",
+            "kind": "gate",
+            "reason": "node checks",
+            "action": "remove",
+            "detail": "gate workflow (node checks), replaced by the repo's registered gate_steps (scripts/verify); `vulcan nurse` opens the PR that removes it"
+          },
+          {
+            "file": "deploy.yml",
+            "kind": "deploy",
+            "reason": "file name",
+            "action": "excepted",
+            "exception": {
+              "file": "deploy.yml",
+              "reason": "production deploy has no local replacement yet",
+              "replacement": "Pantheon deploy lane (planned)"
+            },
+            "detail": "deploy workflow kept by a pantheon.gods.yaml workflow_exceptions entry: production deploy has no local replacement yet (replacement: Pantheon deploy lane (planned))"
+          }
+        ]
+      },
+      "gate": {
+        "known": true,
+        "registered": true,
+        "workingBranch": "dev"
+      },
+      "fixes": [
+        {
+          "step": "configure-branch-policy",
+          "ok": true,
+          "detail": "settings updated"
+        },
+        {
+          "step": "protect-branches",
+          "ok": true,
+          "detail": "protected main; protected dev"
+        },
+        {
+          "step": "install-issues-webhook",
+          "ok": false,
+          "detail": "PANTHEON_WEBHOOK_URL is not set: set it to core-api's public receiver, https://<public host>/api/github/webhook (docs/RUNBOOK.md \"Enabling the GitHub webhook\")"
+        }
+      ],
+      "remaining": [
+        {
+          "check": "github-workflows.ci.yml",
+          "expected": "absent",
+          "actual": "gate",
+          "fixable": false,
+          "kind": "gate",
+          "action": "remove",
+          "detail": "dev:.github/workflows/ci.yml: gate workflow (node checks), replaced by the repo's registered gate_steps (scripts/verify); `vulcan nurse` opens the PR that removes it"
+        },
+        {
+          "check": "github-workflows.deploy.yml",
+          "expected": "absent",
+          "actual": "deploy",
+          "fixable": false,
+          "kind": "deploy",
+          "action": "excepted",
+          "advisory": true,
+          "detail": "dev:.github/workflows/deploy.yml: deploy workflow kept by a pantheon.gods.yaml workflow_exceptions entry: production deploy has no local replacement yet (replacement: Pantheon deploy lane (planned))"
+        },
+        {
+          "check": "verify-script",
+          "expected": "present and executable",
+          "actual": "missing",
+          "fixable": false,
+          "detail": "run `vulcan nurse` to open the PR that adds it (node: lint, test)"
+        },
+        {
+          "check": "pre-push-hook",
+          "expected": "present and executable",
+          "actual": "missing",
+          "fixable": false,
+          "detail": "run `vulcan nurse` to open the PR that adds it; each clone enables it with `git config core.hooksPath .githooks`"
+        },
+        {
+          "fixable": false,
+          "advisory": true,
+          "check": "promotion-pr",
+          "expected": "an open promo/<date> -> main PR",
+          "actual": "none open",
+          "detail": "dev is 1 commit(s) ahead of main. Pantheon opens the PR after the review closer's next merge into dev; merges made outside the closer are not promoted until then"
+        },
+        {
+          "check": "issues-webhook",
+          "expected": "one Pantheon issues webhook, last delivery answered 2xx",
+          "actual": "missing",
+          "fixable": true,
+          "step": "install-issues-webhook",
+          "detail": "issues opened on this repo never become tickets"
+        }
+      ]
+    },
+    "waysOfWorking": {
+      "ok": true,
+      "wired": true,
+      "prUrl": "https://github.com/mdostal/node-app/pull/1",
+      "files": [
+        ".claude/rules/pantheon-ways-of-working.md",
+        "CLAUDE.md",
+        "scripts/verify",
+        ".githooks/pre-push",
+        "scripts/gate-summary",
+        "hive.config.yaml",
+        ".pHive/project-profile.yaml",
+        ".pHive/CONTEXT.md",
+        ".pHive/cross-cutting-concerns.yaml",
+        ".pHive/teams/node-app-team.yaml"
+      ],
+      "baseBranch": "dev",
+      "localVerify": {
+        "created": [
+          "scripts/verify",
+          ".githooks/pre-push",
+          "scripts/gate-summary"
+        ],
+        "chmod": [],
+        "findings": []
+      },
+      "kickoff": {
+        "created": [
+          "hive.config.yaml",
+          ".pHive/project-profile.yaml",
+          ".pHive/CONTEXT.md",
+          ".pHive/cross-cutting-concerns.yaml",
+          ".pHive/teams/node-app-team.yaml"
+        ],
+        "changed": [],
+        "findings": [],
+        "questions": [
+          "goal",
+          "audience",
+          "expected_scale",
+          "pain_points"
+        ],
+        "methodology": "classic",
+        "hiveAdded": [
+          "schema_version",
+          "paths.state_dir",
+          "metrics.enabled",
+          "execution.default_methodology",
+          "developer.pr_style",
+          "developer.commit_granularity",
+          "developer.review_depth",
+          "planning.collaborative_review",
+          "meta_team.github_forwarding",
+          "git_flow.default_pr_base",
+          "git_flow.branch_strategy",
+          "task_tracking.adapter",
+          "task_tracking.gate_mode"
+        ],
+        "profileAdded": [
+          "project_name",
+          "type",
+          "discovered",
+          "source",
+          "summary",
+          "claude_md_summary",
+          "tech_stack",
+          "structure",
+          "test_infrastructure",
+          "ci_cd",
+          "documentation_found",
+          "code_quality",
+          "north_star"
+        ],
+        "epics": []
+      },
+      "detail": "opened ways-of-working PR (.claude/rules/pantheon-ways-of-working.md, CLAUDE.md, scripts/verify, .githooks/pre-push, scripts/gate-summary, hive.config.yaml, .pHive/project-profile.yaml, .pHive/CONTEXT.md, .pHive/cross-cutting-concerns.yaml, .pHive/teams/node-app-team.yaml): https://github.com/mdostal/node-app/pull/1"
+    },
+    "workflows": {
+      "ok": true,
+      "removed": [
+        "ci.yml"
+      ],
+      "docs": [],
+      "mentions": [],
+      "prUrl": "https://github.com/mdostal/node-app/pull/2",
+      "detail": "opened workflow removal PR (ci.yml): https://github.com/mdostal/node-app/pull/2"
+    },
+    "storyTickets": {
+      "ok": true,
+      "detail": "0 ticket(s) filed, 0 already filed",
+      "result": {
+        "ok": true,
+        "created": [],
+        "existing": [],
+        "skipped": [],
+        "assigned": null,
+        "findings": []
+      }
+    }
+  },
+  "stderr": "",
+  "calls": [
+    {
+      "bin": "gh",
+      "argv": [
+        "repo",
+        "view",
+        "mdostal/node-app",
+        "--json",
+        "name"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<ROOT>/pantheon/pantheon-v2",
+        "remote",
+        "get-url",
+        "origin"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/pantheon-v2",
+        "--jq",
+        ".default_branch"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<ROOT>/pantheon/pantheon-v2",
+        "fetch",
+        "origin",
+        "dev"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<ROOT>/pantheon/pantheon-v2",
+        "show",
+        "origin/dev:pantheon.gods.yaml"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<ROOT>/pantheon/pantheon-v2",
+        "show",
+        "origin/dev:pantheon.gods.yaml"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/branches"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/branches/dev",
+        "--jq",
+        ".name"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app",
+        "--jq",
+        "{allow_rebase_merge,allow_squash_merge,allow_merge_commit,delete_branch_on_merge}"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/.github/workflows?ref=dev",
+        "--jq",
+        ".[].name"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/.github/workflows/ci.yml?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/.github/workflows/deploy.yml?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/git/trees/dev?recursive=1",
+        "--jq",
+        ".tree[] | select(.type == \"blob\") | \"\\(.mode) \\(.path)\""
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/package.json?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/branches/main/protection",
+        "--jq",
+        ".url"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/branches/dev/protection",
+        "--jq",
+        ".url"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/.pHive/project-profile.yaml?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app",
+        "--jq",
+        ".default_branch"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/pulls?state=open&base=main&per_page=100",
+        "--jq",
+        "[.[] | {number, head: .head.ref, sha: .head.sha, created_at, url: .html_url, title}]"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/branches/dev",
+        "--jq",
+        ".commit.sha"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/compare/main...dev",
+        "--jq",
+        "{ahead_by, behind_by, oldest: (.commits[0].commit.committer.date // null)}"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/hooks?per_page=100"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "--paginate",
+        "repos/mdostal/node-app/issues?state=open&per_page=100",
+        "--jq",
+        ".[] | select(.pull_request == null) | .html_url"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app",
+        "-X",
+        "PATCH",
+        "-f",
+        "allow_rebase_merge=false",
+        "-f",
+        "allow_squash_merge=false",
+        "-f",
+        "allow_merge_commit=true",
+        "-f",
+        "delete_branch_on_merge=false"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/branches/main/protection",
+        "-X",
+        "PUT",
+        "-F",
+        "required_status_checks=null",
+        "-F",
+        "enforce_admins=true",
+        "-F",
+        "required_pull_request_reviews[required_approving_review_count]=0",
+        "-F",
+        "restrictions=null",
+        "-F",
+        "allow_force_pushes=false",
+        "-F",
+        "allow_deletions=false"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/branches/dev/protection",
+        "-X",
+        "PUT",
+        "-F",
+        "required_status_checks=null",
+        "-F",
+        "enforce_admins=true",
+        "-F",
+        "required_pull_request_reviews[required_approving_review_count]=0",
+        "-F",
+        "restrictions=null",
+        "-F",
+        "allow_force_pushes=false",
+        "-F",
+        "allow_deletions=false"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "repo",
+        "view",
+        "mdostal/node-app",
+        "--json",
+        "name"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<ROOT>/pantheon/pantheon-v2",
+        "remote",
+        "get-url",
+        "origin"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/pantheon-v2",
+        "--jq",
+        ".default_branch"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<ROOT>/pantheon/pantheon-v2",
+        "fetch",
+        "origin",
+        "dev"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<ROOT>/pantheon/pantheon-v2",
+        "show",
+        "origin/dev:pantheon.gods.yaml"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<ROOT>/pantheon/pantheon-v2",
+        "show",
+        "origin/dev:pantheon.gods.yaml"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/branches"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/branches/dev",
+        "--jq",
+        ".name"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app",
+        "--jq",
+        "{allow_rebase_merge,allow_squash_merge,allow_merge_commit,delete_branch_on_merge}"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/.github/workflows?ref=dev",
+        "--jq",
+        ".[].name"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/.github/workflows/ci.yml?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/.github/workflows/deploy.yml?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/git/trees/dev?recursive=1",
+        "--jq",
+        ".tree[] | select(.type == \"blob\") | \"\\(.mode) \\(.path)\""
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/package.json?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/branches/main/protection",
+        "--jq",
+        ".url"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/branches/dev/protection",
+        "--jq",
+        ".url"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/.pHive/project-profile.yaml?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app",
+        "--jq",
+        ".default_branch"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/pulls?state=open&base=main&per_page=100",
+        "--jq",
+        "[.[] | {number, head: .head.ref, sha: .head.sha, created_at, url: .html_url, title}]"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/branches/dev",
+        "--jq",
+        ".commit.sha"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/compare/main...dev",
+        "--jq",
+        "{ahead_by, behind_by, oldest: (.commits[0].commit.committer.date // null)}"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/hooks?per_page=100"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "--paginate",
+        "repos/mdostal/node-app/issues?state=open&per_page=100",
+        "--jq",
+        ".[] | select(.pull_request == null) | .html_url"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "pr",
+        "list",
+        "--repo",
+        "mdostal/node-app",
+        "--head",
+        "vulcan/pantheon-ways-of-working",
+        "--state",
+        "open",
+        "--json",
+        "url,number"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "clone",
+        "--quiet",
+        "--depth",
+        "1",
+        "--branch",
+        "dev",
+        "git@github.com:mdostal/node-app.git",
+        "<TMP>/vulcan-wow-node-app-XXXXXX"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<TMP>/vulcan-wow-node-app-XXXXXX",
+        "ls-remote",
+        "--exit-code",
+        "--heads",
+        "origin",
+        "vulcan/pantheon-ways-of-working"
+      ],
+      "code": 2
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<TMP>/vulcan-wow-node-app-XXXXXX",
+        "checkout",
+        "--quiet",
+        "-b",
+        "vulcan/pantheon-ways-of-working"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<TMP>/vulcan-wow-node-app-XXXXXX",
+        "add",
+        ".claude/rules/pantheon-ways-of-working.md",
+        "CLAUDE.md",
+        "hive.config.yaml",
+        ".pHive/project-profile.yaml",
+        ".pHive/CONTEXT.md",
+        ".pHive/cross-cutting-concerns.yaml",
+        ".pHive/teams/node-app-team.yaml"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<TMP>/vulcan-wow-node-app-XXXXXX",
+        "add",
+        "--chmod=+x",
+        "scripts/verify",
+        ".githooks/pre-push",
+        "scripts/gate-summary"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<TMP>/vulcan-wow-node-app-XXXXXX",
+        "commit",
+        "--quiet",
+        "-m",
+        "chore: set the product up for Pantheon: ways of working, local gate, Hive files and Multica (Vulcan kickoff)"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<TMP>/vulcan-wow-node-app-XXXXXX",
+        "push",
+        "--quiet",
+        "-u",
+        "origin",
+        "vulcan/pantheon-ways-of-working"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "pr",
+        "create",
+        "--repo",
+        "mdostal/node-app",
+        "--base",
+        "dev",
+        "--head",
+        "vulcan/pantheon-ways-of-working",
+        "--title",
+        "chore: set the product up for Pantheon: ways of working, local gate, Hive files and Multica (Vulcan kickoff)",
+        "--body",
+        "Wires Pantheon ways of working (.claude/rules/pantheon-ways-of-working.md, CLAUDE.md, scripts/verify, .githooks/pre-push, scripts/gate-summary, hive.config.yaml, .pHive/project-profile.yaml, .pHive/CONTEXT.md, .pHive/cross-cutting-concerns.yaml, .pHive/teams/node-app-team.yaml):\n- Mandates the full Hive loop (plan → grill → execute → test → verify → ship + Pantheon feedback)\n- Requires running full local tests before every PR and Pantheon local integration gate before merge\n- States the merge gate is the Pantheon gate steps; GitHub Actions is not used\n- Adds `scripts/verify`, the one entry point for build, lint, typecheck and test; the Pantheon gate step `verify` runs it once this merges\n- Adds `.githooks/pre-push`: runs `scripts/verify` and refuses direct pushes to `main` and `dev`. Enable it once per clone: `git config core.hooksPath .githooks`\n- Adds `scripts/gate-summary`: runs `scripts/verify` and prints the `<!-- pantheon-gate -->` block for a pull request body\n- `hive.config.yaml`: adds the shared defaults it lacked (`schema_version`, `paths.state_dir`, `metrics.enabled`, `execution.default_methodology`, `developer.pr_style`, `developer.commit_granularity`, `developer.review_depth`, `planning.collaborative_review`, `meta_team.github_forwarding`, `git_flow.default_pr_base`, `git_flow.branch_strategy`, `task_tracking.adapter`, `task_tracking.gate_mode`); every value it had is kept\n- `.pHive/project-profile.yaml`: filled from the repo (project_name, type, discovered, source, summary, claude_md_summary, tech_stack, structure, test_infrastructure, ci_cd, documentation_found, code_quality, north_star)\n- Adds `.pHive/CONTEXT.md`, `.pHive/cross-cutting-concerns.yaml`, `.pHive/teams/node-app-team.yaml`\n- Still to answer (`vulcan kickoff <owner/repo>` asks): north_star goal, audience, expected_scale, pain_points\n"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "pr",
+        "list",
+        "--repo",
+        "mdostal/node-app",
+        "--head",
+        "vulcan/remove-github-actions",
+        "--state",
+        "open",
+        "--json",
+        "url,number"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "clone",
+        "--quiet",
+        "--depth",
+        "1",
+        "--branch",
+        "dev",
+        "git@github.com:mdostal/node-app.git",
+        "<TMP>/vulcan-wf-node-app-XXXXXX"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<TMP>/vulcan-wf-node-app-XXXXXX",
+        "ls-remote",
+        "--exit-code",
+        "--heads",
+        "origin",
+        "vulcan/remove-github-actions"
+      ],
+      "code": 2
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<TMP>/vulcan-wf-node-app-XXXXXX",
+        "checkout",
+        "--quiet",
+        "-b",
+        "vulcan/remove-github-actions"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<TMP>/vulcan-wf-node-app-XXXXXX",
+        "rm",
+        "--quiet",
+        ".github/workflows/ci.yml"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<TMP>/vulcan-wf-node-app-XXXXXX",
+        "commit",
+        "--quiet",
+        "-m",
+        "chore: remove GitHub Actions ci.yml (replaced by the Pantheon gate) (Vulcan)"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<TMP>/vulcan-wf-node-app-XXXXXX",
+        "push",
+        "--quiet",
+        "-u",
+        "origin",
+        "vulcan/remove-github-actions"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "pr",
+        "create",
+        "--repo",
+        "mdostal/node-app",
+        "--base",
+        "dev",
+        "--head",
+        "vulcan/remove-github-actions",
+        "--title",
+        "chore: remove GitHub Actions ci.yml (replaced by the Pantheon gate) (Vulcan)",
+        "--body",
+        "Removes GitHub Actions workflows whose replacement is registered (GitHub Actions is not used; vulcan#60):\n- `.github/workflows/ci.yml` (gate): replaced by the repo's Pantheon `gate_steps` (`scripts/verify`)\n\nDeploy, release and other workflows are never removed automatically.\n"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "multica",
+      "argv": [
+        "project",
+        "list",
+        "--output",
+        "json"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "multica",
+      "argv": [
+        "agent",
+        "list",
+        "--output",
+        "json"
+      ],
+      "code": 0
+    }
+  ],
+  "pushes": [
+    {
+      "repo": "mdostal/node-app",
+      "refs": [
+        {
+          "branch": "vulcan/pantheon-ways-of-working",
+          "created": true,
+          "commits": [
+            {
+              "message": "chore: set the product up for Pantheon: ways of working, local gate, Hive files and Multica (Vulcan kickoff)",
+              "files": [
+                {
+                  "path": ".claude/rules/pantheon-ways-of-working.md",
+                  "mode": "100644",
+                  "status": "A",
+                  "content": "# Pantheon Ways of Working\n\n> Managed by Vulcan (`vulcan baseline --apply` / `vulcan nurse` / `vulcan provision --kickoff`). Applies to every Pantheon and product repo and mirrors the top-level operator rules stored in Mnemosyne (`scope: top`).\n\n## 1. The Full Hive Loop (mandatory for every repo)\n\nEvery piece of work across every Pantheon and product repo runs the complete Hive loop — never skip steps or jump straight into ad-hoc untested code:\n\n1. **Plan:** Define the epic/story spec, acceptance criteria, system boundaries, and Multica tickets before writing code. Track planning artifacts and decisions in `.pHive/` / `docs/` and Multica.\n2. **Grill:** Pressure-test and collaboratively review the plan and architecture before building — challenge assumptions, trust boundaries, scope creep, edge cases, and Pantheon contracts early while changes are cheap.\n3. **Execute:** Branch from the repo's working branch (`dev` / `development`) as `<ticket-id>-<short-slug>`, push immediately, commit small focused increments referencing the ticket, and keep `.pHive/` and Multica updated as you go.\n4. **Test (local, mandatory before every PR):** Run the full local test, lint, typecheck, and build suite **before** opening or updating any PR. Cite the exact commands and pass/fail results.\n5. **Verify (local Pantheon integration gate + independent review):** Run the full local integration test gate hitting all parts of the app before merge, and obtain an independent reviewer verdict backed by live evidence. Absent evidence never counts as a pass.\n6. **Ship & feed back into Pantheon:** Review closer merges approved PRs to the working branch (`dev` / `development`); promote to `main` via release PR after full integration verification. Feed progress, durable decisions/lessons (Mnemosyne), ticket states (Multica), and god/product registry updates (`pantheon.gods.yaml`) back into Pantheon so the whole swarm stays aligned.\n\n## 2. Local testing before every PR (non-negotiable)\n\n- **Run the full local test, lint, typecheck, and build suite BEFORE opening or updating any PR.** Never push untested code and wait for GitHub Actions to tell you whether it passes — that is lazy, bad engineering practice, and wastes CI minutes and money.\n- In your PR description / ticket handoff, list every acceptance criterion with exact verification commands and pass/fail results.\n- **`scripts/verify` is the one local check.** It runs the repo's build, lint, typecheck and tests and is the same script the Pantheon gate runs. Never make it pass trivially: a repo with no tests gets tests, not an empty script.\n- **Enable the pre-push hook once per clone:** `git config core.hooksPath .githooks`. `.githooks/pre-push` runs `scripts/verify` before every push and refuses direct pushes to `main` and the working branch.\n\n## 3. Pantheon merge gate (run by Pantheon agents, not GitHub Actions)\n\n- The repo's merge gate is its **Pantheon gate steps**: the tenant registry's `gate_steps` (seeded from the repo's `pantheon.gods.yaml` entry, registered by Vulcan; by default `verify` → `scripts/verify`). The build lane runs them and reports them in the PR body's `<!-- pantheon-gate -->` block.\n- The review closer merges into the working branch (`dev` / `development`) only on a fresh GATE-PASS for the PR's head commit.\n\n## 4. GitHub Actions is not used\n\n- Do **not** add `.github/workflows` (no `ci.yml`, no `promote.yml`). Tests run locally and the merge gate runs through Pantheon. `vulcan maintain` reports an existing `.github/workflows` directory as drift to remove.\n- **NEVER stop, block, refuse to work, refuse to review, refuse to merge, or escalate because a GitHub Actions run is missing.** There is none to wait for; your local tests and the Pantheon gate are the evidence.\n\n## 5. Git flow & PR hygiene\n\n- Branch from the repo's working branch (`dev` unless the repo's own docs say `development` or `develop`) as `<ticket-id>-<short-slug>`, push immediately, commit and push as you go.\n- Update with `git merge origin/<working-branch>` — **never rebase, never force-push**.\n- Target PRs to the working branch (`dev` / `development`). Releases promote the working branch → `main` via a release PR after full integration testing.\n- Use real git identities and ticket-referenced commit messages; never placeholder authors (`x@x`, `t@t`).\n\n## 6. Pantheon systems & autonomous execution\n\n- **Task tracking (Multica):** `hive.config.yaml` uses `task_tracking.adapter: multica`. Track work, status transitions, and handoff comments on the Multica ticket.\n- **Memory (Mnemosyne):** Recall `top` and this repo's Mnemosyne scope before making architectural assumptions; record durable decisions, progress milestones, and corrections so lessons persist across the swarm.\n- **Secrets (Portunus):** Never commit or print secrets, tokens, or personal credentials. Resolve runtime secrets through Pantheon's `core-api` `/api/secrets/inject` facade.\n- **When to escalate (Consus) vs. decide:** Only escalate genuine human decisions (live money/billing switches, brand/product direction, irreversible external actions). Do **not** stop to ask basic process, git-flow, CI, or tooling questions answered here.\n\n## 7. Product standard: full UI, runs on its own, ends as a download\n\n- **Every product has a full UI for everything it holds and does.** Every entity it stores can be seen and edited there, and every action it takes can be started or watched there.\n- **It runs on its own**, with its own local store, for somebody who has no Pantheon.\n- **It ends as an app ordinary people can download** (desktop and/or mobile).\n- **Links to other products go through adapters and are optional.** The product still works when none of them is there.\n- Declare where the repo stands in `.pHive/project-profile.yaml` (`kind`, and `product_standard`: `ui`, `runs_alone`, `download`, `links_optional`). Libraries and one-off tools set `kind: library` / `kind: tool` and are exempt only with a written `exempt_reason`. `vulcan maintain` reports each item for every repo.\n- **A new product without a UI plan gets a planning ticket, never generated code.** Plan the UI (entities, actions, screens, local store, download target, optional links) first; build tickets come from that plan. See Vulcan's `docs/product-standard.md`.\n\n## 8. Use the hive's skills, by name (mandatory)\n\nWork runs through the `plugin-hive` skills. Do not do by hand what a skill below covers, and never swap in your own version of a skill the owner named: its agents, steps and output files are the point.\n\n| Work                                   | Skill                                                                                         |\n| -------------------------------------- | --------------------------------------------------------------------------------------------- |\n| Set up a repo or project               | `/plugin-hive:kickoff`                                                                        |\n| New bug or idea                        | `/plugin-hive:triage`                                                                         |\n| Plan anything larger than a small fix  | `/plugin-hive:plan` (it calls `grill`)                                                        |\n| Build planned stories                  | `/plugin-hive:execute`                                                                        |\n| Colours, type, spacing, voice          | `/plugin-hive:brand-system`                                                                   |\n| Logo                                   | `/plugin-hive:logo-exploration`                                                               |\n| Design tokens                          | `/plugin-hive:design-system`                                                                  |\n| New screen, flow or page               | `/plugin-hive:design`, then `/plugin-hive:design-review`                                      |\n| Built screen against its design        | `/plugin-hive:visual-qa`                                                                      |\n| Motion and finish                      | `/plugin-hive:polish-audit`                                                                   |\n| Tests                                  | `/plugin-hive:test`                                                                           |\n| Review of a change                     | `/plugin-hive:review`; `/plugin-hive:security-review` when it touches trust, secrets or input |\n| Evidence for each acceptance criterion | `/plugin-hive:verify`                                                                         |\n| Release                                | `/plugin-hive:ship`                                                                           |\n\n- **Order for anything with a UI:** brand, logo, tokens and motion rules are settled before the first screen is built, so every screen is built with them. Ariadne judges contrast in light and dark, and motion once its motion grading is available, before release.\n- **A tool the skill needs is missing** (an MCP server, an image model): run the same skill with another provider through Portunus. If that fails too, say which step did not run. Do not quietly replace the step.\n- **No plugin in your harness** (Codex, Gemini and others): read the skill's `SKILL.md` from the plugin and follow it step by step.\n- In the PR or ticket, name the skills you ran.\n"
+                },
+                {
+                  "path": ".githooks/pre-push",
+                  "mode": "100755",
+                  "status": "A",
+                  "content": "#!/usr/bin/env bash\n# Enable once per clone: git config core.hooksPath .githooks\n# Refuses direct pushes to main and dev (work lands through PRs), then runs scripts/verify.\n# Scaffolded by Vulcan. A convenience: --no-verify skips it; the Pantheon gate_steps are the real gate.\nset -euo pipefail\npushing=0\nwhile read -r _local_ref local_sha remote_ref _remote_sha; do\n  case \"$remote_ref\" in\n    refs/heads/main | refs/heads/dev)\n      echo \"pre-push: direct push to ${remote_ref#refs/heads/} refused; open a PR into dev.\" >&2\n      exit 1\n      ;;\n  esac\n  # An all-zero local sha is a branch deletion: nothing to verify.\n  [[ \"$local_sha\" =~ ^0+$ ]] || pushing=1\ndone\n[ \"$pushing\" -eq 1 ] || exit 0\nverify=\"$(git rev-parse --show-toplevel)/scripts/verify\"\nif [ ! -x \"$verify\" ]; then\n  echo \"pre-push: no executable scripts/verify yet; only the branch guard ran.\" >&2\n  exit 0\nfi\nexec \"$verify\" </dev/null\n"
+                },
+                {
+                  "path": ".pHive/CONTEXT.md",
+                  "mode": "100644",
+                  "status": "A",
+                  "content": "# Project CONTEXT\n\nFixture repo for Vulcan's parity goldens (vs-01). A small Node package with tests and a GitHub Actions workflow, not yet wired for Pantheon.\n\nThis page only defines words: the ones this project uses with a meaning of its own. The design lives in the repo's docs; the rules in CLAUDE.md.\n\n## Terminology\n\n- **Node-app**: this product.\n- **Story**: one piece of work in `.pHive/epics/<epic>/stories/`, with acceptance criteria. Each becomes one ticket and one pull request.\n- **Gate**: `scripts/verify`, run before every pull request and by the Pantheon merge gate.\n\nAdd a term the first time a story or a review uses it with a meaning of its own.\n"
+                },
+                {
+                  "path": ".pHive/cross-cutting-concerns.yaml",
+                  "mode": "100644",
+                  "status": "A",
+                  "content": "concerns:\n  - id: documentation\n    name: Documentation Updates\n    description: >-\n      When a story changes user-facing behavior, workflow steps, or configuration, corresponding\n      documentation must be updated.\n    applies_when: >-\n      Story modifies workflows, schemas, directory structure, configuration files, or\n      adds/removes/renames reference documents\n    planning_prompt: >-\n      Which documentation files reference the behavior this story changes? List each doc and what\n      section needs updating.\n    implementation_checklist:\n      - All docs referencing changed behavior identified\n      - Affected sections updated to reflect new behavior\n      - No stale references to old behavior remain\n  - id: tests\n    name: Tests With The Change\n    description: Every behavior a story adds or changes is covered by a test in the same pull request.\n    applies_when: Story changes code\n    planning_prompt: Which test proves each acceptance criterion?\n    implementation_checklist:\n      - Each acceptance criterion has a test that fails without the change\n      - scripts/verify passes locally before the pull request\n  - id: secrets\n    name: No Secrets Or Personal Data In The Repo\n    description: Credentials and personal data never enter code, tests, docs, commits or Hive files.\n    applies_when: Story touches configuration, credentials, fixtures or examples\n    planning_prompt: Where could a secret or a real person appear, and how is it kept out?\n    implementation_checklist:\n      - Secrets resolved at runtime (Portunus), never committed\n      - Fixtures use made-up people and values\n"
+                },
+                {
+                  "path": ".pHive/project-profile.yaml",
+                  "mode": "100644",
+                  "status": "A",
+                  "content": "# Project profile: filled by Vulcan kickoff from what the repo says.\n# `unknown` marks what a scan cannot find; `vulcan kickoff <owner/repo>` asks it.\nproject_name: node-app\ntype: brownfield\ndiscovered: '<TIME>'\nsource: 'Vulcan kickoff: README.md + CLAUDE.md + codebase scan'\nsummary: >-\n  Fixture repo for Vulcan's parity goldens (vs-01). A small Node package with tests and a GitHub\n  Actions workflow, not yet wired for Pantheon.\nclaude_md_summary: unknown\ntech_stack:\n  languages:\n    - javascript\n  frameworks: []\n  package_managers:\n    - npm\n  versions: {}\nstructure:\n  top_level_dirs:\n    - scripts\n    - src\n    - test\n  entry_points: []\ntest_infrastructure:\n  frameworks:\n    - node:test\n  test_files: 1\n  test_commands:\n    - scripts/verify\n  gaps: []\nci_cd:\n  platform: Pantheon merge gate, run locally\n  workflows:\n    - .github/workflows/ci.yml\n    - .github/workflows/deploy.yml\n  gating: scripts/verify; scripts/gate-summary prints the block for the pull request\ndocumentation_found:\n  - path: README.md\n  - path: CLAUDE.md\ncode_quality:\n  linters: []\n  formatters: []\nnorth_star:\n  goal: unknown\n  audience: unknown\n  expected_scale: unknown\n  pain_points: unknown\n"
+                },
+                {
+                  "path": ".pHive/teams/node-app-team.yaml",
+                  "mode": "100644",
+                  "status": "A",
+                  "content": "name: node-app-team\ndescription: Builds and checks node-app\nlead: team-lead\nmethodology: classic\nmembers:\n  - agent: backend-developer\n    role: The product code and its docs\n    domain:\n      - path: src/**\n        read: true\n        write: true\n        delete: false\n      - path: docs/**\n        read: true\n        write: true\n        delete: false\n  - agent: tester\n    role: Tests for every acceptance criterion\n    domain:\n      - path: test/**\n        read: true\n        write: true\n        delete: false\n      - path: '**/*.test.*'\n        read: true\n        write: true\n        delete: false\n  - agent: ui-designer\n    role: Designs the UI before it is built\n    domain:\n      - path: .pHive/design/**\n        read: true\n        write: true\n        delete: false\n  - agent: frontend-developer\n    role: The UI, once its design is accepted (no UI code exists yet)\n    domain:\n      - path: apps/**\n        read: true\n        write: true\n        delete: false\n  - agent: security-reviewer\n    role: Secrets, personal data and trust boundaries\n  - agent: reviewer\n    role: Thorough code review\ncontext:\n  languages:\n    - javascript\n  commit_granularity: medium\n  pr_style: single-commit\n  review_depth: thorough\n  notes: |\n    Before a change is done: scripts/verify. Before a pull request: scripts/gate-summary.\nteam_memory_path: .pHive/team-memories/node-app-team/\n"
+                },
+                {
+                  "path": "CLAUDE.md",
+                  "mode": "100644",
+                  "status": "M",
+                  "content": "# node-app\n\nProject notes for agents.\n\n## Pantheon Ways of Working\n\nFollow `.claude/rules/pantheon-ways-of-working.md` (full Hive loop, run through the named `plugin-hive` skills: plan → grill → execute → test → verify → ship; local tests before every PR; Pantheon gate steps as the merge gate; GitHub Actions not used; Multica + Mnemosyne + Portunus rules).\n"
+                },
+                {
+                  "path": "hive.config.yaml",
+                  "mode": "100644",
+                  "status": "A",
+                  "content": "# Hive settings (consumer override layer; set up by Vulcan kickoff).\n# Only overrides live here; everything else falls through to the plugin baseline.\nschema_version: \"1.2\"\n\npaths:\n  state_dir: .pHive\n\nmetrics:\n  enabled: true\n\nexecution:\n  default_methodology: classic\n\ndeveloper:\n  pr_style: single-commit\n  commit_granularity: medium\n  review_depth: thorough\n\nplanning:\n  collaborative_review: true\n\nmeta_team:\n  github_forwarding: false\n\ngit_flow:\n  default_pr_base: dev\n  branch_strategy: per-story\n\ntask_tracking:\n  adapter: multica\n  gate_mode: warning\n"
+                },
+                {
+                  "path": "scripts/gate-summary",
+                  "mode": "100755",
+                  "status": "A",
+                  "content": "#!/usr/bin/env bash\n# Runs scripts/verify and prints the gate block for the pull request body.\n# Merge origin/dev, commit and push first: the block names both commits.\n# Scaffolded by Vulcan.\nset -uo pipefail\ncd \"$(dirname \"${BASH_SOURCE[0]}\")/..\"\nif [ -n \"$(git status --porcelain)\" ]; then echo \"gate-summary: commit your changes first\" >&2; exit 1; fi\ngit fetch --quiet origin dev || exit 1\nif ! git merge-base --is-ancestor origin/dev HEAD; then echo \"gate-summary: merge origin/dev first\" >&2; exit 1; fi\nif scripts/verify >&2; then word=GATE-PASS result=pass; else word=GATE-FAIL result=fail; fi\ncat <<BLOCK\n<!-- pantheon-gate -->\n$word base=$(git rev-parse origin/dev) head=$(git rev-parse HEAD)\n| step | result |\n|---|---|\n| verify | $result |\n<!-- /pantheon-gate -->\nBLOCK\n[ \"$result\" = pass ]\n"
+                },
+                {
+                  "path": "scripts/verify",
+                  "mode": "100755",
+                  "status": "A",
+                  "content": "#!/usr/bin/env bash\n# The one verification entry point: build, lint, typecheck and test.\n# The pre-push hook (.githooks/pre-push) and the Pantheon merge gate (gate_steps) run it.\n# Scaffolded by Vulcan from the repo's node setup; extend it as the repo grows.\n# GitHub Actions is not used. Exits non-zero on the first failure.\nset -euo pipefail\ncd \"$(dirname \"${BASH_SOURCE[0]}\")/..\"\n\n[ -d node_modules ] || npm install --no-audit --no-fund\n\necho \"== lint\"\nnpm run --silent lint\n\necho \"== test\"\nnpm test --silent\n\necho \"VERIFY-PASS $(git rev-parse HEAD 2>/dev/null || true)\"\n"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "repo": "mdostal/node-app",
+      "refs": [
+        {
+          "branch": "vulcan/remove-github-actions",
+          "created": true,
+          "commits": [
+            {
+              "message": "chore: remove GitHub Actions ci.yml (replaced by the Pantheon gate) (Vulcan)",
+              "files": [
+                {
+                  "path": ".github/workflows/ci.yml",
+                  "deleted": true
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "prs": [
+    {
+      "repo": "mdostal/node-app",
+      "base": "dev",
+      "head": "vulcan/pantheon-ways-of-working",
+      "title": "chore: set the product up for Pantheon: ways of working, local gate, Hive files and Multica (Vulcan kickoff)",
+      "body": "Wires Pantheon ways of working (.claude/rules/pantheon-ways-of-working.md, CLAUDE.md, scripts/verify, .githooks/pre-push, scripts/gate-summary, hive.config.yaml, .pHive/project-profile.yaml, .pHive/CONTEXT.md, .pHive/cross-cutting-concerns.yaml, .pHive/teams/node-app-team.yaml):\n- Mandates the full Hive loop (plan → grill → execute → test → verify → ship + Pantheon feedback)\n- Requires running full local tests before every PR and Pantheon local integration gate before merge\n- States the merge gate is the Pantheon gate steps; GitHub Actions is not used\n- Adds `scripts/verify`, the one entry point for build, lint, typecheck and test; the Pantheon gate step `verify` runs it once this merges\n- Adds `.githooks/pre-push`: runs `scripts/verify` and refuses direct pushes to `main` and `dev`. Enable it once per clone: `git config core.hooksPath .githooks`\n- Adds `scripts/gate-summary`: runs `scripts/verify` and prints the `<!-- pantheon-gate -->` block for a pull request body\n- `hive.config.yaml`: adds the shared defaults it lacked (`schema_version`, `paths.state_dir`, `metrics.enabled`, `execution.default_methodology`, `developer.pr_style`, `developer.commit_granularity`, `developer.review_depth`, `planning.collaborative_review`, `meta_team.github_forwarding`, `git_flow.default_pr_base`, `git_flow.branch_strategy`, `task_tracking.adapter`, `task_tracking.gate_mode`); every value it had is kept\n- `.pHive/project-profile.yaml`: filled from the repo (project_name, type, discovered, source, summary, claude_md_summary, tech_stack, structure, test_infrastructure, ci_cd, documentation_found, code_quality, north_star)\n- Adds `.pHive/CONTEXT.md`, `.pHive/cross-cutting-concerns.yaml`, `.pHive/teams/node-app-team.yaml`\n- Still to answer (`vulcan kickoff <owner/repo>` asks): north_star goal, audience, expected_scale, pain_points\n"
+    },
+    {
+      "repo": "mdostal/node-app",
+      "base": "dev",
+      "head": "vulcan/remove-github-actions",
+      "title": "chore: remove GitHub Actions ci.yml (replaced by the Pantheon gate) (Vulcan)",
+      "body": "Removes GitHub Actions workflows whose replacement is registered (GitHub Actions is not used; vulcan#60):\n- `.github/workflows/ci.yml` (gate): replaced by the repo's Pantheon `gate_steps` (`scripts/verify`)\n\nDeploy, release and other workflows are never removed automatically.\n"
+    }
+  ],
+  "issues": [],
+  "multica": {
+    "agent": [
+      {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "name": "auriga-build",
+        "runtime_id": "22222222-2222-4222-8222-222222222222",
+        "model": "claude-opus-5-5",
+        "permission_mode": "public_to",
+        "invocation_targets": [
+          {
+            "target_type": "workspace"
+          }
+        ],
+        "instructions": "You are agent \"auriga-build\" (id 11111111-1111-4111-8111-111111111111).\nAdd the trailer Pantheon-Agent: auriga-build (11111111-1111-4111-8111-111111111111).\n"
+      }
+    ],
+    "runtime": [
+      {
+        "id": "22222222-2222-4222-8222-222222222222",
+        "name": "golden-runtime",
+        "provider": "claude",
+        "status": "online"
+      }
+    ]
+  }
+}
