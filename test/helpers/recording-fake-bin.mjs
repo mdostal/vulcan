@@ -375,6 +375,13 @@ function apiGet(slug, rest, query) {
     const sha = refsOf(slug)[`refs/heads/${name}`];
     return sha ? { data: { name, commit: { sha } } } : notFound('Branch not found');
   }
+  // vs-08: the working-branch head the override reader pins its read to.
+  m = rest.match(/^commits\/(.+)$/);
+  if (m) {
+    const name = decodeURIComponent(m[1]);
+    const sha = refsOf(slug)[`refs/heads/${name}`];
+    return sha ? { data: { sha } } : notFound('No commit found for SHA');
+  }
   m = rest.match(/^contents\/?(.*)$/);
   if (m) {
     const rel = decodeURIComponent(m[1]).replace(/\/$/, '');

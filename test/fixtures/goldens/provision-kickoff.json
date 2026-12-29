@@ -846,6 +846,26 @@
       "code": 0
     },
     {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/newrepo/commits/dev",
+        "--jq",
+        ".sha"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/newrepo/contents/.vulcan/settings.yaml?ref=8840c6551c8885675ca66edf46fd42109c3cf9bc",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
       "bin": "git",
       "argv": [
         "clone",

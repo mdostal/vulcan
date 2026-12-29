@@ -21,6 +21,7 @@
     "errors": 0,
     "skipped": 0,
     "newDrift": 32,
+    "overrideChanges": 0,
     "gateCheck": "checked",
     "results": [
       {
@@ -489,6 +490,26 @@
       "bin": "gh",
       "argv": [
         "api",
+        "repos/mdostal/pantheon-v2/commits/dev",
+        "--jq",
+        ".sha"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/pantheon-v2/contents/.vulcan/settings.yaml?ref=0c40228a6b45fec728217723dd535570c7800c26",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
         "repos/mdostal/pantheon-v2",
         "--jq",
         "{allow_rebase_merge,allow_squash_merge,allow_merge_commit,delete_branch_on_merge}"
@@ -608,6 +629,26 @@
       "bin": "gh",
       "argv": [
         "api",
+        "repos/mdostal/pantheon-v2/commits/dev",
+        "--jq",
+        ".sha"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/pantheon-v2/contents/.vulcan/settings.yaml?ref=0c40228a6b45fec728217723dd535570c7800c26",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
         "repos/mdostal/pantheon-v2/contents/.claude/rules/pantheon-ways-of-working.md?ref=dev",
         "--jq",
         ".content"
@@ -714,6 +755,26 @@
         ".name"
       ],
       "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/commits/dev",
+        "--jq",
+        ".sha"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/.vulcan/settings.yaml?ref=f665d7aa9126f6c737dc512b0981398e9e2459c6",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
     },
     {
       "bin": "gh",
@@ -863,6 +924,26 @@
         ".[] | select(.pull_request == null) | .html_url"
       ],
       "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/commits/dev",
+        "--jq",
+        ".sha"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/.vulcan/settings.yaml?ref=f665d7aa9126f6c737dc512b0981398e9e2459c6",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
     },
     {
       "bin": "gh",
@@ -1133,6 +1214,26 @@
         ".default_branch"
       ],
       "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/bare-app/commits/main",
+        "--jq",
+        ".sha"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/bare-app/contents/.vulcan/settings.yaml?ref=010d033681d94852a08c8b39b9b0b5cf903588b2",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
     },
     {
       "bin": "gh",

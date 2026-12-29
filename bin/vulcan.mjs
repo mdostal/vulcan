@@ -17,6 +17,7 @@
 //   vulcan settings set <layer> ...  change one layer (validated, history, weaken confirm)
 //   vulcan settings accept-deviation <owner/repo> <layer>  accept a required-layer deviation
 //   vulcan settings init [--set ours|plain]  first-run walk over the 16 layers, one atomic write
+//   vulcan settings differences [owner/repo ...]  each repo's merged override vs the owner settings
 //   vulcan reap                     report merged worktrees and stale scratch (report-only)
 //
 // Provisioning shells out to gh / git / multica; all of it is idempotent.
@@ -83,8 +84,10 @@ import {
   LAYER_IDS,
   layerRow,
   formatSettingsShow,
-  formatSettingsGet
+  formatSettingsGet,
+  formatDifferences
 } from '../lib/settings.mjs';
+import { settingsDifferences } from '../lib/working-branch.mjs';
 import { placePath, placeValue, usesMultica } from '../lib/layer-records.mjs';
 import readline from 'node:readline/promises';
 import fs from 'node:fs';
@@ -129,7 +132,19 @@ function runSettings() {
   }
   return loadedSettings;
 }
-const settingsProv = () => (loadedSettings ? provenance(loadedSettings) : undefined);
+const settingsProv = (rep) =>
+  loadedSettings ? provenance(loadedSettings, { overrides: repoOverrides(rep) }) : undefined;
+// vs-08: the repo overrides a result used, for its settings provenance (AC1):
+// a top-level `override` (maintain, provision) and each fleet row's.
+function repoOverrides(rep) {
+  const found = [];
+  const add = (slug, o) => {
+    if (o && o.sha256 && !o.refused) found.push({ repo: o.repo || slug, ...o });
+  };
+  add(rep?.slug, rep?.override);
+  for (const row of rep?.results || []) add(row.slug, row.override);
+  return found;
+}
 // --code-root/--meta-repo (or VULCAN_CODE_ROOT/VULCAN_META_REPO, then the
 // settings' places.code_root/meta_repo): where local checkouts and the meta
 // repo live, so import reuses an existing checkout.
@@ -186,8 +201,8 @@ function die(msg) {
 // Print a provision/import report: the full record by default, the one-shot
 // document under --json (exit code 1 when any step failed).
 function report(rep) {
-  if (!jsonMode) return out({ ...rep, settings: settingsProv() });
-  const doc = oneShotResult(cmd, rep, { runLog: runLogPath(), settings: settingsProv() });
+  if (!jsonMode) return out({ ...rep, settings: settingsProv(rep) });
+  const doc = oneShotResult(cmd, rep, { runLog: runLogPath(), settings: settingsProv(rep) });
   console.log(JSON.stringify(doc));
   if (!doc.ok) process.exitCode = 1;
 }
@@ -416,6 +431,12 @@ Usage:
                    accept a repo's override of a required layer: records the hash of the
                    reason in its merged .vulcan/settings.yaml (origin/<working branch>).
                    See docs/settings.md.
+  vulcan settings differences [owner/repo ...] [--repos a,b] [--gods-yaml <f>] [--no-multica] [--json]
+                   each repo's .vulcan/settings.yaml, read through the GitHub API at its
+                   merged working branch's head commit (never a working tree or PR branch):
+                   repo, layer, owner value, repo value, strictness, reason and finding
+                   status. Exit 1 on an unread repo, a refused file or a blocking deviation.
+                   Without repos, the same list vulcan baseline uses.
 
 Provision makes a repo whose build stories LAND: repo exists, has a default
 branch, has a local checkout, is in the Multica registry, and is in the meta manifest.`);
@@ -462,7 +483,10 @@ async function main() {
             // auriga-build.
             referenceAgent: flagVal('--reference-agent')
           }),
-        provisionRecord,
+        (r) => ({
+          ...provisionRecord(r),
+          settings: provenance(runSettings(), { overrides: repoOverrides(r) })
+        }),
         { settings: provenance(runSettings()) }
       );
       report(rep);
@@ -507,7 +531,10 @@ async function main() {
             // auriga-build.
             referenceAgent: flagVal('--reference-agent')
           }),
-        provisionRecord,
+        (r) => ({
+          ...provisionRecord(r),
+          settings: provenance(runSettings(), { overrides: repoOverrides(r) })
+        }),
         { settings: provenance(runSettings()) }
       );
       if (verifyOnly) {
@@ -545,10 +572,14 @@ async function main() {
             gateSteps: gateStepFlags(),
             promotionThresholds: promotionThresholdFlags()
           }),
-        (r) => maintainRecord(r, { fix }),
+        (r) => ({
+          ...maintainRecord(r, { fix }),
+          settings: provenance(settings, { overrides: repoOverrides(r) })
+        }),
         { settings: provenance(settings) }
       );
-      if (flags.has('--json')) out({ ...rep, settings: provenance(settings) });
+      if (flags.has('--json'))
+        out({ ...rep, settings: provenance(settings, { overrides: repoOverrides(rep) }) });
       else console.log(`${formatMaintainReport(rep)}\n${settingsLine(settings)}`);
       if (!rep.ok) process.exitCode = 1;
       break;
@@ -632,7 +663,7 @@ async function main() {
         waysOfWorking: wowRep,
         workflows: wfRep,
         ...(storyTickets ? { storyTickets } : {}),
-        settings: provenance(settings)
+        settings: provenance(settings, { overrides: repoOverrides(maintainRep) })
       };
       await withRunLog(
         'nurse',
@@ -705,11 +736,13 @@ async function main() {
           // One step per repo baseline wired (or tried to).
           steps: (r.results || [])
             .filter((row) => row.action)
-            .map((row) => ({ step: row.slug, ok: !!row.action.ok, detail: row.action.detail }))
+            .map((row) => ({ step: row.slug, ok: !!row.action.ok, detail: row.action.detail })),
+          settings: provenance(settings, { overrides: repoOverrides(r) })
         }),
         { settings: provenance(settings) }
       );
-      if (flags.has('--json')) out({ ...rep, settings: provenance(settings) });
+      if (flags.has('--json'))
+        out({ ...rep, settings: provenance(settings, { overrides: repoOverrides(rep) }) });
       else console.log(`${formatFleetReport(rep)}\n${settingsLine(settings)}`);
       if (!rep.ok) process.exitCode = 1;
       break;
@@ -791,7 +824,8 @@ async function main() {
             step: row.slug,
             ok: row.status !== 'error',
             detail: row.status ?? null
-          }))
+          })),
+          settings: provenance(settings, { overrides: repoOverrides(r) })
         }),
         { settings: provenance(settings) }
       );
@@ -817,7 +851,8 @@ async function main() {
               errors: [{ slug: '*', error: `could not resolve Multica workspace: ${ws.error}` }]
             };
       }
-      if (flags.has('--json')) out({ ...rep, settings: provenance(settings) });
+      if (flags.has('--json'))
+        out({ ...rep, settings: provenance(settings, { overrides: repoOverrides(rep) }) });
       else console.log(`${formatFleetCheckReport(rep)}\n${settingsLine(settings)}`);
       if (!rep.ok || (rep.tickets && !rep.tickets.ok)) process.exitCode = 1;
       break;
@@ -1053,19 +1088,23 @@ async function main() {
       const readOwner = () => readSettings(true);
       const emit = (r) => {
         for (const l of r.out) console.log(l);
-        for (const l of r.err) console.error(l.startsWith('  ') || l.startsWith('warning') ? l : `vulcan: ${l}`);
+        for (const l of r.err)
+          console.error(l.startsWith('  ') || l.startsWith('warning') ? l : `vulcan: ${l}`);
         process.exitCode = r.status;
       };
       if (sub === 'set') {
         const layer = pos[1];
-        if (!LAYER_IDS.includes(layer)) die(`unknown layer "${layer ?? ''}" (one of: ${LAYER_IDS.join(', ')})`);
+        if (!LAYER_IDS.includes(layer))
+          die(`unknown layer "${layer ?? ''}" (one of: ${LAYER_IDS.join(', ')})`);
         const interactive = process.stdin.isTTY && process.stderr.isTTY;
         const confirm = interactive
           ? async (l) => {
               const { createInterface } = await import('node:readline/promises');
               const rl = createInterface({ input: process.stdin, output: process.stderr });
               try {
-                const a = await rl.question(`${l} is required; this lowers it. Type the layer name to confirm: `);
+                const a = await rl.question(
+                  `${l} is required; this lowers it. Type the layer name to confirm: `
+                );
                 return a.trim() === l;
               } finally {
                 rl.close();
@@ -1111,11 +1150,49 @@ async function main() {
         break;
       }
       if (sub === 'accept-deviation') {
-        emit(await runAcceptDeviation({ readOwner, repo: pos[1], layer: pos[2], branch: flagVal('--branch'), codeRoot: codeRootFlag }));
+        emit(
+          await runAcceptDeviation({
+            readOwner,
+            repo: pos[1],
+            layer: pos[2],
+            branch: flagVal('--branch'),
+            codeRoot: codeRootFlag
+          })
+        );
+        break;
+      }
+      if (sub === 'differences') {
+        // vs-08: every repo's merged override against the owner settings.
+        let loaded;
+        let entries;
+        try {
+          loaded = readSettings();
+          entries =
+            pos.length > 1
+              ? pos.slice(1).map((slug) => ({ slug }))
+              : resolveBaselineRepos({
+                  repos: flagVal('--repos'),
+                  godsYaml: flagVal('--gods-yaml'),
+                  pantheonHome: pantheonHomeFlag() || null,
+                  codeRoot: paths().codeRoot,
+                  includeMultica: !flags.has('--no-multica'),
+                  multicaProfile: multicaProfile(),
+                  run: defaultRun
+                });
+        } catch (e) {
+          die(e.message);
+          break;
+        }
+        const rep = settingsDifferences(defaultRun, entries, loaded);
+        if (flags.has('--json')) out(rep);
+        else console.log(formatDifferences(rep));
+        if (!rep.ok) process.exitCode = 1;
         break;
       }
       if (sub !== 'show' && sub !== 'get') {
-        die('usage: vulcan settings show|get|set|init|accept-deviation (see vulcan help)');
+        die(
+          'usage: vulcan settings show|get|set|init|accept-deviation|differences (see vulcan help)'
+        );
       }
       let loaded;
       try {
@@ -1129,7 +1206,10 @@ async function main() {
         let view = { ...loaded, override: null, deviations: [] };
         if (repo) {
           try {
-            const override = readMergedOverride(repo, { codeRoot: paths().codeRoot, branch: flagVal('--branch') });
+            const override = readMergedOverride(repo, {
+              codeRoot: paths().codeRoot,
+              branch: flagVal('--branch')
+            });
             view = withRepoOverride(loaded, override);
           } catch (e) {
             die(e.message);
@@ -1144,26 +1224,40 @@ async function main() {
             sha256: view.sha256,
             schema_version: view.schema_version,
             override: view.override
-              ? { repo: view.override.repo, ref: view.override.ref, commit_sha: view.override.commit_sha, sha256: view.override.sha256 }
+              ? {
+                  repo: view.override.repo,
+                  ref: view.override.ref,
+                  commit_sha: view.override.commit_sha,
+                  sha256: view.override.sha256
+                }
               : null,
-            deviations: view.deviations.map(({ repo: r, layer, choice, effective, reason_sha256, accepted }) => ({
-              repo: r,
-              layer,
-              choice,
-              effective,
-              reason_sha256,
-              accepted
-            })),
+            deviations: view.deviations.map(
+              ({ repo: r, layer, choice, effective, reason_sha256, accepted }) => ({
+                repo: r,
+                layer,
+                choice,
+                effective,
+                reason_sha256,
+                accepted
+              })
+            ),
             last_change: last,
             layers: LAYER_IDS.map((id) => layerRow(id, view.merged))
           });
         } else {
-          console.log(formatSettingsShow(view, { lastChange: formatHistoryEntry(last), override: view.override, deviations: view.deviations }));
+          console.log(
+            formatSettingsShow(view, {
+              lastChange: formatHistoryEntry(last),
+              override: view.override,
+              deviations: view.deviations
+            })
+          );
         }
         break;
       }
       const id = pos[1];
-      if (!LAYER_IDS.includes(id)) die(`unknown layer "${id ?? ''}" (one of: ${LAYER_IDS.join(', ')})`);
+      if (!LAYER_IDS.includes(id))
+        die(`unknown layer "${id ?? ''}" (one of: ${LAYER_IDS.join(', ')})`);
       if (flags.has('--json')) out(layerRow(id, loaded.merged));
       else console.log(formatSettingsGet(loaded, id));
       break;
