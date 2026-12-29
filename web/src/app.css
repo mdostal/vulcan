@@ -527,3 +527,6 @@ fieldset:disabled .ipc { cursor: default; opacity: .75; }
 :root[data-theme='dark'] .ip-lt { display: none; }
 :root[data-theme='dark'] .ip-dk { display: block; }
 @media (forced-colors: active) { .ipc[data-in-use] { border-color: CanvasText; } .ipc:has(input:checked) { border-color: Highlight; } }
+
+/* PANT-4053: a layer's one line under its title. */
+.la { margin: 2px 0 0; font-size: var(--v-size-2); font-weight: var(--v-weight-regular); color: var(--v-soft); }

@@ -123,6 +123,8 @@ test('an accepted deviation is advisory; an edited reason blocks again (S-2)', (
   assert.equal(accepted.findings[0].check, 'settings-deviation.merge_gate');
   assert.equal(accepted.findings[0].advisory, true);
   assert.equal(accepted.rows[0].status, 'deviation, accepted (advisory)');
+  assert.equal(accepted.rows[0].reason_state, 'accepted');
+  assert.equal(accepted.rows[0].accepted_at, '2026-12-29T00:00:00Z');
   assert.equal(accepted.settings.merged.layers.merge_gate.choice, 'verify-plus-pantheon-gate');
 
   const edited = overrideText([
@@ -133,6 +135,8 @@ test('an accepted deviation is advisory; an edited reason blocks again (S-2)', (
     blocking(again.findings).map((f) => f.check),
     ['settings-deviation.merge_gate']
   );
+  assert.equal(again.rows[0].reason_state, 'waiting');
+  assert.equal('accepted_at' in again.rows[0], false);
   // Another repo's acceptance doesn't count either.
   const other = resolveRepoOverride(owner, present(REQUIRED), { repo: 'acme/other' });
   assert.equal(blocking(other.findings).length, 1);
@@ -355,6 +359,12 @@ test('settingsDifferences + formatDifferences list repo, layer, owner, repo valu
   };
   const rep = settingsDifferences(run, [{ slug: REPO }, { slug: 'acme/plain' }], shippedSettings());
   assert.equal(rep.ok, false);
+  assert.deepEqual(rep.totals, { checked: 2, follow: 1, differ: 1, block: 1, unread: 0 });
+  assert.deepEqual(
+    rep.repos[0].rows.map((r) => r.reason_state),
+    ['given', 'waiting']
+  );
+  assert.equal('rule_file' in rep.repos[0], false, 'no rule file probe unless asked');
   assert.deepEqual(
     rep.repos[0].rows.map((r) => [r.layer, r.owner, r.repo, r.strictness, r.reason, r.status]),
     [
@@ -380,6 +390,44 @@ test('settingsDifferences + formatDifferences list repo, layer, owner, repo valu
     /- merge_gate: owner verify-plus-pantheon-gate, repo verify-local, required; deviation \(blocking\)/
   );
   assert.match(text, /^acme\/plain \(origin\/dev@a{12}\): no override$/m);
+});
+
+test('settingsDifferences: a repo-owned rule file differs without blocking; missing reasons and unread repos count (PANT-4055)', () => {
+  const texts = {
+    'acme/own-rules': null,
+    'acme/no-reason': overrideText([{ layer: 'tickets', choice: 'github-issues' }])
+  };
+  const run = (cmd, args) => {
+    const m = args[1].match(/^repos\/([^/]+\/[^/]+)\/(.*)$/);
+    const [, slug, rest] = m;
+    if (slug === 'acme/gone') return { code: 1, stdout: '', stderr: 'HTTP 500' };
+    if (rest === 'branches/dev') return { code: 0, stdout: 'dev\n', stderr: '' };
+    if (rest.startsWith('branches/')) return { code: 1, stdout: '', stderr: 'HTTP 404' };
+    if (rest === 'commits/dev') return { code: 0, stdout: SHA, stderr: '' };
+    if (texts[slug] && rest.startsWith(`contents/${OVERRIDE_PATH}`))
+      return { code: 0, stdout: Buffer.from(texts[slug]).toString('base64'), stderr: '' };
+    return { code: 1, stdout: '', stderr: 'HTTP 404' };
+  };
+  const probes = [];
+  const ruleFile = (slug, branch) => {
+    probes.push([slug, branch]);
+    return { path: '.claude/rules/x.md', state: slug === 'acme/own-rules' ? 'repo_owned' : 'current' };
+  };
+  const rep = settingsDifferences(
+    run,
+    [{ slug: 'acme/own-rules' }, { slug: 'acme/no-reason' }, { slug: 'acme/plain' }, { slug: 'acme/gone' }],
+    shippedSettings(),
+    { ruleFile }
+  );
+  assert.equal(rep.ok, false, 'an unread repo still fails the check');
+  assert.deepEqual(rep.repos[0].rule_file, { path: '.claude/rules/x.md', state: 'repo_owned' });
+  assert.equal(rep.repos[1].rows[0].reason_state, 'missing');
+  assert.deepEqual(rep.totals, { checked: 4, follow: 1, differ: 2, block: 0, unread: 1 });
+  assert.deepEqual(probes, [
+    ['acme/own-rules', 'dev'],
+    ['acme/no-reason', 'dev'],
+    ['acme/plain', 'dev']
+  ]);
 });
 
 // --- end to end through the CLI and the recording fakes --------------------

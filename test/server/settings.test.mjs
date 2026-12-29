@@ -96,6 +96,24 @@ test('GET /settings: layers, options, counts, base, path, writable, ETag = sha25
   assert.equal(body.counts.chosen + body.counts.open, LAYER_IDS.length);
 });
 
+test('GET /settings options carry the words for every layer, choice, source and detail (PANT-4053)', async () => {
+  const sb = sandbox();
+  const body = (await sb.app.inject({ method: 'GET', url: '/settings' })).json();
+  for (const o of body.options) {
+    assert.ok(o.about, `${o.layer} has an about line`);
+    for (const id of o.choices ?? o.sources) assert.ok(o.labels[id]?.label, `${o.layer}.${id} has a label`);
+  }
+  const gate = body.options.find((o) => o.layer === 'merge_gate');
+  assert.deepEqual(gate.labels['verify-plus-pantheon-gate'], { label: 'scripts/verify, then the Pantheon gate' });
+  const iface = body.options.find((o) => o.layer === 'interface');
+  assert.equal(iface.labels['product-standard'].about, 'A full interface, runs alone, ends as a download.');
+  const keys = body.options.find((o) => o.layer === 'models_keys');
+  assert.equal(keys.labels.env.label, 'Keys from the environment');
+  const style = body.options.find((o) => o.layer === 'way_of_working').details.pr_style;
+  assert.equal(style.label, 'Pull requests');
+  assert.equal(style.labels['single-commit'].label, 'One commit each');
+});
+
 test('GET /settings with no owner file: shipped ours, not writable, no ETag', async () => {
   const sb = sandbox({ owner: null });
   const r = await sb.app.inject({ method: 'GET', url: '/settings' });
@@ -153,6 +171,8 @@ test('GET /settings/differences returns the vs-08 report and per-layer counts', 
   assert.ok(body.repos[0].error);
   assert.equal(body.ok, false);
   assert.deepEqual(Object.keys(body.counts), LAYER_IDS);
+  assert.deepEqual(Object.keys(body.choice_counts), LAYER_IDS);
+  assert.deepEqual(body.choice_counts.tickets, {}, 'an unreadable repo counts toward no choice');
   assert.ok(calls.length > 0, 'the injected runner was used');
 });
 
@@ -185,6 +205,8 @@ test('POST /settings/differences/check runs a check in the background with progr
   assert.deepEqual(last.report.repos.map((r) => r.slug), ['acme/app', 'acme/site']);
   assert.equal(last.report.ok, false);
   assert.deepEqual(Object.keys(last.report.counts), LAYER_IDS);
+  assert.equal(last.report.totals.checked, 2);
+  assert.ok(last.report.choice_counts);
 });
 
 test('GET /settings/differences is remembered as the last check (PANT-4057)', async () => {
@@ -195,6 +217,60 @@ test('GET /settings/differences is remembered as the last check (PANT-4057)', as
   const last = (await app.inject({ method: 'GET', url: '/settings/differences/last' })).json();
   assert.ok(last.checked_at);
   assert.equal(last.report.repos[0].slug, 'acme/app');
+});
+
+test('GET /settings/differences lists a repo-owned rule file and the header totals (PANT-4055)', async () => {
+  const sb = sandbox();
+  const SHA = 'c'.repeat(40);
+  const run = (cmd, args) => {
+    const rest = String(args[1] || '').replace(/^repos\/acme\/archive\//, '');
+    if (rest === 'branches/dev') return { code: 0, stdout: 'dev\n', stderr: '' };
+    if (rest.startsWith('branches/')) return { code: 1, stdout: '', stderr: 'HTTP 404' };
+    if (rest === 'commits/dev') return { code: 0, stdout: SHA, stderr: '' };
+    if (rest.startsWith('contents/.vulcan/')) return { code: 1, stdout: '', stderr: 'HTTP 404' };
+    if (rest.startsWith('contents/')) return { code: 0, stdout: Buffer.from('# Our own rules\n').toString('base64'), stderr: '' };
+    return { code: 1, stdout: '', stderr: 'HTTP 404' };
+  };
+  const app = buildServer({ env: sb.env, home: sb.home, workspacesFile: path.join(sb.root, 'w3.yaml'), run, differenceEntries: [{ slug: 'acme/archive' }] });
+  const body = (await app.inject({ method: 'GET', url: '/settings/differences' })).json();
+  assert.equal(body.ok, true, 'a repo-owned rule file never blocks');
+  assert.equal(body.repos[0].rule_file.state, 'repo_owned');
+  assert.match(body.repos[0].rule_file.path, /\.md$/);
+  assert.deepEqual(body.totals, { checked: 1, follow: 0, differ: 1, block: 0, unread: 0 });
+});
+
+test('GET /settings/differences counts, per layer, the repos that use each choice (PANT-4056)', async () => {
+  const sb = sandbox();
+  const sha = 'b'.repeat(40);
+  const override = 'schema_version: 1\noverrides:\n  - layer: tickets\n    choice: "github-issues"\n    reason: "issues live on GitHub"\n';
+  const run = (_cmd, args) => {
+    const m = String(args[1]).match(/^repos\/([^/]+\/[^/]+)\/(.*)$/);
+    if (!m) return { code: 1, stdout: '', stderr: 'HTTP 404' };
+    const [, slug, rest] = m;
+    if (slug === 'acme/gone') return { code: 1, stdout: '', stderr: 'HTTP 404' };
+    if (rest === 'branches/dev') return { code: 0, stdout: 'dev\n', stderr: '' };
+    if (rest.startsWith('branches/')) return { code: 1, stdout: '', stderr: 'HTTP 404' };
+    if (rest === 'commits/dev') return { code: 0, stdout: sha, stderr: '' };
+    if (slug === 'acme/issues') return { code: 0, stdout: Buffer.from(override).toString('base64'), stderr: '' };
+    return { code: 1, stdout: '', stderr: 'HTTP 404' };
+  };
+  const app = buildServer({
+    env: sb.env,
+    home: sb.home,
+    workspacesFile: path.join(sb.root, 'w3.yaml'),
+    run,
+    differenceEntries: [{ slug: 'acme/plain' }, { slug: 'acme/other' }, { slug: 'acme/issues' }, { slug: 'acme/gone' }]
+  });
+  const r = await app.inject({ method: 'GET', url: '/settings/differences' });
+  assert.equal(r.statusCode, 200);
+  const body = r.json();
+  const owner = (await sb.app.inject({ method: 'GET', url: '/settings' })).json();
+  const ownerTickets = owner.layers.find((l) => l.layer === 'tickets');
+  // Two repos without an override use the owner's choice; one declares its own;
+  // the repo without a working branch is left out.
+  assert.equal(body.repos.find((x) => x.slug === 'acme/issues').choices.tickets, 'github-issues');
+  assert.deepEqual(body.choice_counts.tickets, { [ownerTickets.choice]: 2, 'github-issues': 1 });
+  assert.equal(body.choice_counts.git[owner.layers.find((l) => l.layer === 'git').choice], 3);
 });
 
 // ---------------------------------------------------------------------------
