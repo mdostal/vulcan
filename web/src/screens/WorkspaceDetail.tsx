@@ -319,6 +319,11 @@ export function WorkspaceDetail() {
   }
 
   const { metadata, branding, vision } = workspace ?? {};
+  // A new workspace's vision fields hold the placeholder `unknown`
+  // (lib/workspace.mjs), which the checklist already counts as missing. The
+  // form shows it as an empty field, so nobody has to delete the word first
+  // and the checklist links to the field (vs-20).
+  const shown = (value: string | null | undefined) => (value === 'unknown' ? '' : (value ?? ''));
   const firstEmpty = (fields: Array<[string, string, string | null | undefined]>): EmptyField | undefined => {
     const hit = fields.find(([, , value]) => !value?.trim());
     return hit ? { id: hit[0], label: hit[1] } : undefined;
@@ -331,10 +336,10 @@ export function WorkspaceDetail() {
           ['workspace-primary-color', 'Primary color', branding?.primary_color]
         ]),
         has_vision: firstEmpty([
-          ['workspace-vision-goal', 'Goal', vision?.goal],
-          ['workspace-vision-audience', 'Audience', vision?.audience],
-          ['workspace-vision-expected-scale', 'Expected use', vision?.expected_scale],
-          ['workspace-vision-pain-points', 'Pain points', vision?.pain_points]
+          ['workspace-vision-goal', 'Goal', shown(vision?.goal)],
+          ['workspace-vision-audience', 'Audience', shown(vision?.audience)],
+          ['workspace-vision-expected-scale', 'Expected use', shown(vision?.expected_scale)],
+          ['workspace-vision-pain-points', 'Pain points', shown(vision?.pain_points)]
         ])
       }
     : {};
@@ -400,28 +405,28 @@ export function WorkspaceDetail() {
                 id="workspace-vision-goal"
                 label="Goal"
                 hint="What is true when this has worked."
-                value={workspace.vision.goal}
+                value={shown(workspace.vision.goal)}
                 onSave={(next) => saveVision('goal', next)}
               />
               <EditableField
                 id="workspace-vision-audience"
                 label="Audience"
                 hint="Who uses it."
-                value={workspace.vision.audience}
+                value={shown(workspace.vision.audience)}
                 onSave={(next) => saveVision('audience', next)}
               />
               <EditableField
                 id="workspace-vision-expected-scale"
                 label="Expected use"
                 hint="How much use you expect: people, orders or files."
-                value={workspace.vision.expected_scale}
+                value={shown(workspace.vision.expected_scale)}
                 onSave={(next) => saveVision('expected_scale', next)}
               />
               <EditableField
                 id="workspace-vision-pain-points"
                 label="Pain points"
                 hint="What goes wrong today."
-                value={workspace.vision.pain_points}
+                value={shown(workspace.vision.pain_points)}
                 onSave={(next) => saveVision('pain_points', next)}
               />
             </section>

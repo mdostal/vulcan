@@ -36,66 +36,11 @@ import {
   type SettingsLayerOptions
 } from '../api';
 import { ChoiceText } from '../components/ChoiceText';
+import { KIND, RULE_FILE, differencesOf, useDifferencesCheck, type Difference, type Kind } from '../differences';
 import { NotChosenPill, StrictnessBadge } from '../components/StrictnessBadge';
-import { differs, kindOf, useDifferencesCheck, type Kind } from '../differences';
-import { Band, Icon, Waiting, plainError, type IconName } from '../parts';
+import { Band, Icon, Waiting, plainError } from '../parts';
 
 export const ACCEPT_COMMAND = 'vulcan settings accept-deviation';
-
-const KIND: Record<Kind, { word: string; icon: IconName }> = {
-  blocking: { word: 'Blocking', icon: 'octagon' },
-  advisory: { word: 'Advisory', icon: 'page' },
-  information: { word: 'Information', icon: 'info' }
-};
-
-/** One difference: a row the server sent that isn't the same as the owner's. */
-interface Difference {
-  key: string;
-  repo: SettingsDifferenceRepo;
-  row: SettingsDifferenceRow;
-  kind: Kind;
-  /** A required layer the repo differs on, not accepted yet: the CLI can accept it. */
-  waits: boolean;
-  /** A rule file the repo wrote itself: its path. Not an override row. */
-  rule?: string;
-}
-
-/** The filter value and title of the repo-owned rule file row (not a layer id). */
-const RULE_FILE = 'rule_file';
-
-function differencesOf(body: DifferencesBody): Difference[] {
-  const out: Difference[] = [];
-  for (const repo of body.repos) {
-    if (repo.error) continue;
-    repo.rows.filter(differs).forEach((row, i) => {
-      out.push({
-        key: `${repo.slug}:${row.layer ?? 'file'}:${i}`,
-        repo,
-        row,
-        kind: kindOf(row),
-        waits: row.status.startsWith('deviation (blocking)')
-      });
-    });
-    if (repo.rule_file?.state === 'repo_owned') {
-      out.push({
-        key: `${repo.slug}:${RULE_FILE}`,
-        repo,
-        row: {
-          layer: null,
-          owner: 'The file Vulcan writes',
-          repo: 'Its own file',
-          strictness: null,
-          reason: null,
-          status: 'repo_owned'
-        },
-        kind: 'information',
-        waits: false,
-        rule: repo.rule_file.path
-      });
-    }
-  }
-  return out;
-}
 
 /** What the layer filter and Layer column go by: the layer id, or the rule file row's. */
 function layerOf(d: Difference): string | null {

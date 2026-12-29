@@ -85,6 +85,20 @@ describe('Config', () => {
     expect(screen.getByTestId('config-repo')).toHaveTextContent('What the hive does in example/planner, and only there.');
   });
 
+  it('shows the short path under the home folder when the server sends one (vs-20)', async () => {
+    mockedApi.getConfigSource.mockResolvedValue({
+      repo: 'example/planner',
+      path: '/home/me/code/planner/hive.config.yaml',
+      shown_path: '~/code/planner/hive.config.yaml',
+      exists: true
+    });
+    mockedApi.getConfig.mockResolvedValue(makeConfig());
+
+    render(<Config />, { wrapper: MemoryRouter });
+
+    expect(await screen.findByTestId('config-path')).toHaveTextContent(/^~\/code\/planner\/hive\.config\.yaml$/);
+  });
+
   it('names the file alone when the server cannot say which repo it is', async () => {
     mockedApi.getConfigSource.mockRejectedValue(new Error('network error'));
     mockedApi.getConfig.mockResolvedValue(makeConfig());

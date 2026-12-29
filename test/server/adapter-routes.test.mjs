@@ -320,12 +320,18 @@ test('GET /config/source: names the repo from the git remote and the full path o
     return { code: 0, stdout: 'git@github.com:example/planner.git\n', stderr: '' };
   };
 
-  const app = buildTestApp({ hiveConfigPath, run });
+  // vs-20: under the home folder, shown_path starts with ~.
+  const app = buildTestApp({ hiveConfigPath, run, home: dir });
   t.after(() => app.close());
 
   const res = await app.inject({ method: 'GET', url: '/config/source' });
   assert.equal(res.statusCode, 200);
-  assert.deepEqual(res.json(), { repo: 'example/planner', path: hiveConfigPath, exists: true });
+  assert.deepEqual(res.json(), {
+    repo: 'example/planner',
+    path: hiveConfigPath,
+    shown_path: '~/hive.config.yaml',
+    exists: true
+  });
   assert.deepEqual(calls, [['git', '-C', dir, 'remote', 'get-url', 'origin']]);
 });
 
@@ -335,10 +341,11 @@ test('GET /config/source: without a GitHub remote, the repo is the folder name, 
   const hiveConfigPath = path.join(dir, 'hive.config.yaml');
   const run = () => ({ code: 2, stdout: '', stderr: 'error: No such remote' });
 
-  const app = buildTestApp({ hiveConfigPath, run });
+  // Outside the home folder, shown_path is the full path.
+  const app = buildTestApp({ hiveConfigPath, run, home: path.join(dir, 'elsewhere') });
   t.after(() => app.close());
 
   const res = await app.inject({ method: 'GET', url: '/config/source' });
   assert.equal(res.statusCode, 200);
-  assert.deepEqual(res.json(), { repo: path.basename(dir), path: hiveConfigPath, exists: false });
+  assert.deepEqual(res.json(), { repo: path.basename(dir), path: hiveConfigPath, shown_path: hiveConfigPath, exists: false });
 });

@@ -14,17 +14,23 @@
 // furnace (PATCH /settings/app, same ETag). It is the app's own preference,
 // never a layer, so it is not in the layer count.
 //
-// PANT-4057 (8-states.html): with no settings file the screen shows no layers,
-// only "No settings yet" with Set up settings and the two shipped sets "as is"
-// (GET /settings/sets, then POST /settings/init with each step's record). A
-// differences check that ends while the screen is open brings a notice that
+// PANT-4054: the rack, the Blocking and Not chosen panels and the "N other
+// repos differ" line sit over the list, as drawn. The rack and Not chosen
+// come from GET /settings; Blocking, the line and each row's mark from
+// GET /settings/differences. When that one can't be read the screen still
+// works: the marks and panels it feeds are left out.
+//
+// PANT-4057 (8-states.html): with no settings file the note offers Set up
+// settings and the two shipped sets "as is" (GET /settings/sets, then POST
+// /settings/init with each step's record). A differences check that ends while the screen is open brings a notice that
 // stays until it is closed. The last check's report also goes to each row, so
 // the lowering question can name the repos it touches.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   getLastDifferences,
   getSettings,
+  getSettingsDifferences,
   getSettingsSets,
   patchAppIcon,
   postSettingsInit,
@@ -34,22 +40,38 @@ import {
   type AppIconName,
   SettingsError,
   type Settings as SettingsBody,
+  type SettingsDifferences as DifferencesBody,
   type SettingsLayer,
   type SettingsLayerChange,
   type SettingsLayerOptions
 } from '../api';
 import { useAppIcon } from '../appIcon';
-import { summaryOf, useDifferencesCheck } from '../differences';
+import { checkCountsOf, layerFlags, summaryOf, useDifferencesCheck } from '../differences';
 import { IconPicker } from '../components/IconPicker';
+import { LayerRack } from '../components/LayerRack';
 import { LayerRow } from '../components/LayerRow';
 import { setLabel } from '../components/SetPicker';
+import { SettingsSummary } from '../components/SettingsSummary';
 import { Band, Icon, Waiting, plainError } from '../parts';
 
-const ALL_STRICTNESS: SettingsLayerOptions['strictness'] = ['required', 'preferred', 'allowed', 'off'];
+const ALL_STRICTNESS: SettingsLayerOptions['strictness'] = [
+  'required',
+  'preferred',
+  'allowed',
+  'off'
+];
 
 /** A layer the server sent no options for still shows; it just has no choice list. */
 function fallbackOptions(row: SettingsLayer): SettingsLayerOptions {
-  return { layer: row.layer, title: row.title, keyless: false, choices: null, sources: null, strictness: ALL_STRICTNESS, details: null };
+  return {
+    layer: row.layer,
+    title: row.title,
+    keyless: false,
+    choices: null,
+    sources: null,
+    strictness: ALL_STRICTNESS,
+    details: null
+  };
 }
 
 function countLine(layers: SettingsLayer[]): string {
@@ -82,6 +104,7 @@ export function Settings() {
   const [token, setToken] = useState('');
   const [last, setLast] = useState<LastDifferences | null>(null);
   const [done, setDone] = useState<{ repos: number; differ: number; block: number } | null>(null);
+  const [differences, setDifferences] = useState<DifferencesBody | null>(null);
   const { setIcon } = useAppIcon();
   const check = useDifferencesCheck();
 
@@ -97,7 +120,12 @@ export function Settings() {
 
   useEffect(() => {
     void load();
+    // The summary is a nicety: the layers work without it.
+    getSettingsDifferences().then(setDifferences, () => setDifferences(null));
   }, [load]);
+
+  const flags = useMemo(() => (differences ? layerFlags(differences) : new Map()), [differences]);
+  const summary = useMemo(() => (differences ? summaryOf(differences) : null), [differences]);
 
   // The last check, read on open and again when a check ends while the screen is open.
   const { finished } = check;
@@ -107,7 +135,7 @@ export function Settings() {
       .then((next) => {
         if (!live) return;
         setLast(next);
-        if (finished && next.report) setDone(summaryOf(next.report));
+        if (finished && next.report) setDone(checkCountsOf(next.report));
       })
       .catch(() => {
         /* the rows then say the repos are not known */
@@ -115,6 +143,12 @@ export function Settings() {
     return () => {
       live = false;
     };
+  }, [finished]);
+
+  // A check that ended while the screen is open also refreshes the summary and marks.
+  useEffect(() => {
+    if (!finished) return;
+    getSettingsDifferences().then(setDifferences, () => undefined);
   }, [finished]);
 
   /** "Use Ours as is": the set's own record for every layer, written in one go. */
@@ -150,17 +184,29 @@ export function Settings() {
   }
 
   async function saveLayer(layer: string, change: SettingsLayerChange) {
-    if (!settings?.etag) throw new SettingsError(409, [{ path: '', rule: 'no-owner-file', message: 'There is no settings file to change yet.' }]);
+    if (!settings?.etag)
+      throw new SettingsError(409, [
+        { path: '', rule: 'no-owner-file', message: 'There is no settings file to change yet.' }
+      ]);
     setNotice(null);
     try {
       const result = await patchSettingsLayer(layer, change, settings.etag);
-      setSettings((s) => s && { ...s, etag: result.etag ?? s.etag, layers: s.layers.map((l) => (l.layer === layer ? result.row : l)) });
+      setSettings(
+        (s) =>
+          s && {
+            ...s,
+            etag: result.etag ?? s.etag,
+            layers: s.layers.map((l) => (l.layer === layer ? result.row : l))
+          }
+      );
       setSaid(`Saved ${result.row.title}.`);
       if (!result.etag) await load();
     } catch (err) {
       if (err instanceof SettingsError && err.status === 412) {
         await load();
-        setNotice('The settings file changed outside this screen, so Vulcan read it again. Check the layer and make your change again.');
+        setNotice(
+          'The settings file changed outside this screen, so Vulcan read it again. Check the layer and make your change again.'
+        );
       }
       throw err;
     }
@@ -231,88 +277,106 @@ export function Settings() {
           <dl className="facts">
             <div>
               <dt>File</dt>
-              <dd className="mono">{settings.path}</dd>
+              {settings.exists ? (
+                <dd className="mono" title={settings.path}>
+                  {settings.shown_path ?? settings.path}
+                </dd>
+              ) : (
+                <dd>None yet</dd>
+              )}
             </div>
             {settings.base && (
               <div>
                 <dt>Based on</dt>
-                <dd>{settings.base}</dd>
+                <dd>{setLabel(settings.base)}</dd>
               </div>
             )}
           </dl>
         </div>
-        <p className="count">
-          {countLine(settings.layers)} <Link to="/settings/differences">See repo differences</Link>
-        </p>
+        <p className="count">{countLine(settings.layers)}</p>
       </Band>
       <div className="in body">
+        <LayerRack
+          cells={settings.layers.map((l) => ({
+            layer: l.layer,
+            title: l.title,
+            strictness: l.open ? null : l.strictness,
+            flag: flags.get(l.layer)
+          }))}
+        />
+        <SettingsSummary layers={settings.layers} summary={summary} />
         {!settings.exists && (
-          <div className="hollow" data-testid="settings-none">
-            <h2 className="big">No settings yet</h2>
-            <p>
-              There is no file at <span className="mono">{settings.path}</span>. Until there is one, Vulcan will not set
-              up or change a repo.
-            </p>
-            <div className="acts">
-              <Link className="btn go" to="/settings/setup">
-                Set up settings
-              </Link>
-              {['ours', 'plain'].map((set) => (
-                <button
-                  key={set}
-                  className="btn"
-                  type="button"
-                  disabled={quick !== null}
-                  onClick={() => void takeAsIs(set)}
-                >
-                  {quick === set ? 'Saving…' : `Use ${setLabel(set)} as is`}
-                </button>
-              ))}
-            </div>
-            {quickError && (
-              <p className="err" role="alert">
-                <Icon name="cross" />
-                <span>Not saved. {quickError}</span>
+          <div className="note n-info" role="status" data-testid="settings-none">
+            <Icon name="question" />
+            <div>
+              <p>
+                <b>No settings file yet.</b> There is no file at{' '}
+                <span className="mono">{settings.shown_path ?? settings.path}</span>, so these are
+                the shipped settings{settings.base ? `, ${setLabel(settings.base)}` : ''}. To change
+                them, set up your own file first: pick a set and go through its layers, or take a
+                shipped set as it is.
               </p>
-            )}
-            {tokenAsk && (
-              <div className="note n-info" role="alert">
-                <Icon name="question" />
-                <div>
-                  <p>
-                    <b>Vulcan needs its token to save.</b> {tokenAsk.message}
-                  </p>
-                  <p>Paste it here. It is kept only until you close Vulcan.</p>
-                  <div className="f">
-                    <label className="fl" htmlFor="quick-token">
-                      Server token
-                    </label>
-                    <input
-                      className="field"
-                      id="quick-token"
-                      type="password"
-                      autoComplete="off"
-                      value={token}
-                      onChange={(e) => setToken(e.target.value)}
-                    />
-                  </div>
-                  <div className="acts">
-                    <button
-                      className="btn go"
-                      type="button"
-                      disabled={!token.trim() || quick !== null}
-                      onClick={applyToken}
-                    >
-                      Use token and save
-                    </button>
+              <div className="acts">
+                <Link className="btn go" to="/settings/setup">
+                  Set up settings
+                </Link>
+                {['ours', 'plain'].map((set) => (
+                  <button
+                    key={set}
+                    className="btn"
+                    type="button"
+                    disabled={quick !== null}
+                    onClick={() => void takeAsIs(set)}
+                  >
+                    {quick === set ? 'Saving…' : `Use ${setLabel(set)} as is`}
+                  </button>
+                ))}
+              </div>
+              {quickError && (
+                <p className="err" role="alert">
+                  <Icon name="cross" />
+                  <span>Not saved. {quickError}</span>
+                </p>
+              )}
+              {tokenAsk && (
+                <div className="note n-info" role="alert">
+                  <Icon name="question" />
+                  <div>
+                    <p>
+                      <b>Vulcan needs its token to save.</b> {tokenAsk.message}
+                    </p>
+                    <p>Paste it here. It is kept only until you close Vulcan.</p>
+                    <div className="f">
+                      <label className="fl" htmlFor="quick-token">
+                        Server token
+                      </label>
+                      <input
+                        className="field"
+                        id="quick-token"
+                        type="password"
+                        autoComplete="off"
+                        value={token}
+                        onChange={(e) => setToken(e.target.value)}
+                      />
+                    </div>
+                    <div className="acts">
+                      <button
+                        className="btn go"
+                        type="button"
+                        disabled={!token.trim() || quick !== null}
+                        onClick={applyToken}
+                      >
+                        Use token and save
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            )}
-            <p className="hint">Or in a terminal:</p>
-            <pre className="cmd">
-              <code>vulcan settings init</code>
-            </pre>
+              )}
+              <p className="hint">Or in a terminal:</p>
+              <pre className="cmd">
+                <code>vulcan settings init</code>
+              </pre>
+            </div>
           </div>
         )}
         {settings.exists && !settings.writable && (
@@ -320,7 +384,8 @@ export function Settings() {
             <Icon name="question" />
             <div>
               <p>
-                <b>Read-only.</b> Vulcan can read this file but not write it, so the layers are shown without Edit.
+                <b>Read-only.</b> Vulcan can read this file but not write it, so the layers are
+                shown without Edit.
               </p>
             </div>
           </div>
@@ -353,24 +418,23 @@ export function Settings() {
         <p className="sr" role="status" aria-live="polite">
           {said}
         </p>
-        {settings.exists && <IconPicker current={settings.app?.icon ?? 'maker'} canEdit={canEdit} onSave={saveIcon} />}
-        {settings.exists && (
-          <section aria-labelledby="lh">
-            <h2 id="lh">Layers</h2>
-            <ol role="list" className="layers">
-              {settings.layers.map((row) => (
-                <LayerRow
-                  key={row.layer}
-                  row={row}
-                  options={options.get(row.layer) ?? fallbackOptions(row)}
-                  canEdit={canEdit}
-                  onSave={saveLayer}
-                  differences={last}
-                />
-              ))}
-            </ol>
-          </section>
-        )}
+        <IconPicker current={settings.app?.icon ?? 'maker'} canEdit={canEdit} onSave={saveIcon} />
+        <section aria-labelledby="lh">
+          <h2 id="lh">Layers</h2>
+          <ol role="list" className="layers">
+            {settings.layers.map((row) => (
+              <LayerRow
+                key={row.layer}
+                row={row}
+                options={options.get(row.layer) ?? fallbackOptions(row)}
+                canEdit={canEdit}
+                onSave={saveLayer}
+                flag={flags.get(row.layer)}
+                differences={last}
+              />
+            ))}
+          </ol>
+        </section>
       </div>
     </>
   );

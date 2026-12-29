@@ -323,6 +323,8 @@ export async function patchConfig(updates: Partial<HiveConfig>): Promise<HiveCon
 export interface ConfigSource {
   repo: string;
   path: string;
+  /** The path as the screen shows it, `~` for the home folder (vs-20). */
+  shown_path?: string;
   exists: boolean;
 }
 
@@ -406,6 +408,8 @@ export interface SettingsCounts {
 /** GET /settings's body, plus the ETag a PATCH must send back as If-Match. */
 export interface Settings {
   path: string;
+  /** The path as the screen shows it, `~` for the home folder (vs-20). */
+  shown_path?: string;
   exists: boolean;
   writable: boolean;
   source: string;
