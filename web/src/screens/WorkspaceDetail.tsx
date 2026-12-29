@@ -42,7 +42,8 @@ import {
   type SyncResult,
   type Workspace
 } from '../api';
-import { Band, EmberScope, Icon, Mark, Waiting, plainError, useEmber, type IconName } from '../parts';
+import { Band, EmberScope, Icon, Waiting, plainError, type IconName } from '../parts';
+import { EditableField } from '../components/EditableField';
 
 /** Checklist status -> a short CSS class suffix, for at-a-glance visual
  *  distinction between done/missing/pending-decision (app.css colours the
@@ -113,97 +114,6 @@ function ChecklistItem({ label, status, empty }: { label: string; status: Checkl
         </a>
       )}
     </li>
-  );
-}
-
-/** One editable text field, independently dirty-tracked and saved.
- *  `value` is the last-known-good (server) value; `onSave` receives the
- *  edit buffer's current text and must return a Promise that resolves on
- *  success. On failure the edit buffer is left untouched (never reset) and
- *  the thrown error's message is shown inline. */
-function EditableField({
-  id,
-  label,
-  hint,
-  value,
-  onSave
-}: {
-  id: string;
-  label: string;
-  hint?: string;
-  value: string;
-  onSave: (next: string) => Promise<void>;
-}) {
-  const [draft, setDraft] = useState(value);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  // Only for the look: "Saved" stays under the field until it is changed again.
-  const [saved, setSaved] = useState(false);
-
-  // Keep the draft in sync with the last-saved server value UNLESS the
-  // operator currently has unsaved edits — otherwise a save on one field
-  // would blow away in-progress typing on this one after a parallel
-  // parent re-render (setWorkspace()). This only fires when `value`
-  // actually changes (e.g. after this field's own successful save, or an
-  // initial fetch), not on every parent render.
-  useEffect(() => {
-    setDraft(value);
-  }, [value]);
-
-  async function handleSave() {
-    setError(null);
-    setSaving(true);
-    try {
-      await onSave(draft);
-      setSaved(true);
-    } catch (err) {
-      // Preserve the operator's typed edit — do not revert `draft`.
-      setError(plainError(err, 'Change the value, then save again.'));
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  const changed = draft !== value;
-  const { go, touch } = useEmber(id, changed);
-  const describedBy = [hint ? `${id}-h` : '', error ? `${id}-e` : ''].filter(Boolean).join(' ') || undefined;
-  return (
-    <div className={`editable-field${changed ? ' changed' : ''}${error ? ' failed' : ''}`}>
-      <label className="fl" htmlFor={id}>
-        {label}
-      </label>
-      {hint && (
-        <p className="hint" id={`${id}-h`}>
-          {hint}
-        </p>
-      )}
-      <div className="fr">
-        <input
-          className={`field${error ? ' bad' : ''}`}
-          id={id}
-          value={draft}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={describedBy}
-          onChange={(event) => {
-            setDraft(event.target.value);
-            setSaved(false);
-            touch();
-          }}
-        />
-        <button className={`btn${go ? ' go' : ''}`} type="button" onClick={handleSave} disabled={saving || !changed}>
-          {saving ? 'Saving…' : 'Save'}
-          <span className="sr"> {label}</span>
-        </button>
-      </div>
-      {error ? (
-        <p className="err" role="alert" id={`${id}-e`}>
-          <Icon name="cross" />
-          <span>Not saved. {error}</span>
-        </p>
-      ) : (
-        <Mark state={changed ? 'changed' : saved ? 'saved' : 'idle'} />
-      )}
-    </div>
   );
 }
 

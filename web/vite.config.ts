@@ -18,6 +18,9 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
+// web/ has no @types/node; this file only reads one env var.
+declare const process: { env: Record<string, string | undefined> };
+
 const API_TARGET = 'http://127.0.0.1:4200';
 const LOCAL_HOST = /^(127\.0\.0\.1|localhost)(:\d{1,5})?$/;
 

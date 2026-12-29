@@ -32,9 +32,11 @@
 // Look (vs-19): .pHive/design/app-look/7-config.html. The band names the
 // repo and the file's full path, both from GET /config/source (vs-22), so the
 // owner of many repos sees which one this is. Until that answers, or if it
-// fails, the band names the file alone. Settings has no route yet, so its
-// line is plain text.
+// fails, the band names the file alone. Its last line links to Settings
+// (vs-13).
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { EditableField as EditableTextField, EditableCheckboxField } from '../components/EditableField';
 import {
   getConfig,
   getConfigSource,
@@ -43,159 +45,7 @@ import {
   type HiveConfig,
   type HiveConfigDeveloper
 } from '../api';
-import { Band, EmberScope, Icon, Mark, Waiting, plainError, useEmber } from '../parts';
-
-/** The draft, the save and its outcome for one field — the same pattern as
- *  WorkspaceDetail.tsx's EditableField (draft state, disabled-until-dirty
- *  Save button, inline error on failure, edit buffer never reverted). */
-function useFieldSave<T>(id: string, value: T, onSave: (next: T) => Promise<void>) {
-  const [draft, setDraft] = useState(value);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  // Only for the look: "Saved" stays under the field until it is changed again.
-  const [saved, setSaved] = useState(false);
-
-  useEffect(() => {
-    setDraft(value);
-  }, [value]);
-
-  const changed = draft !== value;
-  const { go, touch } = useEmber(id, changed);
-
-  async function handleSave() {
-    setError(null);
-    setSaving(true);
-    try {
-      await onSave(draft);
-      setSaved(true);
-    } catch (err) {
-      setError(plainError(err, 'Change the value, then save again.'));
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  function change(next: T) {
-    setDraft(next);
-    setSaved(false);
-    touch();
-  }
-
-  return { draft, change, saving, error, saved, changed, go, handleSave };
-}
-
-type Field = ReturnType<typeof useFieldSave<never>>;
-
-function fieldClass(field: Pick<Field, 'changed' | 'error'>, extra = ''): string {
-  return `editable-field${extra}${field.changed ? ' changed' : ''}${field.error ? ' failed' : ''}`;
-}
-
-function SaveButton({ field, label }: { field: Pick<Field, 'go' | 'saving' | 'changed' | 'handleSave'>; label: string }) {
-  return (
-    <button
-      className={`btn${field.go ? ' go' : ''}`}
-      type="button"
-      onClick={field.handleSave}
-      disabled={field.saving || !field.changed}
-    >
-      {field.saving ? 'Saving…' : 'Save'}
-      <span className="sr"> {label}</span>
-    </button>
-  );
-}
-
-function Outcome({ id, field }: { id: string; field: Pick<Field, 'error' | 'changed' | 'saved'> }) {
-  return field.error ? (
-    <p className="err" role="alert" id={`${id}-e`}>
-      <Icon name="cross" />
-      <span>Not saved. {field.error}</span>
-    </p>
-  ) : (
-    <Mark state={field.changed ? 'changed' : field.saved ? 'saved' : 'idle'} />
-  );
-}
-
-function describedBy(id: string, error: string | null): string {
-  return error ? `${id}-h ${id}-e` : `${id}-h`;
-}
-
-/** One editable text field, independently dirty-tracked and saved. */
-function EditableTextField({
-  id,
-  label,
-  hint,
-  value,
-  onSave
-}: {
-  id: string;
-  label: string;
-  hint: string;
-  value: string;
-  onSave: (next: string) => Promise<void>;
-}) {
-  const field = useFieldSave(id, value, onSave);
-  return (
-    <div className={fieldClass(field)}>
-      <label className="fl" htmlFor={id}>
-        {label}
-      </label>
-      <p className="hint" id={`${id}-h`}>
-        {hint}
-      </p>
-      <div className="fr">
-        <input
-          className={`field${field.error ? ' bad' : ''}`}
-          id={id}
-          value={field.draft}
-          aria-invalid={field.error ? true : undefined}
-          aria-describedby={describedBy(id, field.error)}
-          onChange={(event) => field.change(event.target.value)}
-        />
-        <SaveButton field={field} label={label} />
-      </div>
-      <Outcome id={id} field={field} />
-    </div>
-  );
-}
-
-/** Same per-field dirty-track/Save/error pattern as EditableTextField, for
- *  a checkbox instead of a text input. */
-function EditableCheckboxField({
-  id,
-  label,
-  hint,
-  value,
-  onSave
-}: {
-  id: string;
-  label: string;
-  hint: string;
-  value: boolean;
-  onSave: (next: boolean) => Promise<void>;
-}) {
-  const field = useFieldSave(id, value, onSave);
-  return (
-    <div className={fieldClass(field, ' check')}>
-      <p className="hint" id={`${id}-h`}>
-        {hint}
-      </p>
-      <div className="fr">
-        <label className="tick" htmlFor={id}>
-          <input
-            id={id}
-            type="checkbox"
-            checked={field.draft}
-            aria-describedby={describedBy(id, field.error)}
-            onChange={(event) => field.change(event.target.checked)}
-          />
-          {label}
-        </label>
-        <SaveButton field={field} label={label} />
-      </div>
-      <Outcome id={id} field={field} />
-    </div>
-  );
-}
+import { Band, EmberScope, Icon, Waiting, plainError } from '../parts';
 
 const DEVELOPER_FIELDS: Array<{ key: keyof HiveConfigDeveloper; label: string; hint: string }> = [
   { key: 'review_depth', label: 'Review depth', hint: 'How closely changes are reviewed: thorough, standard or light.' },
@@ -294,7 +144,9 @@ export function Config() {
             </div>
           </dl>
         </div>
-        <p className="count">What holds for every repo is in Settings.</p>
+        <p className="count">
+          What holds for every repo is in <Link to="/settings">Settings</Link>.
+        </p>
       </Band>
       <div className="in body">
         {loadError && (

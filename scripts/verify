@@ -14,6 +14,9 @@ npm run --silent build
 echo "== brand"
 node tools/brand-kit/tokens.mjs --check
 
+echo "== typecheck"
+npm --prefix web run --silent typecheck
+
 echo "== lint"
 npm run --silent lint
 

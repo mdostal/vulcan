@@ -2,24 +2,26 @@
 // react-router-dom — the standard, well-supported choice for a client-side
 // React router.
 //
-// Four routes: WorkspaceList (d-02) at "/", WorkspaceDetail (d-04) at
-// "/workspaces/:id", ProjectMap (d-06) at "/workspaces/:id/map", and Config
-// (d-05) at "/config". The shell is the one from
+// Five routes: WorkspaceList (d-02) at "/", WorkspaceDetail (d-04) at
+// "/workspaces/:id", ProjectMap (d-06) at "/workspaces/:id/map", Settings
+// (vs-13) at "/settings" and Config (d-05) at "/config". The shell is the one from
 // .pHive/design/app-look/: a skip link, the steel bar with the logo and the
 // main menu, and <main id="main"> that each screen fills with its band and
 // body. Workspaces stays the current menu item on a workspace and its map,
-// as drawn. Settings is in the drawings' menu but has no screen yet; it
-// joins the menu with its route.
+// as drawn. The menu is Workspaces | Settings | Repo config, as drawn.
 import { BrowserRouter, Routes, Route, Link, useLocation } from 'react-router-dom';
 import { WorkspaceList } from './screens/WorkspaceList';
 import { WorkspaceDetail } from './screens/WorkspaceDetail';
 import { ProjectMap } from './screens/ProjectMap';
 import { Config } from './screens/Config';
+import { Settings } from './screens/Settings';
 import appIcon from './assets/app-icon.svg';
 
 function Shell() {
   const { pathname } = useLocation();
   const onConfig = pathname.startsWith('/config');
+  const onSettings = pathname.startsWith('/settings');
+  const onWorkspaces = !onConfig && !onSettings;
   return (
     <>
       <a className="skip" href="#main">
@@ -34,8 +36,13 @@ function Shell() {
           <nav aria-label="Main">
             <ul role="list">
               <li>
-                <Link to="/" aria-current={onConfig ? undefined : 'page'}>
+                <Link to="/" aria-current={onWorkspaces ? 'page' : undefined}>
                   Workspaces
+                </Link>
+              </li>
+              <li>
+                <Link to="/settings" aria-current={onSettings ? 'page' : undefined}>
+                  Settings
                 </Link>
               </li>
               <li>
@@ -52,6 +59,7 @@ function Shell() {
           <Route path="/" element={<WorkspaceList />} />
           <Route path="/workspaces/:id" element={<WorkspaceDetail />} />
           <Route path="/workspaces/:id/map" element={<ProjectMap />} />
+          <Route path="/settings" element={<Settings />} />
           <Route path="/config" element={<Config />} />
         </Routes>
       </main>

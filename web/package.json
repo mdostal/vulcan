@@ -3,10 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Vulcan's dashboard front-end — React 18 + Vite + TypeScript, a separate sub-package from the repo root's own Node/TypeScript tooling.",
+  "description": "Vulcan's dashboard front-end \u2014 React 18 + Vite + TypeScript, a separate sub-package from the repo root's own Node/TypeScript tooling.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "typecheck": "tsc --noEmit",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest"
