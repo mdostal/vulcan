@@ -30,18 +30,22 @@ try {
   shallow = true; // not a git checkout (e.g. an npm tarball): nothing to recompute
 }
 
-test('templates/known-outputs.json matches the hashes recomputed from the template git history', {
-  skip: shallow && 'shallow clone or no git history: run `git fetch --unshallow`'
-}, () => {
-  const fromGit = historyFromGit();
-  const known = loadKnownOutputs();
-  assert.deepEqual(known.rule_file, fromGit.rule_file);
-  assert.deepEqual(known.pointer, fromGit.pointer);
-  assert.ok(known.rule_file.length >= 1 && known.pointer.length >= 1);
-  // The whole file is what the builder writes today (no hand edits).
-  const onDisk = JSON.parse(fs.readFileSync(KNOWN_OUTPUTS_PATH, 'utf8'));
-  assert.deepEqual(buildKnownOutputs(onDisk), onDisk);
-});
+test(
+  'templates/known-outputs.json matches the hashes recomputed from the template git history',
+  {
+    skip: shallow && 'shallow clone or no git history: run `git fetch --unshallow`'
+  },
+  () => {
+    const fromGit = historyFromGit();
+    const known = loadKnownOutputs();
+    assert.deepEqual(known.rule_file, fromGit.rule_file);
+    assert.deepEqual(known.pointer, fromGit.pointer);
+    assert.ok(known.rule_file.length >= 1 && known.pointer.length >= 1);
+    // The whole file is what the builder writes today (no hand edits).
+    const onDisk = JSON.parse(fs.readFileSync(KNOWN_OUTPUTS_PATH, 'utf8'));
+    assert.deepEqual(buildKnownOutputs(onDisk), onDisk);
+  }
+);
 
 test('known-outputs lists every shipped set render and pointer', () => {
   const known = loadKnownOutputs();
@@ -51,13 +55,20 @@ test('known-outputs lists every shipped set render and pointer', () => {
   for (const r of shipped.pointer) assert.ok(has(known.shipped.pointer, r.sha256), r.set);
   for (const set of ['ours', 'plain']) {
     const s = shippedSettings(set);
-    assert.ok(knownHashes('rule_file', { logFile: '/nonexistent' }).has(sha256(renderRules(s))), set);
-    assert.ok(knownHashes('pointer', { logFile: '/nonexistent' }).has(sha256(claudeMdPointer(s))), set);
+    assert.ok(
+      knownHashes('rule_file', { logFile: '/nonexistent' }).has(sha256(renderRules(s))),
+      set
+    );
+    assert.ok(
+      knownHashes('pointer', { logFile: '/nonexistent' }).has(sha256(claudeMdPointer(s))),
+      set
+    );
   }
 });
 
 test('extractPointerLiteral unescapes the single-quoted constant', () => {
-  const src = "x\nexport const CLAUDE_MD_POINTER =\n  '\\n## Ways\\n\\nSee `a.md` (don\\'t).\\n';\n";
+  const src =
+    "x\nexport const CLAUDE_MD_POINTER =\n  '\\n## Ways\\n\\nSee `a.md` (don\\'t).\\n';\n";
   assert.equal(extractPointerLiteral(src), "\n## Ways\n\nSee `a.md` (don't).\n");
   assert.equal(extractPointerLiteral('no constant here'), null);
 });
@@ -94,7 +105,10 @@ test('recordRender appends each render once to $VULCAN_HOME/rendered.jsonl', () 
       path: '.claude/rules/x.md'
     });
     assert.equal(rows.length, 3);
-    assert.equal(rows.filter((r) => r.sha256 === sha256('# render A\n') && r.kind === 'rule_file').length, 1);
+    assert.equal(
+      rows.filter((r) => r.sha256 === sha256('# render A\n') && r.kind === 'rule_file').length,
+      1
+    );
     // A logged render is known from then on.
     assert.ok(knownHashes('rule_file', { env }).has(sha256('# render B\n')));
     assert.ok(!knownHashes('pointer', { env }).has(sha256('# render B\n')));

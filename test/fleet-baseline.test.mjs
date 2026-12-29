@@ -90,7 +90,11 @@ test('auditWaysOfWorking distinguishes compliant, drifted, and missing repos', (
   ]);
 
   // The same text, not a known output: the repo wrote it, so it is repo_owned.
-  const owned = auditWaysOfWorking(driftedRun, { slug: 'org/old', baseBranch: 'dev', known: new Set() });
+  const owned = auditWaysOfWorking(driftedRun, {
+    slug: 'org/old',
+    baseBranch: 'dev',
+    known: new Set()
+  });
   assert.equal(owned.waysOfWorking, 'repo_owned');
   assert.deepEqual(owned.advisories, ['ways-of-working:repo_owned']);
   assert.deepEqual(owned.missingItems, ['hive-config:unconfigured', 'claude-md:missing-pointer']);

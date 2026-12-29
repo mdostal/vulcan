@@ -242,7 +242,10 @@ test('patchClaudeMd inserts the pointer only when absent', () => {
   assert.deepEqual(patchClaudeMd(own, { settings: ours }), { changed: false, content: own });
   assert.deepEqual(patchClaudeMd(own, { settings: plain }), { changed: false, content: own });
   const plainOwn = '# Notes\nSee .claude/rules/ways-of-working.md.\n';
-  assert.deepEqual(patchClaudeMd(plainOwn, { settings: ours }), { changed: false, content: plainOwn });
+  assert.deepEqual(patchClaudeMd(plainOwn, { settings: ours }), {
+    changed: false,
+    content: plainOwn
+  });
   // Own text without a pointer: kept, the pointer appended once.
   const bare = '# CLAUDE.md\n\nOur own conventions.\n';
   const res = patchClaudeMd(bare, { settings: plain });
@@ -265,7 +268,17 @@ function seededRemote(files) {
   execFileSync('git', ['-C', seed, 'add', '.']);
   execFileSync(
     'git',
-    ['-C', seed, '-c', 'user.name=Vulcan Test', '-c', 'user.email=vulcan@dostal.tech', 'commit', '-m', 'seed'],
+    [
+      '-C',
+      seed,
+      '-c',
+      'user.name=Vulcan Test',
+      '-c',
+      'user.email=vulcan@dostal.tech',
+      'commit',
+      '-m',
+      'seed'
+    ],
     { stdio: 'ignore' }
   );
   execFileSync('git', ['-C', seed, 'push', '-u', 'origin', 'dev'], { stdio: 'ignore' });
@@ -281,7 +294,13 @@ function seededRemote(files) {
     }
     if (cmd === 'git' && args.includes('push')) calls.push += 1;
     if (cmd === 'git' && args.includes('commit')) {
-      return realRun('git', ['-c', 'user.name=Vulcan Test', '-c', 'user.email=vulcan@dostal.tech', ...args]);
+      return realRun('git', [
+        '-c',
+        'user.name=Vulcan Test',
+        '-c',
+        'user.email=vulcan@dostal.tech',
+        ...args
+      ]);
     }
     return realRun(cmd, args);
   };
@@ -316,9 +335,13 @@ test('wireWaysOfWorking keeps a hand-edited rule file (repo_owned): nothing push
     assert.equal(calls.push, 0);
     assert.equal(calls.gh.filter((a) => a[1] === 'create').length, 0);
     assert.equal(readRenderLog(log).length, 0);
-    const onDev = execFileSync('git', ['--git-dir', bare, 'show', `dev:${WAYS_OF_WORKING_REL_PATH}`], {
-      encoding: 'utf8'
-    });
+    const onDev = execFileSync(
+      'git',
+      ['--git-dir', bare, 'show', `dev:${WAYS_OF_WORKING_REL_PATH}`],
+      {
+        encoding: 'utf8'
+      }
+    );
     assert.equal(onDev, own);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });

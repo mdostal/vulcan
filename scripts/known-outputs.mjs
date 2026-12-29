@@ -66,7 +66,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (process.argv.includes('--check')) {
     const cur = prev ? `${JSON.stringify(prev, null, 2)}\n` : '';
     if (cur !== text) {
-      console.error('known-outputs: templates/known-outputs.json is stale; run node scripts/known-outputs.mjs');
+      console.error(
+        'known-outputs: templates/known-outputs.json is stale; run node scripts/known-outputs.mjs'
+      );
       process.exit(1);
     }
     console.log('known-outputs: up to date');
