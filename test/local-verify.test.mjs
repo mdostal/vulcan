@@ -401,6 +401,15 @@ test('auditLocalVerify reports the old gate-summary as outdated (PANT-4005)', ()
   );
   assert.match(old[0].detail, /vulcan nurse/);
   assert.deepEqual(findingsFor(renderGateSummary('dev')), []);
+  // An edited copy with the same flaw is reported for a hand port, not for nurse.
+  const edited = findingsFor(
+    renderLegacyGateSummary('dev').replace('# Scaffolded by Vulcan.\n', '')
+  );
+  assert.deepEqual(
+    edited.map((f) => [f.check, f.actual]),
+    [['gate-summary-edited', 'reads them after']]
+  );
+  assert.deepEqual(findingsFor('#!/bin/sh\necho custom\n'), []);
 });
 
 test('probeBranchProtection reads GitHub errors', () => {
