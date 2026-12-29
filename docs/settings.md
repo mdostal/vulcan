@@ -535,3 +535,31 @@ tab asks first. There are no drafts in this version.
 
 Text from the file is always shown as text, never as HTML. The desktop app has
 a content security policy (`src-tauri/tauri.conf.json`) as a second guard.
+
+## The repo differences screen
+
+**Repo differences** (`/settings/differences`, linked from the Settings page)
+shows the same report as `vulcan settings differences`, read from the server's
+`GET /settings/differences`. Each row is one override entry that differs from
+your settings: the repo and the commit its `.vulcan/settings.yaml` was read at,
+the layer, what the repo has, your setting and its strictness, the repo's
+reason, and the status the server gave.
+
+The status is always a word, never a colour alone:
+
+- **Blocking**: a Required layer the repo differs on and you haven't accepted,
+  or an override file Vulcan refused.
+- **Advisory**: a Preferred layer, a difference you accepted, or one with no
+  reason written.
+- **Information**: shown so that you know.
+
+Filter by layer (`?layer=<id>` picks one) and show all rows, only rows with no
+reason, or only Required layers. **Check again** reads the report again. Repos
+whose override couldn't be read are listed under the table. When nothing
+differs, the page says every repo follows the owner settings.
+
+The page is read-only. It never writes a repo override and never accepts a
+difference: accept one on the command line with
+`vulcan settings accept-deviation <repo> <layer>`, which the page shows next to
+each blocking row. Reasons come from other repos, so they are shown as plain
+text: HTML, Markdown and @mentions are just characters.

@@ -133,7 +133,9 @@ export function Settings() {
             )}
           </dl>
         </div>
-        <p className="count">{countLine(settings.layers)}</p>
+        <p className="count">
+          {countLine(settings.layers)} <Link to="/settings/differences">See repo differences</Link>
+        </p>
       </Band>
       <div className="in body">
         {!settings.exists && (

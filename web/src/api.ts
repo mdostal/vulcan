@@ -551,3 +551,56 @@ export async function postSettingsInit(set: string, layers: Record<string, Setti
   if (!res.ok) throw await settingsError(res);
   return (await res.json()) as SettingsInitResult;
 }
+
+// ---------------------------------------------------------------------
+// Repo differences (vs-15) — GET /settings/differences
+// (server/settings-routes.mjs): lib/working-branch.mjs's settingsDifferences()
+// report plus per-layer counts. Read-only: nothing here writes a repo
+// override or accepts a deviation (that stays `vulcan settings
+// accept-deviation`, B8/S-25).
+// ---------------------------------------------------------------------
+
+/** lib/settings.mjs's resolveRepoOverride() row: one override entry. A
+ *  refused file gives one row with `layer: null` and the refusal in `status`. */
+export interface SettingsDifferenceRow {
+  layer: string | null;
+  owner: string | null;
+  repo: string | null;
+  strictness: Strictness | 'open' | null;
+  reason: string | null;
+  status: string;
+}
+
+/** A maintain-shaped finding; `advisory` absent means it blocks. */
+export interface SettingsDifferenceFinding {
+  check: string;
+  expected: string;
+  actual: string;
+  fixable: boolean;
+  advisory?: boolean;
+  detail: string;
+}
+
+/** One repo in the report. `error` is set when its override couldn't be read. */
+export interface SettingsDifferenceRepo {
+  slug: string;
+  ref?: string;
+  commit_sha?: string;
+  error?: string;
+  rows: SettingsDifferenceRow[];
+  findings?: SettingsDifferenceFinding[];
+}
+
+export interface SettingsDifferences {
+  ok: boolean;
+  repos: SettingsDifferenceRepo[];
+  /** Repos that differ, per layer id. */
+  counts: Record<string, number>;
+}
+
+/** GET /settings/differences. */
+export async function getSettingsDifferences(): Promise<SettingsDifferences> {
+  const res = await fetch(`${BASE_URL}/settings/differences`);
+  if (!res.ok) throw await settingsError(res);
+  return (await res.json()) as SettingsDifferences;
+}
