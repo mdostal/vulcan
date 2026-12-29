@@ -13,7 +13,7 @@ export const files = {
   brand: path.join(brandDir, 'brand-system.yaml'),
   motion: path.join(brandDir, 'motion.yaml'),
   tokens: path.join(brandDir, 'tokens.json'),
-  css: [path.join(root, 'web/src/tokens.css'), path.join(root, 'docs/stylesheets/tokens.css')],
+  css: [path.join(root, 'web/src/tokens.css'), path.join(root, 'docs/stylesheets/tokens.css')]
 };
 
 /** WCAG 2 relative luminance of #RRGGBB. */
@@ -36,7 +36,9 @@ const kebab = (s) => s.replace(/_/g, '-');
 /** tokens.json from the brand: only what a screen needs, in a fixed order. */
 export function tokensFrom(brand, motion) {
   const { light, dark, rules, ...rest } = brand.colors;
-  const named = Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, { name: v.name, hex: v.hex }]));
+  const named = Object.fromEntries(
+    Object.entries(rest).map(([k, v]) => [k, { name: v.name, hex: v.hex }])
+  );
   const t = brand.typography;
   return {
     source: '.pHive/brand/brand-system.yaml',
@@ -48,7 +50,7 @@ export function tokensFrom(brand, motion) {
     font: {
       heading: `'${t.heading_font}', ${t.fallbacks.heading}`,
       body: `'${t.body_font}', ${t.fallbacks.body}`,
-      mono: `'${t.mono_font}', ${t.fallbacks.mono}`,
+      mono: `'${t.mono_font}', ${t.fallbacks.mono}`
     },
     size: t.scale,
     weight: Object.fromEntries(t.weights.map((w) => [w.name.toLowerCase(), w.weight])),
@@ -57,7 +59,7 @@ export function tokensFrom(brand, motion) {
     radius: brand.radius,
     focus: { width: 3, offset: 2 },
     touch_target: 44,
-    motion: { easing: motion?.easing ?? {}, duration: motion?.durations_ms ?? {}, rise: 8 },
+    motion: { easing: motion?.easing ?? {}, duration: motion?.durations_ms ?? {}, rise: 8 }
   };
 }
 
@@ -67,7 +69,8 @@ export function cssFrom(tokens) {
     Object.entries(theme)
       .map(([k, v]) => `${indent}--v-${kebab(k)}: ${v};`)
       .join('\n');
-  const list = (prefix, values, unit = 'px') => values.map((v, i) => `  --v-${prefix}-${i + 1}: ${v}${unit};`);
+  const list = (prefix, values, unit = 'px') =>
+    values.map((v, i) => `  --v-${prefix}-${i + 1}: ${v}${unit};`);
   const shared = [
     ...Object.entries(tokens.font).map(([k, v]) => `  --v-font-${k}: ${v};`),
     ...list('size', tokens.size),
@@ -80,7 +83,7 @@ export function cssFrom(tokens) {
     `  --v-touch-target: ${tokens.touch_target}px;`,
     ...Object.entries(tokens.motion.easing).map(([k, v]) => `  --v-ease-${k}: ${v};`),
     ...Object.entries(tokens.motion.duration).map(([k, v]) => `  --v-duration-${k}: ${v}ms;`),
-    `  --v-rise: ${tokens.motion.rise}px;`,
+    `  --v-rise: ${tokens.motion.rise}px;`
   ].join('\n');
   return `/* Made by node tools/brand-kit/tokens.mjs from .pHive/brand/tokens.json. Do not edit: scripts/verify fails if it differs. */
 :root {
@@ -118,8 +121,10 @@ ${roles(tokens.dark, '  ')}
 export function problems(brand, motion) {
   const out = [];
   const { light, dark } = brand.colors;
-  for (const k of Object.keys(light)) if (!(k in dark)) out.push(`role ${k} has a light value and no dark one`);
-  for (const k of Object.keys(dark)) if (!(k in light)) out.push(`role ${k} has a dark value and no light one`);
+  for (const k of Object.keys(light))
+    if (!(k in dark)) out.push(`role ${k} has a light value and no dark one`);
+  for (const k of Object.keys(dark))
+    if (!(k in light)) out.push(`role ${k} has a dark value and no light one`);
   for (const [theme, roles] of Object.entries({ light, dark }))
     for (const [k, v] of Object.entries(roles))
       if (!/^#[0-9A-Fa-f]{6}$/.test(v)) out.push(`${theme}.${k} is not #RRGGBB: ${v}`);
@@ -132,8 +137,10 @@ export function problems(brand, motion) {
         continue;
       }
       const ratio = contrast(roles[p.ground], roles[p.use]);
-      if (ratio < p.needs) out.push(`${theme}: ${p.use} on ${p.ground} is ${ratio} to 1, needs ${p.needs}`);
-      if (p[theme] !== ratio) out.push(`${theme}: ${p.use} on ${p.ground} is written ${p[theme]}, measures ${ratio}`);
+      if (ratio < p.needs)
+        out.push(`${theme}: ${p.use} on ${p.ground} is ${ratio} to 1, needs ${p.needs}`);
+      if (p[theme] !== ratio)
+        out.push(`${theme}: ${p.use} on ${p.ground} is written ${p[theme]}, measures ${ratio}`);
     }
   }
   if (!motion) out.push('motion.yaml is missing');
@@ -146,7 +153,9 @@ export function problems(brand, motion) {
 
 function main() {
   const brand = yaml.load(fs.readFileSync(files.brand, 'utf8'));
-  const motion = fs.existsSync(files.motion) ? yaml.load(fs.readFileSync(files.motion, 'utf8')) : null;
+  const motion = fs.existsSync(files.motion)
+    ? yaml.load(fs.readFileSync(files.motion, 'utf8'))
+    : null;
   const tokens = tokensFrom(brand, motion);
   const json = `${JSON.stringify(tokens, null, 2)}\n`;
   const css = cssFrom(tokens);

@@ -20,19 +20,25 @@ test('the brand as it stands has no problems', () => {
 test('a role without a dark value is a problem', () => {
   const b = brand();
   delete b.colors.dark.soft;
-  assert.ok(problems(b, motion()).some((p) => p.includes('role soft has a light value and no dark one')));
+  assert.ok(
+    problems(b, motion()).some((p) => p.includes('role soft has a light value and no dark one'))
+  );
 });
 
 test('a text pair below 4.5 to 1 is a problem', () => {
   const b = brand();
   b.colors.light.soft = '#9F9892';
-  assert.ok(problems(b, motion()).some((p) => p.startsWith('light: soft on page is 2.24 to 1, needs 4.5')));
+  assert.ok(
+    problems(b, motion()).some((p) => p.startsWith('light: soft on page is 2.24 to 1, needs 4.5'))
+  );
 });
 
 test('an outline pair below 3 to 1 is a problem', () => {
   const b = brand();
   b.colors.dark.edge = '#3A424A';
-  assert.ok(problems(b, motion()).some((p) => /^dark: edge on page is [\d.]+ to 1, needs 3$/.test(p)));
+  assert.ok(
+    problems(b, motion()).some((p) => /^dark: edge on page is [\d.]+ to 1, needs 3$/.test(p))
+  );
 });
 
 test('a written ratio that does not measure true is a problem', () => {
