@@ -70,6 +70,7 @@ nav:
       - skill: commands/skill.md
       - mcp: commands/mcp.md
   - From ticket to main: promotion.md
+  - Settings: settings.md
   - Container: container.md
   - Metrics: metrics.md
   - Architecture: architecture.md
