@@ -1,6 +1,14 @@
 /* What moves, and how it stands still when less motion is asked for. Durations, easing and rise come from tokens.css, which sets them to 120 ms and no rise under prefers-reduced-motion. */
 .btn, .cell, .pick, .setc, .node, .field, .wss li, .opt, .seg span { transition: background-color var(--v-duration-quick) var(--v-ease-settle), border-color var(--v-duration-quick) var(--v-ease-settle), box-shadow var(--v-duration-quick) var(--v-ease-settle), color var(--v-duration-quick) var(--v-ease-settle), transform var(--v-duration-quick) var(--v-ease-settle); }
 .btn:active, a.cell:active, .pick:active, .setc:active, .node:active, .opt:active, .wss li:active { transform: translateY(1px); }
+/* Small state changes settle instead of jumping (vs-20 polish). */
+.prog li, input[type='radio'], input[type='checkbox'] { transition: background-color var(--v-duration-quick) var(--v-ease-settle), border-color var(--v-duration-quick) var(--v-ease-settle), opacity var(--v-duration-quick) var(--v-ease-settle); }
+.steps li > * { transition: background-color var(--v-duration-quick) var(--v-ease-settle); }
+.fold summary::after { transition: transform var(--v-duration-quick) var(--v-ease-settle); }
+.layer.open > .form, .sync { animation: in var(--v-duration-quick) var(--v-ease-settle); }
+/* The field's save button fades; it keeps its place hidden only once the fade is over. */
+.fr .btn { transition: opacity var(--v-duration-quick) var(--v-ease-settle), visibility 0s linear var(--v-duration-quick), background-color var(--v-duration-quick) var(--v-ease-settle), border-color var(--v-duration-quick) var(--v-ease-settle), color var(--v-duration-quick) var(--v-ease-settle); }
+.changed .fr .btn, .failed .fr .btn, .fr .btn:focus { transition-delay: 0s; }
 @keyframes slide { from { opacity: 0; transform: translateY(calc(var(--v-rise) * 2)); } }
 @keyframes pale { from { background-color: var(--v-lift); } }
 @keyframes in { from { opacity: 0; } }
@@ -13,6 +21,8 @@
   :is(.btn, .cell, .pick, .setc, .node, .opt, .wss li):active { transform: none; }
   .bars rect { transition: none; }
   .mark > * { transition: none !important; }
+  .fold summary::after { transition: none; }
+  .sync { animation: none; }
   .chg, .err, .note, .diffs .r-blocking, .diffs .r-blocking > * { animation: none; }
   /* The mould changes in place: a short fade, no rising or draining. */
   .layer::before, .layer.empty::before { transform: none; transition: opacity var(--v-duration-quick) var(--v-ease-settle); }

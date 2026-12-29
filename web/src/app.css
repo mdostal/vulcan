@@ -340,7 +340,7 @@ thead th { font-size: var(--v-size-2); font-weight: var(--v-weight-semibold); }
 .fr { display: flex; gap: var(--v-space-2); }
 .fr .field { flex: 1; min-width: 0; }
 /* The place of the button is always kept; the button shows on a change and while it has focus. */
-.fr .btn { visibility: hidden; } .changed .fr .btn, .failed .fr .btn, .fr .btn:focus { visibility: visible; }
+.fr .btn { visibility: hidden; opacity: 0; } .changed .fr .btn, .failed .fr .btn, .fr .btn:focus { visibility: visible; opacity: 1; }
 .editable-field .hint { margin-bottom: var(--v-space-1); }
 .editable-field .fl:has(+ .hint) { margin-bottom: 0; }
 .editable-field.changed .field { border-color: var(--v-changed); box-shadow: 0 0 0 1px var(--v-changed); }
@@ -372,7 +372,7 @@ thead th { font-size: var(--v-size-2); font-weight: var(--v-weight-semibold); }
 .parts > :last-child .fifteen { columns: 2; column-gap: var(--v-space-6); } .fifteen li { break-inside: avoid; }
 .node { width: 100%; min-height: 64px; padding: var(--v-space-3); border: 2px solid var(--v-edge); border-radius: var(--v-radius-medium); background: var(--v-lift); font: var(--v-weight-medium) var(--v-size-2)/1.3 var(--v-font-mono); overflow-wrap: anywhere; cursor: pointer; }
 .node:hover { border-color: var(--v-link); }
-.node[aria-pressed='true'] { border: 3px solid var(--v-link); background: var(--v-link-pale); }
+.node[aria-pressed='true'] { border-color: var(--v-link); box-shadow: inset 0 0 0 1px var(--v-link); background: var(--v-link-pale); } /* 3px drawn line without moving the text. */
 .panel h2 { font-family: var(--v-font-mono); font-weight: var(--v-weight-medium); font-size: var(--v-size-4); margin-bottom: 0; }
 .fifteen { margin-top: var(--v-space-3); }
 .fifteen li { display: grid; grid-template-columns: 16px 1fr auto; gap: var(--v-space-3); align-items: center; padding: 5px 0; border-top: 1px solid var(--v-line); }
@@ -497,7 +497,7 @@ progress::-moz-progress-bar { background: var(--v-link); }
 .canvas .react-flow__node.node:hover { border-color: var(--v-link); }
 .canvas .node-text { display: grid; gap: 2px; justify-items: center; }
 .canvas .node-count { font: var(--v-weight-regular) var(--v-size-1)/1.3 var(--v-font-body); color: var(--v-soft); }
-.canvas .react-flow__node.node.picked { border: 3px solid var(--v-link); background: var(--v-link-pale); }
+.canvas .react-flow__node.node.picked { border-color: var(--v-link); box-shadow: inset 0 0 0 1px var(--v-link); background: var(--v-link-pale); } /* 3px drawn line without moving the text. */
 .canvas .react-flow__node.node:focus-visible { outline: var(--v-focus-width) solid var(--v-focus); outline-offset: var(--v-focus-offset); }
 .canvas .react-flow__background circle { fill: var(--v-line); }
 .canvas .react-flow__attribution { background: var(--v-page); padding: 0 var(--v-space-1); }

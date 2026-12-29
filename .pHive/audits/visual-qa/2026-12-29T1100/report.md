@@ -29,7 +29,7 @@
 | F9 | Settings, no file (8) | Plain sentence "There is no file at `~/…`, so these are the shipped settings, Ours" (no raw `shipped:` source). File fact reads "None yet". | 2647b59 |
 | F10 | Settings, phone | The Why line wraps instead of being cut off with an ellipsis. Found by Ariadne (`../../ariadne/2026-12-29/report.md`). | efcbbae |
 | F11 | All forms, phone | Fields are 16 px on touch. Found by Ariadne. | ac875f1 |
-| F12 | Setup review (2c) | The save bar now reads Save, then Back, as drawn and as in the setup step and the confirm dialog (primary first). | this branch, see the PR |
+| F12 | Setup review (2c) | The save bar now reads Save, then Back, as drawn and as in the setup step and the confirm dialog (primary first). | 2493cb9 |
 
 ## Differences kept, with the reason
 
