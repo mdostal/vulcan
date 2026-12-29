@@ -504,7 +504,7 @@ the menu) shows the same layers as `vulcan settings show`, read from the
 server's `GET /settings`. The app keeps no list of layers: every row, title,
 choice list and strictness comes from the server.
 
-![The Settings page in the light theme: the file facts, then one row per layer with its choice, strictness and why](assets/screens/1-settings-light.png)
+![The Settings page in the light theme: the file facts, the app icon, then one row per layer with its choice, strictness and why](assets/screens/1-settings-light.png)
 
 The page follows the system's light or dark setting, and on a phone the rows
 stack and the why line wraps:
