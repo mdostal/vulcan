@@ -17,6 +17,7 @@ import {
 } from '../api';
 import { Icon, Mark, plainError } from '../parts';
 import { ConfirmDialog } from './ConfirmDialog';
+import { setLabel } from './SetPicker';
 import { NotChosenPill } from './NotChosenPill';
 import { StrictnessBadge, STRICTNESS_WORD } from './StrictnessBadge';
 import { StrictnessField } from './StrictnessField';
@@ -83,6 +84,14 @@ export function lowersRequired(row: SettingsLayer, options: SettingsLayerOptions
 function humanKey(key: string): string {
   const words = key.replace(/_/g, ' ');
   return words[0].toUpperCase() + words.slice(1);
+}
+
+/** Plain words for lib/settings.mjs's row.source ("shipped:ours (no owner file)", "owner:/path"). */
+export function sourceText(source: string): string {
+  const shipped = /^shipped:(\S+)/.exec(source);
+  if (shipped) return `the shipped set ${setLabel(shipped[1])}`;
+  if (source.startsWith('owner')) return 'your settings file';
+  return source;
 }
 
 function detailText(details: Record<string, string | boolean>): string {
@@ -195,13 +204,13 @@ export function LayerRow({ row, options, canEdit, onSave }: Props) {
           ) : (
             <>
               <p className="ch">{row.choice}</p>
-              {row.why && <p className="why">Why: {row.why}</p>}
+              {row.why && <p className="why" title={`Why: ${row.why}`}>Why: {row.why}</p>}
               {row.details && Object.keys(row.details).length > 0 && (
-                <p className="why">{detailText(row.details)}</p>
+                <p className="why" title={detailText(row.details)}>{detailText(row.details)}</p>
               )}
             </>
           )}
-          <p className="why">From: {row.source}</p>
+          <p className="why" title={row.source}>From {sourceText(row.source)}</p>
         </div>
       </div>
       <div className="ls">{row.open || !row.strictness ? <NotChosenPill /> : <StrictnessBadge strictness={row.strictness} />}</div>

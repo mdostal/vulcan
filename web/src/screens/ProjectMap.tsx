@@ -207,7 +207,7 @@ function StatusPanel({
   if (!slug) {
     return (
       <section className="card panel" aria-label="Project status" data-testid="project-map-panel">
-        <p className="hint">Click a project node to see its status.</p>
+        <p className="hint">Pick a repo to see what is in place.</p>
       </section>
     );
   }

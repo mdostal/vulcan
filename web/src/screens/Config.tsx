@@ -139,7 +139,7 @@ export function Config() {
             <div>
               <dt>File</dt>
               <dd className="mono" data-testid="config-path">
-                {source ? source.path : 'hive.config.yaml'}
+                {source ? (source.shown_path ?? source.path) : 'hive.config.yaml'}
               </dd>
             </div>
           </dl>

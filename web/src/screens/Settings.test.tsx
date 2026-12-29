@@ -129,6 +129,15 @@ describe('Settings', () => {
     expect(screen.getByText('16 layers: 13 chosen, 1 off, 2 not chosen.')).toBeInTheDocument();
   });
 
+  it('names the base set and each row\'s source in plain words (vs-20)', async () => {
+    fetchMock.mockResolvedValue(json(200, body(), '"abc"'));
+    renderSettings();
+    const git = await gitRow();
+    expect(within(git).getByText('From the shipped set Ours')).toBeInTheDocument();
+    expect(within(git).queryByText(/shipped:/)).toBeNull();
+    expect(screen.getByText('Based on').nextElementSibling).toHaveTextContent('Ours');
+  });
+
   it('and 17 gives 17: there is no layer list in the app', async () => {
     fetchMock.mockResolvedValue(json(200, body([['brand_new', 'Brand new layer']]), '"abc"'));
     renderSettings();
@@ -326,6 +335,9 @@ describe('Settings', () => {
     renderSettings();
     expect(await screen.findByText('No settings file yet.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Set up settings' })).toHaveAttribute('href', '/settings/setup');
+    // vs-20: plain words, no raw source id, and the band does not name a file that is not there.
+    expect(screen.queryByText(/shipped:/)).toBeNull();
+    expect(screen.getByText('File').nextElementSibling).toHaveTextContent('None yet');
   });
 
   it('vs-14: an existing owner file shows no setup link', async () => {

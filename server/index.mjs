@@ -9,6 +9,7 @@
 // printed to stdout. No business logic lives in this file.
 import Fastify from 'fastify';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import yaml from 'js-yaml';
 import {
@@ -25,7 +26,7 @@ import { probeState, localPathFor, resolvePaths, VISION_SCAFFOLD_RELPATH } from 
 import { countInPlace } from '../lib/project-checklist.mjs';
 import { slugFromRemote } from '../lib/reap.mjs';
 import { run as defaultRun } from '../lib/exec.mjs';
-import { settingsRoutes, ensureServerToken } from './settings-routes.mjs';
+import { settingsRoutes, ensureServerToken, shownPath } from './settings-routes.mjs';
 
 // hive.config.yaml lives at this project's own repo root — there's no
 // existing constant for it (grep confirms no other module reads this file
@@ -394,7 +395,12 @@ export function buildServer(opts = {}) {
     const dir = path.dirname(hiveConfigPath);
     const remote = run('git', ['-C', dir, 'remote', 'get-url', 'origin']);
     const repo = (remote.code === 0 && slugFromRemote(remote.stdout)) || path.basename(dir);
-    reply.code(200).send({ repo, path: hiveConfigPath, exists: fs.existsSync(hiveConfigPath) });
+    reply.code(200).send({
+      repo,
+      path: hiveConfigPath,
+      shown_path: shownPath(hiveConfigPath, opts.home || os.homedir()),
+      exists: fs.existsSync(hiveConfigPath)
+    });
   });
 
   app.patch('/config', async (request, reply) => {
