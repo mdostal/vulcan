@@ -83,6 +83,31 @@ Every key is checked against a closed schema. An unknown key at any depth is
 refused, and so are `__proto__`, `constructor` and `prototype`. A refused
 document is never merged.
 
+### The app's icon
+
+The owner file may also hold the app's own preference, beside `layers`:
+
+```yaml
+app:
+  icon: furnace   # or maker, the default
+```
+
+- `app.icon` is `maker` or `furnace`. Any other value, or any other key under
+  `app`, is refused, and the error names the path (`app.icon`). Only the owner
+  file may hold `app`. A repo override, a patch or `settings set` refuses it.
+- With no `app.icon`, the app shows the maker and writes nothing.
+- It has no strictness, is never a layer, never reaches a repo or its rule
+  file, and is never a difference. The settings sha that runs record
+  (`provenance().sha256`) is worked out with the top-level `app:` block left
+  out, so `provision`, `check` and report output are byte for byte the same
+  whichever icon is chosen.
+- `GET /settings/app` returns `{icon, icons}`. `PATCH /settings/app {icon}`
+  changes it, with the same `If-Match` ETag and server token as a layer
+  change. Only the `app:` block's text is rewritten; the rest of the file is
+  kept as it is. A change appends
+  `{ts, actor, field: "app.icon", before, after, file_sha_before, file_sha_after}`
+  to the history.
+
 ### Strictness
 
 | Value | Meaning |
@@ -498,6 +523,16 @@ any details and where the value comes from. A layer nobody has chosen shows
   only, never in browser storage, until Vulcan is closed.
 - With no owner file, or a read-only one, the rows show without Edit. Run
   `vulcan settings init` to make the file.
+
+**App icon**, above the layers, picks the app's icon: **The maker** (the
+default) or **The furnace**. Both are shown as pictures with their names in a
+radio group (arrow keys move, Space picks), and the one in use is marked with
+a tick and the words **In use**. Each picture uses its own light or dark file
+to suit the page, and the bar always shows the icon's tile. **Save icon**
+sends `PATCH /settings/app`; the bar, the browser tab and, in the desktop
+app, the running window's icon change at once, with no reload. The window
+icon changes on Windows and Linux. The installed app's icon (Finder, Start
+menu, a launcher, the macOS dock) stays the maker, and the screen says so.
 
 Text from the file is always shown as text, never as HTML. The desktop app has
 a content security policy (`src-tauri/tauri.conf.json`) as a second guard.
