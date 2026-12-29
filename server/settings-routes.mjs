@@ -52,6 +52,8 @@ import {
 } from '../lib/settings-write.mjs';
 import { runSettingsInit, walkSteps } from '../lib/settings-walk.mjs';
 import { settingsDifferences } from '../lib/working-branch.mjs';
+import { ruleFileState } from '../lib/ways-of-working.mjs';
+import { knownHashes, renderedLogPath } from '../lib/known-outputs.mjs';
 import { resolveBaselineRepos } from '../lib/fleet-baseline.mjs';
 import { resolveProfile } from '../lib/multica-workspace.mjs';
 
@@ -325,7 +327,11 @@ export function settingsRoutes(app, opts, done) {
 
   app.get('/settings/differences', async () => {
     const loaded = load();
-    const report = settingsDifferences(run, differenceEntries(), loaded);
+    // Each repo's rule file too, so one the repo wrote itself is listed (PANT-4055).
+    const known = knownHashes('rule_file', { logFile: renderedLogPath({ env, home }) });
+    const report = settingsDifferences(run, differenceEntries(), loaded, {
+      ruleFile: (slug, branch, settings) => ruleFileState(run, { slug, branch, settings, known })
+    });
     const counts = Object.fromEntries(LAYER_IDS.map((id) => [id, 0]));
     for (const repo of report.repos) {
       const seen = new Set();
