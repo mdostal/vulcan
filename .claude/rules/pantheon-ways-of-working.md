@@ -17,7 +17,7 @@ Every piece of work across every Pantheon and product repo runs the complete Hiv
 
 - **Run the full local test, lint, typecheck, and build suite BEFORE opening or updating any PR.** Never push untested code and wait for GitHub Actions to tell you whether it passes — that is lazy, bad engineering practice, and wastes CI minutes and money.
 - In your PR description / ticket handoff, list every acceptance criterion with exact verification commands and pass/fail results.
-- **`scripts/verify` is the one local check.** It runs the repo's build, lint, typecheck and tests and is the same script the Pantheon gate runs. Never make it pass trivially: a repo with no tests gets tests, not an empty script.
+- **`scripts/verify` is the one local check.** It runs whichever of build, lint, typecheck and tests the repo has, and is the same script the Pantheon gate runs. Never make it pass trivially: a repo with no tests gets tests, not an empty script.
 - **Enable the pre-push hook once per clone:** `git config core.hooksPath .githooks`. `.githooks/pre-push` runs `scripts/verify` before every push and refuses direct pushes to `main` and the working branch.
 
 ## 3. Pantheon merge gate (run by Pantheon agents, not GitHub Actions)
