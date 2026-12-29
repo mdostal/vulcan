@@ -110,22 +110,34 @@ function ifMatchTags(header) {
 
 const etag = (sha) => `"${sha}"`;
 
-/** What a choice may be, per layer, for the UI's pickers. */
+/** {id: {label, about?}} as plain objects. */
+const labelsOut = (labels) =>
+  Object.fromEntries(Object.entries(labels || {}).map(([id, l]) => [id, l.about ? { label: l.label, about: l.about } : { label: l.label }]));
+
+/** What a choice may be, per layer, for the UI's pickers, with the words to show for each id (PANT-4053). */
 function layerOptions() {
   return LAYER_IDS.map((id) => {
     const spec = LAYERS[id];
     return {
       layer: id,
       title: spec.title,
+      about: spec.about,
       keyless: !!spec.keyless,
       choices: spec.keyless ? null : [...spec.choices],
       sources: spec.keyless ? [...spec.sources] : null,
+      labels: labelsOut(spec.labels),
       strictness: [...STRICTNESS],
       details: spec.details
         ? Object.fromEntries(
             Object.entries(spec.details).map(([k, d]) => [
               k,
-              { type: d.type, values: d.values ? [...d.values] : null, repo_may_override: d.repo_may_override }
+              {
+                type: d.type,
+                label: d.label,
+                values: d.values ? [...d.values] : null,
+                labels: d.labels ? labelsOut(d.labels) : null,
+                repo_may_override: d.repo_may_override
+              }
             ])
           )
         : null
