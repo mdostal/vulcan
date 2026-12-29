@@ -479,6 +479,15 @@ the menu) shows the same layers as `vulcan settings show`, read from the
 server's `GET /settings`. The app keeps no list of layers: every row, title,
 choice list and strictness comes from the server.
 
+![The Settings page in the light theme: the file facts, then one row per layer with its choice, strictness and why](assets/screens/1-settings-light.png)
+
+The page follows the system's light or dark setting, and on a phone the rows
+stack and the why line wraps:
+
+| Dark | Phone |
+|---|---|
+| ![The Settings page in the dark theme](assets/screens/1-settings-dark.png) | ![The Settings page on a phone](assets/screens/1-settings-phone-light.png) |
+
 Each row shows the choice, its strictness as a word with bars, the why line,
 any details and where the value comes from. A layer nobody has chosen shows
 **Not chosen**, never "no", "none", "off" or a blank.
@@ -487,6 +496,8 @@ any details and where the value comes from. A layer nobody has chosen shows
 **Save layer** sends only the fields that changed to
 `PATCH /settings/layers/<layer>`, with the file's last `ETag` as `If-Match`.
 **Mark as not chosen** clears the layer.
+
+![A layer open for editing, with its choice, strictness, why and Save layer](assets/screens/1b-settings-edit-light.png)
 
 - Lowering a `required` layer (a lower strictness, a new choice, or not chosen)
   asks first. Only **Lower to …** sends the change, with `confirm_weaken`.
@@ -506,6 +517,8 @@ any details and where the value comes from. A layer nobody has chosen shows
 `vulcan settings init`. It only appears while there is no owner file; with one,
 it points back to Settings.
 
+![Set up settings: pick Ours or Plain, compare the two sets, or review all layers now](assets/screens/2-setup-light.png)
+
 1. **Pick a set**: Ours or Plain. Each card's description and its chosen / not
    chosen counts come from the server's `GET /settings/sets`, which reads the
    shipped set files.
@@ -516,9 +529,15 @@ it points back to Settings.
    **Skip this layer** records `{not_chosen: true}`, and if the layer has a
    value it asks first. **Back** keeps later answers, and you can jump back
    to any step you have already seen from the step list.
-3. **Review** shows each layer with Kept / Changed / Not chosen and an
-   **Edit** button. It also shows the path the file will be written to.
+3. **Review** opens with "Based on Ours: N kept, N changed, N not chosen."
+   Changed and not-chosen layers come first, each with an **Edit** button; the
+   kept ones are folded under "N kept from Ours". The save bar names the one
+   file it writes (`~/…`) and reads **Save settings**, then **Back**.
    **Save settings** is the only write.
+
+| A step | Review |
+|---|---|
+| ![A walk step: "Our choice", Keep and continue, Skip this layer, Back](assets/screens/2b-setup-step-light.png) | ![The review: changed rows first, kept rows folded, Save settings](assets/screens/2c-setup-review-light.png) |
 
 The save sends `{set, layers}` to `POST /settings/init`. That route calls the
 same `runSettingsInit` as the CLI, so the file goes through the same validator
@@ -543,7 +562,10 @@ shows the same report as `vulcan settings differences`, read from the server's
 `GET /settings/differences`. Each row is one override entry that differs from
 your settings: the repo and the commit its `.vulcan/settings.yaml` was read at,
 the layer, what the repo has, your setting and its strictness, the repo's
-reason, and the status the server gave.
+reason, and the status the server gave. Blocking rows come first, and paths
+under your home directory show as `~/…`.
+
+![Repo differences: Blocking rows first, each with the repo, layer, both values and the reason](assets/screens/3-differences-light.png)
 
 The status is always a word, never a colour alone:
 
