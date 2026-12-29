@@ -212,10 +212,10 @@ export function LayerRow({ row, options, canEdit, onSave }: Props) {
           type="button"
           aria-expanded={editing}
           aria-controls={`f-${id}`}
+          aria-label={`${row.open ? 'Choose' : 'Edit'} ${row.title}`}
           onClick={() => (editing ? close() : open())}
         >
           {row.open ? 'Choose' : 'Edit'}
-          <span className="sr"> {row.title}</span>
         </button>
       )}
       {canEdit && (
@@ -413,9 +413,13 @@ export function LayerRow({ row, options, canEdit, onSave }: Props) {
           )}
 
           <div className="acts">
-            <button className={`btn${changed ? ' go' : ''}`} type="submit" disabled={saving || !changed}>
+            <button
+              className={`btn${changed ? ' go' : ''}`}
+              type="submit"
+              disabled={saving || !changed}
+              aria-label={`${saving ? 'Saving' : 'Save layer'} ${row.title}`}
+            >
               {saving ? 'Saving…' : 'Save layer'}
-              <span className="sr"> {row.title}</span>
             </button>
             <button className="btn" type="button" onClick={close}>
               Cancel
