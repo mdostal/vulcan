@@ -6,6 +6,17 @@ All notable changes to Vulcan are documented in this file.
 
 ### Added
 
+- **Set up settings from the app (PANT-3963, vs-14).** With no owner settings
+  file, `/settings` says so and links to `/settings/setup`. There you pick
+  Ours or Plain, walk the 16 layers with the set's choice filled in (Skip
+  records `not_chosen`, Back keeps later answers) and save once from a
+  review. The save goes to the new `POST /settings/init`, which calls the same
+  `runSettingsInit` and validator as `vulcan settings init`. It needs the
+  server token, refuses with 409 when an owner file exists and appends one
+  history line with `actor: "server"`. The new `GET /settings/sets` lists
+  each shipped set with its description, counts and walk steps. See
+  `docs/settings.md`.
+
 - **Vulcan never overwrites a repo's own rule file (PANT-3950, vs-05).** A
   ways-of-working rule file that is neither today's render nor any output
   Vulcan produced earlier is now `repo_owned`: `baseline`, `maintain`,
