@@ -11,9 +11,25 @@ and the stories it holds up.
 
 Story ids are the slices in §8: rc-01 to rc-15 and rc-10b.
 
-## Answers of the owner
+## Answers of the owner (2026-12-29)
 
-None yet.
+The owner's words, dictated: "I'm guessing your defaults are correct based on everything else
+I've said."
+
+- **A0: yes.** The plan is built as written, in the order of §8.
+- **Every proposal below is accepted.** Two keep a later yes:
+  - **Q18:** ADR 0003 stays Proposed until the owner has seen rc-10b's drawings.
+  - **Q28:** the owner sees the panel drawing before rc-13 is built.
+- **The repo list has three states**, on top of the five piece shapes of Q20. "Green, yellow
+  and red; the red would be things that we haven't chosen one yet."
+  - Green, in sync: the repo follows the owner's choices.
+  - Yellow, different: it differs on purpose, or the owner said to leave it alone.
+  - Red, not chosen: the owner has not chosen anything for it yet.
+
+  Each state has a shape and a word, never colour alone. These are repo states. The Q20 rule
+  "green only for There" stays for pieces. The wording was read back to the owner on 2026-12-29.
+- **Switching sets, setup again, importing what a repo has, and "leave it alone, it's
+  different"** are wanted now. This epic did not cover them; they are planned separately.
 
 ## 1. The plan
 
@@ -26,7 +42,7 @@ None yet.
 repo list). They need no other answer and no unmerged settings work.
 **Why:** nothing in this plan is built until you say yes.
 **Gates:** every story, rc-01 to rc-15 and rc-10b.
-Answer:
+Answer: yes (2026-12-29).
 
 **Q18. Do you accept ADR 0003 (the three repo screens)?**
 - Accept now.
@@ -38,7 +54,7 @@ Answer:
 what you are saying yes to.
 **Gates:** rc-11 (new server routes; `server/` is frozen by ADR 0001 Q4 until then), rc-12,
 rc-13, rc-14.
-Answer:
+Answer: as proposed: accept after the drawings (2026-12-29). Still open until they are shown.
 
 ## 2. What counts as there
 
@@ -51,7 +67,7 @@ Answer:
 **Proposal:** as proposed, and add docs and licence to `docs/product-standard.md`.
 **Why:** #93 says "as in the product standard", and the standard only has download today.
 **Gates:** rc-01 (rules doc), rc-04 (the docs, licence and self_update pieces).
-Answer:
+Answer: as proposed (2026-12-29).
 
 **Q10. Does an old `branding/` folder count as a brand?**
 - It counts as "old": offer to rebuild it into `.pHive/brand/`, with the old one archived.
@@ -61,7 +77,7 @@ Answer:
 **Proposal:** "old", with the rebuild offer.
 **Why:** it is real work, but it has no dark colours.
 **Gates:** rc-05.
-Answer:
+Answer: as proposed (2026-12-29).
 
 **Q15. Should the check-up become the one answer to "is this repo branded"?**
 - Yes, in a later epic: it replaces setup-branding's status and `has_branding`. This epic only
@@ -72,7 +88,7 @@ Answer:
 **Proposal:** yes, in a later epic.
 **Why:** two answers will disagree, and the files are the evidence.
 **Gates:** no story in this epic; it decides a follow-up epic.
-Answer:
+Answer: as proposed (2026-12-29).
 
 ## 3. Offers and defaults
 
@@ -85,7 +101,7 @@ Answer:
 **Proposal:** the first option.
 **Why:** it stops the nagging and still catches real change.
 **Gates:** rc-07.
-Answer:
+Answer: as proposed (2026-12-29).
 
 **Q9. What are "my defaults" for tests?**
 - As proposed: unit tests yes, browser tests when the repo has a UI, integration tests no;
@@ -96,7 +112,7 @@ Answer:
 **Proposal:** as proposed.
 **Why:** it matches what Vulcan already detects (`detectVerifyPlan`) and the product standard.
 **Gates:** rc-06 (the values in both shipped sets); done-when 2 in rc-07 and rc-08.
-Answer:
+Answer: as proposed (2026-12-29).
 
 **Q21. Do you want one "Use my defaults for every gap" button?**
 - Yes, with a preview of every ticket in order before anything is filed.
@@ -106,7 +122,7 @@ Answer:
 `vulcan offer <repo> --all --defaults`.
 **Why:** a new repo has about six look gaps with the same answer.
 **Gates:** rc-12 (the button). The command is in rc-07 either way.
-Answer:
+Answer: as proposed (2026-12-29).
 
 ## 4. Tickets and skills
 
@@ -119,7 +135,7 @@ Answer:
 **Proposal:** the first option.
 **Why:** every repo already has GitHub.
 **Gates:** rc-08, rc-15.
-Answer:
+Answer: as proposed (2026-12-29).
 
 **Q7. Where do the missing skills live (`motion-director`, `ariadne-ui-overhaul`, a logo-files
 skill)?**
@@ -131,7 +147,7 @@ skill)?**
 **Proposal:** add them to plugin-hive; until then, name them and stop to ask.
 **Why:** a ticket naming a skill nobody has fails without anyone noticing.
 **Gates:** rc-08 (ticket text); also affects rc-14 (the Ariadne step, see Q27).
-Answer:
+Answer: as proposed (2026-12-29).
 
 **Q16. Who is "the repo's own build agent" without Pantheon?**
 - Nobody by default: tickets are filed unassigned unless settings name an agent.
@@ -141,7 +157,7 @@ Answer:
 **Proposal:** unassigned unless settings name an agent.
 **Why:** filing is Vulcan's job; who picks the work up is your set-up.
 **Gates:** rc-08.
-Answer:
+Answer: as proposed (2026-12-29).
 
 **Q17. What is an archive branch called?**
 - `archive/<piece>/<UTC time>`, pointing at the old commit. Logo candidates keep
@@ -152,7 +168,7 @@ Answer:
 **Proposal:** the first option.
 **Why:** nothing is copied, the repo does not grow, and the kit's rule is kept.
 **Gates:** rc-09.
-Answer:
+Answer: as proposed (2026-12-29).
 
 ## 5. Panel and pick
 
@@ -163,7 +179,7 @@ Answer:
 **Proposal:** a copy in the kit.
 **Why:** the kit should run with nothing outside it.
 **Gates:** rc-10.
-Answer:
+Answer: as proposed (2026-12-29).
 
 **Q22. On screen, how do you say yes to replacing a picked logo?**
 - A dialog, with "Keep my pick" focused.
@@ -172,7 +188,7 @@ Answer:
 **Proposal:** the dialog. The command line keeps `--yes-replace-pick logo`.
 **Why:** the server guard is the same either way, and typing adds effort, not safety.
 **Gates:** rc-12.
-Answer:
+Answer: as proposed (2026-12-29).
 
 **Q28. Do you want to say yes to the panel drawing before the panel screen is built?**
 - Yes: rc-13 waits for your yes.
@@ -181,7 +197,7 @@ Answer:
 **Proposal:** yes.
 **Why:** it is the screen where you pick; getting it wrong wastes your pick.
 **Gates:** rc-13.
-Answer:
+Answer: yes: rc-13 waits for the owner's yes to the drawing (2026-12-29).
 
 ## 6. Without Pantheon
 
@@ -193,7 +209,7 @@ Answer:
 **Proposal:** `$VULCAN_HOME/repos.yaml`, joined by `listKnownRepos()`.
 **Why:** it needs nothing else running.
 **Gates:** rc-03.
-Answer:
+Answer: as proposed (2026-12-29).
 
 **Q6. What does "an image key is enough" mean for the judges?**
 - One image key plus one chat key. The thirty judges run on one chat model; three models only
@@ -204,7 +220,7 @@ Answer:
 **Proposal:** one image key plus one chat key.
 **Why:** today the judges need the gateway, so "image key only" cannot be true.
 **Gates:** rc-10, rc-15.
-Answer:
+Answer: as proposed (2026-12-29).
 
 ## 7. Screens
 
@@ -218,7 +234,7 @@ Answer:
 **Proposal:** the five shapes.
 **Why:** no new colours, and it reads in greyscale.
 **Gates:** rc-10b, rc-12.
-Answer:
+Answer: as proposed for pieces (2026-12-29). The repo list adds green, yellow and red; see the answers at the top.
 
 **Q26. Can these screens ship plain (no brand styling) first?**
 - No: wait for the app's look (vs-19).
@@ -227,7 +243,7 @@ Answer:
 **Proposal:** no; wait for vs-19.
 **Why:** you asked that every screen go through the brand process first (2026-12-28).
 **Gates:** rc-12, rc-13.
-Answer:
+Answer: as proposed (2026-12-29).
 
 **Q27. What is the judging gate while Ariadne is not in plugin-hive?**
 - design-review, visual-qa and axe in light and dark; the ticket says Ariadne was not run.
@@ -237,7 +253,7 @@ Answer:
 **Proposal:** the first option.
 **Why:** a gate nobody can run blocks forever, and ADR 0002 names Ariadne.
 **Gates:** rc-10b, rc-14.
-Answer:
+Answer: as proposed (2026-12-29).
 
 ## Decided in the design (not for the owner)
 

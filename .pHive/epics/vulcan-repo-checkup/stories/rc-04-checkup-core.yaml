@@ -6,7 +6,7 @@ complexity: high
 methodology: classic
 depends_on: [rc-02-safe-repo-reader, rc-03-repo-list, vs-02-settings-model-and-show]
 owner_questions: [Q4, Q11, Q19]
-gated_on: [owner-plan-approval, Q4]
+gated_on: []
 notes: "Waits for vs-02 (PR #96) to merge: statuses read settings (licence, gate steps, strictness). Q4 decides docs, licence and self_update; until answered self_update is unknown 'no self-update standard yet (D1-D3 open)'. Look pieces are registered here with a placeholder check returning unknown 'look checks land in rc-05' so the registry holds all 14 from the start."
 
 description: |

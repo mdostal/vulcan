@@ -6,7 +6,7 @@ complexity: high
 methodology: classic
 depends_on: [rc-07-offers-and-decisions, vs-09-plain-set-no-trace]
 owner_questions: [Q5, Q7, Q9, Q16, Q23]
-gated_on: [owner-plan-approval, Q5, Q7, Q16]
+gated_on: []
 notes: "Waits for vs-09 merged. Cross-epic ask: vs-09 must export its trace word list as PLAIN_TRACE_WORDS (pantheon, multica, mnemosyne, portunus, consus, core-api, gods.yaml, dostal); vs-09's story does not name the export today. If it lands without it, this story moves the list into an exported constant in the same module with no change of words. Q5 decides sinks (proposal: tickets layer decides; plain gets github-issues; print for not_chosen, linear, jira). Q7 decides where missing skills live. Q16 decides the build agent (proposal: unassigned unless settings name one). Q23 decided: tickets show from Vulcan's own records."
 
 description: |

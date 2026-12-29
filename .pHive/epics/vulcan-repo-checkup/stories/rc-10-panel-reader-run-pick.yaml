@@ -6,7 +6,7 @@ complexity: high
 methodology: classic
 depends_on: [rc-09-archive-and-pick-guard]
 owner_questions: [Q6, Q8]
-gated_on: [owner-plan-approval, Q6, Q8]
+gated_on: []
 notes: "Q8 decides where the judges' persona file comes from (proposal: a copy in tools/brand-kit/personas-30.md, PERSONAS defaulting to it; if the owner says keep reading it from ariadne-ui-overhaul, the preflight looks there instead). Q6 decides what keys the judges need without the gateway (proposal: one image key plus one chat key, thirty judges on one chat model, three models only with the gateway key); the preflight list follows the answer. The pick lands as a PR on vulcan/logo-pick-<run> (design §3.9.4), never a push to the working branch. Kit changes in this epic: tally writes arguments into panel.json and generate.mjs:10 is reworded to name both key sources; the persona copy is added only if Q8 says so."
 
 description: |

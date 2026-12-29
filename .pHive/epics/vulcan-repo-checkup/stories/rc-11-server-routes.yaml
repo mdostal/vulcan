@@ -6,7 +6,7 @@ complexity: high
 methodology: classic
 depends_on: [rc-08-tickets, rc-09-archive-and-pick-guard, rc-10-panel-reader-run-pick, vs-12-settings-server-route]
 owner_questions: [Q18]
-gated_on: [owner-plan-approval, Q18]
+gated_on: [Q18]
 notes: "server/ is frozen by ADR 0001; these routes need ADR 0003 accepted (Q18) and vs-12 merged. They do not wait for the drawings. Routes are thin: each calls the lib functions from rc-03..rc-10; no logic lives only in the route."
 
 description: |

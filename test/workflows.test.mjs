@@ -272,7 +272,9 @@ test('removeWorkflowsPr: under the plain set the PR names scripts/verify, not Pa
   const commit = calls.find((c) => c[3] === 'commit');
   assert.match(title, /replaced by scripts\/verify/);
   assert.match(body, /ci\.yml` \(gate\): replaced by `scripts\/verify`/);
-  for (const text of [title, body, commit.join(' ')]) assert.doesNotMatch(text, /pantheon/i);
+  // From the subcommand on: the clone path before it holds TMPDIR, which may name anything.
+  const message = commit.slice(3).join(' ');
+  for (const text of [title, body, message]) assert.doesNotMatch(text, /pantheon/i);
 });
 
 test('removeWorkflowsPr: adopts an open PR instead of opening another', () => {

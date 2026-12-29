@@ -108,9 +108,9 @@ From `motion.yaml`, all in `app.css`: press and hover 120 ms; a mould fills or d
 
 Not in `app.js`: focus moving on a new step, the 8 seconds of the notice, the guard on leaving the setup.
 
-## Option, not decided
+## Decided by the owner on 2026-12-29
 
-**A moment after the first setup is saved.** Once, and only the first time: the rack of the review stays in place, the moulds that were chosen fill one row after the other, then the words "Your settings are saved" and a button "Go to settings". `motion.yaml` allows nothing over 320 ms, so it needs the owner's word and its own entry there. It is not drawn and not built. Without it, the save opens `/settings`.
+**A moment after the first setup is saved.** Once, and only the first time: the rack of the review stays in place, the moulds that were chosen fill one row after the other, then the words "Your settings are saved" and a button "Go to settings". The owner allowed one second for it, past the 320 ms limit: `first_save` in `motion.yaml`. With reduced motion it stays still. It is not drawn or built yet. Until then, the save opens `/settings`.
 
 ## For the developer
 

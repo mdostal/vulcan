@@ -6,7 +6,7 @@ complexity: high
 methodology: classic
 depends_on: [rc-11-server-routes, rc-10b-screen-drawings, vs-13-settings-screen-read-edit]
 owner_questions: [Q18, Q20, Q21, Q22, Q26]
-gated_on: [owner-plan-approval, Q18, Q20, Q21, Q22, Q26]
+gated_on: [Q18]
 notes: "Built from the rc-10b drawings in the vs-19 look (Q26 proposal: no plain first; if the owner says yes, the styling lands later). Q21 decides the one 'Use my defaults for every gap' button; Q22 how the replace-pick yes is given on screen (proposal: a ConfirmDialog with 'Keep my pick' focused; the CLI keeps --yes-replace-pick logo). Reuses vs-13's EditableField, ConfirmDialog, NotChosenPill, the StrictnessField layout, api.ts and the If-Match handling; no second dialog or badge family."
 
 description: |

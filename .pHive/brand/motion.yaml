@@ -69,6 +69,14 @@ movements:
     does: "the Changed marks fade out and a tick with the word Saved fades in, then stays"
     means: "It is written. Vulcan will keep every repo to it."
     reduced: "Changed is replaced by Saved at once."
+  first_save:
+    trigger: "The first setup is saved. Once per settings file, never again after a later save"
+    duration_ms: 1000
+    easing: settle
+    does: "the rack of the review stays in place; the moulds you chose fill one row after the other, then the words Your settings are saved and the button Go to settings appear. The whole takes one second and never blocks a click or a key"
+    means: "All sixteen layers are written. This is your set now."
+    reduced: "Nothing moves: the filled rack, the words and the button are there at once."
+    exception: "The owner allowed this one moment past the 320 ms limit on 2026-12-29."
   error:
     trigger: "Something fails: a save, a check, a provision step"
     duration_ms: 120
@@ -129,5 +137,5 @@ never:
   - "Bounce, spring, wobble or shake"
   - "Sparks, flames, glow or embers flying: the forge is in the shapes and colours, not in effects"
   - "Parallax, or anything that moves while you scroll"
-  - "Anything over 320 ms, except the waiting loop"
+  - "Anything over 320 ms, except the waiting loop and first_save"
   - "A loop that goes on after the work is done"

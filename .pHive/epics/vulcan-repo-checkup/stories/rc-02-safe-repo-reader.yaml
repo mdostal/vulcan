@@ -6,7 +6,7 @@ complexity: medium
 methodology: classic
 depends_on: []
 owner_questions: []
-gated_on: [owner-plan-approval]
+gated_on: []
 notes: "Needs no settings code: REF_RE is copied as a check here only if vs-02 is not merged yet, and is replaced by the vs-02 import when it lands (one regex, noted in the PR). Bug-fix class change to two existing private readers; their callers keep the same return shape."
 
 description: |

@@ -6,7 +6,7 @@ complexity: medium
 methodology: classic
 depends_on: [rc-05-look-pieces, rc-07-offers-and-decisions]
 owner_questions: [Q17, Q22]
-gated_on: [owner-plan-approval, Q17]
+gated_on: []
 notes: "Q17 decides the archive name (proposal: archive/<piece>/<UTC> at the old commit, plus archive/logo-explorations from PROMPT.md). Q22 only changes the screen (rc-12); the lib guard and the CLI flag are built here either way. The route 409 is tested in rc-11."
 
 description: |

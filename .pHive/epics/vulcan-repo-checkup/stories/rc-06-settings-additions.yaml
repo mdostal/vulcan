@@ -6,7 +6,7 @@ complexity: low
 methodology: classic
 depends_on: [vs-02-settings-model-and-show]
 owner_questions: [Q9, Q12]
-gated_on: [owner-plan-approval, Q9]
+gated_on: []
 notes: "Extends vs-02's lib/settings.mjs after PR #96 merges (Q12 decided: after, not into). Q9 decides the tests default values written into settings/ours.yaml and settings/plain.yaml. If vs-16 is in flight, merge origin/dev first; the keys do not overlap. No validator change, no lists, no maps."
 
 description: |
