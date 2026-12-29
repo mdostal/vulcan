@@ -42,11 +42,7 @@ import {
   type SyncResult,
   type Workspace
 } from '../api';
-import { Band, EmberScope, Icon, Mark, Waiting, useEmber, type IconName } from '../parts';
-
-function errorText(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
-}
+import { Band, EmberScope, Icon, Mark, Waiting, plainError, useEmber, type IconName } from '../parts';
 
 /** Checklist status -> a short CSS class suffix, for at-a-glance visual
  *  distinction between done/missing/pending-decision (app.css colours the
@@ -162,7 +158,7 @@ function EditableField({
       setSaved(true);
     } catch (err) {
       // Preserve the operator's typed edit — do not revert `draft`.
-      setError(errorText(err));
+      setError(plainError(err, 'Change the value, then save again.'));
     } finally {
       setSaving(false);
     }
@@ -202,7 +198,7 @@ function EditableField({
       {error ? (
         <p className="err" role="alert" id={`${id}-e`}>
           <Icon name="cross" />
-          <span>Not saved: {error}</span>
+          <span>Not saved. {error}</span>
         </p>
       ) : (
         <Mark state={changed ? 'changed' : saved ? 'saved' : 'idle'} />
@@ -261,7 +257,7 @@ function SyncSection({ workspaceId }: { workspaceId: string }) {
         setSyncResults(results);
       })
       .catch((err: unknown) => {
-        setSyncError(errorText(err));
+        setSyncError(plainError(err, 'Check the three fields above, then press Sync again.'));
       })
       .finally(() => {
         syncInFlightRef.current = false;
@@ -271,11 +267,11 @@ function SyncSection({ workspaceId }: { workspaceId: string }) {
 
   return (
     <section className="card">
-      <h2>Adapter Sync</h2>
+      <h2>Add to your ticket tool</h2>
       <p className="hint lead2">Registers these projects in the tool that holds your tickets.</p>
       <div className="f">
         <label className="fl" htmlFor="sync-adapter">
-          Adapter
+          Ticket tool
         </label>
         <span className="sel">
           <select
@@ -332,7 +328,7 @@ function SyncSection({ workspaceId }: { workspaceId: string }) {
           <Icon name="cross" />
           <div>
             <p>
-              <b>Sync failed:</b> {syncError}
+              <b>The projects were not added to your ticket tool.</b> {syncError}
             </p>
           </div>
         </div>
@@ -377,7 +373,7 @@ export function WorkspaceDetail() {
         setChecklist(fetchedChecklist);
       })
       .catch((err: unknown) => {
-        if (!cancelled) setLoadError(errorText(err));
+        if (!cancelled) setLoadError(plainError(err, 'Go back to the workspaces and open this one again.'));
       });
     return () => {
       cancelled = true;
@@ -421,13 +417,13 @@ export function WorkspaceDetail() {
     ? {
         has_metadata: firstEmpty([['workspace-description', 'Description', metadata?.description]]),
         has_branding: firstEmpty([
-          ['workspace-logo-ref', 'Logo ref', branding?.logo_ref],
+          ['workspace-logo-ref', 'Logo location', branding?.logo_ref],
           ['workspace-primary-color', 'Primary color', branding?.primary_color]
         ]),
         has_vision: firstEmpty([
           ['workspace-vision-goal', 'Goal', vision?.goal],
           ['workspace-vision-audience', 'Audience', vision?.audience],
-          ['workspace-vision-expected-scale', 'Expected scale', vision?.expected_scale],
+          ['workspace-vision-expected-scale', 'Expected use', vision?.expected_scale],
           ['workspace-vision-pain-points', 'Pain points', vision?.pain_points]
         ])
       }
@@ -453,9 +449,8 @@ export function WorkspaceDetail() {
               <Icon name="cross" />
               <div>
                 <p>
-                  <b>Failed to load workspace:</b> {loadError}
+                  <b>Could not load the workspace.</b> {loadError}
                 </p>
-                <p>Reload the page; if it comes back, close Vulcan and open it again.</p>
               </div>
             </div>
           ) : (
@@ -507,7 +502,7 @@ export function WorkspaceDetail() {
               />
               <EditableField
                 id="workspace-vision-expected-scale"
-                label="Expected scale"
+                label="Expected use"
                 hint="How much use you expect: people, orders or files."
                 value={workspace.vision.expected_scale}
                 onSave={(next) => saveVision('expected_scale', next)}
@@ -525,7 +520,7 @@ export function WorkspaceDetail() {
               <h2>Branding</h2>
               <EditableField
                 id="workspace-logo-ref"
-                label="Logo ref"
+                label="Logo location"
                 hint="Where the logo is: a path in a repo, or a link."
                 value={workspace.branding.logo_ref ?? ''}
                 onSave={(next) => saveBranding('logo_ref', next)}

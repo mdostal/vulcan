@@ -89,3 +89,26 @@ export function useEmber(fieldId: string, changed: boolean): { go: boolean; touc
   const ember = useContext(EmberContext);
   return { go: changed && ember.id === fieldId, touch: () => ember.set(fieldId) };
 }
+
+// vs-22: what a failed request says. The raw "network error" or "internal
+// error" never reaches the screen: each becomes what did not work and what to
+// do. A message the server wrote for this case (a 400 or 404) is kept, and
+// the screen's own next step follows it.
+const NO_ANSWER = /failed to fetch|load failed|networkerror|network error/i;
+const INSIDE = /^(internal error|HTTP 5\d\d)$/i;
+
+/** The sentences a screen shows for a failed request: what did not work, then what to do. */
+export function plainError(err: unknown, next = 'Try again.'): string {
+  const message = (err instanceof Error ? err.message : String(err)).trim();
+  if (err instanceof TypeError || NO_ANSWER.test(message)) {
+    const start = import.meta.env.DEV
+      ? 'Start it with npm run dev:server, then try again.'
+      : 'Close Vulcan and open it again, then try again.';
+    return `Vulcan’s server is not answering. ${start}`;
+  }
+  if (INSIDE.test(message)) {
+    return 'Something went wrong inside Vulcan’s server. What you saved is safe: try again, and if it happens again, close Vulcan and open it again.';
+  }
+  const said = message ? message[0].toUpperCase() + message.slice(1) : 'Vulcan’s server gave no reason';
+  return `${said.replace(/[.!]?$/, '.')} ${next}`;
+}

@@ -33,7 +33,7 @@ import { Link, useParams } from 'react-router-dom';
 import { ReactFlow, Background, type Node, type NodeProps } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { getWorkspace, getProjectStatus, type ProjectStatus, type Workspace } from '../api';
-import { Band, Icon, Waiting } from '../parts';
+import { Band, Icon, Waiting, plainError } from '../parts';
 
 function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err);

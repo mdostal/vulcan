@@ -29,22 +29,21 @@
 // getConfig()) when hive.config.yaml doesn't exist yet — rendered as a
 // clear "not configured yet" message rather than an empty-looking form.
 //
-// Look (vs-19): .pHive/design/app-look/7-config.html. GET /config returns
-// only the parsed file, not the repo's name or the file's full path, so the
-// band names the file as it is found (hive.config.yaml at the root of the
-// repo Vulcan runs in). Settings has no route yet, so its line is plain text.
+// Look (vs-19): .pHive/design/app-look/7-config.html. The band names the
+// repo and the file's full path, both from GET /config/source (vs-22), so the
+// owner of many repos sees which one this is. Until that answers, or if it
+// fails, the band names the file alone. Settings has no route yet, so its
+// line is plain text.
 import { useEffect, useState } from 'react';
 import {
   getConfig,
+  getConfigSource,
   patchConfig,
+  type ConfigSource,
   type HiveConfig,
   type HiveConfigDeveloper
 } from '../api';
-import { Band, EmberScope, Icon, Mark, Waiting, useEmber } from '../parts';
-
-function errorText(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
-}
+import { Band, EmberScope, Icon, Mark, Waiting, plainError, useEmber } from '../parts';
 
 /** The draft, the save and its outcome for one field — the same pattern as
  *  WorkspaceDetail.tsx's EditableField (draft state, disabled-until-dirty
@@ -70,7 +69,7 @@ function useFieldSave<T>(id: string, value: T, onSave: (next: T) => Promise<void
       await onSave(draft);
       setSaved(true);
     } catch (err) {
-      setError(errorText(err));
+      setError(plainError(err, 'Change the value, then save again.'));
     } finally {
       setSaving(false);
     }
@@ -109,7 +108,7 @@ function Outcome({ id, field }: { id: string; field: Pick<Field, 'error' | 'chan
   return field.error ? (
     <p className="err" role="alert" id={`${id}-e`}>
       <Icon name="cross" />
-      <span>Not saved: {field.error}</span>
+      <span>Not saved. {field.error}</span>
     </p>
   ) : (
     <Mark state={field.changed ? 'changed' : field.saved ? 'saved' : 'idle'} />
@@ -218,15 +217,22 @@ export function Config() {
   // (getConfig()'s null-on-404 contract) — distinct empty states.
   const [config, setConfig] = useState<HiveConfig | null | undefined>(undefined);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [source, setSource] = useState<ConfigSource | null>(null);
 
   useEffect(() => {
     let cancelled = false;
+    // Only for the head: without it the band names the file alone.
+    getConfigSource()
+      .then((result) => {
+        if (!cancelled) setSource(result);
+      })
+      .catch(() => {});
     getConfig()
       .then((result) => {
         if (!cancelled) setConfig(result);
       })
       .catch((err: unknown) => {
-        if (!cancelled) setLoadError(errorText(err));
+        if (!cancelled) setLoadError(plainError(err, 'Reload the page.'));
       });
     return () => {
       cancelled = true;
@@ -269,12 +275,22 @@ export function Config() {
         <div className="bh">
           <div>
             <h1>Repo config</h1>
-            <p className="say">What the hive does in this repo, and only there.</p>
+            <p className="say" data-testid="config-repo">
+              {source ? (
+                <>
+                  What the hive does in <b className="mono">{source.repo}</b>, and only there.
+                </>
+              ) : (
+                'What the hive does in this repo, and only there.'
+              )}
+            </p>
           </div>
           <dl className="facts">
             <div>
               <dt>File</dt>
-              <dd className="mono">hive.config.yaml</dd>
+              <dd className="mono" data-testid="config-path">
+                {source ? source.path : 'hive.config.yaml'}
+              </dd>
             </div>
           </dl>
         </div>
@@ -286,9 +302,8 @@ export function Config() {
             <Icon name="cross" />
             <div>
               <p>
-                <b>Failed to load config:</b> {loadError}
+                <b>Could not load the repo config.</b> {loadError}
               </p>
-              <p>Reload the page; if it comes back, close Vulcan and open it again.</p>
             </div>
           </div>
         )}

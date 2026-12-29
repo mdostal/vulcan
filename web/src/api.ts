@@ -316,3 +316,32 @@ export async function patchConfig(updates: Partial<HiveConfig>): Promise<HiveCon
     body: JSON.stringify(updates)
   });
 }
+
+/** GET /config/source's body (vs-22): the repo hive.config.yaml belongs to
+ *  (owner/repo from its git remote, or its folder's name), the file's full
+ *  path, and whether the file is there. */
+export interface ConfigSource {
+  repo: string;
+  path: string;
+  exists: boolean;
+}
+
+/** GET /config/source */
+export async function getConfigSource(): Promise<ConfigSource> {
+  return request<ConfigSource>('/config/source');
+}
+
+/** One row of GET /workspaces/:id/projects/summary (vs-22): how many of the
+ *  15 checklist points of a project are in place (lib/project-checklist.mjs),
+ *  or why it could not be checked. */
+export interface ProjectSummary {
+  slug: string;
+  inPlace?: number;
+  total?: number;
+  error?: string;
+}
+
+/** GET /workspaces/:id/projects/summary */
+export async function getProjectSummary(workspaceId: string): Promise<ProjectSummary[]> {
+  return request<ProjectSummary[]>(`/workspaces/${encodeURIComponent(workspaceId)}/projects/summary`);
+}
