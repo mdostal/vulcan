@@ -202,6 +202,47 @@ describe('Settings', () => {
     expect(screen.getByText('Saved Git.')).toBeInTheDocument();
   });
 
+  it('PANT-4053: shows the choice label and the layer line, keeping the id as a hint', async () => {
+    const user = userEvent.setup();
+    const b = body();
+    b.options = b.options.map((o) =>
+      o.layer === 'git'
+        ? {
+            ...o,
+            about: 'Where finished work lands, and how branches are cut.',
+            labels: {
+              'dev-then-main-merge': { label: 'Into dev first, then main', about: 'Releases promote dev to main.' },
+              trunk: { label: 'Straight into main' }
+            },
+            details: {
+              default_pr_base: { ...o.details!.default_pr_base, label: 'Pull requests go to' },
+              branch_strategy: {
+                ...o.details!.branch_strategy,
+                label: 'Branches',
+                labels: { 'per-story': { label: 'One for each story' }, 'per-epic': { label: 'One for each epic' } }
+              }
+            }
+          }
+        : o
+    );
+    fetchMock.mockResolvedValueOnce(json(200, b, '"abc"'));
+    renderSettings();
+    const g = await gitRow();
+    expect(within(g).getByText('Where finished work lands, and how branches are cut.')).toBeInTheDocument();
+    const shown = g.querySelector('.ch [data-choice-id]')!;
+    expect(shown).toHaveTextContent('Into dev first, then main');
+    expect(shown).toHaveAttribute('title', 'dev-then-main-merge');
+    expect(within(g).queryByText('dev-then-main-merge')).toBeNull();
+    expect(within(g).getByText(/Branches: One for each story/)).toBeInTheDocument();
+
+    await user.click(within(g).getByRole('button', { name: /edit git/i }));
+    const option = within(g).getByRole('option', { name: 'Straight into main' }) as HTMLOptionElement;
+    expect(option.value).toBe('trunk');
+    expect(option).toHaveAttribute('title', 'trunk');
+    expect(g.querySelector('#git-choice-a')).toHaveTextContent('Releases promote dev to main.');
+    expect(within(g).getByLabelText('Branches')).toBeInTheDocument();
+  });
+
   it('a 412 reads the file again and tells the owner it changed', async () => {
     const user = userEvent.setup();
     fetchMock

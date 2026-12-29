@@ -97,6 +97,24 @@ test('GET /settings: layers, options, counts, base, path, writable, ETag = sha25
   assert.equal(body.counts.chosen + body.counts.open, LAYER_IDS.length);
 });
 
+test('GET /settings options carry the words for every layer, choice, source and detail (PANT-4053)', async () => {
+  const sb = sandbox();
+  const body = (await sb.app.inject({ method: 'GET', url: '/settings' })).json();
+  for (const o of body.options) {
+    assert.ok(o.about, `${o.layer} has an about line`);
+    for (const id of o.choices ?? o.sources) assert.ok(o.labels[id]?.label, `${o.layer}.${id} has a label`);
+  }
+  const gate = body.options.find((o) => o.layer === 'merge_gate');
+  assert.deepEqual(gate.labels['verify-plus-pantheon-gate'], { label: 'scripts/verify, then the Pantheon gate' });
+  const iface = body.options.find((o) => o.layer === 'interface');
+  assert.equal(iface.labels['product-standard'].about, 'A full interface, runs alone, ends as a download.');
+  const keys = body.options.find((o) => o.layer === 'models_keys');
+  assert.equal(keys.labels.env.label, 'Keys from the environment');
+  const style = body.options.find((o) => o.layer === 'way_of_working').details.pr_style;
+  assert.equal(style.label, 'Pull requests');
+  assert.equal(style.labels['single-commit'].label, 'One commit each');
+});
+
 test('GET /settings with no owner file: shipped ours, not writable, no ETag', async () => {
   const sb = sandbox({ owner: null });
   const r = await sb.app.inject({ method: 'GET', url: '/settings' });

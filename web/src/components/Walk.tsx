@@ -24,6 +24,8 @@ import {
   type Strictness
 } from '../api';
 import { Band, Icon, plainError } from '../parts';
+import { choiceWords } from '../words';
+import { ChoiceText, LayerAbout } from './ChoiceText';
 import { ConfirmDialog } from './ConfirmDialog';
 import { StrictnessBadge, NotChosenPill } from './StrictnessBadge';
 import { StrictnessField } from './StrictnessField';
@@ -331,14 +333,19 @@ export function Walk({ set, options, fleet = null, path, onBack, onSave, startOn
           className={`layer${rec.not_chosen ? ' empty' : ''}`}
           data-testid="review-row"
         >
-          <h3 className="ln">{s.title}</h3>
+          <div className="ln">
+            <h3>{s.title}</h3>
+            <LayerAbout options={optionsOf.get(s.layer)} />
+          </div>
           <button className="btn le" type="button" onClick={() => goTo(i)}>
             {rec.not_chosen ? 'Choose' : 'Edit'}
             <span className="sr"> {s.title}</span>
           </button>
           <div className="lb">
             {value ? (
-              <p className="ch">{value}</p>
+              <p className="ch">
+                <ChoiceText options={optionsOf.get(s.layer)} value={value} />
+              </p>
             ) : (
               <p className="why">Vulcan writes and checks nothing here until you choose.</p>
             )}
@@ -492,6 +499,7 @@ export function Walk({ set, options, fleet = null, path, onBack, onSave, startOn
             <h2 id={`${id}-h`} tabIndex={-1} ref={headingRef}>
               <span className="sr">{`Step ${index + 1} of ${total}: `}</span> {step.title}
             </h2>
+            {opt.about && <p className="lead">{opt.about}</p>}
             {step.open ? (
               <p className="prefill">
                 We haven’t chosen this yet. Choose now, or skip to leave it not chosen.
@@ -520,7 +528,9 @@ export function Walk({ set, options, fleet = null, path, onBack, onSave, startOn
                           >
                             {!draft.source && <option value="">Pick a source</option>}
                             {opt.sources.map((s) => (
-                              <option key={s}>{s}</option>
+                              <option key={s} value={s} title={s}>
+                                {choiceWords(opt, s).label}
+                              </option>
                             ))}
                           </select>
                         </span>
@@ -560,11 +570,14 @@ export function Walk({ set, options, fleet = null, path, onBack, onSave, startOn
                           className="field"
                           id={`${id}-choice`}
                           value={draft.choice}
+                          aria-describedby={draft.choice && choiceWords(opt, draft.choice).about ? `${id}-choice-a` : undefined}
                           onChange={(e) => setDraft({ ...draft, choice: e.target.value })}
                         >
                           {!draft.choice && <option value="">Pick a choice</option>}
                           {opt.choices.map((c) => (
-                            <option key={c}>{c}</option>
+                            <option key={c} value={c} title={c}>
+                              {choiceWords(opt, c).label}
+                            </option>
                           ))}
                         </select>
                       </span>
@@ -575,6 +588,11 @@ export function Walk({ set, options, fleet = null, path, onBack, onSave, startOn
                         value={draft.choice}
                         onChange={(e) => setDraft({ ...draft, choice: e.target.value })}
                       />
+                    )}
+                    {draft.choice && choiceWords(opt, draft.choice).about && (
+                      <p className="hint" id={`${id}-choice-a`}>
+                        {choiceWords(opt, draft.choice).about}
+                      </p>
                     )}
                   </div>
                 )}
@@ -598,7 +616,8 @@ export function Walk({ set, options, fleet = null, path, onBack, onSave, startOn
                     <Icon name="info" />
                     <div>
                       <p>
-                        <b>Good to know.</b> Seen in {seen} {seen === 1 ? 'repo' : 'repos'}: {picked}. This is only what
+                        <b>Good to know.</b> Seen in {seen} {seen === 1 ? 'repo' : 'repos'}:{' '}
+                        <span title={picked}>{choiceWords(opt, picked).label}</span>. This is only what
                         Vulcan found. It changes nothing.
                       </p>
                     </div>

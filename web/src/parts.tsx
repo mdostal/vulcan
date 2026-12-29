@@ -1,7 +1,7 @@
 // The small parts every screen shares (vs-19), after .pHive/design/app-look/parts.js:
 // the line icons, the place under a field where "Changed" and "Saved" take
 // turns, and the band at the top of a screen.
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
 const PATHS = {
   pencil: <path d="M2 14l1-4 8-8 3 3-8 8z" />,
@@ -48,15 +48,28 @@ export function Icon({ name }: { name: IconName }) {
   );
 }
 
-/** Three bars that light one after the other while something loads; they stand still with less motion. */
+/** How long a load runs before the bars show, so a quick one doesn't flash them for a frame. */
+export const WAITING_HOLD_MS = 200;
+
+/**
+ * Three bars that light one after the other while something loads; they stand still with less motion.
+ * For the first WAITING_HOLD_MS only screen readers get the words, and a load that ends sooner shows nothing.
+ */
 export function Waiting({ children, testId }: { children: ReactNode; testId?: string }) {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setShown(true), WAITING_HOLD_MS);
+    return () => clearTimeout(t);
+  }, []);
   return (
-    <p className="waiting" role="status" data-testid={testId}>
-      <svg className="ic" viewBox="0 0 16 16" aria-hidden="true">
-        <rect x="2" y="4" width="3" height="8" />
-        <rect x="6.5" y="4" width="3" height="8" />
-        <rect x="11" y="4" width="3" height="8" />
-      </svg>
+    <p className={shown ? 'waiting' : 'waiting sr'} role="status" data-testid={testId} data-shown={shown || undefined}>
+      {shown && (
+        <svg className="ic" viewBox="0 0 16 16" aria-hidden="true">
+          <rect x="2" y="4" width="3" height="8" />
+          <rect x="6.5" y="4" width="3" height="8" />
+          <rect x="11" y="4" width="3" height="8" />
+        </svg>
+      )}
       {children}
     </p>
   );
