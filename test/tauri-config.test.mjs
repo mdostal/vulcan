@@ -159,3 +159,23 @@ test('tauri.conf.json sets a content security policy (csp is not null)', () => {
   assert.ok(d['connect-src'].includes('http://127.0.0.1:4200'), "the app must reach Vulcan's local server");
   assert.ok(!Object.values(d).flat().includes('*'), 'no wildcard source');
 });
+
+// vs-21 (PANT-4006): the running window's icon follows app.icon.
+test('src-tauri/src/lib.rs registers set_app_icon with only the maker and the furnace compiled in', () => {
+  const src = fs.readFileSync(LIB_RS_PATH, 'utf8');
+  assert.match(src, /#\[tauri::command\]\s*fn set_app_icon\(/);
+  assert.match(src, /\.invoke_handler\(tauri::generate_handler!\[set_app_icon\]\)/);
+  const names = [...src.matchAll(/include_image!\("icons\/window\/([a-z]+)\.png"\)/g)].map((m) => m[1]);
+  assert.deepEqual(names, ['maker', 'furnace']);
+  for (const name of names) {
+    const png = fs.readFileSync(path.join(REPO_ROOT, 'src-tauri', 'icons', 'window', `${name}.png`));
+    assert.equal(png.subarray(1, 4).toString('latin1'), 'PNG', `${name}.png is a PNG`);
+    assert.equal(png.readUInt32BE(16), 128, `${name}.png is 128 wide`);
+    assert.equal(png.readUInt32BE(20), 128, `${name}.png is 128 high`);
+  }
+});
+
+test('the installed bundle icon stays the maker', () => {
+  const conf = readJson(TAURI_CONF_PATH);
+  for (const file of conf.bundle.icon) assert.doesNotMatch(file, /furnace/);
+});
