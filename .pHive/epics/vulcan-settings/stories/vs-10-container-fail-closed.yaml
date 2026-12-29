@@ -1,0 +1,72 @@
+id: vs-10-container-fail-closed
+epic: vulcan-settings
+title: Container reads a read-only owner file and fails closed without one
+status: planned
+complexity: medium
+methodology: classic
+depends_on: [vs-03-commands-read-settings, vs-06-cli-set-and-history]
+owner_questions: [B7, B1]
+gated_on: [pantheon-dispatcher-change]
+notes: "External release gate: the Pantheon dispatcher (pantheon-v2) must pass VULCAN_SETTINGS_SET=ours or mount the owner file before an image with this story ships. File that ticket in pantheon-v2 when this story starts."
+
+description: |
+  The Dockerfile sets VULCAN_SETTINGS=/etc/vulcan/settings.yaml and VULCAN_CONTAINER=1;
+  docs/container.md documents a :ro mount outside /work (design §6.5). Mutating commands
+  (provision, import, kickoff, baseline --apply, maintain --fix, nurse) refuse before the
+  first write when no owner file resolves. VULCAN_SETTINGS_SET=ours|plain or
+  --settings-set is the only explicit fallback, recorded in the result. Report-only and
+  --dry continue on shipped ours and label it. Removes vs-03's interim fallback for
+  mutating runs everywhere, not only in the container.
+
+acceptance_criteria:
+  - "Given no owner file and no VULCAN_SETTINGS_SET, when a mutating command runs, then it exits non-zero before any gh, git or multica call (fakes record zero calls) and the error names the paths tried (S-30)"
+  - "Given no owner file, when a report-only command or --dry runs, then it continues and its result says settings_source shipped:ours (no owner file) (S-30)"
+  - "Given VULCAN_SETTINGS_SET=plain (or --settings-set plain) and no owner file, when a mutating command runs, then it proceeds on plain and the result records the fallback (S-31)"
+  - "Given the Dockerfile, when inspected by a test, then it sets VULCAN_SETTINGS=/etc/vulcan/settings.yaml and VULCAN_CONTAINER=1, and docs/container.md documents -v ~/.vulcan/settings.yaml:/etc/vulcan/settings.yaml:ro (S-32)"
+  - "Given VULCAN_CONTAINER=1, when settings set or init runs, then it refuses (S-33)"
+  - "Given docs/container.md, when read, then it records the S-12 invariant that Vulcan never runs target-repo code and the dispatcher rollout order"
+  - "Given scripts/verify, when run, then it passes"
+
+steps:
+  - id: research
+    description: Read Dockerfile:55-57, docs/container.md:95 and every mutating entry point in bin/vulcan.mjs
+    agent: researcher
+  - id: implement
+    description: Fail-closed guard at mutating entry points, VULCAN_SETTINGS_SET / --settings-set, Dockerfile env, docs/container.md
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: Fake-binary zero-call test; fallback recorded; Dockerfile content test; scripts/verify
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Confirm the guard runs before the first write for every mutating command
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push to the epic branch; file the pantheon-v2 dispatcher ticket and link it
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - Dockerfile
+  - docs/container.md
+  - bin/vulcan.mjs
+  - lib/settings.mjs
+  - test/settings-container.test.mjs
+
+cross_cutting:
+  - concern: rollback-safety
+    action: Ships only after the dispatcher change; VULCAN_SETTINGS_SET=ours restores today's behaviour.
+  - concern: documentation
+    action: docs/container.md mount and rollout order.
+
+metric:
+  applies: false
+  justification: Fail-closed guard is a binary behaviour proven by tests.
+
+references:
+  - path: .pHive/epics/vulcan-settings/docs/security-review.md
+    relevant_excerpt: "S-30, S-31, S-32 (80+); S-33, S-12"
+  - path: Dockerfile
+    relevant_excerpt: "VULCAN_HOME=/work/.vulcan :55-57"

@@ -1,0 +1,85 @@
+id: vs-12-settings-server-route
+epic: vulcan-settings
+title: Settings server route with Host/Origin hook, ETag and validation
+status: planned
+complexity: high
+methodology: classic
+depends_on: [vs-06-cli-set-and-history, vs-08-repo-overrides-and-differences]
+owner_questions: [B8, B13, B14]
+gated_on: [adr-0002-accepted]
+notes: "Do not start until docs/decisions/0002-vulcan-settings-ui.md is Accepted. If not accepted, B14 moves vs-12..vs-15 to a follow-up epic."
+
+description: |
+  Thin Fastify wrapper over lib/settings.mjs (design §6.6). GET /settings returns layers,
+  options, counts, base, path, writable flag and an ETag. PATCH /settings/layers/:layer
+  merges one layer, validates the whole merged document, writes atomically and logs
+  history with actor server. GET /settings/differences returns the vs-08 data. An app-wide
+  onRequest Host/Origin hook protects every route. After ADR acceptance, this story also
+  updates the frozen-UI wording listed in ADR 0002 and renames the /config nav label to
+  "Repo config".
+
+acceptance_criteria:
+  - "Given the server, when started with any env or flag, then it binds only 127.0.0.1 and a test asserts the settings routes inherit that (S-20)"
+  - "Given app.inject with Host evil.example, when any route is called, then 400 is returned; with a foreign Origin on PATCH, 403; a missing Origin is allowed (S-21)"
+  - "Given CORS, when inspected, then there is no permissive CORS (no *, no reflected Origin, no credentials); the web dev server uses a Vite proxy (S-9)"
+  - "Given PATCH with Content-Type text/plain, then 415; with an unknown key at any depth, then 422; with __proto__, then 422; with a body over 64 KiB, then 413; with schema_version, base or accepted_deviations, then 422; and in each case the file bytes are unchanged (S-23)"
+  - "Given GET returns ETag sha256(file), when PATCH is sent with a stale If-Match, then 412 and the file is unchanged; without If-Match, then 428 (S-26)"
+  - "Given a :layer not in the schema, when PATCH or GET by layer is called, then 404 before any lookup; no route, query or body field selects a file path (S-24)"
+  - "Given the shared credential fixture table sent through PATCH, when each is processed, then 422 with path and rule only, no value in the body or logs, nothing written (S-11, S-13, S-14)"
+  - "Given a PATCH that lowers a required layer without confirm_weaken equal to the layer name, then 422; with it, the write succeeds and history has weakened_required true (S-25)"
+  - "Given an accepted PATCH, then one history line with actor server is appended; given a rejected PATCH, then one valueless line (S-41)"
+  - "Given B8 is accepted, when PATCH lacks the bearer token from $VULCAN_HOME/server-token (mode 0600), then 401 (S-22); if B8 is declined, this criterion is dropped and recorded"
+  - "Given ADR 0002 accepted, when docs are built, then the wording in CONTRIBUTING.md:18-19, docs/contributing.md:67-74, VISION.md, README.md, docs/index.md:18, docs/architecture.md:118 and mkdocs.yml reflects the settings screens exception"
+  - "Given scripts/verify, when run, then it passes"
+
+steps:
+  - id: research
+    description: Read server/index.mjs (/config :345-357 pattern not to reuse, :441 host) and test/server patterns
+    agent: researcher
+  - id: implement
+    description: onRequest hook, settings routes, ETag/If-Match, confirm_weaken, optional token, doc wording
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: test/server/settings.test.mjs with app.inject for every status code above; existing server tests still pass; scripts/verify
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Security review against S-9, S-20, S-21, S-23, S-24
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push to the epic branch
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - server/index.mjs
+  - server/settings-routes.mjs
+  - test/server/settings.test.mjs
+  - web/vite.config.ts
+  - CONTRIBUTING.md
+  - docs/contributing.md
+  - VISION.md
+  - README.md
+  - docs/index.md
+  - docs/architecture.md
+  - mkdocs.yml
+
+cross_cutting:
+  - concern: api-contract-validation
+    action: Same validator as the CLI on the merged document; closed schema.
+  - concern: secret-safety
+    action: Credential fixture table through PATCH; no value echo.
+  - concern: documentation
+    action: Unfreeze wording only after ADR acceptance.
+
+metric:
+  applies: false
+  justification: Local-only API; correctness proven by app.inject tests.
+
+references:
+  - path: docs/decisions/0002-vulcan-settings-ui.md
+    relevant_excerpt: "Proposed; supersedes ADR 0001 Q4 for /settings routes only; doc wording list"
+  - path: .pHive/epics/vulcan-settings/docs/security-review.md
+    relevant_excerpt: "S-9, S-11, S-14, S-20, S-21, S-23, S-24, S-41 (80+); S-22, S-25, S-26, S-43"

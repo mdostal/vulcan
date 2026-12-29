@@ -1,0 +1,145 @@
+name: vulcan-settings
+title: Vulcan owner settings - two shipped sets, strictness, repo overrides, generated rule file, CLI and UI
+target_codebase: vulcan
+methodology: classic
+version_bump: minor
+sidecar_retention: committed
+
+git_flow:
+  base_branch: dev
+  branch_strategy: per-epic
+
+source:
+  github_issue: mdostal/vulcan#89
+  triage_item: t-001
+  multica_ticket: PANT-3888
+
+status: planned
+
+# Design section 8: neither ADR 0002 nor A1-A5 blocks stages 1-7, so nothing blocks the start.
+blocked_on_owner: []
+
+# Not start blockers, recorded so the build lane knows where owner answers bite.
+owner_gates:
+  answers_wanted_before_vs-02_merges: [B1, B2, B5, B6, B12]
+  ui_gated_on: [adr-0002-accepted, wireframes-approved]   # B13; affects vs-12..vs-15
+  vs-10_release_gated_on: [B7, pantheon-dispatcher-change]
+  decision_points: [B14]
+  to_ask_layers_stay_not_chosen: [A1, A2, A3, A4, A5]
+
+adr:
+  path: docs/decisions/0002-vulcan-settings-ui.md
+  status: proposed
+
+planning_team:
+  matched_tags: [architecture, ui, security, data]
+  roster: [researcher, technical-writer, tpm, architect, ui-designer, security-reviewer]
+  has_ui: true
+  per_tag_reasoning:
+    architecture: "New settings model read by all five commands; precedence and merge rules."
+    ui: "Settings screens supersede ADR 0001 Q4 for /settings routes only (ADR 0002)."
+    security: "Owner file and repo overrides are trust boundaries; server PATCH route; secret scan."
+    data: "Owner settings file, history log, known-outputs list, provenance in runs.jsonl."
+  confidence: 0.9
+  gate_decisions: {}
+
+docs:
+  design: .pHive/epics/vulcan-settings/docs/design-discussion.md
+  owner_questions: .pHive/epics/vulcan-settings/docs/owner-questions.md
+  security_review: .pHive/epics/vulcan-settings/docs/security-review.md
+  ui_notes: .pHive/epics/vulcan-settings/docs/ui-notes.md
+  horizontal_plan: .pHive/epics/vulcan-settings/docs/horizontal-plan.md
+  vertical_plan: .pHive/epics/vulcan-settings/docs/vertical-plan.md
+  structured_outline: .pHive/epics/vulcan-settings/docs/structured-outline.md
+  traceability: .pHive/epics/vulcan-settings/docs/traceability.md
+
+stories:
+  - id: vs-01-parity-goldens
+    title: Pin today's output with recording fakes and goldens
+    complexity: high
+    depends_on: []
+    gated_on: []
+
+  - id: vs-02-settings-model-and-show
+    title: Settings model, shipped sets, validator and settings show/get
+    complexity: high
+    depends_on: []
+    gated_on: [B1, B2, B5, B6, B10, B11, B12]
+
+  - id: vs-03-commands-read-settings
+    title: All five commands read merged settings; hive config from layers
+    complexity: high
+    depends_on: [vs-01-parity-goldens, vs-02-settings-model-and-show]
+    gated_on: [B6, B10, B12]
+
+  - id: vs-04-rule-file-generator
+    title: Generate the rule file and agent-facing text from a sentence map
+    complexity: high
+    depends_on: [vs-01-parity-goldens, vs-02-settings-model-and-show]
+    gated_on: [B11]
+
+  - id: vs-05-never-overwrite
+    title: Known outputs list and repo_owned audit status
+    complexity: medium
+    depends_on: [vs-03-commands-read-settings, vs-04-rule-file-generator]
+    gated_on: [B9]
+
+  - id: vs-06-cli-set-and-history
+    title: vulcan settings set with validation, history and weaken confirm
+    complexity: medium
+    depends_on: [vs-02-settings-model-and-show]
+    gated_on: [B1, B8]
+
+  - id: vs-07-first-run-walk
+    title: vulcan settings init walk with not_chosen skips
+    complexity: medium
+    depends_on: [vs-06-cli-set-and-history]
+    gated_on: [A1, A2, A3, A4, A5, B5, B11]
+
+  - id: vs-08-repo-overrides-and-differences
+    title: Repo overrides from the merged branch, deviations and settings differences
+    complexity: high
+    depends_on: [vs-03-commands-read-settings, vs-05-never-overwrite]
+    gated_on: [B3, B4, B5]
+
+  - id: vs-09-plain-set-no-trace
+    title: Plain set gating and neutral text with a no-trace test
+    complexity: high
+    depends_on: [vs-03-commands-read-settings, vs-04-rule-file-generator, vs-05-never-overwrite]
+    gated_on: [B11]
+
+  - id: vs-10-container-fail-closed
+    title: Container reads a read-only owner file and fails closed without one
+    complexity: medium
+    depends_on: [vs-03-commands-read-settings, vs-06-cli-set-and-history]
+    gated_on: [B7, B1, pantheon-dispatcher-change]
+
+  - id: vs-11-fleet-parity-evidence
+    title: Fleet parity evidence on the real repo list
+    complexity: medium
+    depends_on: [vs-05-never-overwrite, vs-08-repo-overrides-and-differences, vs-09-plain-set-no-trace, vs-10-container-fail-closed]
+    gated_on: [B9, B10]
+
+  - id: vs-12-settings-server-route
+    title: Settings server route with Host/Origin hook, ETag and validation
+    complexity: high
+    depends_on: [vs-06-cli-set-and-history, vs-08-repo-overrides-and-differences]
+    gated_on: [adr-0002-accepted, B8, B13, B14]
+
+  - id: vs-13-settings-screen-read-edit
+    title: Settings screen to read and edit layers
+    complexity: high
+    depends_on: [vs-12-settings-server-route]
+    gated_on: [adr-0002-accepted, wireframes-approved, B5, B8, B14, B15]
+
+  - id: vs-14-set-picker-and-walk-screen
+    title: Set picker, no-file empty state and walk screen
+    complexity: medium
+    depends_on: [vs-13-settings-screen-read-edit, vs-07-first-run-walk]
+    gated_on: [adr-0002-accepted, wireframes-approved, A1, A2, A3, A4, A5, B11, B14, B15]
+
+  - id: vs-15-differences-screen
+    title: Read-only differences screen
+    complexity: medium
+    depends_on: [vs-13-settings-screen-read-edit, vs-08-repo-overrides-and-differences]
+    gated_on: [adr-0002-accepted, wireframes-approved, B3, B4, B14, B15]
