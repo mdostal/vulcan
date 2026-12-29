@@ -489,8 +489,11 @@ test('overrides may not set places, non-overridable details or models_keys choic
   assert.deepEqual(res.errors.map((e) => [e.path, e.rule]), [['overrides[0].details.escalation', 'detail-not-overridable']]);
   res = validateSettings({ schema_version: 1, overrides: [{ layer: 'models_keys', choice: 'env', reason: 'r' }] }, { kind: 'override' });
   assert.deepEqual(rules(res), ['choice-not-allowed']);
+  // A missing reason is valid (vs-08: an advisory reason-missing finding instead).
   res = validateSettings({ schema_version: 1, overrides: [{ layer: 'tests', choice: 'tdd' }] }, { kind: 'override' });
-  assert.deepEqual(res.errors.map((e) => [e.path, e.rule]), [['overrides[0].reason', 'missing-key']]);
+  assert.equal(res.ok, true);
+  res = validateSettings({ schema_version: 1, overrides: [{ layer: 'tests', choice: 'tdd', reason: 3 }] }, { kind: 'override' });
+  assert.deepEqual(res.errors.map((e) => [e.path, e.rule]), [['overrides[0].reason', 'not-a-string']]);
 });
 
 test('precedence: base < owner < override < env < flags', () => {
