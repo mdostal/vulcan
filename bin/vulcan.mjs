@@ -5,6 +5,8 @@
 //   vulcan verify    <owner/repo>   smoke-test that an agent build can land (branch+push+PR)
 //   vulcan status    <owner/repo>   show observed provisioning state
 //   vulcan maintain  <owner/repo>   report branch-policy/gate drift (--fix reapplies)
+//   vulcan fleet                    baseline + maintain for every repo, one row each
+//   vulcan workflows [owner/repo..] classify GitHub Actions workflows (report only)
 //   vulcan skill install <dir>      install a Claude Code skill into a target
 //   vulcan skill list               list installed skills
 //   vulcan mcp add <name> <cmd..>   add an MCP server (opt-in driver)
@@ -20,16 +22,18 @@ import {
   localPathFor,
   parseSlug,
   resolvePaths,
-  sshUrl
+  sshUrl,
+  kickoffStoryTickets,
+  hiveWiringOutcome
 } from '../lib/provision.mjs';
 import { run as defaultRun } from '../lib/exec.mjs';
 import { parseArgs, ArgsError } from '../lib/cli-args.mjs';
-import { resolveProfile } from '../lib/multica-workspace.mjs';
 import { installSkill, listSkills, addMcp } from '../lib/capabilities.mjs';
 import { checkProvisionDrift, verifyProvisionBindings } from '../lib/bindings.mjs';
 import { runKickoff } from '../lib/kickoff.mjs';
 import { maintain, formatMaintainReport } from '../lib/maintain.mjs';
-import { wireWaysOfWorking } from '../lib/ways-of-working.mjs';
+import { resolveWorkingBranch, wireWaysOfWorking } from '../lib/ways-of-working.mjs';
+import { removeWorkflowsPr, reportWorkflows, formatWorkflowsReport } from '../lib/workflows.mjs';
 import {
   resolveBaselineRepos,
   runFleetBaseline,
@@ -43,6 +47,16 @@ import {
   computeWorkspaceChecklist,
   setWorkspaceChecklistField
 } from '../lib/workspace.mjs';
+import {
+  resolveFleetRepos,
+  runFleetCheck,
+  fleetStatePath,
+  readFleetState,
+  writeFleetState,
+  fileDriftTickets,
+  formatFleetCheckReport
+} from '../lib/fleet-check.mjs';
+import { resolveProfile, resolveWorkspaceId } from '../lib/multica-workspace.mjs';
 import { syncWorkspaceProjects } from '../lib/workspace-sync.mjs';
 import { withRunLog, readRuns, summarizeRuns, formatSummary, runLogPath } from '../lib/runlog.mjs';
 import { oneShotResult } from '../lib/one-shot.mjs';
@@ -188,10 +202,11 @@ Usage:
   vulcan status    <owner/repo>
   vulcan maintain  <owner/repo> [--json] [--fix] [--pantheon-home <path>] [--gate-step <step>=<command>]
                    [--main-lag-commits <n>] [--main-lag-days <n>] [--promo-stale-days <n>]
-                   one-shot drift check against what provisioning applies: the dev branch, the
+                   one-shot drift check against what provisioning applies: the working branch
+                   (registry working_branch, else dev / development / develop, probed by name), the
                    merge-button policy, no .github/workflows (GitHub Actions is not used), an
-                   executable scripts/verify and .githooks/pre-push on dev, branch protection on
-                   main and dev, and, with --pantheon-home, the repo's Pantheon gate_steps in
+                   executable scripts/verify and .githooks/pre-push on the working branch, branch
+                   protection on main and the working branch, and, with --pantheon-home, the repo's Pantheon gate_steps in
                    pantheon-v2 gods.yaml, its working branch -> main promotion (registered
                    working branch, promo/ PR coverage and staleness, superseded promote.yml PRs,
                    main lag; defaults 50 commits / 14 days / 7 days; see docs/promotion.md), its
@@ -201,18 +216,35 @@ Usage:
                    stale or missing promo/ PR, superseded PRs) are advisory findings, not drift.
                    --fix reapplies only the drifted steps (seed-dev-branch,
                    configure-branch-policy, protect-branches, register-gate-steps PR,
-                   install-issues-webhook, import-open-issues), then re-checks. Workflows are
-                   reported, never removed; scripts/verify and the hook are added by nurse. The
-                   webhook fix reads PANTHEON_WEBHOOK_URL and the Portunus secret reference
+                   install-issues-webhook, import-open-issues), then re-checks. Each workflow is
+                   classified (gate, promotion, deploy, release, other) and reported, never
+                   removed here; scripts/verify, the hook and workflow removal are nurse's PRs.
+                   The webhook fix reads PANTHEON_WEBHOOK_URL and the Portunus secret reference
                    github-webhook (PANTHEON_WEBHOOK_SECRET_REF); the import calls core-api
                    (PANTHEON_API_URL + caller token).
-  vulcan nurse     <owner/repo> [--json] [--dry] [--no-fix] [--pantheon-home <path>] [--base <branch>]
+  vulcan nurse     <owner/repo> [--json] [--dry] [--no-fix] [--pantheon-home <path>] [--base <branch>] [--kickoff] [--workspace <name>] [--profile <name>]
                    reconciles branch policy/protection/gate drift (via maintain --fix unless --no-fix)
-                   and opens one idempotent PR on dev (or --base) wiring Pantheon Ways of Working
-                   (.claude/rules/, hive.config.yaml Multica adapter, CLAUDE.md pointer) and local
-                   verification (scripts/verify from the repo's stack when it has tests,
-                   .githooks/pre-push). Existing files are never overwritten; an open PR gets what
-                   it lacks. A repo with no detectable tests gets a finding, not a script.
+                   and opens one idempotent PR on the working branch (or --base) wiring Pantheon
+                   Ways of Working (.claude/rules/, hive.config.yaml Multica adapter, CLAUDE.md
+                   pointer) and local verification (scripts/verify from the repo's stack when it
+                   has tests, .githooks/pre-push). Existing files are never overwritten; an open PR
+                   gets what it lacks. A repo with no detectable tests gets a finding, not a script.
+                   --kickoff sets the product up completely in that same PR: hive.config.yaml's
+                   shared defaults (missing keys only), .pHive/project-profile.yaml from a repo
+                   scan (an answered profile is never rewritten), CONTEXT.md, cross-cutting
+                   concerns, a team file and scripts/gate-summary; then files every story in
+                   .pHive/epics as a Multica ticket with its blocked-by links (tagged
+                   vulcan_story, so a re-run files nothing new) and assigns the first ready one
+                   to <repo>-build. provision/import --kickoff do the same.
+                   With --pantheon-home, a second PR into the same branch removes gate and
+                   promotion workflows whose replacement is registered (gate_steps; working_branch
+                   for promotion) and drops their README/docs badges. Deploy, release and other
+                   workflows are never removed: they need a documented replacement or a
+                   workflow_exceptions entry.
+  vulcan workflows [<owner/repo>...] [--json] [--pantheon-home <path>] [--repos <a/b,c/d>] [--gods-yaml <path>]
+                   report only: classifies every .github/workflows file on each repo's working
+                   branch (or default branch) and says what happens to it (remove, blocked,
+                   excepted, manual). With no repos, audits the same fleet as baseline.
   vulcan baseline  [--apply] [--json] [--gods-yaml <path>] [--pantheon-home <path>] [--repos <a/b,c/d>] [--no-multica]
                    audits every active Pantheon/product repo against the full Hive loop baseline
                    (.claude/rules/pantheon-ways-of-working.md, hive.config.yaml Multica adapter,
@@ -221,6 +253,21 @@ Usage:
                    --repos audits only those repos. --gods-yaml must exist. --pantheon-home is
                    the same directory maintain/provision take (pantheon-v2's parent or the
                    checkout itself). Auditing 0 repos fails (exit 1).
+  vulcan fleet     [--repos <a/b,c/d>] [--apply [--fleet-wide]] [--json] [--pantheon-home <path>] [--gods-yaml <path>]
+                   [--audit-only <a/b,..>] [--exclude <a/b,..>] [--state <path> | --no-state] [--no-multica]
+                   [--file-tickets [--workspace <name>] [--project <id>] [--ticket-status backlog|todo]] [--profile <name>]
+                   one fleet-wide check of the full process baseline: baseline's Ways of Working
+                   files and maintain's branch policy, workflows, local verification, branch
+                   protection and (with --pantheon-home) gate_steps and promotion, one row per repo.
+                   Repos come from gods.yaml (+ pantheon.client-repos.yaml next to it) and Multica,
+                   or --repos. Each repo's mode is its registry fleet: key: managed (default),
+                   audit-only (default for client repos; checked, never changed or ticketed) or
+                   exclude (not checked); --audit-only/--exclude override. Report-only by default;
+                   --apply runs maintain --fix and nurse's idempotent PR on managed repos only, and
+                   needs --repos or --fleet-wide. Each run diffs against the state file (default
+                   $VULCAN_HOME/fleet-state.json, else ~/.vulcan/fleet-state.json) and reports new drift.
+                   --file-tickets files one Multica ticket per drifted managed repo (tagged
+                   vulcan_fleet_drift; re-runs add only new drift as a comment). Exit 0 = no drift.
   vulcan agents provision [--gods-yaml <path> | --pantheon-home <path>] [--workspace <name>] [--model <id>]
                    [--runtime-id <id>] [--provider <name>] [--dry] [--profile <name>]
                    creates one Multica agent per god that pantheon.gods.yaml maps to a multica_agent
@@ -230,7 +277,8 @@ Usage:
                    --provider / VULCAN_AGENT_PROVIDER (default claude), else any online runtime.
                    Existing agents are reported, never changed. --dry creates nothing. Exit 1 unless
                    every mapped agent exists afterwards.
-  vulcan kickoff   <owner/repo>          interactively fill in north_star (goal/audience/scale/pain_points)
+  vulcan kickoff   <owner/repo> [--all]  interactively fill in north_star (goal/audience/scale/pain_points):
+                   asks only what is still unknown and never rewrites an answer; --all re-asks every field
   vulcan verify    <god>                 confirm provisioned god bindings
   vulcan verify    <owner/repo>          smoke-test buildability (branch + commit + push + PR, then clean up)
   vulcan drift-check <god>               report binding drift from the Vulcan manifest
@@ -379,7 +427,6 @@ async function main() {
     case 'nurse': {
       if (!pos[0]) die('nurse needs <owner/repo>');
       const { slug, repo } = parseSlug(pos[0]);
-      const baseBranch = flagVal('--base') || 'dev';
       const dry = flags.has('--dry');
       const runFix = !flags.has('--no-fix') && !dry;
       const maintainRep = await maintain(slug, {
@@ -387,28 +434,96 @@ async function main() {
         pantheonHome: pantheonHomeFlag(),
         gateSteps: gateStepFlags()
       });
+      // --kickoff (PANT-3789): the whole Hive file set in the same PR, then
+      // the repo's .pHive stories filed as Multica tickets.
+      const kickoff = flags.has('--kickoff');
+      // PANT-3792: the PR base is the working branch maintain resolved
+      // (registry first, then probes by name), not a hard-coded dev.
+      const baseBranch =
+        flagVal('--base') || maintainRep.workingBranch || resolveWorkingBranch(defaultRun, slug);
       const wowRep = dry
         ? {
             ok: true,
             dry: true,
-            detail: `dry-run: would open ways-of-working + local-verification PR into ${baseBranch} for ${slug}`
+            detail: `dry-run: would open ways-of-working + local-verification${kickoff ? ' + kickoff' : ''} PR into ${baseBranch} for ${slug}`
           }
         : wireWaysOfWorking(defaultRun, {
             slug,
             url: sshUrl(slug),
             repo,
             baseBranch,
-            localVerify: true
+            localVerify: true,
+            kickoff
           });
+      // vulcan#60: remove gate/promotion workflows whose replacement is
+      // registered, in their own PR. Deploy/release/other never go here.
+      const removable = (maintainRep.workflows?.items ?? []).filter((i) => i.action === 'remove');
+      const wfRep = !removable.length
+        ? {
+            ok: true,
+            removed: [],
+            detail: maintainRep.gate?.known
+              ? 'no workflow with a registered replacement to remove'
+              : 'workflow removal skipped: pass --pantheon-home to check the registered gate'
+          }
+        : dry
+          ? {
+              ok: true,
+              dry: true,
+              detail: `dry-run: would open a PR into ${baseBranch} removing ${removable.map((i) => i.file).join(', ')}`
+            }
+          : removeWorkflowsPr(defaultRun, {
+              slug,
+              url: sshUrl(slug),
+              repo,
+              baseBranch,
+              workflows: removable
+            });
+      const epics = wowRep.ok ? hiveWiringOutcome(wowRep).epics : null;
+      const storyTickets =
+        kickoff && !dry && wowRep.ok && epics
+          ? kickoffStoryTickets(defaultRun, {
+              slug,
+              repo,
+              epics,
+              workspace: flagVal('--workspace'),
+              profile: multicaProfile()
+            })
+          : undefined;
       const combined = {
         slug,
-        ok: wowRep.ok,
+        ok: wowRep.ok && wfRep.ok && (storyTickets ? storyTickets.ok : true),
         dry,
         maintain: maintainRep,
-        waysOfWorking: wowRep
+        waysOfWorking: wowRep,
+        workflows: wfRep,
+        ...(storyTickets ? { storyTickets } : {})
       };
       out(combined);
       if (!combined.ok) process.exitCode = 1;
+      break;
+    }
+    case 'workflows': {
+      let slugs = pos;
+      if (!slugs.length) {
+        try {
+          slugs = resolveBaselineRepos({
+            repos: flagVal('--repos'),
+            godsYaml: flagVal('--gods-yaml'),
+            pantheonHome: pantheonHomeFlag() || null,
+            codeRoot: paths().codeRoot,
+            includeMultica: !flags.has('--no-multica'),
+            multicaProfile: multicaProfile(),
+            run: defaultRun
+          }).map((r) => r.slug);
+        } catch (e) {
+          die(e.message);
+          break;
+        }
+      }
+      const rep = reportWorkflows(defaultRun, slugs, { pantheonHome: pantheonHomeFlag() });
+      if (flags.has('--json')) out(rep);
+      else console.log(formatWorkflowsReport(rep));
       break;
     }
     case 'baseline': {
@@ -435,6 +550,75 @@ async function main() {
       if (flags.has('--json')) out(rep);
       else console.log(formatFleetReport(rep));
       if (!rep.ok) process.exitCode = 1;
+      break;
+    }
+    case 'fleet': {
+      const apply = flags.has('--apply');
+      // PANT-3795: apply touches only the repos asked for; the whole fleet only on request.
+      if (apply && flagVal('--repos') === undefined && !flags.has('--fleet-wide')) {
+        die(
+          'fleet --apply needs --repos <a/b,c/d>, or --fleet-wide to apply to every managed repo'
+        );
+        break;
+      }
+      const ticketStatus = flagVal('--ticket-status') || 'backlog';
+      if (!['backlog', 'todo'].includes(ticketStatus)) {
+        die(`--ticket-status must be backlog or todo, got: ${ticketStatus}`);
+        break;
+      }
+      const useState = !flags.has('--no-state');
+      const statePath = fleetStatePath({ file: flagVal('--state') });
+      let repos;
+      let previous = {};
+      try {
+        repos = resolveFleetRepos({
+          repos: flagVal('--repos'),
+          godsYaml: flagVal('--gods-yaml'),
+          pantheonHome: pantheonHomeFlag() || null,
+          codeRoot: paths().codeRoot,
+          includeMultica: !flags.has('--no-multica'),
+          multicaProfile: multicaProfile(),
+          auditOnly: flagVals('--audit-only'),
+          exclude: flagVals('--exclude'),
+          run: defaultRun
+        });
+        if (useState) previous = readFleetState(statePath);
+      } catch (e) {
+        die(e.message);
+        break;
+      }
+      const rep = await runFleetCheck({
+        repos,
+        apply,
+        pantheonHome: pantheonHomeFlag(),
+        previous,
+        run: defaultRun
+      });
+      if (useState) {
+        writeFleetState(statePath, previous, rep);
+        rep.statePath = statePath;
+      }
+      if (flags.has('--file-tickets')) {
+        const profile = multicaProfile();
+        const ws = resolveWorkspaceId(defaultRun, flagVal('--workspace'), profile);
+        rep.tickets = ws.ok
+          ? fileDriftTickets(defaultRun, rep, {
+              workspaceId: ws.id,
+              profile,
+              projectId: flagVal('--project'),
+              status: ticketStatus
+            })
+          : {
+              ok: false,
+              created: [],
+              commented: [],
+              existing: [],
+              errors: [{ slug: '*', error: `could not resolve Multica workspace: ${ws.error}` }]
+            };
+      }
+      if (flags.has('--json')) out(rep);
+      else console.log(formatFleetCheckReport(rep));
+      if (!rep.ok || (rep.tickets && !rep.tickets.ok)) process.exitCode = 1;
       break;
     }
     case 'agents': {
@@ -465,7 +649,7 @@ async function main() {
         return answer.trim() === '' && currentValue !== undefined ? currentValue : answer;
       };
       try {
-        const profile = await runKickoff({ local, prompt });
+        const profile = await runKickoff({ local, prompt, all: flags.has('--all') });
         out(profile);
       } catch (e) {
         rl.close();

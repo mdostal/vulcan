@@ -34,13 +34,26 @@ Every step is idempotent: re-running `provision` on an already-provisioned repo 
 | `--name <owner/repo>` | Alternative to positional argument |
 | `--public` | Create repo as public (default: private) |
 | `--no-seed` | Skip seeding the default branch |
-| `--kickoff` | Run interactive kickoff after provisioning |
+| `--kickoff` | Set the product up completely in the one ways-of-working PR and file its stories as Multica tickets (see [Kickoff](#kickoff)) |
 | `--no-brand` | Skip branding scaffold (logo, colors) |
 | `--description "..."` | Set the GitHub repo description |
 | `--pantheon-home <path>` | Enable Pantheon integration layer; symlinks checkout into `<path>/pantheon-repos/<repo>` |
 | `--gate-step <step>=<command>` | Declare a Pantheon gate step (repeatable); default `verify=scripts/verify` when that script exists |
 | `--workspace <name>` | Override the Multica workspace/profile for project creation |
 | `--dry` | Print the planned steps without executing any |
+
+## Kickoff
+
+`--kickoff` (also on `vulcan import` and `vulcan nurse`) takes a repo from "has code and planned stories" to "ready for its first build run" in one command and one PR on `dev`. Besides the ways-of-working rules, `scripts/verify` and `.githooks/pre-push`, that PR adds:
+
+- `hive.config.yaml` with the shared defaults: metrics on, methodology from the repo's epics, thorough review, Multica task tracking and the base branch. Only missing keys are added; every value already there is kept, comments included. A file Vulcan can't merge safely is left alone with a finding.
+- `.pHive/project-profile.yaml` filled from a repo scan (summary, stack, tests, layout, rules). An existing profile only gains keys it lacks; no answer is rewritten. The north star (goal, audience, scale, pain points) stays `unknown` until `vulcan kickoff <owner/repo>` asks it, and that command asks only what is still open.
+- `.pHive/CONTEXT.md`, `.pHive/cross-cutting-concerns.yaml` and `.pHive/teams/<repo>-team.yaml`, each only when absent.
+- `scripts/gate-summary`, which prints the gate block for the PR body, next to `scripts/verify`.
+
+A repo with no detectable tests gets a finding and no `scripts/verify`, never a gate that always passes.
+
+Then every story under `.pHive/epics/*/stories/` becomes a Multica ticket in the repo's project, in dependency order, with `--blocked-by` links to the tickets of its unfinished `depends_on`. Done stories and draft epics are skipped. The first ready story is set `todo` and assigned to `<repo>-build` (unless that agent already has an open story ticket); the rest are `backlog`. Each ticket carries `vulcan_story=<repo>/<story-id>` metadata, so a second run finds them and files nothing new. Existing `.github/workflows` are left for `vulcan maintain` to report.
 
 ## Examples
 

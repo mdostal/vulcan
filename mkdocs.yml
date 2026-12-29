@@ -64,6 +64,7 @@ nav:
       - status: commands/status.md
       - verify: commands/verify.md
       - maintain: commands/maintain.md
+      - fleet: commands/fleet.md
       - agents: commands/agents.md
       - skill: commands/skill.md
       - mcp: commands/mcp.md
@@ -77,4 +78,6 @@ nav:
   - North Star: north-star.md
   - Decisions:
       - "0001: Runtime, UI, maintain() (PANT-899)": decisions/0001-pant-899-runtime-ui-maintain.md
+  - Plans:
+      - "Safe self-update (PANT-3798)": plans/self-update.md
   - Contributing: contributing.md

@@ -230,3 +230,25 @@ test('vulcan nurse --base <branch> (space form) targets that branch', () => {
   const rep = JSON.parse(r.stdout);
   assert.match(rep.waysOfWorking.detail, /into development for mdostal\/votum/);
 });
+
+test('vulcan nurse without --pantheon-home removes no workflow', () => {
+  const r = vulcan(['nurse', 'mdostal/votum', '--dry']);
+  const rep = JSON.parse(r.stdout);
+  assert.equal(rep.workflows.ok, true);
+  assert.deepEqual(rep.workflows.removed, []);
+  assert.match(rep.workflows.detail, /pass --pantheon-home/);
+});
+
+test('vulcan workflows <slug>... reports per repo and only reads', () => {
+  const r = vulcan(['workflows', 'mdostal/votum', 'mdostal/fama', '--json']);
+  const rep = JSON.parse(r.stdout);
+  assert.equal(rep.audited, 2);
+  assert.deepEqual(
+    rep.repos.map((x) => [x.slug, x.state]),
+    [
+      ['mdostal/votum', 'error'],
+      ['mdostal/fama', 'error']
+    ]
+  );
+  assert.ok(r.calls.every((c) => c.startsWith('gh api repos/') && !/ -X | --method /.test(c)), r.calls.join('\n'));
+});
