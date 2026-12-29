@@ -251,8 +251,8 @@ Usage:
                    excepted, manual). With no repos, audits the same fleet as baseline.
   vulcan baseline  [--apply] [--json] [--gods-yaml <path>] [--pantheon-home <path>] [--repos <a/b,c/d>] [--no-multica]
                    audits every active Pantheon/product repo against the full Hive loop baseline
-                   (.claude/rules/pantheon-ways-of-working.md, hive.config.yaml Multica adapter,
-                   CLAUDE.md pointer). Report-only by default; --apply opens idempotent PRs on
+                   (the rule file rendered from the owner settings, .claude/rules/pantheon-ways-of-working.md
+                   under "ours"; hive.config.yaml Multica adapter; CLAUDE.md pointer). Report-only by default; --apply opens idempotent PRs on
                    every drifted repo's working branch without touching local checkouts.
                    --repos audits only those repos. --gods-yaml must exist. --pantheon-home is
                    the same directory maintain/provision take (pantheon-v2's parent or the
@@ -548,6 +548,7 @@ async function main() {
     }
     case 'baseline': {
       let repos;
+      let settings;
       try {
         repos = resolveBaselineRepos({
           repos: flagVal('--repos'),
@@ -558,6 +559,10 @@ async function main() {
           multicaProfile: multicaProfile(),
           run: defaultRun
         });
+        // The rule file, its path, the pointer and the PR text render from
+        // these settings (vs-04). Read-only load: no owner file means shipped
+        // "ours"; the mutating-run refusal (S-30) lands with vs-03.
+        settings = loadSettings({ codeRoot: paths().codeRoot });
       } catch (e) {
         die(e.message);
         break;
@@ -565,6 +570,7 @@ async function main() {
       const rep = runFleetBaseline({
         repos,
         apply: flags.has('--apply'),
+        settings,
         run: defaultRun
       });
       if (flags.has('--json')) out(rep);

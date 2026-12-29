@@ -224,6 +224,7 @@ pr:
         two: ' and '
         last: ' and '
       - { text: ' (Vulcan kickoff)', owners: [way_of_working], plain: ' (Vulcan kickoff)' }
+  name: { text: 'Pantheon ways-of-working', owners: [merge_gate:verify-plus-pantheon-gate], plain: 'ways-of-working' }
   commit_update_suffix: { text: ': add what the open PR lacks', owners: [way_of_working], plain: ': add what the open PR lacks' }
   body_intro:
     parts:

@@ -7,11 +7,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { hiveDefaults, mergeHiveConfig } from '../../lib/kickoff-setup.mjs';
 import { planProvision } from '../../lib/provision.mjs';
-import {
-  CLAUDE_MD_POINTER,
-  WAYS_OF_WORKING_TEMPLATE,
-  patchHiveConfig
-} from '../../lib/ways-of-working.mjs';
+import { patchHiveConfig } from '../../lib/ways-of-working.mjs';
+import { claudeMdPointer, renderRules } from '../../lib/rule-file.mjs';
 import { GOLDEN_DIR } from './golden-scenarios.mjs';
 
 export const STATIC_DIR = path.join(GOLDEN_DIR, 'static');
@@ -20,10 +17,11 @@ export const PLAN_GOLDEN = path.join(GOLDEN_DIR, 'plan-provision.json');
 /** file name -> today's rendering. */
 export function renderStatic() {
   return {
-    // The rule file every repo gets at .claude/rules/pantheon-ways-of-working.md.
-    'pantheon-ways-of-working.md': fs.readFileSync(WAYS_OF_WORKING_TEMPLATE, 'utf8'),
+    // The rule file every repo gets at .claude/rules/pantheon-ways-of-working.md,
+    // rendered from the sentence map under shipped "ours" (vs-04).
+    'pantheon-ways-of-working.md': renderRules(),
     // The pointer section appended to CLAUDE.md.
-    'claude-md-pointer.md': CLAUDE_MD_POINTER,
+    'claude-md-pointer.md': claudeMdPointer(),
     // MINIMAL_HIVE_CONFIG (not exported): what patchHiveConfig writes into a repo with none.
     'minimal-hive-config.yaml': patchHiveConfig(null).content,
     'minimal-hive-config.development.yaml': patchHiveConfig(null, { defaultPrBase: 'development' })
