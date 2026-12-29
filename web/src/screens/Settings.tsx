@@ -9,6 +9,7 @@
 // reads it again and says so. The server's answer row replaces the row; when
 // the new ETag header can't be read (a cross-origin Tauri fetch), the screen
 // reads the file again for it.
+import { setLabel } from '../components/SetPicker';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -128,7 +129,7 @@ export function Settings() {
             {settings.base && (
               <div>
                 <dt>Based on</dt>
-                <dd>{settings.base}</dd>
+                <dd>{setLabel(settings.base)}</dd>
               </div>
             )}
           </dl>
