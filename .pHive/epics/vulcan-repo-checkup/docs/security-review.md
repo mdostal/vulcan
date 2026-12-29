@@ -25,7 +25,7 @@ narrow override. Fourteen of the 27 findings score 80 or more.
   '127.0.0.1'` (`:432`, `:441`) and nothing else: grep for `addHook|onRequest|cors|bodyLimit|
   token` finds no hook, no body limit and no token. They arrive with vs-12, which is unmerged.
 - **GitHub reads interpolate unescaped strings into the API path.** `fetchFile`
-  (`lib/local-verify.mjs:329-337`) and `fetchGitHubFile` (`lib/ways-of-working.mjs:143-158`)
+  (`lib/local-verify.mjs:329-337`) and `fetchGitHubFile` (`lib/ways-of-working.mjs:144-158`)
   build `repos/${slug}/contents/${relPath}?ref=${ref}`. `ref` can come from the repo's
   `default_branch` (`ways-of-working.mjs:137-140`). Git ref names may contain `&` and `#`,
   and the design will pass paths taken from the repo tree (`logo-explorations/<ts>/...`, run
@@ -146,7 +146,7 @@ environment or Portunus by settings, and that `personas-30.md` sits in the kit.
 
 - `SECRET_ENV_RE` in `lib/runlog.mjs:15` misses short or unusual key names like `K` across all
   of Vulcan, not only the kit (RC-S-61 fixes it for this epic's path).
-- `fetchGitHubFile` (`lib/ways-of-working.mjs:143-158`) has the same unencoded path and ref as
+- `fetchGitHubFile` (`lib/ways-of-working.mjs:144-158`) has the same unencoded path and ref as
   `fetchFile`; RC-S-10's encoder should be shared with it.
 - `contact-sheet.html` escapes no `'` (`tools/brand-kit/prepare.mjs:102`). It is a local file,
   so the impact is low; RC-S-50 keeps it out of Vulcan's UI.

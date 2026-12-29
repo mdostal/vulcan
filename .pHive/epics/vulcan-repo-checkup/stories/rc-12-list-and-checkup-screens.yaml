@@ -41,6 +41,7 @@ acceptance_criteria:
   - "Given the nav, when rendered, then it reads Workspaces | Repos | Settings | Repo config and links to /repos"
   - "Given `npm --prefix web test` and scripts/verify, when run, then they pass with the new screen and component tests"
 
+  - "Given Q21 is answered yes, when the check-up screen has gaps, then one 'Use my defaults for every gap' button runs the same call as `vulcan offer --all --defaults` and lists the tickets it filed; given Q21 is answered no, then the button is absent"
 steps:
   - id: research
     description: Read ui-notes §2-§10, design §3.12, the rc-10b drawings, vs-13's components and web/src/App.tsx

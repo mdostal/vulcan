@@ -32,6 +32,7 @@ acceptance_criteria:
   - "Given two concurrent adds of different slugs, when both finish, then repos.yaml holds both rows (atomic write with re-read under a lock or retry)"
   - "Given scripts/verify, when run, then it passes and test/repos.test.mjs is part of it"
 
+  - "Given rc-04 is merged and `vulcan repos add mdostal/vulcan` (or `vulcan import`) is run, when it finishes, then a check-up of that repo has run through the same runCheckup() the CLI uses and its result is cached, with nothing written to the target repo (#93: adding a repo starts a check-up; done-when 6)"
 steps:
   - id: research
     description: Read design §3.10, lib/fleet-baseline.mjs:34, lib/fleet-check.mjs:75, bin/vulcan.mjs:365-418 (import), server/index.mjs:47 atomicWriteFileSync, rc-02's checkSlug

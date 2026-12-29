@@ -41,6 +41,7 @@ acceptance_criteria:
   - "Given the server started with any env, when routes are added, then it still binds only 127.0.0.1 (server/index.mjs SERVER_HOST)"
   - "Given scripts/verify, when run, then it passes with test/server/checkup-routes.test.mjs included"
 
+  - "Given each route in this story, when its handler is read in a test that stubs the lib modules, then it calls the same exported lib function the matching CLI command calls (repos, checkup, offer, panel, pick) and holds no decision logic of its own (#93: UI and CLI share the same code)"
 steps:
   - id: research
     description: Read design §3.12.2 and §3.12.4; server/index.mjs (route style 142-428, SERVER_HOST 432-441); vs-12's hook and tests; security review RC-S-10, RC-S-12, RC-S-22, RC-S-23, RC-S-40, RC-S-41, RC-S-43, RC-S-50, RC-S-60

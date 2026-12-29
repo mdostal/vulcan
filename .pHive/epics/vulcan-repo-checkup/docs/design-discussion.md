@@ -168,7 +168,7 @@ All facts below were checked on `origin/dev` (`fed917f`), on
 | Tickets | `fileStoryTickets` (`lib/story-tickets.mjs:122`), Multica only | GitHub-issues and print sinks. |
 
 **The fetchers cannot tell unknown from missing.** The private `fetchFile`
-(`lib/local-verify.mjs:329`) and `fetchGitHubFile` (`lib/ways-of-working.mjs:143`) return
+(`lib/local-verify.mjs:329`) and `fetchGitHubFile` (`lib/ways-of-working.mjs:144`) return
 `null` on any non-zero exit. Neither encodes the path or ref. `probeRepoTree`
 (`lib/local-verify.mjs:313`) drops `.truncated`. `lib/exec.mjs` passes the whole `process.env`
 to every child.
@@ -240,7 +240,7 @@ New `lib/repo-read.mjs`. Every check-up read goes through it. It returns a resul
   (symlinks) count as not present and are listed as `unknown`.
 
 The existing `fetchFile` (`lib/local-verify.mjs:329`) and `fetchGitHubFile`
-(`lib/ways-of-working.mjs:143`) are changed in place to call the reader's encoder. Their return
+(`lib/ways-of-working.mjs:144`) are changed in place to call the reader's encoder. Their return
 shape stays the same for current callers. So there is one encoder, not three.
 
 #### 3.2.2 Size and parse limits (RC-S-11)

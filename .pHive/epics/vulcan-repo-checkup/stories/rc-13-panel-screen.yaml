@@ -29,6 +29,8 @@ acceptance_criteria:
   - "Given marks on white, when rendered on dark, then they are shown unchanged with the line saying they are drawn on white (Q25)"
   - "Given `npm --prefix web test` and scripts/verify, when run, then they pass with web/src/screens/PanelScreen.test.tsx included"
 
+  - "Given a panel response with 30 scores, a top-5 runoff, a vote and arguments, when the screen renders, then every candidate's mark, its score from each judge, the runoff table with the vote count, and each argument (for, against) are visible and reachable by keyboard (done-when 5)"
+  - "Given a panel.json with no arguments (as in run 20261229T040800Z), when the screen renders, then it says the arguments were not saved for this run instead of showing an empty list"
 steps:
   - id: research
     description: Read ui-notes §7, design §3.9 and §3.12.4, the rc-10b panel drawing and the owner's Q28 answer

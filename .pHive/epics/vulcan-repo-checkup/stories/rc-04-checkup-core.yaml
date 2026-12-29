@@ -43,6 +43,7 @@ acceptance_criteria:
   - "Given a piece registry entry added in a test (a 15th fake piece), when the result is built, then it appears in pieces[] with no other code change"
   - "Given scripts/verify, when run, then it passes with test/checkup.test.mjs and test/checkup-readonly.test.mjs included"
 
+  - "Given the docs piece, the tests piece and hive.config.yaml in a fixture repo, when the check-up runs, then docs reports there/old/missing from the README/docs files it found, tests reports per language the runner the probe detected (or unknown when no language is known), and a hive.config that does not parse makes the kickoff piece old with that reason, never missing"
 steps:
   - id: research
     description: Read design §3.3, §3.4.1, §3.4.2, §3.5.1, §3.5.2; vs-02's loadSettings and provenance exports after merge; lib/product-standard.mjs:73 and :122; lib/local-verify.mjs:129 and :393; lib/kickoff-setup.mjs:30 and :507; rc-02's reader

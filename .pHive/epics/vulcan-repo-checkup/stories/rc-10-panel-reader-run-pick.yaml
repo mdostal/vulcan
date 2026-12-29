@@ -1,6 +1,6 @@
 id: rc-10-panel-reader-run-pick
 epic: vulcan-repo-checkup
-title: Panel reader, the one brand-kit change, vulcan panel run with a short env, and the pick through a throwaway clone
+title: Panel reader, the brand-kit arguments change, vulcan panel run with a short env, and the pick through a throwaway clone
 status: planned
 complexity: high
 methodology: classic
@@ -59,6 +59,7 @@ acceptance_criteria:
   - "Given no owner settings file and no VULCAN_SETTINGS_SET, when panel pick runs, then it refuses with zero gh, git or multica calls (RC-S-23)"
   - "Given scripts/verify, when run, then it passes with test/brand-panel.test.mjs and test/panel-cli.test.mjs included"
 
+  - "Given a preflight that passes, when `vulcan panel run` finishes, then the run folder holds panel.json with 30 independent scores, the top-5 runoff, the vote and every judge's arguments, and the reader returns all four (#93 panel: scores alone, argues top 5, votes)"
 steps:
   - id: research
     description: Read design §3.9; tools/brand-kit judge.mjs (tally 271-289, arguments sources 195-198 and 264-266), generate.mjs:8-10, shared.mjs:24-33 and 60-61; lib/runlog.mjs cleanDetail; lib/exec.mjs env merge; security review RC-S-12, RC-S-14, RC-S-21, RC-S-60..63
