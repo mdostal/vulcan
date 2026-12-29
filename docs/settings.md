@@ -177,7 +177,9 @@ plain text:
 - `layer.detail=value`: holds when the detail has that value.
 
 A line renders its text when all its owners hold and its plain text otherwise.
-The plain text may be empty, and an empty line is left out. A section whose
+The plain text may be empty, and an empty line is left out. A whole sentence (a `parts` or `list` node) may carry its own owners as a
+guard. When the guard fails, the sentence renders nothing, so a fragment's
+plain text never survives without the sentence around it. A section whose
 lines all end up empty is dropped, and the sections after it renumber.
 
 | Rule-file section | Owning layers |
