@@ -153,6 +153,8 @@ test('GET /settings/differences returns the vs-08 report and per-layer counts', 
   assert.ok(body.repos[0].error);
   assert.equal(body.ok, false);
   assert.deepEqual(Object.keys(body.counts), LAYER_IDS);
+  assert.deepEqual(Object.keys(body.choice_counts), LAYER_IDS);
+  assert.deepEqual(body.choice_counts.tickets, {}, 'an unreadable repo counts toward no choice');
   assert.ok(calls.length > 0, 'the injected runner was used');
 });
 
@@ -174,6 +176,40 @@ test('GET /settings/differences lists a repo-owned rule file and the header tota
   assert.equal(body.repos[0].rule_file.state, 'repo_owned');
   assert.match(body.repos[0].rule_file.path, /\.md$/);
   assert.deepEqual(body.totals, { checked: 1, follow: 0, differ: 1, block: 0, unread: 0 });
+});
+
+test('GET /settings/differences counts, per layer, the repos that use each choice (PANT-4056)', async () => {
+  const sb = sandbox();
+  const sha = 'b'.repeat(40);
+  const override = 'schema_version: 1\noverrides:\n  - layer: tickets\n    choice: "github-issues"\n    reason: "issues live on GitHub"\n';
+  const run = (_cmd, args) => {
+    const m = String(args[1]).match(/^repos\/([^/]+\/[^/]+)\/(.*)$/);
+    if (!m) return { code: 1, stdout: '', stderr: 'HTTP 404' };
+    const [, slug, rest] = m;
+    if (slug === 'acme/gone') return { code: 1, stdout: '', stderr: 'HTTP 404' };
+    if (rest === 'branches/dev') return { code: 0, stdout: 'dev\n', stderr: '' };
+    if (rest.startsWith('branches/')) return { code: 1, stdout: '', stderr: 'HTTP 404' };
+    if (rest === 'commits/dev') return { code: 0, stdout: sha, stderr: '' };
+    if (slug === 'acme/issues') return { code: 0, stdout: Buffer.from(override).toString('base64'), stderr: '' };
+    return { code: 1, stdout: '', stderr: 'HTTP 404' };
+  };
+  const app = buildServer({
+    env: sb.env,
+    home: sb.home,
+    workspacesFile: path.join(sb.root, 'w3.yaml'),
+    run,
+    differenceEntries: [{ slug: 'acme/plain' }, { slug: 'acme/other' }, { slug: 'acme/issues' }, { slug: 'acme/gone' }]
+  });
+  const r = await app.inject({ method: 'GET', url: '/settings/differences' });
+  assert.equal(r.statusCode, 200);
+  const body = r.json();
+  const owner = (await sb.app.inject({ method: 'GET', url: '/settings' })).json();
+  const ownerTickets = owner.layers.find((l) => l.layer === 'tickets');
+  // Two repos without an override use the owner's choice; one declares its own;
+  // the repo without a working branch is left out.
+  assert.equal(body.repos.find((x) => x.slug === 'acme/issues').choices.tickets, 'github-issues');
+  assert.deepEqual(body.choice_counts.tickets, { [ownerTickets.choice]: 2, 'github-issues': 1 });
+  assert.equal(body.choice_counts.git[owner.layers.find((l) => l.layer === 'git').choice], 3);
 });
 
 // ---------------------------------------------------------------------------

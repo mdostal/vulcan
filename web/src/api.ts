@@ -638,6 +638,9 @@ export interface SettingsDifferenceRepo {
   /** The repo's rule file against Vulcan's render (lib/known-outputs.mjs);
    *  `repo_owned` means the repo wrote it and Vulcan leaves it. */
   rule_file?: { path: string; state: 'missing' | 'current' | 'drifted' | 'repo_owned' };
+  /** The choice (a keyless layer's source) each layer uses in this repo; null
+   *  for an open layer. Absent when the repo's override couldn't be read. */
+  choices?: Record<string, string | null>;
 }
 
 /** The header's numbers (lib/working-branch.mjs differenceTotals()). */
@@ -649,12 +652,17 @@ export interface SettingsDifferenceTotals {
   unread: number;
 }
 
+/** Per layer id, how many repos use each choice (the walk's fleet hint). */
+export type SettingsChoiceCounts = Record<string, Record<string, number>>;
+
 export interface SettingsDifferences {
   ok: boolean;
   repos: SettingsDifferenceRepo[];
   totals?: SettingsDifferenceTotals;
   /** Repos that differ, per layer id. */
   counts: Record<string, number>;
+  /** Repos that use each choice, per layer id. Repos that couldn't be read are left out. */
+  choice_counts?: SettingsChoiceCounts;
 }
 
 /** GET /settings/differences. */
