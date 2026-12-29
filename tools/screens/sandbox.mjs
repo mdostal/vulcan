@@ -3,7 +3,10 @@
 // invented example data, so every screen can be opened, crawled and pictured
 // without touching the owner's files or GitHub.
 //
-//   node tools/screens/sandbox.mjs [--port 4210] [--dir <sandbox dir>]
+//   node tools/screens/sandbox.mjs [--port 4210] [--dir <sandbox dir>] [--no-owner-file]
+//
+// --no-owner-file starts with no settings file, as on a first run: /settings
+// shows its empty state and /settings/setup the set picker.
 //
 // Everything lives in a fresh temp dir (or --dir): VULCAN_HOME with an owner
 // settings file, a workspaces file with one example workspace, and a copy of
@@ -73,14 +76,16 @@ export function exampleRun(cmd, args = []) {
   return { code: 0, stdout: Buffer.from(text).toString('base64'), stderr: '' };
 }
 
-export async function startSandbox({ port = 4210, dir = null, log = console.log } = {}) {
+export async function startSandbox({ port = 4210, dir = null, ownerFile = true, log = console.log } = {}) {
   const root = dir ? path.resolve(dir) : fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-sandbox-'));
   const home = path.join(root, 'home');
   const codeRoot = path.join(root, 'code');
   const metaRepo = path.join(codeRoot, 'pantheon-v2');
   fs.mkdirSync(home, { recursive: true });
   fs.mkdirSync(metaRepo, { recursive: true });
-  fs.writeFileSync(path.join(home, 'settings.yaml'), yaml.dump(ownerSettings()));
+  const settingsFile = path.join(home, 'settings.yaml');
+  if (ownerFile) fs.writeFileSync(settingsFile, yaml.dump(ownerSettings()));
+  else fs.rmSync(settingsFile, { force: true });
 
   const workspacesFile = path.join(root, 'workspaces.yaml');
   if (!fs.existsSync(workspacesFile)) {
@@ -115,7 +120,7 @@ export async function startSandbox({ port = 4210, dir = null, log = console.log 
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  startSandbox({ port: Number(arg('--port', 4210)), dir: arg('--dir', null) }).catch((err) => {
+  startSandbox({ port: Number(arg('--port', 4210)), dir: arg('--dir', null), ownerFile: !process.argv.includes('--no-owner-file') }).catch((err) => {
     console.error(err);
     process.exit(1);
   });
