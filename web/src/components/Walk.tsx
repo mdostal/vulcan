@@ -21,6 +21,7 @@ import {
 } from '../api';
 import { Band, Icon, plainError } from '../parts';
 import { ConfirmDialog } from './ConfirmDialog';
+import { LayerRack } from './LayerRack';
 import { StrictnessBadge, NotChosenPill } from './StrictnessBadge';
 import { StrictnessField } from './StrictnessField';
 import { setLabel } from './SetPicker';
@@ -323,6 +324,8 @@ export function Walk({ set, options, path, onBack, onSave, startOnReview = false
         <li
           key={s.layer}
           className={`layer${rec.not_chosen ? ' empty' : ''}`}
+          id={`r-${s.layer}`}
+          tabIndex={-1}
           data-testid="review-row"
         >
           <h3 className="ln">{s.title}</h3>
@@ -365,6 +368,17 @@ export function Walk({ set, options, path, onBack, onSave, startOnReview = false
           </p>
         </Band>
         <div className="in body">
+          <LayerRack
+            idPrefix="r-"
+            cells={steps.map((s) => {
+              const rec = layers[s.layer];
+              return {
+                layer: s.layer,
+                title: s.title,
+                strictness: rec.not_chosen ? null : (rec.strictness ?? null)
+              };
+            })}
+          />
           <section className="review" aria-labelledby="rev-h">
             {open.length > 0 && (
               <>
