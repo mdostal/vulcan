@@ -53,7 +53,7 @@ rules:
             - { text: "3. **Execute:** Branch from the repo's working branch (`dev` / `development`) as `<ticket-id>-<short-slug>`, push immediately, commit small focused increments referencing the ticket, and keep `.pHive/`", owners: [way_of_working:hive], plain: '' }
             - { text: ' and Multica', owners: [tickets:multica], plain: '' }
             - { text: ' updated as you go.', owners: [way_of_working:hive], plain: '' }
-        - { text: '4. **Test (local, mandatory before every PR):** Run lint, typecheck and the tests your change impacts **before** opening or updating any PR (the pre-PR tier in "Testing: three tiers" below). Cite the exact commands and pass/fail results.', owners: [way_of_working:hive], plain: '' }
+        - { text: '4. **Test (local, mandatory before every PR):** Run lint, typecheck and the tests your change impacts **before** opening or updating any PR; the full suite runs only on a release candidate. Cite the exact commands and pass/fail results.', owners: [way_of_working:hive], plain: '' }
         - owners: [way_of_working:hive]
           parts:
             - { text: '5. **Verify (', owners: [way_of_working:hive], plain: '' }

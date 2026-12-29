@@ -61,7 +61,7 @@ test('under "ours" the PR titles, commit message and PR body match the static te
     `${t.bodyIntro}\n${t.bodyLines.map((l) => `${l}\n`).join('')}`,
     'Wires Pantheon ways of working (.claude/rules/pantheon-ways-of-working.md, hive.config.yaml):\n' +
       '- Mandates the full Hive loop (plan → grill → execute → test → verify → ship + Pantheon feedback)\n' +
-      '- Requires running full local tests before every PR and Pantheon local integration gate before merge\n' +
+      '- Sets three test tiers: lint, typecheck and impacted tests before every PR and at the Pantheon dev merge gate; the full suite only on a release candidate\n' +
       '- States the merge gate is the Pantheon gate steps; GitHub Actions is not used\n' +
       '- Configures `hive.config.yaml` with `task_tracking.adapter: multica`\n'
   );
@@ -117,9 +117,34 @@ test('tickets not chosen drops the Multica sentences from §1 and §6, nothing e
   assert.doesNotMatch(claudeMdPointer(withOwner({ tickets: { not_chosen: true } })), /Multica/);
 });
 
+test('the test policy has three tiers, only the release runs the full suite, and states the limits (PANT-4223)', () => {
+  const out = renderRules(ours());
+  assert.match(out, /## 2\. Testing: three tiers, only the release runs the full suite/);
+  assert.match(out, /\*\*Before every PR \(pre-PR tier\): run lint, typecheck and the tests your change impacts/);
+  assert.match(out, /\*\*Dev merge gate:\*\* the Pantheon gate runs the same lint, typecheck and impacted tests/);
+  assert.match(out, /\*\*Release \(the only full run\):\*\* the full suite, build and end-to-end tests run only on a release candidate/);
+  assert.match(out, /two release windows a day, skipped when the working branch has nothing new/);
+  assert.match(out, /Run the repo's smoke suite and say so/);
+  assert.match(out, /at most one full run per machine at a time, across all repos/);
+  assert.match(out, /at most two test workers per agent test run/);
+  assert.match(out, /headless only/);
+  assert.match(claudeMdPointer(ours()), /impacted tests before every PR, full suite only at release/);
+});
+
+test('no sentence tells an agent to run the full suite before a PR or merge, in any shipped set (PANT-4223)', () => {
+  for (const settings of [ours(), plain()]) {
+    const lines = renderRules(settings).split('\n').filter((l) => !/Do not run the full suite/.test(l));
+    for (const line of lines) {
+      assert.doesNotMatch(line, /run the full|full local|full (local )?integration|full .{0,20}gate before/i, line);
+    }
+    assert.doesNotMatch(claudeMdPointer(settings), /local tests before every PR/);
+    assert.doesNotMatch(prText(settings).bodyLines.join('\n'), /full local tests/);
+  }
+});
+
 test('a layer set off writes nothing it owns; sections renumber', () => {
   const out = renderRules(withOwner({ merge_gate: { strictness: 'off' } }));
-  assert.doesNotMatch(out, /Local testing before every PR/);
+  assert.doesNotMatch(out, /Testing: three tiers/);
   assert.doesNotMatch(out, /GitHub Actions is not used/);
   assert.match(out, /## 2\. Git flow & PR hygiene/);
 });
