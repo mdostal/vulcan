@@ -43,6 +43,7 @@ import { resolveBaselineRepos } from '../lib/fleet-baseline.mjs';
 import { resolveProfile } from '../lib/multica-workspace.mjs';
 
 const TOKEN_FILE = 'server-token';
+const NOT_WRITABLE = ['schema_version', 'base', 'accepted_deviations'];
 
 export function serverTokenPath({ env = process.env, home = os.homedir() } = {}) {
   return path.join(vulcanHome({ env, home }), TOKEN_FILE);
@@ -260,10 +261,16 @@ export function settingsRoutes(app, opts, done) {
     if (body === null || typeof body !== 'object' || Array.isArray(body)) {
       return refuse(422, [{ path: `layers.${layer}`, rule: 'not-an-object', message: 'the body is one layer record' }]);
     }
-    const { confirm_weaken: confirmWeaken, ...record } = body;
     // The request as a patch document first: unknown keys at any depth,
-    // prototype keys and secret-like keys or values, before any merge.
-    const shape = validateSettings({ layers: { [layer]: record } }, { kind: 'patch' });
+    // prototype keys, secret-like keys or values, and the keys PATCH may
+    // never change (schema_version, base, accepted_deviations), before any merge.
+    const { confirm_weaken: confirmWeaken, ...rest } = body;
+    // Null-prototype objects: assigning a `__proto__` key keeps it an own key
+    // the scan can see, instead of setting the prototype.
+    const top = Object.create(null);
+    const record = Object.create(null);
+    for (const [k, v] of Object.entries(rest)) (NOT_WRITABLE.includes(k) ? top : record)[k] = v;
+    const shape = validateSettings({ ...top, layers: { [layer]: record } }, { kind: 'patch' });
     if (!shape.ok) return refuse(422, shape.errors);
     if (confirmWeaken !== undefined && confirmWeaken !== layer) {
       return refuse(422, [{ path: 'confirm_weaken', rule: 'bad-confirm-weaken', message: 'confirm_weaken must be the layer name' }]);
