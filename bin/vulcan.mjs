@@ -88,7 +88,7 @@ import {
   formatDifferences
 } from '../lib/settings.mjs';
 import { settingsDifferences } from '../lib/working-branch.mjs';
-import { placePath, placeValue } from '../lib/layer-records.mjs';
+import { placePath, placeValue, usesMultica } from '../lib/layer-records.mjs';
 import readline from 'node:readline/promises';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -163,8 +163,13 @@ const paths = () => {
       ? placePath(settings, 'meta_repo')
       : path.join(resolvePaths({ codeRoot }).codeRoot, metaPlace);
   }
-  return resolvePaths({ codeRoot, metaRepo });
+  const resolved = resolvePaths({ codeRoot, metaRepo });
+  // vs-09: an empty places.meta_repo means no meta repo at all.
+  return settings && !metaRepo ? { ...resolved, metaRepo: null } : resolved;
 };
+// vs-09: Multica is listed and spawned only when the tickets layer is multica.
+const multicaOn = () =>
+  !flags.has('--no-multica') && (!SETTINGS_COMMANDS.has(cmd) || usesMultica(runSettings()));
 // --profile (or VULCAN_MULTICA_PROFILE): the multica CLI profile every Multica
 // call targets; with neither, the CLI's default config (PANT-1312). The env
 // fallback itself lives in lib/multica-workspace.mjs's resolveProfile().
@@ -636,11 +641,12 @@ async function main() {
               url: sshUrl(slug),
               repo,
               baseBranch,
-              workflows: removable
+              workflows: removable,
+              settings
             });
       const epics = wowRep.ok ? hiveWiringOutcome(wowRep).epics : null;
       const storyTickets =
-        kickoff && !dry && wowRep.ok && epics
+        kickoff && !dry && wowRep.ok && epics && multicaOn()
           ? kickoffStoryTickets(defaultRun, {
               slug,
               repo,
@@ -688,7 +694,7 @@ async function main() {
             godsYaml: flagVal('--gods-yaml'),
             pantheonHome: pantheonHomeFlag() || null,
             codeRoot: paths().codeRoot,
-            includeMultica: !flags.has('--no-multica'),
+            includeMultica: multicaOn(),
             multicaProfile: multicaProfile(),
             run: defaultRun
           }).map((r) => r.slug);
@@ -710,7 +716,7 @@ async function main() {
           godsYaml: flagVal('--gods-yaml'),
           pantheonHome: pantheonHomeFlag() || null,
           codeRoot: paths().codeRoot,
-          includeMultica: !flags.has('--no-multica'),
+          includeMultica: multicaOn(),
           multicaProfile: multicaProfile(),
           run: defaultRun
         });
@@ -787,7 +793,7 @@ async function main() {
           godsYaml: flagVal('--gods-yaml'),
           pantheonHome: pantheonHomeFlag() || null,
           codeRoot: paths().codeRoot,
-          includeMultica: !flags.has('--no-multica'),
+          includeMultica: multicaOn(),
           multicaProfile: multicaProfile(),
           auditOnly: flagVals('--audit-only'),
           exclude: flagVals('--exclude'),

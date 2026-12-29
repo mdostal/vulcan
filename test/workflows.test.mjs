@@ -12,6 +12,7 @@ import {
   stripWorkflowRefs,
   workflowExceptions
 } from '../lib/workflows.mjs';
+import { loadSettings } from '../lib/settings.mjs';
 
 const CI =
   'on:\n  pull_request:\n  push:\n    branches: [dev]\njobs:\n  t:\n    steps:\n      - run: npm ci\n      - run: npm test\n';
@@ -258,6 +259,20 @@ test('removeWorkflowsPr: removes the files, fixes docs, opens one PR', () => {
   assert.match(body, /ci\.yml` \(gate\): replaced by the repo's Pantheon `gate_steps`/);
   assert.match(body, /promote\.yml` \(promotion\): replaced by Pantheon's promotion PR/);
   assert.match(body, /`docs\/ci\.md:1`/);
+});
+
+test('removeWorkflowsPr: under the plain set the PR names scripts/verify, not Pantheon (vs-09)', () => {
+  const { run, calls } = prRunner({ files: { '.github/workflows/ci.yml': CI } });
+  const settings = loadSettings({ env: { VULCAN_SETTINGS_SET: 'plain' }, home: '/nonexistent' });
+  const r = removeWorkflowsPr(run, { ...PR_ARGS, workflows: TO_REMOVE, settings });
+  assert.equal(r.ok, true, r.detail);
+  const create = calls.find((c) => c[1] === 'pr' && c[2] === 'create');
+  const title = create[create.indexOf('--title') + 1];
+  const body = create[create.indexOf('--body') + 1];
+  const commit = calls.find((c) => c[3] === 'commit');
+  assert.match(title, /replaced by scripts\/verify/);
+  assert.match(body, /ci\.yml` \(gate\): replaced by `scripts\/verify`/);
+  for (const text of [title, body, commit.join(' ')]) assert.doesNotMatch(text, /pantheon/i);
 });
 
 test('removeWorkflowsPr: adopts an open PR instead of opening another', () => {
