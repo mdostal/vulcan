@@ -78,8 +78,12 @@ function differencesOf(body: DifferencesBody): Difference[] {
       });
     });
   }
-  return out;
+  // Blocking rows first, then Advisory, then Information, as drawn (vs-20);
+  // within a kind the server's order stays.
+  return out.sort((x, y) => KIND_ORDER[x.kind] - KIND_ORDER[y.kind]);
 }
+
+const KIND_ORDER: Record<Kind, number> = { blocking: 0, advisory: 1, information: 2 };
 
 const SLUG = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const SHA = /^[0-9a-f]{7,64}$/i;

@@ -121,6 +121,15 @@ describe('SettingsDifferences', () => {
     expect(within(rows[3]).getByText('Information')).toBeInTheDocument();
   });
 
+  it('lists Blocking rows first, then Advisory, then Information, whatever order the server sent (vs-20)', async () => {
+    serve(report([...FULL].reverse()));
+    renderAt();
+    const rows = await screen.findAllByTestId('difference-row');
+    expect(rows.map((r) => r.dataset.kind)).toEqual(['blocking', 'advisory', 'advisory', 'information']);
+    expect(within(rows[1]).getByText('example/planner')).toBeInTheDocument();
+    expect(within(rows[2]).getByText('example/site')).toBeInTheDocument();
+  });
+
   it('renders a reason with HTML, Markdown or an @mention as plain text (S-6, S-27)', async () => {
     const reason = '<img src=x onerror="alert(1)"> **bold** [link](http://evil.test) @owner <script>x()</script>';
     serve(

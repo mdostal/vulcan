@@ -123,7 +123,7 @@ export function Settings() {
           <dl className="facts">
             <div>
               <dt>File</dt>
-              <dd className="mono">{settings.path}</dd>
+              <dd className="mono" title={settings.path}>{settings.shown_path ?? settings.path}</dd>
             </div>
             {settings.base && (
               <div>

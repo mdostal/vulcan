@@ -50,6 +50,17 @@ import { resolveProfile } from '../lib/multica-workspace.mjs';
 const TOKEN_FILE = 'server-token';
 const NOT_WRITABLE = ['schema_version', 'base', 'accepted_deviations'];
 
+/**
+ * `file` as the screens show it: under `home` it starts with `~` (vs-20, the
+ * drawings show `~/.vulcan/settings.yaml`). Anything else stays as it is.
+ */
+export function shownPath(file, home = os.homedir()) {
+  if (!file || !home) return file;
+  const h = home.endsWith(path.sep) ? home.slice(0, -1) : home;
+  if (file === h) return '~';
+  return file.startsWith(h + path.sep) ? '~' + file.slice(h.length) : file;
+}
+
 export function serverTokenPath({ env = process.env, home = os.homedir() } = {}) {
   return path.join(vulcanHome({ env, home }), TOKEN_FILE);
 }
@@ -230,6 +241,7 @@ export function settingsRoutes(app, opts, done) {
     if (exists) reply.header('ETag', etag(loaded.sha256));
     return {
       path: settingsFile,
+      shown_path: shownPath(settingsFile, home),
       exists,
       writable: exists && !writeRefusal(settingsFile, { env }),
       source: loaded.source,
