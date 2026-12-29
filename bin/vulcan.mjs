@@ -13,6 +13,7 @@
 //   vulcan workspace create|list|add-project|status   manage workspaces.yaml
 //   vulcan agents provision         create the agents pantheon.gods.yaml maps
 //   vulcan metrics                  summarize the local run log (TTR, success rate)
+//   vulcan reap                     report merged worktrees and stale scratch (report-only)
 //
 // Provisioning shells out to gh / git / multica; all of it is idempotent.
 import {
@@ -62,6 +63,7 @@ import { withRunLog, readRuns, summarizeRuns, formatSummary, runLogPath } from '
 import { oneShotResult } from '../lib/one-shot.mjs';
 import { GOD_PHASES, GOD_SHAPES } from '../lib/gods-yaml.mjs';
 import { runAgentsProvision } from '../lib/agent-provision.mjs';
+import { planReap, formatReapReport, DEFAULTS as REAP_DEFAULTS } from '../lib/reap.mjs';
 import readline from 'node:readline/promises';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -272,6 +274,15 @@ Usage:
                    --provider / VULCAN_AGENT_PROVIDER (default claude), else any online runtime.
                    Existing agents are reported, never changed. --dry creates nothing. Exit 1 unless
                    every mapped agent exists afterwards.
+  vulcan reap      [--code-root <dir>] [--scratch-root <dir>] [--json] [--grace-days N] [--scratch-days N] [--cache-days N]
+                   REPORT-ONLY: lists the linked worktrees under <code-root> whose PR is merged (or
+                   closed for --grace-days, default 7), that have nothing unpushed (HEAD is the PR's
+                   headRefOid or an ancestor), no tracked changes and no process or systemd unit
+                   using them, and the scratch caches and merged task dirs under --scratch-root (or
+                   VULCAN_SCRATCH_ROOT; skipped without one) untouched for --cache-days /
+                   --scratch-days (default 7). Prints the commands a removal would run, the bytes
+                   it would free, and everything kept with its reason. Removes nothing.
+                   Exit 1 when the code root's filesystem is at or above 85%.
   vulcan kickoff   <owner/repo> [--all]  interactively fill in north_star (goal/audience/scale/pain_points):
                    asks only what is still unknown and never rewrites an answer; --all re-asks every field
   vulcan verify    <god>                 confirm provisioned god bindings
@@ -545,6 +556,28 @@ async function main() {
       if (flags.has('--json')) out(rep);
       else console.log(formatFleetReport(rep));
       if (!rep.ok) process.exitCode = 1;
+      break;
+    }
+    case 'reap': {
+      if (flags.has('--apply')) die('reap is report-only for now (PANT-3800); nothing is removed');
+      const days = (flag) => {
+        const v = flagVal(flag);
+        if (v === undefined) return undefined;
+        const n = Number(v);
+        if (!Number.isFinite(n) || n < 0) die(`${flag} must be a number of days, got: ${v}`);
+        return n;
+      };
+      const plan = planReap({
+        codeRoot: paths().codeRoot,
+        scratchRoot: flagVal('--scratch-root') || process.env.VULCAN_SCRATCH_ROOT,
+        graceDays: days('--grace-days'),
+        scratchDays: days('--scratch-days'),
+        cacheDays: days('--cache-days'),
+        alertPercent: REAP_DEFAULTS.alertPercent
+      });
+      if (flags.has('--json')) out(plan);
+      else console.log(formatReapReport(plan));
+      if (plan.alert) process.exitCode = 1;
       break;
     }
     case 'fleet': {

@@ -66,6 +66,7 @@ nav:
       - maintain: commands/maintain.md
       - fleet: commands/fleet.md
       - agents: commands/agents.md
+      - reap: commands/reap.md
       - skill: commands/skill.md
       - mcp: commands/mcp.md
   - From ticket to main: promotion.md

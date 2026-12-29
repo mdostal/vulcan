@@ -6,6 +6,15 @@ All notable changes to Vulcan are documented in this file.
 
 ### Added
 
+- **`vulcan reap`, report-only (PANT-3800, vulcan#55).** Lists the linked
+  worktrees under the code root whose PR is merged (or closed past a grace
+  period), with nothing unpushed (`HEAD` is the PR's `headRefOid` or an
+  ancestor, so squash merges count), no tracked changes and no process or
+  systemd unit using them, plus stale scratch caches and merged task dirs.
+  Prints the commands a removal would run, the bytes it would free and
+  everything kept with its reason, and alerts (exit 1) at 85% disk use. It
+  removes nothing; `--apply` is refused until the plan has been checked.
+
 - **One fleet-wide process check (PANT-3795, vulcan#62).** New `vulcan fleet`
   runs baseline's Ways of Working audit and maintain's checks (branch policy,
   workflows, local verification, branch protection, gate_steps/promotion with
@@ -46,7 +55,6 @@ All notable changes to Vulcan are documented in this file.
   entry keeps a file explicitly. New read-only `vulcan workflows
 [<owner/repo>...]` reports the classification fleet-wide. Vulcan itself now
   carries `scripts/verify` and `.githooks/pre-push`.
-
 - **Local verification scaffold and audit (PANT-3794, vulcan#59).** `vulcan
 nurse` and `vulcan provision --kickoff` add `scripts/verify` (detected from
   the stack: node, python, go, rust or a Makefile `test` target) and a
