@@ -22,6 +22,9 @@ import {
 import { syncWorkspaceProjects } from '../lib/workspace-sync.mjs';
 import { atomicWriteFileSync } from '../lib/settings.mjs';
 import { probeState, localPathFor, resolvePaths, VISION_SCAFFOLD_RELPATH } from '../lib/provision.mjs';
+import { countInPlace } from '../lib/project-checklist.mjs';
+import { slugFromRemote } from '../lib/reap.mjs';
+import { run as defaultRun } from '../lib/exec.mjs';
 
 // hive.config.yaml lives at this project's own repo root — there's no
 // existing constant for it (grep confirms no other module reads this file
@@ -70,6 +73,9 @@ const DEFAULT_HIVE_CONFIG_PATH = path.join(process.cwd(), 'hive.config.yaml');
  * which file GET/PATCH /config read/write, defaulting to
  * DEFAULT_HIVE_CONFIG_PATH above. Both follow the exact same
  * injectable-opts-for-test-isolation pattern as opts.workspacesFile.
+ *
+ * `opts.run` (default lib/exec.mjs's run) is the shell runner GET
+ * /config/source asks git with; tests pass a fake one.
  */
 export function buildServer(opts = {}) {
   const paths = resolvePaths({
@@ -81,6 +87,7 @@ export function buildServer(opts = {}) {
   const { codeRoot, metaRepo, workspacesFile } = paths;
   const probeStateOpts = { codeRoot, metaRepo, ...(opts.probeStateOpts || {}) };
   const hiveConfigPath = opts.hiveConfigPath || DEFAULT_HIVE_CONFIG_PATH;
+  const run = opts.run || defaultRun;
   const app = Fastify({ logger: false });
   app.decorate('vulcanPaths', paths);
 
@@ -256,6 +263,33 @@ export function buildServer(opts = {}) {
     reply.code(200).send(await probeState(slug, probeStateOpts));
   });
 
+  // GET /workspaces/:id/projects/summary (vs-22) — how many of the 15
+  // checklist points (lib/project-checklist.mjs) are in place, for every
+  // project of the workspace, so the project map can show it on each node
+  // before one is picked. One probeState() per project, run side by side; a
+  // project whose probe throws gets `{ slug, error }` and the others still
+  // count. Reply: Array<{ slug, inPlace, total } | { slug, error }>, in the
+  // order of the workspace's `projects`.
+  app.get('/workspaces/:id/projects/summary', async (request, reply) => {
+    const { id } = request.params;
+    const entry = getWorkspace(readWorkspacesFile(), id);
+    if (!entry) {
+      reply.code(404).send({ error: `no workspace with id "${id}"` });
+      return;
+    }
+    const projects = Array.isArray(entry.projects) ? entry.projects : [];
+    const summary = await Promise.all(
+      projects.map(async (slug) => {
+        try {
+          return { slug, ...countInPlace(await probeState(slug, probeStateOpts)) };
+        } catch (e) {
+          return { slug, error: e?.message || String(e) };
+        }
+      })
+    );
+    reply.code(200).send(summary);
+  });
+
   // PATCH /workspaces/:id — the write-side counterpart to GET
   // /workspaces/:id, for a future dashboard's edit screens. Body: `updates`
   // shaped `{metadata?, branding?, vision?}`, handed verbatim to
@@ -322,6 +356,19 @@ export function buildServer(opts = {}) {
       return;
     }
     reply.code(200).send(yaml.load(text) || {});
+  });
+
+  // GET /config/source (vs-22) — which repo hive.config.yaml belongs to and
+  // where the file is, for the head of the Repo config screen. `repo` is
+  // owner/repo from the git remote `origin` of the file's folder, or the
+  // folder's name when it has no GitHub remote. `exists` says whether the
+  // file is there; this route never 404s, so the screen can name the repo
+  // even before the file is written.
+  app.get('/config/source', async (_request, reply) => {
+    const dir = path.dirname(hiveConfigPath);
+    const remote = run('git', ['-C', dir, 'remote', 'get-url', 'origin']);
+    const repo = (remote.code === 0 && slugFromRemote(remote.stdout)) || path.basename(dir);
+    reply.code(200).send({ repo, path: hiveConfigPath, exists: fs.existsSync(hiveConfigPath) });
   });
 
   app.patch('/config', async (request, reply) => {
