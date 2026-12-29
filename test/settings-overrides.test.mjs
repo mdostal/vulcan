@@ -19,7 +19,7 @@ import { renderRules, prText, claudeMdPointer } from '../lib/rule-file.mjs';
 import { minimalHiveConfig } from '../lib/ways-of-working.mjs';
 import { hiveRecords } from '../lib/layer-records.mjs';
 import { planProvision } from '../lib/provision.mjs';
-import { overrideChange, writeFleetState } from '../lib/fleet-check.mjs';
+import { driftTicketDescription, overrideChange, writeFleetState } from '../lib/fleet-check.mjs';
 import { CREDENTIAL_FIXTURES, leakOf } from './fixtures/credentials.mjs';
 import { makeRecordingFakes } from './helpers/recording-fakes.mjs';
 import { fixtureTree } from './helpers/golden-scenarios.mjs';
@@ -263,6 +263,35 @@ test('a reason is shown as one sanitised line, never in the rule file, pointer o
   ].join('\n');
   assert.ok(!generated.includes('IGNORE PREVIOUS'));
   assert.ok(!generated.includes('evil.example'));
+});
+
+test('a reason cannot undo the @ escape or carry a mention link into a drift ticket (S-6)', () => {
+  // A backslash before @ must not turn the escape into a literal backslash.
+  assert.equal(sanitizeReason('\\@everyone ship it'), '\\\\\\@everyone ship it');
+  // A Multica mention link: brackets, parens and the scheme are all broken.
+  const link = '[owner](mention://agent/1234) and <mention://member/5678>';
+  assert.equal(
+    sanitizeReason(link),
+    '\\[owner\\]\\(mention\\://agent/1234\\) and \\<mention\\://member/5678\\>'
+  );
+  assert.equal(sanitizeReason('`code`'), '\\`code\\`');
+  // Truncation never leaves a dangling escape backslash.
+  for (const n of [497, 498, 499, 500]) {
+    const cut = sanitizeReason(`${'x'.repeat(n)}${'\\'.repeat(10)}`);
+    assert.ok(cut.length <= 500);
+    assert.equal(cut.slice(0, -1).match(/\\*$/)[0].length % 2, 0, `n=${n}: even backslash run`);
+  }
+
+  const reason = '\\@everyone [go](mention://agent/abc) [@lead](mention://member/def)';
+  const text = overrideText([{ layer: 'merge_gate', choice: 'verify-local', reason }]);
+  const res = resolveRepoOverride(shippedSettings(), present(text), { repo: REPO });
+  const drift = blocking(res.findings);
+  assert.deepEqual(drift.map((f) => f.check), ['settings-deviation.merge_gate']);
+  const body = driftTicketDescription({ slug: REPO, workingBranch: 'dev', maintain: { drift } });
+  assert.ok(body.includes('reason: '), 'the reason is shown');
+  assert.ok(!/\]\(/.test(body.split('reason: ')[1]), 'no Markdown link survives');
+  assert.ok(!/mention:\/\//i.test(body), 'no mention scheme survives');
+  assert.ok(!/(^|[^\\])(\\\\)*@/.test(body), 'every @ is escaped by an odd backslash run');
 });
 
 test('a preferred override without a reason applies with an advisory reason-missing finding', () => {

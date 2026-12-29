@@ -186,7 +186,10 @@ in the result's `override` key and in `settings.overrides` (provenance).
   and reports a new, changed or removed override as an advisory
   `settings-override-new|changed|removed` finding. This is separate from drift.
 - A `reason` is shown as one line of at most 500 characters, with control
-  characters stripped and `@` escaped as `\@`.
+  characters stripped. It is made inert as Markdown: backslashes are escaped
+  first, then `@`, `[`, `]`, `(`, `)`, `<`, `>` and backticks, and `mention:`
+  becomes `mention\:`. So it can't mention anyone or form a link, including a
+  Multica mention link, in maintain, fleet, differences or a drift ticket.
 
 ## What the rule file says
 
