@@ -1,9 +1,27 @@
 // Makes the drawings answer when you press something. It shows the intended behaviour; nothing is saved anywhere.
 (function () {
-  const { esc, ic, LEVEL, bars, badge, LAYERS } = globalThis.V;
+  const { esc, ic, ABOUT, LEVEL, LAYERS } = globalThis.V;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-  const done = (t) => `<div class="note n-done">${ic('tick')}<div><p><b>Saved.</b> ${t}</p></div></div>`;
+  const NONE = 'Vulcan writes and checks nothing here until you choose.';
+
+  // A button that can't be used stays focusable, so nobody loses their place after a save.
+  const able = (b, on) => (on ? b.removeAttribute('aria-disabled') : b.setAttribute('aria-disabled', 'true'));
+  const isAble = (b) => b.getAttribute('aria-disabled') !== 'true';
+  // The one place where Changed and Saved take turns. The word Saved is put in when it happens, so it is read out.
+  const mark = (el, state, words = 'Saved') => {
+    const m = $('.mark', el);
+    if (m.dataset.mark === state) return;
+    m.dataset.mark = state;
+    if (state !== 'idle') $('[data-ok]', m).textContent = state === 'saved' ? words : '';
+  };
+  const say = (t) => ($('#say').textContent = t);
+  // Badge: the same shapes stay in the page and only change class, so the bars fill one after the other.
+  const setBadge = (b, s) => {
+    b.className = `badge b-${s ?? 'not'}`;
+    $$('rect', b).forEach((r, i) => r.classList.toggle('on', i < (LEVEL[s]?.[1] ?? 0)));
+    $('.bw', b).textContent = LEVEL[s]?.[0] ?? 'Not chosen';
+  };
 
   // Settings: one layer open at a time, edited and saved on its own.
   const read = (li) => ({
@@ -18,20 +36,22 @@
     const b = read(li);
     const changed = JSON.stringify(a) !== JSON.stringify(b);
     li.classList.toggle('changed', changed);
-    $('.chg', li).hidden = !changed;
-    $('[data-save]', li).disabled = !changed || !b.s || !b.c || b.c === 'Pick one';
-    $('[data-was]', li).textContent = !changed
-      ? 'Nothing has changed yet.'
-      : a.s
-        ? `Saved now: ${a.c}, ${LEVEL[a.s][0]}, ${a.w ? `“${a.w}”` : 'no reason written'}.`
-        : 'Not chosen until you save.';
-    if (changed) $('[data-status]', li).innerHTML = '';
+    // The mould of the row follows the answer you are giving. The rack above keeps showing what is saved.
+    li.classList.toggle('empty', !b.s);
+    setBadge($('.ls .badge', li), b.s);
+    able($('[data-save]', li), changed && b.s && b.c && b.c !== 'Pick one');
+    if (changed) mark(li, 'changed');
+    else if ($('.mark', li).dataset.mark === 'changed') mark(li, 'idle');
+    $('[data-was]', li).textContent = a.s ? `Saved now: ${a.c}, ${LEVEL[a.s][0]}, ${a.w ? `“${a.w}”` : 'no reason written'}.` : 'Saved now: not chosen.';
+    $('[data-about]', li).textContent = ABOUT[b.c] ?? '';
+    word(li);
   };
+  const word = (li) => ($('[data-word]', li).textContent = li.classList.contains('open') ? 'Close' : saved.get(li).s ? 'Edit' : 'Choose');
   // One ember button: it belongs to the layer that was touched last.
   const current = (li) => $$('[data-save]').forEach((b) => b.classList.toggle('go', li.contains(b)));
   const restore = (li) => {
     const v = saved.get(li);
-    $('[data-choice]', li).value = v.c;
+    $('[data-choice]', li).value = v.c || ($('[data-choice]', li).tagName === 'SELECT' ? 'Pick one' : '');
     $('[data-why]', li).value = v.w;
     $$('input[type=radio]', li).forEach((r) => (r.checked = r.value === v.s));
     v.d.split('|').forEach((x, i) => {
@@ -39,56 +59,71 @@
       if (f) f.value = x;
     });
   };
-  const open = (li, on) => {
-    if (on) current(li);
-    $$('.layer.open').forEach((x) => x !== li && !x.classList.contains('changed') && open(x, false));
+  const put = (li, on) => {
     li.classList.toggle('open', on);
-    $('[data-edit]', li)?.setAttribute('aria-expanded', on);
-    if (on && !saved.get(li).s) $('[data-status]', li).innerHTML = '';
+    $('[data-edit]', li).setAttribute('aria-expanded', on);
+    if (!on && !li.classList.contains('changed')) mark(li, 'idle');
+    word(li);
+  };
+  const open = (li, on) => {
+    const at = li.getBoundingClientRect().top;
+    if (on) {
+      current(li);
+      $$('.layer.open').forEach((x) => x !== li && !x.classList.contains('changed') && put(x, false));
+    }
+    put(li, on);
+    // Another row may have closed above this one: scroll by the same amount before the next frame, so this one stays put.
+    scrollBy({ top: li.getBoundingClientRect().top - at, behavior: 'instant' });
   };
   const show = (li, v) => {
-    const l = LAYERS.find((x) => x.id === li.dataset.layer);
+    const id = li.dataset.layer;
     saved.set(li, v);
-    li.classList.toggle('empty', !v.s);
-    for (const c of $$(`[data-cell=${l.id}]`)) {
-      c.className = `cell s-${v.s ?? 'not'}`;
-      $('.cs', c).innerHTML = v.s ? bars(LEVEL[v.s][1]) + LEVEL[v.s][0] : 'Not chosen';
+    const kind = `s-${v.s ?? 'not'}`;
+    for (const c of $$(`[data-cell=${id}], [data-mini=${id}]`)) {
+      c.className = `cell ${kind}`;
+      const b = $('.badge', c);
+      if (b) setBadge(b, v.s);
+      if (!v.s || v.s === 'off') $('.dot', c)?.remove();
     }
-    const rd = $('.rd', li)?.outerHTML ?? '';
-    $('.lb', li).innerHTML = (v.s ? `<p class="ch">${esc(v.c)}</p><p class="why">${v.w ? `Why: ${esc(v.w)}` : 'No reason written.'}</p>` : '<p class="why">Vulcan writes and checks nothing here until you choose.</p>') + (v.s && v.s !== 'off' ? rd : '');
-    $('.ls', li).innerHTML = badge(v.s);
-    $('[data-edit]', li).firstChild.textContent = v.s ? 'Edit' : 'Choose';
+    $('.lw', li).innerHTML = v.s ? `<p class="ch">${esc(v.c)}${ABOUT[v.c] ? `<span class="about">${ABOUT[v.c]}</span>` : ''}</p><p class="why">${v.w ? `Why: ${esc(v.w)}` : 'No reason written.'}</p>` : `<p class="why">${NONE}</p>`;
+    if (!v.s || v.s === 'off') $('.rd', li)?.remove();
     const all = [...saved.values()];
     const off = all.filter((x) => x.s === 'off').length;
-    const not = all.filter((x) => !x.s).length;
-    $('#count').textContent = `${all.length} layers: ${all.length - off - not} chosen, ${off} off, ${not} not chosen.`;
+    const none = [...saved].filter(([, x]) => !x.s).map(([x]) => x.dataset.layer);
+    $('#count').textContent = `${all.length} layers: ${all.length - off - none.length} chosen, ${off} off, ${none.length} not chosen.`;
+    $('.opn h3').textContent = none.length === 1 ? '1 layer is not chosen' : `${none.length} layers are not chosen`;
+    $('.opn').hidden = !none.length;
+    $('#open-layers').innerHTML = none.map((x) => `<li><a class="lk" href="#${x}">${LAYERS.find((l) => l.id === x).n}</a></li>`).join('');
     state(li);
   };
-  const ask = (name, to, yes) => {
-    const d = $('#lower');
-    $('h2', d).textContent = `Lower ${name} to ${to}?`;
-    $('#lower-p').textContent = 'A repo that differs will no longer block. The next run writes the new rule into every repo.';
-    $('[data-yes]', d).textContent = to === 'Not chosen' ? 'Mark as not chosen' : `Lower to ${to}`;
-    $('[data-yes]', d).onclick = () => { d.close(); yes(); };
-    $('[data-no]', d).onclick = () => d.close();
-    d.showModal();
+  const dlg = $('#lower');
+  const ask = (li, name, to, yes) => {
+    const [kind, , repo] = LAYERS.find((x) => x.id === li.dataset.layer).d ?? [];
+    $('h2', dlg).textContent = to === 'Not chosen' ? `Mark ${name} as not chosen?` : `Lower ${name} to ${to}?`;
+    $('#lower-p').textContent = `A repo that differs will no longer block. ${kind === 'blocking' ? `${repo} blocks today, and that ends.` : kind ? `${repo} differs today and is already accepted, so nothing changes there.` : 'No repo differs today.'} The next run writes the new rule into every repo.`;
+    $('[data-yes]', dlg).textContent = to === 'Not chosen' ? 'Mark as not chosen' : `Lower to ${to}`;
+    // close() gives focus back to the button that opened it. That button stays focusable after the save.
+    $('[data-yes]', dlg).onclick = () => { dlg.close(); yes(); };
+    $('[data-no]', dlg).onclick = () => dlg.close();
+    dlg.showModal();
   };
   $$('[data-layer]').forEach((li) => {
     if (!$('[data-form]', li)) return;
     const name = $('.ln', li).textContent;
     saved.set(li, read(li));
+    state(li);
     const save = () => {
       show(li, read(li));
-      open(li, true);
-      $('[data-status]', li).innerHTML = done('The next run uses this.');
+      mark(li, 'saved', 'Saved. The next run uses this.');
     };
     $('[data-edit]', li).onclick = () => open(li, !li.classList.contains('open'));
     li.addEventListener('input', () => { current(li); state(li); });
-    $('[data-cancel]', li).onclick = () => { restore(li); state(li); open(li, false); $('[data-edit]', li).focus(); };
+    $('[data-cancel]', li).onclick = () => { restore(li); state(li); open(li, false); $('[data-edit]', li).focus({ preventScroll: true }); };
     $('form', li).onsubmit = (e) => {
       e.preventDefault();
+      if (!isAble($('[data-save]', li))) return;
       const to = read(li).s;
-      if (saved.get(li).s === 'required' && to !== 'required') ask(name, LEVEL[to][0], save);
+      if (saved.get(li).s === 'required' && to !== 'required') ask(li, name, LEVEL[to][0], save);
       else save();
     };
     const un = $('[data-unchoose]', li);
@@ -97,11 +132,11 @@
         $$('input[type=radio]', li).forEach((r) => (r.checked = false));
         $('[data-why]', li).value = '';
         show(li, { ...read(li), s: null });
-        li.classList.remove('changed');
         open(li, false);
-        $('[data-edit]', li).focus();
+        $('[data-edit]', li).focus({ preventScroll: true });
+        say(`${name} is not chosen now. Vulcan writes and checks nothing there.`);
       };
-      saved.get(li).s === 'required' ? ask(name, 'Not chosen', go) : go();
+      saved.get(li).s === 'required' ? ask(li, name, 'Not chosen', go) : go();
     };
   });
   // As drawn: the reason for the main language was typed and not saved.
@@ -114,21 +149,21 @@
     let now = 'maker';
     const val = () => $('input:checked', icons).value;
     const btn = $('button', icons);
-    icons.onchange = () => {
-      btn.disabled = val() === now;
-      $('[data-was]', icons).textContent = val() === now ? 'Nothing has changed yet.' : 'Changed, not saved.';
-      $('[data-status]', icons).innerHTML = '';
-    };
+    icons.onchange = () => { able(btn, val() !== now); mark(icons, val() === now ? 'idle' : 'changed'); };
     icons.onsubmit = (e) => {
       e.preventDefault();
+      if (!isAble(btn)) return;
       now = val();
       $('#bar-icon').src = `../../brand/logo/${now}/favicon/app-icon.svg`;
       $('#tab-icon').href = `../../brand/logo/${now}/favicon/favicon.svg`;
       $$('.pick', icons).forEach((p) => ($('.now', p).hidden = $('input', p).value !== now));
-      icons.onchange();
-      $('[data-status]', icons).innerHTML = done(`Vulcan now shows ${now === 'maker' ? 'the maker' : 'the furnace'}.`);
+      able(btn, false);
+      mark(icons, 'saved', `Saved. Vulcan now shows ${now === 'maker' ? 'the maker' : 'the furnace'}.`);
     };
   }
+
+  // Review on a phone: the layers that were kept are folded.
+  if (matchMedia('(max-width: 760px)').matches) $('.kept')?.removeAttribute('open');
 
   // Setup: the button says what it will do.
   $$('[name=set]').forEach((r) => (r.onchange = () => ($('.btn.go').textContent = `Continue with ${r.value === 'ours' ? 'Ours' : 'Plain'}`)));
@@ -152,15 +187,29 @@
     run();
   }
 
-  // Single fields: a change marks the field, and the field changed last holds the ember button.
+  // Single fields: the button shows on a change and stays while it has focus. The field changed last holds the ember one.
   $$('[data-field]').forEach((f) => {
     const i = $('input', f);
-    const b = $('button', f);
+    const b = $('.fr .btn', f);
     const val = () => (i.type === 'checkbox' ? i.checked : i.value);
-    let was = f.classList.contains('changed') ? null : val();
-    const mark = (on) => { f.classList.toggle('changed', on); $('.chg', f).hidden = !on; b.disabled = !on; b.classList.toggle('go', on); };
-    i.addEventListener('input', () => { $$('[data-field] .btn.go').forEach((x) => x.classList.remove('go')); mark(val() !== was); });
-    b.onclick = () => { was = val(); mark(false); };
+    let was = f.matches('.changed, .failed') ? null : val();
+    if (!$('.mark', f)) return;
+    i.addEventListener('input', () => {
+      const on = val() !== was;
+      $$('[data-field] .btn.go').forEach((x) => x.classList.remove('go'));
+      f.classList.toggle('changed', on);
+      able(b, on);
+      b.classList.toggle('go', on);
+      mark(f, on ? 'changed' : 'idle');
+    });
+    b.onclick = () => {
+      if (!isAble(b)) return;
+      was = val();
+      f.classList.remove('changed');
+      b.classList.remove('go');
+      able(b, false);
+      mark(f, 'saved');
+    };
   });
 
   // Map: the picked repo is named in the panel.

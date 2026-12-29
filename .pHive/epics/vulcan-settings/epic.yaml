@@ -176,3 +176,9 @@ stories:
     complexity: medium
     depends_on: [vs-13-settings-screen-read-edit, vs-19-app-look]
     gated_on: []
+
+  - id: vs-22-plain-words-older-screens
+    title: Plain words on the four older screens
+    complexity: low
+    depends_on: [vs-19-app-look]
+    gated_on: []
