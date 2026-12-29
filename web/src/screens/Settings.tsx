@@ -10,6 +10,7 @@
 // the new ETag header can't be read (a cross-origin Tauri fetch), the screen
 // reads the file again for it.
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   getSettings,
   patchSettingsLayer,
@@ -132,7 +133,9 @@ export function Settings() {
             )}
           </dl>
         </div>
-        <p className="count">{countLine(settings.layers)}</p>
+        <p className="count">
+          {countLine(settings.layers)} <Link to="/settings/differences">See repo differences</Link>
+        </p>
       </Band>
       <div className="in body">
         {!settings.exists && (
