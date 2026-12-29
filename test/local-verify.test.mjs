@@ -1,5 +1,6 @@
 // PANT-3794 (vulcan#59): scaffold and audit local verification.
 import './helpers/isolate-vulcan-home.mjs';
+import { loadSettings } from '../lib/settings.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -369,6 +370,30 @@ test('scaffoldLocalVerify replaces only an unedited old gate-summary (PANT-4005)
     assert.equal(fs.readFileSync(gs, 'utf8'), edited);
     // The old text for another working branch is not this repo's scaffold either.
     assert.equal(isLegacyGateSummary(renderLegacyGateSummary('dev'), 'development'), false);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('plain settings upgrade both legacy markers and keep the new gate neutral', () => {
+  const settings = loadSettings({
+    env: { VULCAN_SETTINGS_SET: 'plain' },
+    home: '/nonexistent-vulcan-home'
+  });
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-gs-plain-'));
+  try {
+    fs.mkdirSync(path.join(tmp, 'scripts'));
+    fs.writeFileSync(path.join(tmp, VERIFY_SCRIPT_PATH), '#!/bin/sh\n');
+    const gs = path.join(tmp, GATE_SUMMARY_PATH);
+    for (const marker of ['pantheon-gate', 'verify-gate']) {
+      fs.writeFileSync(gs, renderLegacyGateSummary().replaceAll('pantheon-gate', marker));
+      assert.deepEqual(scaffoldLocalVerify(tmp, { settings }).replaced, [GATE_SUMMARY_PATH]);
+      const script = fs.readFileSync(gs, 'utf8');
+      assert.match(script, /<!-- verify-gate -->/);
+      assert.match(script, /<!-- \/verify-gate -->/);
+      assert.doesNotMatch(script, /pantheon/i);
+      assert.match(script, /head=\$\(git rev-parse HEAD\).*if scripts\/verify/s);
+    }
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
