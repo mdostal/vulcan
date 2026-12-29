@@ -6,7 +6,7 @@ complexity: medium
 methodology: classic
 depends_on: [vs-13-settings-screen-read-edit, vs-08-repo-overrides-and-differences]
 owner_questions: [B3, B4, B14, B15]
-gated_on: [adr-0002-accepted, wireframes-approved]
+gated_on: []
 
 description: |
   /settings/differences (ui-notes §7) shows GET /settings/differences: per repo and layer,

@@ -4,9 +4,9 @@ title: Settings screen to read and edit layers
 status: planned
 complexity: high
 methodology: classic
-depends_on: [vs-12-settings-server-route]
+depends_on: [vs-12-settings-server-route, vs-19-app-look]
 owner_questions: [B5, B8, B14, B15]
-gated_on: [adr-0002-accepted, wireframes-approved]
+gated_on: []
 
 description: |
   /settings screen (ui-notes §2-§4). Layers render from GET /settings, never from a

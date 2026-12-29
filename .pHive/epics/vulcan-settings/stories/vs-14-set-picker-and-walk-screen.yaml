@@ -6,7 +6,7 @@ complexity: medium
 methodology: classic
 depends_on: [vs-13-settings-screen-read-edit, vs-07-first-run-walk]
 owner_questions: [A1, A2, A3, A4, A5, B11, B14, B15]
-gated_on: [adr-0002-accepted, wireframes-approved]
+gated_on: []
 
 description: |
   /settings/setup (ui-notes §5-§6). With no owner file, /settings shows an empty state that
@@ -19,7 +19,7 @@ acceptance_criteria:
   - "Given GET /settings reports no owner file, when /settings renders, then an empty state says no settings file and links to setup"
   - "Given the set picker, when plain is chosen, then the walk prefills plain choices"
   - "Given the walk, when the user skips a layer, then the saved file has {not_chosen: true} for it"
-  - "Given the steps for when_python, programs_talk, ui_framework, local_store and licence, when shown, then nothing is prefilled (A1-A5)"
+  - "Given a layer that the chosen set leaves not_chosen, when its step is shown, then nothing is prefilled; a layer the set answers is prefilled from the server"
   - "Given the user leaves the walk before the last step, when they return to /settings, then no file was written"
   - "Given the init endpoint, when called, then it uses the same validator and lib init function as the CLI, is protected by the vs-12 hook and token rules, refuses when an owner file exists, and writes one history line with actor server (S-11, S-21, S-41)"
   - "Given the screens, when checked, then the walk is keyboard-operable with a visible step count (WCAG 2.1 AA)"
