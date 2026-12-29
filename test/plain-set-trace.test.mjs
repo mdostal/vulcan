@@ -72,6 +72,24 @@ function traces(f, records) {
   return hits;
 }
 
+/**
+ * What the review squad does between the passes: merge each PR the first
+ * pass opened into its base on the fake remote, then delete its branch.
+ */
+function mergePrs(f, prs) {
+  // The fake `gh pr list` is always empty, so a later command may reopen a
+  // PR an earlier one opened: merge each branch once.
+  const heads = new Map(prs.map((pr) => [`${pr.repo} ${pr.head}`, pr]));
+  for (const pr of heads.values()) {
+    const work = fs.mkdtempSync(path.join(f.root, 'merge-'));
+    f.git(['clone', '--quiet', f.remoteUrl(pr.repo), work]);
+    f.git(['-C', work, 'checkout', '--quiet', pr.base]);
+    f.git(['-C', work, 'merge', '--quiet', '--no-ff', '--no-edit', `origin/${pr.head}`]);
+    f.git(['-C', work, 'push', '--quiet', 'origin', pr.base, `:${pr.head}`]);
+    fs.rmSync(work, { recursive: true, force: true });
+  }
+}
+
 function commands(slug, code) {
   return [
     ['provision', slug, '--kickoff', '--code-root', code],
@@ -110,7 +128,12 @@ for (const { slug, seed } of [
       const pushed = first.flatMap(({ r }) => summarizeRecords(r.records).pushes);
       assert.ok(pushed.length > 0, 'the first pass pushed nothing');
 
-      // Steady state: the same three commands again push nothing, open no PR.
+      // Steady state: once those PRs merge, the same three commands again
+      // push nothing and open no PR.
+      mergePrs(
+        f,
+        first.flatMap(({ r }) => summarizeRecords(r.records).prs)
+      );
       for (const args of commands(slug, code)) {
         const r = f.vulcan(args, { env: PLAIN });
         const { pushes, prs } = summarizeRecords(r.records);
