@@ -41,3 +41,29 @@ Every piece of work across every Pantheon and product repo runs the complete Hiv
 - **Memory (Mnemosyne):** Recall `top` and this repo's Mnemosyne scope before making architectural assumptions; record durable decisions, progress milestones, and corrections so lessons persist across the swarm.
 - **Secrets (Portunus):** Never commit or print secrets, tokens, or personal credentials. Resolve runtime secrets through Pantheon's `core-api` `/api/secrets/inject` facade.
 - **When to escalate (Consus) vs. decide:** Only escalate genuine human decisions (live money/billing switches, brand/product direction, irreversible external actions). Do **not** stop to ask basic process, git-flow, CI, or tooling questions answered here.
+
+## 7. Use the hive's skills, by name (mandatory)
+
+Work runs through the `plugin-hive` skills. Do not do by hand what a skill below covers, and never swap in your own version of a skill the owner named: its agents, steps and output files are the point.
+
+| Work                                   | Skill                                                                                         |
+| -------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Set up a repo or project               | `/plugin-hive:kickoff`                                                                        |
+| New bug or idea                        | `/plugin-hive:triage`                                                                         |
+| Plan anything larger than a small fix  | `/plugin-hive:plan` (it calls `grill`)                                                        |
+| Build planned stories                  | `/plugin-hive:execute`                                                                        |
+| Colours, type, spacing, voice          | `/plugin-hive:brand-system`                                                                   |
+| Logo                                   | `/plugin-hive:logo-exploration`                                                               |
+| Design tokens                          | `/plugin-hive:design-system`                                                                  |
+| New screen, flow or page               | `/plugin-hive:design`, then `/plugin-hive:design-review`                                      |
+| Built screen against its design        | `/plugin-hive:visual-qa`                                                                      |
+| Motion and finish                      | `/plugin-hive:polish-audit`                                                                   |
+| Tests                                  | `/plugin-hive:test`                                                                           |
+| Review of a change                     | `/plugin-hive:review`; `/plugin-hive:security-review` when it touches trust, secrets or input |
+| Evidence for each acceptance criterion | `/plugin-hive:verify`                                                                         |
+| Release                                | `/plugin-hive:ship`                                                                           |
+
+- **Order for anything with a UI:** brand, logo, tokens and motion rules are settled before the first screen is built, so every screen is built with them. Ariadne judges contrast in light and dark, and motion once its motion grading is available, before release.
+- **A tool the skill needs is missing** (an MCP server, an image model): run the same skill with another provider through Portunus. If that fails too, say which step did not run. Do not quietly replace the step.
+- **No plugin in your harness** (Codex, Gemini and others): read the skill's `SKILL.md` from the plugin and follow it step by step.
+- In the PR or ticket, name the skills you ran.
