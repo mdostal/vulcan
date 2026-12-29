@@ -1,15 +1,13 @@
 # The prompt: brand, logo, motion, tokens and screens for one repo
 
-Paste everything below the line to an agent that has the `plugin-hive` skills, and fill in the first line. One agent per repo.
+Paste the block below to an agent that has the `plugin-hive` skills, and fill in the first line. One agent per repo.
 
----
-
+```text
 REPO: OWNER/NAME. WHAT I WANT DIFFERENT: nothing yet.
 
 Give this repo its full look by running the hive's skills. You run them; you do not replace them.
 
 RULES
-
 1. Where a step names a skill, call it with the Skill tool and let its own agents work. Your own brand guide, logo or review does not count.
 2. If a skill or its tool fails, tell me which and the exact error, and use the other way named in the step. If there is none, stop. Never skip silently.
 3. Do these steps, in this order, in this repo only. No features, no refactoring. Anything else you notice: one line in the report.
@@ -20,13 +18,14 @@ RULES
 8. Read the repo's CLAUDE.md. Work in /pantheon/code/worktrees/REPO/brand, scratch in /pantheon/scratch/REPO/brand.
 9. Keep .pHive/brand/RUN.md: per step the skill, how it ran, its files, and done, failed or not run. No files means not done.
 
-STEPS 0. LOOK. No .pHive/project-profile.yaml: run /plugin-hive:kickoff. List brand, logo, motion, tokens, drawings, judgement, tests: there, old, missing or not needed.
+STEPS
+0. LOOK. No .pHive/project-profile.yaml: run /plugin-hive:kickoff. List brand, logo, motion, tokens, drawings, judgement, tests: there, old, missing or not needed.
 STOP 1: that list, with keep, change, rebuild or make for each, and all your brand questions at once, each with your suggestion.
 
 1. BRAND. /plugin-hive:brand-system. Light and dark, contrast measured, meaning never only in red and green. Look at our other products first; it must not look like them.
 
 2. LOGO. /plugin-hive:logo-exploration, two rounds of three ideas. Each idea says two things in one shape (Sosia: two faces that are also an open book). A plain picture of a tool, a letter in a box or a stock icon is not an idea. Brief the models with the product's story, not a slogan. If the image tool is down, use the kit (the hive's own code, other models):
-   git -C /pantheon/code/vulcan fetch origin && git -C /pantheon/code/vulcan archive origin/vulcan-brand-kit tools/brand-kit | tar x -C /pantheon/scratch/REPO/brand
+   mkdir -p /pantheon/scratch/REPO/brand && git -C /pantheon/code/vulcan fetch origin && git -C /pantheon/code/vulcan archive origin/vulcan-brand-kit tools/brand-kit | tar x -C /pantheon/scratch/REPO/brand
    Read its README. All three models, eight pictures per idea.
    Before judging, put the best beside the logos of Sosia and Vesta. If they are weaker, or all look alike, write new ideas and go again.
 
@@ -45,3 +44,4 @@ STOP 1: that list, with keep, change, rebuild or make for each, and all your bra
    STOP 3: the screens and RUN.md. After my yes, one pull request.
 
 Start with step 0.
+```
