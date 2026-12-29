@@ -438,12 +438,13 @@ progress::-moz-progress-bar { background: var(--v-link); }
   .strip .lk { margin: 0; }
   .first { gap: var(--v-space-3); } .blk li + li { margin-top: var(--v-space-2); }
   .over > .narrow > .mini { padding: var(--v-space-2); background: var(--v-page); border-radius: var(--v-radius-medium); }
-  /* Name and button, then choice and strictness on one line, then one line of the why. */
+  /* Name and button, then choice and strictness on one line, then the why. */
   .layer, .rev .layer { grid-template-columns: minmax(0, 1fr) auto; padding: 6px var(--v-space-3) 10px var(--v-space-4); gap: 0 var(--v-space-2); }
   .ln { grid-area: 1 / 1; } .le, .rev .le { grid-area: 1 / 2; min-width: 84px; }
   .lb, .rev .lb { grid-area: 2 / 1 / auto / 3; } .ls, .rev .ls { grid-area: 2 / 2; align-self: start; justify-self: end; margin-top: 2px; }
   .lb .ch, .lb .why:first-child { padding-right: 112px; } .lb .ch { padding-block: 3px; } .layer .ch .about { display: none; }
-  .layer:not(.open) .ch + .why { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  /* The why wraps: touch cannot read a title, so nothing is cut off with an ellipsis. */
+  .layer:not(.open) .ch + .why { overflow-wrap: anywhere; }
   .rd { grid-area: 3 / 1 / auto / 3; justify-self: start; margin-block: -8px -10px; }
   .layer.open .ls { margin-top: 0; } .layer.open .lb { min-height: 32px; padding-right: 112px; } .layer.open .rd { grid-row: 1; margin: -6px 0; } .layer.open .rd > span:last-child { white-space: normal; }
   .rev .did { grid-area: 3 / 1 / auto / 3; }
@@ -500,5 +501,5 @@ progress::-moz-progress-bar { background: var(--v-link); }
 .canvas .react-flow__node.node:focus-visible { outline: var(--v-focus-width) solid var(--v-focus); outline-offset: var(--v-focus-offset); }
 .canvas .react-flow__background circle { fill: var(--v-line); }
 .canvas .react-flow__attribution { background: var(--v-page); padding: 0 var(--v-space-1); }
-.canvas .react-flow__attribution a { color: var(--v-ink); font-size: var(--v-size-1); }
+.canvas .react-flow__attribution a { display: inline-block; min-height: 24px; line-height: 24px; color: var(--v-ink); font-size: var(--v-size-1); }
 @media (forced-colors: active) { .canvas .react-flow__node.node.picked { outline: 3px solid Highlight; outline-offset: -3px; } }
