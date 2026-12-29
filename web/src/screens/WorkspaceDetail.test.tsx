@@ -84,6 +84,21 @@ describe('WorkspaceDetail', () => {
     expect(screen.getByTestId('checklist-adapters')).toBeInTheDocument();
   });
 
+  it('shows a vision field still holding the placeholder `unknown` as empty, and the checklist links to it (vs-20)', async () => {
+    mockedApi.getWorkspace.mockResolvedValue(
+      makeWorkspace({ vision: { goal: 'unknown', audience: 'unknown', expected_scale: 'unknown', pain_points: 'pain text' } })
+    );
+    mockedApi.getWorkspaceStatus.mockResolvedValue(makeChecklist({ has_vision: 'missing' }));
+
+    renderDetail();
+
+    expect(await screen.findByText('Acme')).toBeInTheDocument();
+    expect(screen.getByLabelText(/^goal$/i)).toHaveValue('');
+    expect(screen.getByLabelText(/expected use/i)).toHaveValue('');
+    expect(screen.getByLabelText(/pain points/i)).toHaveValue('pain text');
+    expect(within(screen.getByTestId('checklist-vision')).getByText('Goal is empty')).toBeInTheDocument();
+  });
+
   it('shows an error state when the initial fetch fails', async () => {
     mockedApi.getWorkspace.mockRejectedValue(new Error('internal error'));
     mockedApi.getWorkspaceStatus.mockResolvedValue(makeChecklist());

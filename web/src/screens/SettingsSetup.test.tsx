@@ -189,6 +189,70 @@ describe('SettingsSetup: set picker', () => {
     expect(screen.getByLabelText('Source')).toHaveValue('env');
   });
 
+  it('compares the two sets layer by layer, an open layer reading Not chosen (vs-20)', async () => {
+    const user = userEvent.setup();
+    route();
+    renderSetup();
+    await user.click(await screen.findByText('Compare the two sets'));
+    const rows = screen.getAllByTestId('compare-row');
+    expect(rows).toHaveLength(4);
+    const tickets = within(rows[1]).getAllByRole('cell');
+    expect(tickets[0]).toHaveTextContent('multica');
+    expect(tickets[0]).toHaveTextContent('Preferred');
+    expect(tickets[1]).toHaveTextContent('Not chosen');
+    expect(within(rows[2]).getAllByRole('cell')[1]).toHaveTextContent('source env');
+  });
+
+  it('Review all 4 now opens the review with every layer as the set has it, saving nothing yet (vs-20)', async () => {
+    const user = userEvent.setup();
+    route();
+    renderSetup();
+    await user.click(await screen.findByRole('radio', { name: /^plain/i }));
+    await user.click(screen.getByRole('button', { name: 'Review all 4 now' }));
+    expect(screen.getByText('Based on Plain: 2 kept, 0 changed, 2 not chosen.')).toBeInTheDocument();
+    expect(posts()).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: 'Save settings' }));
+    await screen.findByText('Settings screen');
+    expect(postBody().set).toBe('plain');
+    expect(postBody().layers.tickets).toEqual({ not_chosen: true });
+  });
+
+  it('mid-walk, Review all keeps the answers given and the rest as the set has them (vs-20)', async () => {
+    const user = userEvent.setup();
+    route();
+    await start(user, 'ours');
+    expect(screen.getByText('Our choice is filled in. Keep it, change it or skip it.')).toBeInTheDocument();
+    await skip(user);
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Skip' }));
+    await user.click(screen.getByRole('button', { name: 'Review all 4 now' }));
+    expect(screen.getByText('Based on Ours: 3 kept, 0 changed, 1 not chosen.')).toBeInTheDocument();
+    expect(posts()).toHaveLength(0);
+    // The skipped layer comes first under its own heading; the kept ones fold open below.
+    const changed = screen.getByRole('heading', { level: 2, name: 'Changed or not chosen' });
+    expect(changed.nextElementSibling?.querySelectorAll('[data-testid="review-row"]')).toHaveLength(1);
+    const fold = screen.getByText('3 kept from Ours').closest('details');
+    expect(fold).toHaveAttribute('open');
+    expect(fold?.querySelectorAll('[data-testid="review-row"]')).toHaveLength(3);
+  });
+
+  it('PANT-4054: the review opens with the rack, one cell per layer, jumping to its row', async () => {
+    const user = userEvent.setup();
+    route();
+    renderSetup();
+    await user.click(await screen.findByRole('radio', { name: /^plain/i }));
+    await user.click(screen.getByRole('button', { name: 'Review all 4 now' }));
+    const rack = screen.getByTestId('rack');
+    expect(rack.parentElement!.firstElementChild).toBe(rack);
+    const cells = rack.querySelectorAll('a.cell');
+    expect(cells).toHaveLength(4);
+    expect(rack.querySelector('[data-cell="tickets"]')).toHaveClass('s-not');
+    for (const c of Array.from(cells)) {
+      const id = c.getAttribute('href')!.slice(1);
+      expect(id).toMatch(/^r-/);
+      expect(document.getElementById(id)).toHaveAttribute('data-testid', 'review-row');
+    }
+  });
+
   it('an existing owner file shows a note with a link to Settings, not the picker', async () => {
     route(true);
     renderSetup();
@@ -226,7 +290,7 @@ describe('SettingsSetup: walk', () => {
     await keep(user);
     await keep(user);
     await keep(user);
-    expect(screen.getByText('Based on: Ours. 3 kept, 0 changed, 1 not chosen.')).toBeInTheDocument();
+    expect(screen.getByText('Based on Ours: 3 kept, 0 changed, 1 not chosen.')).toBeInTheDocument();
     expect(posts()).toHaveLength(0);
     await user.click(screen.getByRole('button', { name: 'Save settings' }));
     expect(await screen.findByText('Settings screen')).toBeInTheDocument();
@@ -247,7 +311,7 @@ describe('SettingsSetup: walk', () => {
     await user.click(screen.getByRole('button', { name: 'Save choice and continue' }));
     await keep(user);
     await keep(user);
-    expect(screen.getByText('Based on: Ours. 3 kept, 1 changed, 0 not chosen.')).toBeInTheDocument();
+    expect(screen.getByText('Based on Ours: 3 kept, 1 changed, 0 not chosen.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Save settings' }));
     await screen.findByText('Settings screen');
     const sent = postBody();
@@ -369,7 +433,7 @@ describe('SettingsSetup: saving and leaving', () => {
     for (let i = 0; i < 4; i += 1) await keep(user);
     await user.click(screen.getByRole('button', { name: 'Save settings' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('an owner settings file already exists');
-    expect(screen.getByText(/Saves to/)).toHaveTextContent('Saves to /home/me/.vulcan/settings.yaml.');
+    expect(screen.getByText(/Saves one file/)).toHaveTextContent('Saves one file, /home/me/.vulcan/settings.yaml. No repo changes until the next run.');
   });
 });
 

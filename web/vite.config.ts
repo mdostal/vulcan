@@ -21,7 +21,8 @@ import react from '@vitejs/plugin-react';
 // web/ has no @types/node; this file only reads one env var.
 declare const process: { env: Record<string, string | undefined> };
 
-const API_TARGET = 'http://127.0.0.1:4200';
+// VULCAN_API_TARGET moves it, e.g. to tools/screens/sandbox.mjs on :4210.
+const API_TARGET = process.env.VULCAN_API_TARGET || 'http://127.0.0.1:4200';
 const LOCAL_HOST = /^(127\.0\.0\.1|localhost)(:\d{1,5})?$/;
 
 export default defineConfig(({ command }) => ({

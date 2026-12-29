@@ -161,6 +161,15 @@ Tauri shell spawns on launch (`node server/index.mjs`, via the shell
 plugin — see `src-tauri/src/lib.rs`'s module doc comment for exactly why)
 and kills again on quit.
 
+The settings screens are the ones that change: **Settings**, **Set up
+settings** (pick a set, walk the layers, review, save one file) and **Repo
+differences**. [docs/settings.md](docs/settings.md#the-settings-screen) walks
+through each one with screenshots in light, dark and phone sizes.
+
+| Settings | Setup review | Repo differences |
+|---|---|---|
+| ![The Settings page](docs/assets/screens/1-settings-light.png) | ![The setup review before saving](docs/assets/screens/2c-setup-review-light.png) | ![Repo differences, Blocking rows first](docs/assets/screens/3-differences-light.png) |
+
 ```bash
 npm run tauri dev             # opens the desktop window, web/ dev server + sidecar both live
 npm run tauri build            # release bundle

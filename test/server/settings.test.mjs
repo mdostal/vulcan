@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import yaml from 'js-yaml';
 import { buildServer, startServer, hostAllowed, SERVER_HOST } from '../../server/index.mjs';
-import { ensureServerToken, readServerToken } from '../../server/settings-routes.mjs';
+import { ensureServerToken, readServerToken, shownPath } from '../../server/settings-routes.mjs';
 import { validateSettings, LAYER_IDS } from '../../lib/settings.mjs';
 import { runSettingsInit } from '../../lib/settings-walk.mjs';
 import { CREDENTIAL_FIXTURES, leakOf } from '../fixtures/credentials.mjs';
@@ -86,6 +86,7 @@ test('GET /settings: layers, options, counts, base, path, writable, ETag = sha25
   const body = r.json();
   assert.equal(r.headers.etag, `"${sha256(fs.readFileSync(sb.ownerFile))}"`);
   assert.equal(body.path, sb.ownerFile);
+  assert.equal(body.shown_path, '~/.vulcan/settings.yaml'); // vs-20: as the drawing shows it
   assert.equal(body.writable, true);
   assert.equal(body.base, 'ours');
   assert.deepEqual(body.layers.map((l) => l.layer), LAYER_IDS);
@@ -729,4 +730,13 @@ test('POST /settings/init runs the one validator: bad records, unknown layers, p
   assert.equal(fs.existsSync(sb.ownerFile), false, 'nothing written on any refusal');
   assert.ok(sb.history().every((l) => l.actor === 'server' && l.rule && !('after' in l)));
   assert.ok(!sb.historyText().includes(leak.value));
+});
+
+test('shownPath: ~ for the home folder and below it, anything else unchanged (vs-20)', () => {
+  assert.equal(shownPath('/home/me/.vulcan/settings.yaml', '/home/me'), '~/.vulcan/settings.yaml');
+  assert.equal(shownPath('/home/me/.vulcan/settings.yaml', '/home/me/'), '~/.vulcan/settings.yaml');
+  assert.equal(shownPath('/home/me', '/home/me'), '~');
+  assert.equal(shownPath('/home/meadow/x.yaml', '/home/me'), '/home/meadow/x.yaml');
+  assert.equal(shownPath('/etc/vulcan/settings.yaml', '/home/me'), '/etc/vulcan/settings.yaml');
+  assert.equal(shownPath('', '/home/me'), '');
 });

@@ -13,29 +13,54 @@
 // vs-21: an "App icon" section above the layers picks the maker or the
 // furnace (PATCH /settings/app, same ETag). It is the app's own preference,
 // never a layer, so it is not in the layer count.
-import { useCallback, useEffect, useState } from 'react';
+//
+// PANT-4054: the rack, the Blocking and Not chosen panels and the "N other
+// repos differ" line sit over the list, as drawn. The rack and Not chosen
+// come from GET /settings; Blocking, the line and each row's mark from
+// GET /settings/differences. When that one can't be read the screen still
+// works: the marks and panels it feeds are left out.
+import { setLabel } from '../components/SetPicker';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   getSettings,
+  getSettingsDifferences,
   patchAppIcon,
   patchSettingsLayer,
   type AppIconName,
   SettingsError,
   type Settings as SettingsBody,
+  type SettingsDifferences as DifferencesBody,
   type SettingsLayer,
   type SettingsLayerChange,
   type SettingsLayerOptions
 } from '../api';
 import { useAppIcon } from '../appIcon';
 import { IconPicker } from '../components/IconPicker';
+import { LayerRack } from '../components/LayerRack';
 import { LayerRow } from '../components/LayerRow';
+import { SettingsSummary } from '../components/SettingsSummary';
+import { layerFlags, summaryOf } from '../differences';
 import { Band, Icon, Waiting, plainError } from '../parts';
 
-const ALL_STRICTNESS: SettingsLayerOptions['strictness'] = ['required', 'preferred', 'allowed', 'off'];
+const ALL_STRICTNESS: SettingsLayerOptions['strictness'] = [
+  'required',
+  'preferred',
+  'allowed',
+  'off'
+];
 
 /** A layer the server sent no options for still shows; it just has no choice list. */
 function fallbackOptions(row: SettingsLayer): SettingsLayerOptions {
-  return { layer: row.layer, title: row.title, keyless: false, choices: null, sources: null, strictness: ALL_STRICTNESS, details: null };
+  return {
+    layer: row.layer,
+    title: row.title,
+    keyless: false,
+    choices: null,
+    sources: null,
+    strictness: ALL_STRICTNESS,
+    details: null
+  };
 }
 
 function countLine(layers: SettingsLayer[]): string {
@@ -53,6 +78,7 @@ export function Settings() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [said, setSaid] = useState('');
+  const [differences, setDifferences] = useState<DifferencesBody | null>(null);
   const { setIcon } = useAppIcon();
 
   const load = useCallback(async () => {
@@ -67,20 +93,37 @@ export function Settings() {
 
   useEffect(() => {
     void load();
+    // The summary is a nicety: the layers work without it.
+    getSettingsDifferences().then(setDifferences, () => setDifferences(null));
   }, [load]);
 
+  const flags = useMemo(() => (differences ? layerFlags(differences) : new Map()), [differences]);
+  const summary = useMemo(() => (differences ? summaryOf(differences) : null), [differences]);
+
   async function saveLayer(layer: string, change: SettingsLayerChange) {
-    if (!settings?.etag) throw new SettingsError(409, [{ path: '', rule: 'no-owner-file', message: 'There is no settings file to change yet.' }]);
+    if (!settings?.etag)
+      throw new SettingsError(409, [
+        { path: '', rule: 'no-owner-file', message: 'There is no settings file to change yet.' }
+      ]);
     setNotice(null);
     try {
       const result = await patchSettingsLayer(layer, change, settings.etag);
-      setSettings((s) => s && { ...s, etag: result.etag ?? s.etag, layers: s.layers.map((l) => (l.layer === layer ? result.row : l)) });
+      setSettings(
+        (s) =>
+          s && {
+            ...s,
+            etag: result.etag ?? s.etag,
+            layers: s.layers.map((l) => (l.layer === layer ? result.row : l))
+          }
+      );
       setSaid(`Saved ${result.row.title}.`);
       if (!result.etag) await load();
     } catch (err) {
       if (err instanceof SettingsError && err.status === 412) {
         await load();
-        setNotice('The settings file changed outside this screen, so Vulcan read it again. Check the layer and make your change again.');
+        setNotice(
+          'The settings file changed outside this screen, so Vulcan read it again. Check the layer and make your change again.'
+        );
       }
       throw err;
     }
@@ -151,28 +194,43 @@ export function Settings() {
           <dl className="facts">
             <div>
               <dt>File</dt>
-              <dd className="mono">{settings.path}</dd>
+              {settings.exists ? (
+                <dd className="mono" title={settings.path}>
+                  {settings.shown_path ?? settings.path}
+                </dd>
+              ) : (
+                <dd>None yet</dd>
+              )}
             </div>
             {settings.base && (
               <div>
                 <dt>Based on</dt>
-                <dd>{settings.base}</dd>
+                <dd>{setLabel(settings.base)}</dd>
               </div>
             )}
           </dl>
         </div>
-        <p className="count">
-          {countLine(settings.layers)} <Link to="/settings/differences">See repo differences</Link>
-        </p>
+        <p className="count">{countLine(settings.layers)}</p>
       </Band>
       <div className="in body">
+        <LayerRack
+          cells={settings.layers.map((l) => ({
+            layer: l.layer,
+            title: l.title,
+            strictness: l.open ? null : l.strictness,
+            flag: flags.get(l.layer)
+          }))}
+        />
+        <SettingsSummary layers={settings.layers} summary={summary} />
         {!settings.exists && (
           <div className="note n-info" role="status">
             <Icon name="question" />
             <div>
               <p>
-                <b>No settings file yet.</b> These are the shipped settings ({settings.source}). To change them, set up
-                your own file first: pick a set and go through its layers.
+                <b>No settings file yet.</b> There is no file at{' '}
+                <span className="mono">{settings.shown_path ?? settings.path}</span>, so these are
+                the shipped settings{settings.base ? `, ${setLabel(settings.base)}` : ''}. To change
+                them, set up your own file first: pick a set and go through its layers.
               </p>
               <div className="acts">
                 <Link className="btn go" to="/settings/setup">
@@ -191,7 +249,8 @@ export function Settings() {
             <Icon name="question" />
             <div>
               <p>
-                <b>Read-only.</b> Vulcan can read this file but not write it, so the layers are shown without Edit.
+                <b>Read-only.</b> Vulcan can read this file but not write it, so the layers are
+                shown without Edit.
               </p>
             </div>
           </div>
@@ -218,6 +277,7 @@ export function Settings() {
                 options={options.get(row.layer) ?? fallbackOptions(row)}
                 canEdit={canEdit}
                 onSave={saveLayer}
+                flag={flags.get(row.layer)}
               />
             ))}
           </ol>

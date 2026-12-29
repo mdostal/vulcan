@@ -6,6 +6,7 @@
 // lowersRequired) and then sends confirm_weaken. Every string from the server
 // is rendered as React text, never as HTML (S-27).
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import {
   SettingsError,
   setSettingsToken,
@@ -15,10 +16,12 @@ import {
   type SettingsProblem,
   type Strictness
 } from '../api';
+import { KIND, type LayerFlag } from '../differences';
 import { Icon, Mark, plainError } from '../parts';
 import { choiceWords, detailLabel, detailValue, detailsText } from '../words';
 import { ChoiceText, LayerAbout } from './ChoiceText';
 import { ConfirmDialog } from './ConfirmDialog';
+import { setLabel } from './SetPicker';
 import { NotChosenPill } from './NotChosenPill';
 import { StrictnessBadge, STRICTNESS_WORD } from './StrictnessBadge';
 import { StrictnessField } from './StrictnessField';
@@ -82,6 +85,14 @@ export function lowersRequired(row: SettingsLayer, options: SettingsLayerOptions
   return options.keyless ? change.source !== undefined : change.choice !== undefined;
 }
 
+/** Plain words for lib/settings.mjs's row.source ("shipped:ours (no owner file)", "owner:/path"). */
+export function sourceText(source: string): string {
+  const shipped = /^shipped:(\S+)/.exec(source);
+  if (shipped) return `the shipped set ${setLabel(shipped[1])}`;
+  if (source.startsWith('owner')) return 'your settings file';
+  return source;
+}
+
 interface Props {
   row: SettingsLayer;
   options: SettingsLayerOptions;
@@ -89,9 +100,11 @@ interface Props {
   canEdit: boolean;
   /** Sends the change with If-Match; the screen handles 412 (reload) itself and rethrows. */
   onSave: (layer: string, change: SettingsLayerChange) => Promise<void>;
+  /** PANT-4054: how other repos differ on this layer, from GET /settings/differences. */
+  flag?: LayerFlag;
 }
 
-export function LayerRow({ row, options, canEdit, onSave }: Props) {
+export function LayerRow({ row, options, canEdit, onSave, flag }: Props) {
   const id = row.layer;
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(() => draftOf(row, options));
@@ -189,14 +202,29 @@ export function LayerRow({ row, options, canEdit, onSave }: Props) {
           ) : (
             <>
               <p className="ch">{row.choice && <ChoiceText options={options} value={row.choice} />}</p>
-              {row.why && <p className="why">Why: {row.why}</p>}
+              {row.why && (
+                <p className="why" title={`Why: ${row.why}`}>
+                  Why: {row.why}
+                </p>
+              )}
               {row.details && Object.keys(row.details).length > 0 && (
-                <p className="why">{detailsText(options, row.details)}</p>
+                <p className="why" title={detailsText(options, row.details)}>
+                  {detailsText(options, row.details)}
+                </p>
               )}
             </>
           )}
-          <p className="why">From: {row.source}</p>
+          <p className="why" title={row.source}>From {sourceText(row.source)}</p>
         </div>
+        {flag && (
+          <Link className="rd" to={`/settings/differences?layer=${encodeURIComponent(id)}`} data-flag={flag.kind}>
+            <span className={`badge b-${flag.kind}`}>
+              <Icon name={flag.kind === 'advisory' && flag.noReason ? 'blank' : KIND[flag.kind].icon} />
+              {KIND[flag.kind].word}
+            </span>
+            <span>{flag.text}</span>
+          </Link>
+        )}
       </div>
       <div className="ls">{row.open || !row.strictness ? <NotChosenPill /> : <StrictnessBadge strictness={row.strictness} />}</div>
       {canEdit && (
