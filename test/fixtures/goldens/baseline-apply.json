@@ -104,6 +104,26 @@
       "bin": "gh",
       "argv": [
         "api",
+        "repos/mdostal/pantheon-v2/commits/dev",
+        "--jq",
+        ".sha"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/pantheon-v2/contents/.vulcan/settings.yaml?ref=0c40228a6b45fec728217723dd535570c7800c26",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
         "repos/mdostal/pantheon-v2/contents/.claude/rules/pantheon-ways-of-working.md?ref=dev",
         "--jq",
         ".content"
@@ -145,6 +165,26 @@
         "url,number"
       ],
       "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/pantheon-v2/commits/dev",
+        "--jq",
+        ".sha"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/pantheon-v2/contents/.vulcan/settings.yaml?ref=0c40228a6b45fec728217723dd535570c7800c26",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
     },
     {
       "bin": "git",
@@ -243,6 +283,26 @@
       "bin": "gh",
       "argv": [
         "api",
+        "repos/mdostal/node-app/commits/dev",
+        "--jq",
+        ".sha"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/.vulcan/settings.yaml?ref=f665d7aa9126f6c737dc512b0981398e9e2459c6",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
         "repos/mdostal/node-app/contents/.claude/rules/pantheon-ways-of-working.md?ref=dev",
         "--jq",
         ".content"
@@ -284,6 +344,26 @@
         "url,number"
       ],
       "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/commits/dev",
+        "--jq",
+        ".sha"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/.vulcan/settings.yaml?ref=f665d7aa9126f6c737dc512b0981398e9e2459c6",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
     },
     {
       "bin": "git",
@@ -423,6 +503,26 @@
       "bin": "gh",
       "argv": [
         "api",
+        "repos/mdostal/bare-app/commits/main",
+        "--jq",
+        ".sha"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/bare-app/contents/.vulcan/settings.yaml?ref=010d033681d94852a08c8b39b9b0b5cf903588b2",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
         "repos/mdostal/bare-app/contents/.claude/rules/pantheon-ways-of-working.md?ref=main",
         "--jq",
         ".content"
@@ -464,6 +564,26 @@
         "url,number"
       ],
       "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/bare-app/commits/main",
+        "--jq",
+        ".sha"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/bare-app/contents/.vulcan/settings.yaml?ref=010d033681d94852a08c8b39b9b0b5cf903588b2",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
     },
     {
       "bin": "git",

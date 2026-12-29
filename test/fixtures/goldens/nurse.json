@@ -238,6 +238,26 @@
       "bin": "gh",
       "argv": [
         "api",
+        "repos/mdostal/node-app/commits/dev",
+        "--jq",
+        ".sha"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/.vulcan/settings.yaml?ref=f665d7aa9126f6c737dc512b0981398e9e2459c6",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
         "repos/mdostal/node-app",
         "--jq",
         "{allow_rebase_merge,allow_squash_merge,allow_merge_commit,delete_branch_on_merge}"
@@ -419,6 +439,26 @@
       "bin": "gh",
       "argv": [
         "api",
+        "repos/mdostal/node-app/commits/dev",
+        "--jq",
+        ".sha"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/.vulcan/settings.yaml?ref=f665d7aa9126f6c737dc512b0981398e9e2459c6",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
         "repos/mdostal/node-app",
         "--jq",
         "{allow_rebase_merge,allow_squash_merge,allow_merge_commit,delete_branch_on_merge}"
@@ -520,6 +560,26 @@
         "url,number"
       ],
       "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/commits/dev",
+        "--jq",
+        ".sha"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/.vulcan/settings.yaml?ref=f665d7aa9126f6c737dc512b0981398e9e2459c6",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
     },
     {
       "bin": "git",
