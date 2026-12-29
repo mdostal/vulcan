@@ -6,7 +6,10 @@
 // record; a layer the set leaves open shows empty fields. Skip records
 // {not_chosen: true}. Back keeps later answers. Nothing is written until the
 // review's one Save, which goes to POST /settings/init; a refusal for one
-// layer sends the owner back to that step with the server's message. Every
+// layer sends the owner back to that step with the server's message. Under
+// the picked choice, "Seen in N repos" says how many registered repos use it
+// (GET /settings/differences's choice_counts); hidden when N is 0 or unknown.
+// Every
 // string from the server is rendered as React text (S-27).
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
@@ -15,6 +18,7 @@ import {
   type SettingsLayerOptions,
   type SettingsProblem,
   type SettingsRecord,
+  type SettingsChoiceCounts,
   type SettingsSet,
   type SettingsSetStep,
   type Strictness
@@ -99,6 +103,8 @@ interface Props {
   set: SettingsSet;
   /** GET /settings's options: the choices, sources and strictness each layer allows. */
   options: SettingsLayerOptions[];
+  /** Repos that use each choice, per layer; null or missing while unknown. */
+  fleet?: SettingsChoiceCounts | null;
   /** Where the file will be written (GET /settings's path). */
   path: string;
   /** Back from the first step: to the set picker. */
@@ -109,7 +115,7 @@ interface Props {
   startOnReview?: boolean;
 }
 
-export function Walk({ set, options, path, onBack, onSave, startOnReview = false }: Props) {
+export function Walk({ set, options, fleet = null, path, onBack, onSave, startOnReview = false }: Props) {
   const steps = set.steps;
   const total = steps.length;
   const optionsOf = new Map(options.map((o) => [o.layer, o]));
@@ -470,6 +476,8 @@ export function Walk({ set, options, path, onBack, onSave, startOnReview = false
   if (!step || !opt) return null;
   const id = `w-${step.layer}`;
   const stepProblems = problems[step.layer] ?? [];
+  const picked = opt.keyless ? draft.source : draft.choice;
+  const seen = picked && fleet?.[step.layer] ? (fleet[step.layer][picked] ?? 0) : 0;
 
   return (
     <>
@@ -585,6 +593,17 @@ export function Walk({ set, options, path, onBack, onSave, startOnReview = false
                     One line. It is written into every repo’s rule file.
                   </p>
                 </div>
+                {seen > 0 && (
+                  <div className="note n-info" data-testid="fleet-hint">
+                    <Icon name="info" />
+                    <div>
+                      <p>
+                        <b>Good to know.</b> Seen in {seen} {seen === 1 ? 'repo' : 'repos'}: {picked}. This is only what
+                        Vulcan found. It changes nothing.
+                      </p>
+                    </div>
+                  </div>
+                )}
               </div>
               <StrictnessField
                 name={`${id}-strictness`}
