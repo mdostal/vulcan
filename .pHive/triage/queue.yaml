@@ -1,0 +1,25 @@
+version: 1
+items:
+  - id: t-001
+    state: prioritized
+    kind: feature
+    title: "Settings: choose a preference for every layer once, and set up every repo from it"
+    description: |
+      https://github.com/mdostal/vulcan/issues/89 has the whole request: the owner's words, what is fixed in code
+      today, the layers to go over, which choices are known and which must be asked, and when it is done.
+      Known: the hive plugin is required, Node.js is preferred, Python is allowed. A choice marked "to ask" is
+      asked, never filled in from what the repos happen to use. ADR 0001 froze the UI; the plan starts with a new
+      ADR for the owner, because the settings need a screen.
+    reporter: "owner"
+    reported_at: 2026-12-29T02:29:42Z
+    priority: p1
+    severity: high
+    assignee: null
+    linked_epic: null
+    linked_story: null
+    closed_reason: null
+    closed_at: null
+    state_history:
+      - { state: inbox, at: 2026-12-29T02:29:42Z }
+      - { state: clarified, at: 2026-12-29T02:29:42Z }
+      - { state: prioritized, at: 2026-12-29T02:29:42Z }
