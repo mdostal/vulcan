@@ -55,6 +55,7 @@ const NODE_MIN_WIDTH = 188;
 const NODE_HEIGHT = 64;
 const PHONE_WIDTH = 760;
 const FALLBACK_WIDTH = 1152;
+const CANVAS_BORDER = 2;
 
 type Grid = { width: number; pad: number; gap: number; columns: number; nodeWidth: number; rows: number; height: number };
 
@@ -62,10 +63,12 @@ function layoutGrid(width: number, count: number, phone: boolean): Grid {
   const pad = phone ? 16 : 24;
   const gap = phone ? 12 : 24;
   const inner = Math.max(width - 2 * pad, NODE_MIN_WIDTH);
-  const columns = phone ? 2 : Math.max(1, Math.floor((inner + gap) / (NODE_MIN_WIDTH + gap)));
+  // Like the drawing's auto-fit grid: fewer nodes than columns share the whole width.
+  const fit = Math.max(1, Math.floor((inner + gap) / (NODE_MIN_WIDTH + gap)));
+  const columns = phone ? 2 : Math.max(1, Math.min(fit, count));
   const nodeWidth = (inner - (columns - 1) * gap) / columns;
   const rows = Math.max(1, Math.ceil(count / columns));
-  const height = 2 * pad + rows * NODE_HEIGHT + (rows - 1) * gap;
+  const height = 2 * pad + rows * NODE_HEIGHT + (rows - 1) * gap + 2 * CANVAS_BORDER;
   return { width, pad, gap, columns, nodeWidth, rows, height };
 }
 
@@ -380,7 +383,7 @@ export function ProjectMap() {
                 zoomOnDoubleClick={false}
                 preventScrolling={false}
               >
-                <Background gap={20} size={1.2} color="var(--v-line)" />
+                <Background gap={20} size={2.4} color="var(--v-line)" />
               </ReactFlow>
             </section>
             <StatusPanel slug={selectedSlug} loading={statusLoading} error={statusError} status={status} />
