@@ -9,6 +9,22 @@ Every product Vulcan provisions or maintains is held to four rules (vulcan#71, P
 
 Libraries and one-off tools can be exempt, but only with a written reason.
 
+## Docs, licence and self-update
+
+The owner's answer to Q4 (2026-12-29, epic `vulcan-repo-checkup`) adds two more things every
+repo is checked for. They apply to libraries and tools too; an exemption never covers them.
+
+- **Docs.** A `README.md` and a `docs/` folder.
+- **Licence.** A `LICENSE` file that matches the `licence` settings layer once the owner has
+  answered it. While the layer is `not_chosen`, the check-up shows an open row and asks for a
+  choice; it reports no finding.
+- **Self-update** is **not yet decided** (Q4). Its plan, [Safe self-update](plans/self-update.md),
+  still has D1-D3 open, so a check-up reads it as `unknown` for a product and `not_needed` for an
+  exempt library or tool, never `missing`.
+
+[`vulcan checkup`](checkup.md) reads these the way that page says. If the owner answers Q4
+differently later, this section follows the answer.
+
 ## Declaring it
 
 A repo declares where it stands in `.pHive/project-profile.yaml`. `vulcan provision` scaffolds the block (every item `unknown`) when it writes the profile, and `vulcan kickoff` fills it in:
