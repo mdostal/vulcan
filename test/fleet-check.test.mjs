@@ -1,6 +1,7 @@
 // PANT-3795 (vulcan#62): `vulcan fleet` runs baseline + maintain for every
 // repo, report-only unless --apply, honours per-repo fleet modes, keeps a
 // state file to tell new drift from old, and turns drift into tickets.
+import './helpers/isolate-vulcan-home.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';

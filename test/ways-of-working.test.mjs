@@ -1,3 +1,4 @@
+import './helpers/isolate-vulcan-home.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -13,6 +14,8 @@ import {
 } from '../lib/ways-of-working.mjs';
 import { run as realRun } from '../lib/exec.mjs';
 import { renderRules } from '../lib/rule-file.mjs';
+import { shippedSettings } from '../lib/settings.mjs';
+import { readRenderLog, sha256 } from '../lib/known-outputs.mjs';
 
 test('patchHiveConfig creates minimal multica config when absent', () => {
   const res = patchHiveConfig(null);
@@ -192,4 +195,170 @@ test('the template names the plugin-hive skill for each kind of work', () => {
     assert.ok(template.includes(`\`/plugin-hive:${skill}\``), `template does not name ${skill}`);
   }
   assert.match(patchClaudeMd('# X\n').content, /plugin-hive/);
+});
+
+// ---------------------------------------------------------------------------
+// vs-05: never overwrite a repo's own choice
+// ---------------------------------------------------------------------------
+
+const withTickets = (choice) => {
+  const s = structuredClone(shippedSettings('ours'));
+  s.merged.layers.tickets =
+    choice === null ? { not_chosen: true } : { choice, strictness: 'preferred', why: 'test' };
+  return s;
+};
+
+test('patchHiveConfig keeps a repo value that differs from settings and inserts only missing keys', () => {
+  const src = 'schema_version: "1.2"\ntask_tracking:\n  adapter: linear\n  gate_mode: strict\n';
+  assert.deepEqual(patchHiveConfig(src, { settings: shippedSettings('ours') }), {
+    changed: false,
+    content: src
+  });
+  const noAdapter = 'schema_version: "1.2"\ntask_tracking:\n  gate_mode: strict\n';
+  const res = patchHiveConfig(noAdapter, { settings: shippedSettings('ours') });
+  assert.equal(res.changed, true);
+  assert.match(res.content, /gate_mode: strict/);
+  assert.match(res.content, /schema_version: "1\.2"/);
+  assert.match(res.content, /adapter: multica/);
+});
+
+test('patchHiveConfig inserts no task_tracking.adapter unless tickets.choice is multica', () => {
+  const src = 'schema_version: "1.2"\n';
+  for (const choice of ['linear', 'github-issues', 'jira', null]) {
+    const res = patchHiveConfig(src, { settings: withTickets(choice) });
+    assert.deepEqual(res, { changed: false, content: src }, String(choice));
+  }
+  const nulled = 'task_tracking:\n  adapter: null\n';
+  assert.equal(patchHiveConfig(nulled, { settings: withTickets('linear') }).changed, false);
+  assert.equal(patchHiveConfig(nulled, { settings: shippedSettings('plain') }).changed, false);
+  assert.equal(patchHiveConfig(nulled, { settings: withTickets('multica') }).changed, true);
+});
+
+test('patchClaudeMd inserts the pointer only when absent', () => {
+  const ours = shippedSettings('ours');
+  const plain = shippedSettings('plain');
+  // Its own text naming the rule file (any shipped path) counts as a pointer.
+  const own = '# CLAUDE.md\n\nRead .claude/rules/pantheon-ways-of-working.md first, it is ours.\n';
+  assert.deepEqual(patchClaudeMd(own, { settings: ours }), { changed: false, content: own });
+  assert.deepEqual(patchClaudeMd(own, { settings: plain }), { changed: false, content: own });
+  const plainOwn = '# Notes\nSee .claude/rules/ways-of-working.md.\n';
+  assert.deepEqual(patchClaudeMd(plainOwn, { settings: ours }), { changed: false, content: plainOwn });
+  // Own text without a pointer: kept, the pointer appended once.
+  const bare = '# CLAUDE.md\n\nOur own conventions.\n';
+  const res = patchClaudeMd(bare, { settings: plain });
+  assert.equal(res.changed, true);
+  assert.ok(res.content.startsWith(bare));
+  assert.match(res.content, /\.claude\/rules\/ways-of-working\.md/);
+});
+
+/** A bare remote (dev) seeded with `files`, and a fake `run` recording gh calls and pushes. */
+function seededRemote(files) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-wow-owned-'));
+  const bare = path.join(tmp, 'remote.git');
+  const seed = path.join(tmp, 'seed');
+  execFileSync('git', ['init', '--bare', '-b', 'dev', bare], { stdio: 'ignore' });
+  execFileSync('git', ['clone', bare, seed], { stdio: 'ignore' });
+  for (const [rel, content] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(seed, rel)), { recursive: true });
+    fs.writeFileSync(path.join(seed, rel), content);
+  }
+  execFileSync('git', ['-C', seed, 'add', '.']);
+  execFileSync(
+    'git',
+    ['-C', seed, '-c', 'user.name=Vulcan Test', '-c', 'user.email=vulcan@dostal.tech', 'commit', '-m', 'seed'],
+    { stdio: 'ignore' }
+  );
+  execFileSync('git', ['-C', seed, 'push', '-u', 'origin', 'dev'], { stdio: 'ignore' });
+  const calls = { gh: [], push: 0 };
+  const run = (cmd, args = []) => {
+    if (cmd === 'gh') {
+      calls.gh.push(args);
+      if (args[0] === 'pr' && args[1] === 'list') return { code: 0, stdout: '[]', stderr: '' };
+      if (args[0] === 'pr' && args[1] === 'create') {
+        return { code: 0, stdout: 'https://github.com/acme/owned/pull/3\n', stderr: '' };
+      }
+      return { code: 0, stdout: '', stderr: '' };
+    }
+    if (cmd === 'git' && args.includes('push')) calls.push += 1;
+    if (cmd === 'git' && args.includes('commit')) {
+      return realRun('git', ['-c', 'user.name=Vulcan Test', '-c', 'user.email=vulcan@dostal.tech', ...args]);
+    }
+    return realRun(cmd, args);
+  };
+  return { tmp, bare, run, calls };
+}
+
+const OWNED_HIVE = 'schema_version: "1.2"\ntask_tracking:\n  adapter: multica\n';
+const OWNED_CLAUDE = '# CLAUDE.md\n\nSee .claude/rules/pantheon-ways-of-working.md.\n';
+
+test('wireWaysOfWorking keeps a hand-edited rule file (repo_owned): nothing pushed, twice', () => {
+  const own = '# Our ways of working\n\nWe wrote these ourselves.\n';
+  const { tmp, bare, run, calls } = seededRemote({
+    [WAYS_OF_WORKING_REL_PATH]: own,
+    'hive.config.yaml': OWNED_HIVE,
+    'CLAUDE.md': OWNED_CLAUDE
+  });
+  const log = path.join(tmp, 'rendered.jsonl');
+  try {
+    for (let i = 0; i < 2; i++) {
+      const res = wireWaysOfWorking(run, {
+        slug: 'acme/owned',
+        url: bare,
+        repo: 'owned',
+        baseBranch: 'dev',
+        renderLog: log
+      });
+      assert.equal(res.ok, true, res.detail);
+      assert.ok(!res.wired, 'nothing to wire');
+      assert.deepEqual(res.repoOwned, [WAYS_OF_WORKING_REL_PATH]);
+      assert.match(res.detail, /repo_owned/);
+    }
+    assert.equal(calls.push, 0);
+    assert.equal(calls.gh.filter((a) => a[1] === 'create').length, 0);
+    assert.equal(readRenderLog(log).length, 0);
+    const onDev = execFileSync('git', ['--git-dir', bare, 'show', `dev:${WAYS_OF_WORKING_REL_PATH}`], {
+      encoding: 'utf8'
+    });
+    assert.equal(onDev, own);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('wireWaysOfWorking updates a known past Vulcan output and logs the render once', () => {
+  const past = '# Pantheon Ways of Working\n\nAn earlier Vulcan render.\n';
+  const { tmp, bare, run, calls } = seededRemote({
+    [WAYS_OF_WORKING_REL_PATH]: past,
+    'hive.config.yaml': OWNED_HIVE,
+    'CLAUDE.md': OWNED_CLAUDE
+  });
+  const log = path.join(tmp, 'rendered.jsonl');
+  try {
+    const res = wireWaysOfWorking(run, {
+      slug: 'acme/owned',
+      url: bare,
+      repo: 'owned',
+      baseBranch: 'dev',
+      known: new Set([sha256(past)]),
+      renderLog: log
+    });
+    assert.equal(res.ok, true, res.detail);
+    assert.equal(res.wired, true);
+    assert.deepEqual(res.files, [WAYS_OF_WORKING_REL_PATH]);
+    assert.equal(res.prUrl, 'https://github.com/acme/owned/pull/3');
+    assert.equal(calls.push, 1);
+    const pushed = execFileSync(
+      'git',
+      ['--git-dir', bare, 'show', `${WAYS_OF_WORKING_BRANCH}:${WAYS_OF_WORKING_REL_PATH}`],
+      { encoding: 'utf8' }
+    );
+    assert.equal(pushed, renderRules());
+    const rows = readRenderLog(log);
+    assert.deepEqual(
+      rows.map((r) => [r.kind, r.sha256]),
+      [['rule_file', sha256(renderRules())]]
+    );
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });
