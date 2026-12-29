@@ -1,0 +1,133 @@
+# How Vulcan moves. Read by /plugin-hive:design-system and every screen. Checked by node tools/brand-kit/tokens.mjs --check.
+# Every movement says what starts it (trigger), how long it takes (duration_ms), what it tells you (means) and what happens
+# when the system asks for less motion (reduced: prefers-reduced-motion: reduce). Nothing moves without telling you something.
+principles:
+  - "A forge is heavy and exact. Things settle into place; they do not bounce, wobble or spring."
+  - "Only what you touched moves. The rest of the screen stays where it is, the same as the mould: choosing fills it, nothing else moves."
+  - "Motion never carries meaning alone. The word and the shape are there before the movement starts and after it ends."
+  - "Nothing loops, except the one thing that is working, and that stops when it is done."
+  - "Less motion means no movement at all, not slower movement. Colour and opacity may still change."
+easing:
+  settle: "cubic-bezier(0.2, 0, 0, 1)"  # comes in fast and settles: things arriving, filling, opening
+  leave: "cubic-bezier(0.4, 0, 1, 1)"  # speeds up as it goes: things closing, leaving
+  even: "linear"  # only for progress that follows real work
+durations_ms: {instant: 0, quick: 120, base: 200, slow: 320}
+movements:
+  press:
+    trigger: "A button, a layer or a choice is pressed with the pointer, a finger or the keyboard"
+    duration_ms: 120
+    easing: settle
+    does: "action becomes action_hover; the control sinks 1 px"
+    means: "It heard you."
+    reduced: "The colour still changes; the control does not sink."
+  hover:
+    trigger: "The pointer is over something you can press"
+    duration_ms: 120
+    easing: settle
+    does: "fill or outline shifts to the hover value"
+    means: "This can be pressed."
+    reduced: "Same colour change, no other movement."
+  focus:
+    trigger: "Focus moves to a control with the keyboard"
+    duration_ms: 0
+    easing: settle
+    does: "the 3 px focus ring appears at once, 2 px away"
+    means: "This is where you are."
+    reduced: "The same: the ring never animates, so nobody waits for it."
+  fill_mould:
+    trigger: "A choice is made in an empty mould (Not chosen becomes Required, Preferred, Allowed or Off)"
+    duration_ms: 200
+    easing: settle
+    does: "the dashed outline turns solid and the fill rises from the bottom of the mould to the top, inside its own edges"
+    means: "The mould now holds your answer. Nothing around it moved."
+    reduced: "The outline and fill change at once, with a 120 ms fade."
+  empty_mould:
+    trigger: "A choice is taken back to Not chosen"
+    duration_ms: 200
+    easing: leave
+    does: "the fill drains downward and the outline becomes dashed"
+    means: "Nobody has answered this yet."
+    reduced: "The outline and fill change at once, with a 120 ms fade."
+  strictness_change:
+    trigger: "A layer's strictness changes between Required, Preferred, Allowed and Off"
+    duration_ms: 200
+    easing: settle
+    does: "the bars fill or empty one at a time, left to right, like blows of a hammer, 60 ms apart"
+    means: "How strict this layer is now. More solid bars, more iron."
+    reduced: "The bars and the word change at once."
+  changed_mark:
+    trigger: "You change something and have not saved it"
+    duration_ms: 120
+    easing: settle
+    does: "the pencil and the word Changed fade in beside the layer; its outline turns changed"
+    means: "This is yours and is not saved yet."
+    reduced: "Appears at once."
+  save:
+    trigger: "Save succeeds"
+    duration_ms: 320
+    easing: settle
+    does: "the Changed marks fade out and a tick with the word Saved fades in, then stays"
+    means: "It is written. Vulcan will keep every repo to it."
+    reduced: "Changed is replaced by Saved at once."
+  error:
+    trigger: "Something fails: a save, a check, a provision step"
+    duration_ms: 120
+    easing: settle
+    does: "the cross, the word and the error outline appear; nothing shakes"
+    means: "This failed. The words say what and what to do next."
+    reduced: "Appears at once. A shake is never used, with or without less motion."
+  dialog_open:
+    trigger: "A dialog or a side sheet opens"
+    duration_ms: 200
+    easing: settle
+    does: "it fades in and rises 8 px; the page behind dims"
+    means: "This needs an answer before the page goes on."
+    reduced: "It fades in, without rising."
+  dialog_close:
+    trigger: "A dialog or a side sheet closes, by a button, Escape or a click outside"
+    duration_ms: 120
+    easing: leave
+    does: "it fades out and sinks 8 px; focus goes back to what opened it"
+    means: "Back where you were."
+    reduced: "It fades out, without sinking."
+  notice:
+    trigger: "Something finished that you did not wait on (a repo checked in the background)"
+    duration_ms: 200
+    easing: settle
+    does: "a notice slides in 16 px from the bottom edge, stays until closed or for 8 s, and is read by a screen reader"
+    means: "Something happened elsewhere. It does not need you now."
+    reduced: "It fades in in place."
+  working:
+    trigger: "Vulcan is doing work you started and the end is known (provisioning, checking N repos)"
+    duration_ms: 200
+    easing: even
+    does: "a bar fills as each step finishes, with the step's name beside it; each step takes the 200 ms to catch up"
+    means: "How far it is. The bar follows real steps, never a timer."
+    reduced: "The bar jumps to each new length; the step names still change."
+  waiting:
+    trigger: "Vulcan waits on something whose end is not known (a remote answer)"
+    duration_ms: 1200
+    easing: even
+    does: "three bars light one after the other, the hammer mark at rest; it loops until the answer comes"
+    means: "Still waiting. Nothing is stuck."
+    reduced: "The three bars stay lit and the word Waiting is shown; nothing loops."
+  repo_differs:
+    trigger: "A check finds a repo that differs from a layer"
+    duration_ms: 200
+    easing: settle
+    does: "the row's pale background (advisory_pale or blocking_pale) fades in; the word and mark are there from the start"
+    means: "This repo differs. Advisory has a reason, Blocking has none."
+    reduced: "The background is there at once."
+  page_change:
+    trigger: "You go to another screen"
+    duration_ms: 0
+    easing: settle
+    does: "the new screen is shown at once; the top bar and where-you-are mark do not move"
+    means: "You are somewhere else. Screens never slide, so a fast change never feels slow."
+    reduced: "The same."
+never:
+  - "Bounce, spring, wobble or shake"
+  - "Sparks, flames, glow or embers flying: the forge is in the shapes and colours, not in effects"
+  - "Parallax, or anything that moves while you scroll"
+  - "Anything over 320 ms, except the waiting loop"
+  - "A loop that goes on after the work is done"
