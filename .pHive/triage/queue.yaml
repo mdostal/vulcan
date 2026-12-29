@@ -20,6 +20,9 @@ items:
     closed_reason: null
     closed_at: null
     state_history:
-      - { state: inbox, at: 2026-12-29T02:29:42Z }
-      - { state: clarified, at: 2026-12-29T02:29:42Z }
-      - { state: prioritized, at: 2026-12-29T02:29:42Z }
+      - state: inbox
+        at: 2026-12-29T02:29:42Z
+      - state: clarified
+        at: 2026-12-29T02:29:42Z
+      - state: prioritized
+        at: 2026-12-29T02:29:42Z
