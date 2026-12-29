@@ -28,3 +28,29 @@ items:
         at: 2026-12-29T02:29:42Z
       - state: plan-ready
         at: 2026-12-29T03:09:16.801Z
+  - id: t-002
+    state: prioritized
+    kind: feature
+    title: "Take in a repo, say what it is missing, and offer to make it"
+    description: |
+      https://github.com/mdostal/vulcan/issues/93 has the whole request, with the owner's words. A check-up of every known repo, piece by piece (kickoff,
+      brand, logo, motion, tokens, drawings, judgement, tests, checks, docs and download). For each gap: use the
+      owner's defaults, choose from the options, or not now. For what is there: keep, change or rebuild, with the
+      old one archived. Accepted offers become tickets that name the hive skill. The panel of thirty judges scores,
+      argues and votes; the owner picks in Vulcan. Builds on epic vulcan-settings.
+    reporter: owner
+    reported_at: "2026-12-29T04:00:33Z"
+    priority: p1
+    severity: high
+    assignee: null
+    linked_epic: null
+    linked_story: null
+    closed_reason: null
+    closed_at: null
+    state_history:
+      - state: inbox
+        at: 2026-12-29T04:00:33Z
+      - state: clarified
+        at: 2026-12-29T04:00:33Z
+      - state: prioritized
+        at: 2026-12-29T04:00:33Z

@@ -6,8 +6,8 @@ complexity: high
 methodology: classic
 depends_on: [vs-06-cli-set-and-history, vs-08-repo-overrides-and-differences]
 owner_questions: [B8, B13, B14]
-gated_on: [adr-0002-accepted]
-notes: "Do not start until docs/decisions/0002-vulcan-settings-ui.md is Accepted. If not accepted, B14 moves vs-12..vs-15 to a follow-up epic."
+gated_on: []
+notes: "ADR 0002 was accepted on 2026-12-28. Vesta built the same kind of page (mdostal/vesta#23): read its guards and its reviews first."
 
 description: |
   Thin Fastify wrapper over lib/settings.mjs (design §6.6). GET /settings returns layers,
@@ -28,7 +28,8 @@ acceptance_criteria:
   - "Given the shared credential fixture table sent through PATCH, when each is processed, then 422 with path and rule only, no value in the body or logs, nothing written (S-11, S-13, S-14)"
   - "Given a PATCH that lowers a required layer without confirm_weaken equal to the layer name, then 422; with it, the write succeeds and history has weakened_required true (S-25)"
   - "Given an accepted PATCH, then one history line with actor server is appended; given a rejected PATCH, then one valueless line (S-41)"
-  - "Given B8 is accepted, when PATCH lacks the bearer token from $VULCAN_HOME/server-token (mode 0600), then 401 (S-22); if B8 is declined, this criterion is dropped and recorded"
+  - "Given PATCH without the bearer token from $VULCAN_HOME/server-token (mode 0600), then 401 (S-22)"
+  - "Given a secret-like key written with other capitals or a dot, such as github.tOKEN, when it is sent, then it is refused like the plain spelling (found in Vesta)"
   - "Given ADR 0002 accepted, when docs are built, then the wording in CONTRIBUTING.md:18-19, docs/contributing.md:67-74, VISION.md, README.md, docs/index.md:18, docs/architecture.md:118 and mkdocs.yml reflects the settings screens exception"
   - "Given scripts/verify, when run, then it passes"
 

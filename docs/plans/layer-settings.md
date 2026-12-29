@@ -1,6 +1,6 @@
 # Plan: one preference for every layer, every repo set up from it (PANT-3887, #89)
 
-- **Status:** Proposed. Nothing here is built yet.
+- **Status:** Superseded on 2026-12-28. Two plans were made for the same request; the one being built is the epic `.pHive/epics/vulcan-settings/`. Kept as history: do not build from this page.
 - **Ticket:** PANT-3887 / [mdostal/vulcan#89](https://github.com/mdostal/vulcan/issues/89)
 - **Decision needed first:** [ADR 0002](../decisions/0002-pant-3887-settings-screen.md) (settings screen), plus the open choices under [What the owner decides](#what-the-owner-decides).
 
@@ -10,15 +10,15 @@ The owner, 12/28: "Vulcan needs settings so that you can set things like that. T
 
 Checked on `dev` at `9fb346a`:
 
-| Preference                                                                   | Where it is fixed                                                                                               | Read by                                       |
-| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| Hive settings (methodology fallback, PR style, review depth, Multica, `dev`) | `hiveDefaults()`, `lib/kickoff-setup.mjs:167`; `DEFAULT_METHODOLOGY = 'classic'`                                | `kickoff`, `mergeHiveConfig()`                |
-| Minimal `hive.config.yaml` with the Multica adapter                          | `MINIMAL_HIVE_CONFIG`, `patchHiveConfig()`, `lib/ways-of-working.mjs`                                           | `provision`, `nurse`, `baseline --apply`      |
-| Merge buttons (merge commit only, no rebase, no squash)                      | `DESIRED_BRANCH_POLICY`, `lib/provision.mjs:1223`                                                               | `provision`, `maintain`                       |
-| The rule file every repo gets                                                | `templates/pantheon-ways-of-working.md` (sections 1 to 8, plain text) and `CLAUDE_MD_POINTER`                   | `provision`, `baseline`, `nurse`, `kickoff`   |
-| No GitHub Actions, `scripts/verify` gate                                     | rule 3 and 4 text; `maintain` drift check on `.github/workflows`                                                | `maintain`                                    |
-| Product standard                                                             | `PRODUCT_STANDARD_ITEMS`, `lib/product-standard.mjs`; rule 7                                                    | `provision` (UI planning ticket), `maintain`  |
-| Code root                                                                    | `DEFAULT_CODE_ROOT`, `lib/provision.mjs:57`                                                                     | most commands                                 |
+| Preference                                                                   | Where it is fixed                                                                             | Read by                                      |
+| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| Hive settings (methodology fallback, PR style, review depth, Multica, `dev`) | `hiveDefaults()`, `lib/kickoff-setup.mjs:167`; `DEFAULT_METHODOLOGY = 'classic'`              | `kickoff`, `mergeHiveConfig()`               |
+| Minimal `hive.config.yaml` with the Multica adapter                          | `MINIMAL_HIVE_CONFIG`, `patchHiveConfig()`, `lib/ways-of-working.mjs`                         | `provision`, `nurse`, `baseline --apply`     |
+| Merge buttons (merge commit only, no rebase, no squash)                      | `DESIRED_BRANCH_POLICY`, `lib/provision.mjs:1223`                                             | `provision`, `maintain`                      |
+| The rule file every repo gets                                                | `templates/pantheon-ways-of-working.md` (sections 1 to 8, plain text) and `CLAUDE_MD_POINTER` | `provision`, `baseline`, `nurse`, `kickoff`  |
+| No GitHub Actions, `scripts/verify` gate                                     | rule 3 and 4 text; `maintain` drift check on `.github/workflows`                              | `maintain`                                   |
+| Product standard                                                             | `PRODUCT_STANDARD_ITEMS`, `lib/product-standard.mjs`; rule 7                                  | `provision` (UI planning ticket), `maintain` |
+| Code root                                                                    | `DEFAULT_CODE_ROOT`, `lib/provision.mjs:57`                                                   | most commands                                |
 
 The Config screen edits one repo's `hive.config.yaml` through `GET/PATCH /config`. Vulcan's own state already lives under `${VULCAN_HOME:-~/.vulcan}` (`runs.jsonl`, `fleet-state.json`).
 
@@ -51,23 +51,23 @@ layers:
 
 `templates/settings/ours.yaml` and `templates/settings/plain.yaml`. A first run copies one of them, then walks the layers.
 
-| Layer                          | key              | "ours"                                                                                         | "plain"                                    |
-| ------------------------------ | ---------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| Way of working                 | `way_of_working` | plugin-hive, skills by name, **required**                                                      | not-chosen                                 |
-| Tickets                        | `tickets`        | Multica, required                                                                              | not-chosen (no adapter written)            |
-| Main language                  | `language`       | Node.js **preferred**, Python allowed                                                          | not-chosen                                 |
-| When Python is right           | `python_when`    | **not-chosen (to ask)**                                                                        | not-chosen                                 |
-| How programs talk              | `communication`  | **not-chosen (to ask)**; links between products through adapters stays, from the standard      | not-chosen                                 |
-| Interface                      | `interface`      | full UI, always, required (product standard)                                                   | full UI, preferred                         |
-| UI framework, desktop shell    | `ui_stack`       | **not-chosen (to ask)**                                                                        | not-chosen                                 |
-| Local store                    | `store`          | own store per product, required; engine **not-chosen (to confirm SQLite)**                     | own store per product, preferred           |
-| Tests, methodology             | `tests`          | from the repo's epics, fallback `classic`                                                      | from the repo's epics, fallback `classic`  |
-| Merge gate                     | `merge_gate`     | `scripts/verify` + Pantheon gate steps, no GitHub Actions, required                            | `scripts/verify` + pre-push hook, required |
-| Git                            | `git`            | `dev` then `main`, merge never rebase, merge commit only, required                             | `dev` then `main`, merge commit, preferred |
-| Look and motion                | `look`           | brand, logo, tokens, motion before screens; Ariadne judges; required                           | not-chosen                                 |
-| Models and keys                | `models`         | own key or what is on the computer; keys through Portunus                                      | own key; no secrets in the repo            |
-| Memory                         | `memory`         | Mnemosyne, required                                                                            | not-chosen                                 |
-| Updates, licence, download     | `updates`        | self-update standard (PANT-3798, still proposed); licence **not-chosen (to ask, per product)** | not-chosen                                 |
+| Layer                       | key              | "ours"                                                                                         | "plain"                                    |
+| --------------------------- | ---------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| Way of working              | `way_of_working` | plugin-hive, skills by name, **required**                                                      | not-chosen                                 |
+| Tickets                     | `tickets`        | Multica, required                                                                              | not-chosen (no adapter written)            |
+| Main language               | `language`       | Node.js **preferred**, Python allowed                                                          | not-chosen                                 |
+| When Python is right        | `python_when`    | **not-chosen (to ask)**                                                                        | not-chosen                                 |
+| How programs talk           | `communication`  | **not-chosen (to ask)**; links between products through adapters stays, from the standard      | not-chosen                                 |
+| Interface                   | `interface`      | full UI, always, required (product standard)                                                   | full UI, preferred                         |
+| UI framework, desktop shell | `ui_stack`       | **not-chosen (to ask)**                                                                        | not-chosen                                 |
+| Local store                 | `store`          | own store per product, required; engine **not-chosen (to confirm SQLite)**                     | own store per product, preferred           |
+| Tests, methodology          | `tests`          | from the repo's epics, fallback `classic`                                                      | from the repo's epics, fallback `classic`  |
+| Merge gate                  | `merge_gate`     | `scripts/verify` + Pantheon gate steps, no GitHub Actions, required                            | `scripts/verify` + pre-push hook, required |
+| Git                         | `git`            | `dev` then `main`, merge never rebase, merge commit only, required                             | `dev` then `main`, merge commit, preferred |
+| Look and motion             | `look`           | brand, logo, tokens, motion before screens; Ariadne judges; required                           | not-chosen                                 |
+| Models and keys             | `models`         | own key or what is on the computer; keys through Portunus                                      | own key; no secrets in the repo            |
+| Memory                      | `memory`         | Mnemosyne, required                                                                            | not-chosen                                 |
+| Updates, licence, download  | `updates`        | self-update standard (PANT-3798, still proposed); licence **not-chosen (to ask, per product)** | not-chosen                                 |
 
 "To ask" layers stay `not-chosen` in "ours" until the owner answers. They are not filled in from what the repos happen to use (React, Vite, Tauri and SQLite are in use; that is not a choice).
 
