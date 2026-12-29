@@ -186,6 +186,14 @@ function fakeRemote(overrides = {}) {
           'gh: Upgrade to GitHub Pro or make this repository public to enable this feature. (HTTP 403)'
       };
     }
+    // vs-08: the working branch head and its .vulcan/settings.yaml.
+    if (cmd === 'gh' && args[1]?.startsWith(`repos/${SLUG}/commits/`)) {
+      const b = decodeURIComponent(args[1].slice(`repos/${SLUG}/commits/`.length));
+      return remote.branches.includes(b) ? ok(`${'c'.repeat(40)}\n`) : notFound;
+    }
+    if (cmd === 'gh' && args[1]?.startsWith(`repos/${SLUG}/contents/.vulcan/settings.yaml?`)) {
+      return remote.override === undefined ? notFound : ok(Buffer.from(remote.override).toString('base64'));
+    }
     if (
       cmd === 'gh' &&
       args[1]?.startsWith(`repos/${SLUG}/contents/`) &&

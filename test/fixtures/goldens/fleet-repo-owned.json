@@ -22,6 +22,7 @@
     "errors": 0,
     "skipped": 0,
     "newDrift": 0,
+    "overrideChanges": 0,
     "gateCheck": "skipped: pass --pantheon-home (or set VULCAN_PANTHEON_HOME) to check gate_steps and promotion",
     "results": [
       {
@@ -104,6 +105,26 @@
       "bin": "gh",
       "argv": [
         "api",
+        "repos/mdostal/owned-app/commits/dev",
+        "--jq",
+        ".sha"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/owned-app/contents/.vulcan/settings.yaml?ref=f870f5f0f57567e746c40eee5823a2c014d38842",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
         "repos/mdostal/owned-app",
         "--jq",
         "{allow_rebase_merge,allow_squash_merge,allow_merge_commit,delete_branch_on_merge}"
@@ -165,6 +186,26 @@
       "argv": [
         "api",
         "repos/mdostal/owned-app/contents/.pHive/project-profile.yaml?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/owned-app/commits/dev",
+        "--jq",
+        ".sha"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/owned-app/contents/.vulcan/settings.yaml?ref=f870f5f0f57567e746c40eee5823a2c014d38842",
         "--jq",
         ".content"
       ],
