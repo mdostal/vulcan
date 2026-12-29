@@ -158,6 +158,26 @@ test('GET /settings/differences returns the vs-08 report and per-layer counts', 
   assert.ok(calls.length > 0, 'the injected runner was used');
 });
 
+test('GET /settings/differences lists a repo-owned rule file and the header totals (PANT-4055)', async () => {
+  const sb = sandbox();
+  const SHA = 'c'.repeat(40);
+  const run = (cmd, args) => {
+    const rest = String(args[1] || '').replace(/^repos\/acme\/archive\//, '');
+    if (rest === 'branches/dev') return { code: 0, stdout: 'dev\n', stderr: '' };
+    if (rest.startsWith('branches/')) return { code: 1, stdout: '', stderr: 'HTTP 404' };
+    if (rest === 'commits/dev') return { code: 0, stdout: SHA, stderr: '' };
+    if (rest.startsWith('contents/.vulcan/')) return { code: 1, stdout: '', stderr: 'HTTP 404' };
+    if (rest.startsWith('contents/')) return { code: 0, stdout: Buffer.from('# Our own rules\n').toString('base64'), stderr: '' };
+    return { code: 1, stdout: '', stderr: 'HTTP 404' };
+  };
+  const app = buildServer({ env: sb.env, home: sb.home, workspacesFile: path.join(sb.root, 'w3.yaml'), run, differenceEntries: [{ slug: 'acme/archive' }] });
+  const body = (await app.inject({ method: 'GET', url: '/settings/differences' })).json();
+  assert.equal(body.ok, true, 'a repo-owned rule file never blocks');
+  assert.equal(body.repos[0].rule_file.state, 'repo_owned');
+  assert.match(body.repos[0].rule_file.path, /\.md$/);
+  assert.deepEqual(body.totals, { checked: 1, follow: 0, differ: 1, block: 0, unread: 0 });
+});
+
 test('GET /settings/differences counts, per layer, the repos that use each choice (PANT-4056)', async () => {
   const sb = sandbox();
   const sha = 'b'.repeat(40);

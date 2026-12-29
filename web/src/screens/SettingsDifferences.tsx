@@ -5,8 +5,10 @@
 // It draws GET /settings/differences (server/settings-routes.mjs, vs-08's
 // report): per repo and override entry, the owner value, the repo value,
 // strictness, reason, the commit it was read at, and the status the server
-// gave. Only server fields are shown; the one thing worked out here is which
-// of the three words (Blocking, Advisory, Information) a status reads as.
+// gave; where each reason stands (waiting, or accepted on a date); a rule file
+// the repo wrote itself; and the header totals. Only server fields are shown;
+// the one thing worked out here is which of the three words (Blocking,
+// Advisory, Information) a status reads as.
 //
 // Read-only. The screen never writes a repo override and never accepts a
 // deviation: that stays `vulcan settings accept-deviation` (B8, S-25), and the
@@ -22,6 +24,7 @@ import {
   getSettingsDifferences,
   type SettingsDifferenceRepo,
   type SettingsDifferenceRow,
+  type SettingsDifferenceTotals,
   type SettingsDifferences as DifferencesBody
 } from '../api';
 import { NotChosenPill, StrictnessBadge } from '../components/StrictnessBadge';
@@ -45,7 +48,12 @@ interface Difference {
   kind: Kind;
   /** A required layer the repo differs on, not accepted yet: the CLI can accept it. */
   waits: boolean;
+  /** A rule file the repo wrote itself: its path. Not an override row. */
+  rule?: string;
 }
+
+/** The filter value and title of the repo-owned rule file row (not a layer id). */
+const RULE_FILE = 'rule_file';
 
 /**
  * Which word a server status reads as (lib/settings.mjs resolveRepoOverride):
@@ -77,8 +85,47 @@ function differencesOf(body: DifferencesBody): Difference[] {
         waits: row.status.startsWith('deviation (blocking)')
       });
     });
+    if (repo.rule_file?.state === 'repo_owned') {
+      out.push({
+        key: `${repo.slug}:${RULE_FILE}`,
+        repo,
+        row: {
+          layer: null,
+          owner: 'The file Vulcan writes',
+          repo: 'Its own file',
+          strictness: null,
+          reason: null,
+          status: 'repo_owned'
+        },
+        kind: 'information',
+        waits: false,
+        rule: repo.rule_file.path
+      });
+    }
   }
   return out;
+}
+
+/** What the layer filter and Layer column go by: the layer id, or the rule file row's. */
+function layerOf(d: Difference): string | null {
+  return d.rule ? RULE_FILE : d.row.layer;
+}
+
+const pad = (n: number) => String(n).padStart(2, '0');
+const dayMonth = (d: Date, now: Date) =>
+  d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) });
+
+/** "today at 10:14", or "on 28 December at 10:14" once the day has turned. */
+export function checkedWhen(at: Date, now = new Date()): string {
+  const time = `${pad(at.getHours())}:${pad(at.getMinutes())}`;
+  return at.toDateString() === now.toDateString() ? `today at ${time}` : `on ${dayMonth(at, now)} at ${time}`;
+}
+
+/** "12 December" for an accepted_at, or null when it doesn't read as a date. */
+export function acceptedOn(iso: string | undefined, now = new Date()): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? null : dayMonth(d, now);
 }
 
 const SLUG = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
@@ -105,14 +152,19 @@ function Strictness({ value }: { value: SettingsDifferenceRow['strictness'] }) {
   return <StrictnessBadge strictness={value} />;
 }
 
-function countLine(body: DifferencesBody, diffs: Difference[]): string {
-  const n = body.repos.length;
+/** The server's totals; worked out from the rows only when a server sends none. */
+function totalsOf(body: DifferencesBody, diffs: Difference[]): SettingsDifferenceTotals {
+  if (body.totals) return body.totals;
+  const checked = body.repos.length;
   const unread = body.repos.filter((r) => r.error).length;
-  const differing = new Set(diffs.map((d) => d.repo.slug));
-  const blocking = new Set(diffs.filter((d) => d.kind === 'blocking').map((d) => d.repo.slug));
-  const follow = n - unread - differing.size;
-  const parts = [`${follow} ${follow === 1 ? 'follows' : 'follow'} every layer`, `${differing.size} ${differing.size === 1 ? 'differs' : 'differ'}`];
-  if (differing.size) parts[1] += `, ${blocking.size} of those ${blocking.size === 1 ? 'blocks' : 'block'}`;
+  const differ = new Set(diffs.map((d) => d.repo.slug)).size;
+  const block = new Set(diffs.filter((d) => d.kind === 'blocking').map((d) => d.repo.slug)).size;
+  return { checked, follow: checked - unread - differ, differ, block, unread };
+}
+
+function countLine({ checked: n, follow, differ, block, unread }: SettingsDifferenceTotals): string {
+  const parts = [`${follow} ${follow === 1 ? 'follows' : 'follow'} every layer`, `${differ} ${differ === 1 ? 'differs' : 'differ'}`];
+  if (differ) parts[1] += `, ${block} of those ${block === 1 ? 'blocks' : 'block'}`;
   if (unread) parts.push(`${unread} could not be read`);
   return `${n} ${n === 1 ? 'repo' : 'repos'} checked: ${parts.join(', ')}.`;
 }
@@ -152,7 +204,7 @@ export function SettingsDifferences() {
   }, [load]);
 
   const diffs = useMemo(() => (body ? differencesOf(body) : []), [body]);
-  const title = (id: string | null) => (id === null ? 'Settings file' : titles.get(id) ?? id);
+  const title = (id: string | null) => (id === null ? 'Settings file' : id === RULE_FILE ? 'Rule file' : titles.get(id) ?? id);
 
   const band = (
     <Band>
@@ -162,7 +214,11 @@ export function SettingsDifferences() {
       </Link>
       <h1>Repo differences</h1>
       <p className="say">A repo may differ. Vulcan shows how and why, and leaves it alone.</p>
-      {body && <p className="count">{countLine(body, diffs)}</p>}
+      {body && (
+        <p className="count" data-testid="differences-count">
+          {countLine(totalsOf(body, diffs))}
+        </p>
+      )}
     </Band>
   );
 
@@ -200,11 +256,11 @@ export function SettingsDifferences() {
     );
   }
 
-  const layers = [...new Set(diffs.map((d) => d.row.layer).filter((l): l is string => l !== null))];
+  const layers = [...new Set(diffs.map(layerOf).filter((l): l is string => l !== null))];
   const shown = diffs.filter(
     (d) =>
-      (!layer || d.row.layer === layer) &&
-      (show !== 'noreason' || !d.row.reason) &&
+      (!layer || layerOf(d) === layer) &&
+      (show !== 'noreason' || (!d.row.reason && !d.rule)) &&
       (show !== 'required' || d.row.strictness === 'required')
   );
   const unread = body.repos.filter((r) => r.error);
@@ -290,7 +346,7 @@ export function SettingsDifferences() {
           )}
           <div className="chk">
             <p className="hint">
-              {checking ? 'Checking…' : checkedAt ? `Last checked at ${checkedAt.toLocaleTimeString()}` : 'Never checked.'}
+              {checking ? 'Checking…' : checkedAt ? `Last checked ${checkedWhen(checkedAt)}` : 'Never checked.'}
             </p>
             <button className="btn" type="button" onClick={() => void load()} disabled={checking}>
               Check again
@@ -343,11 +399,12 @@ export function SettingsDifferences() {
                 <tbody role="rowgroup">
                   {shown.map((d) => {
                     const url = fileUrl(d.repo);
+                    const accepted = d.row.reason_state === 'accepted' ? acceptedOn(d.row.accepted_at) : null;
                     return (
                       <tr role="row" key={d.key} className={`r-${d.kind}`} data-testid="difference-row" data-kind={d.kind}>
                         <td role="cell" data-l="Status">
                           <StatusBadge kind={d.kind} />
-                          <span className="sha" data-testid="server-status">
+                          <span className="sha" data-testid="server-status" title={d.rule}>
                             {d.row.status}
                           </span>
                         </td>
@@ -367,7 +424,7 @@ export function SettingsDifferences() {
                           )}
                         </th>
                         <td role="cell" data-l="Layer">
-                          <span className="ly">{title(d.row.layer)}</span>
+                          <span className="ly">{title(layerOf(d))}</span>
                         </td>
                         <td role="cell" data-l="The repo has">
                           <span className="ch">{d.row.repo ?? '—'}</span>
@@ -381,11 +438,25 @@ export function SettingsDifferences() {
                           )}
                         </td>
                         <td role="cell" data-l="Reason">
-                          {d.row.reason ? (
+                          {d.rule ? (
+                            <p className="why" data-testid="repo-owned">
+                              The repo wrote this file itself, so Vulcan does not replace it.
+                            </p>
+                          ) : d.row.reason ? (
                             <p data-testid="reason">“{d.row.reason}”</p>
                           ) : (
                             <p className="none">
                               <b>No reason written.</b>
+                            </p>
+                          )}
+                          {d.row.reason_state === 'waiting' && (
+                            <p className="none" data-testid="waiting">
+                              <b>Waits for your yes.</b>
+                            </p>
+                          )}
+                          {accepted && (
+                            <p className="why" data-testid="accepted-on">
+                              Accepted by you on {accepted}.
                             </p>
                           )}
                           {d.waits && d.row.layer && (
