@@ -112,6 +112,9 @@ Not verified: the real `pantheon.gods.yaml` in pantheon-v2.
 
 ### 4.1 Layers and the two sets
 
+**Answered on 2026-12-28:** see "Answers of the owner" in `owner-questions.md`. The table
+below shows "ours" at the start, equal to today's output; vs-16 then puts the answers in.
+
 "To ask" layers are `not_chosen` in **both** sets until the owner answers (A1-A5). Nothing is
 inferred from what repos use. Strictness in "ours" is picked so every finding keeps today's
 blocking or advisory status (the fleet golden pins this). Plain-set values are proposals (B11).

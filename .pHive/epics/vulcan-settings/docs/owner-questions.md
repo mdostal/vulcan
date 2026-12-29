@@ -4,6 +4,28 @@ Source: vulcan#89, triage `t-001`. Same text as section 12 of `design-discussion
 section references (§) point there. Numbers are stable: answer by id (A1, B4, ...).
 Each question has a proposal and one line why. 20 questions: A1-A5, B1-B15.
 
+## Answers of the owner (2026-12-28)
+
+The owner accepted the proposals below, with these changes and additions. Where this
+section and a proposal differ, this section counts.
+
+- **A1, languages:** very flexible. "I'm good with all of them." Node.js stays `preferred`,
+  Python is chosen where its libraries are better, and any other language is `allowed` when
+  it fits. Vulcan never pushes a rewrite.
+- **A2, how programs talk:** as proposed.
+- **A3, UI framework:** React with Vite by default; **Next.js for the heavier apps that are
+  full apps**; Tauri for the desktop. "I'm fine with it flexing": `preferred`.
+- **A4, local store:** SQLite, as proposed.
+- **A5, licence:** asked per product, as proposed.
+- **Not flexible:** the hive plugin and Mnemosyne memory. Both are `required` in "ours".
+- **B1 to B14:** as proposed. B8: the token is used. B13: ADR 0002 is accepted. B14 no
+  longer applies.
+- **B15 is replaced:** the app goes through the whole brand process first (brand, logo,
+  motion, tokens, drawings in light and dark), like Sosia did. See vs-17 to vs-20.
+
+"Ours" first has to equal today's output (vs-01 to vs-11). The new answers and `memory:
+required` change that output on purpose, so they come in one separate, visible step: vs-16.
+
 ## Part A: To ask (from vulcan#89)
 
 Until the owner answers, each layer stays `not_chosen` in both shipped sets. Nothing is

@@ -1,13 +1,13 @@
 # ADR 0002: Settings screens reopen the UI for settings only (PANT-3888)
 
-- **Status:** **Proposed** (not accepted; the owner accepts)
+- **Status:** **Accepted** by the owner on 2026-12-28
 - **Date:** 2026-12-29
-- **Decided by:** pending owner
+- **Decided by:** the owner: "Vulcan does need to get its setting screen [...] it also needs to run through just like you did the whole brand guide and everything else"
+- **Replaces:** the parallel proposal [0002-pant-3887-settings-screen](0002-pant-3887-settings-screen.md)
 - **Recorded by:** vulcan-build (PANT-3888)
 
 This ADR supersedes one part of [ADR 0001](0001-pant-899-runtime-ui-maintain.md):
-Q4, and only for the settings screens listed below. Until the owner accepts it, ADR 0001
-Q4 stands unchanged.
+Q4, and only for what is listed below. For everything else ADR 0001 Q4 stands.
 
 ## Context
 
@@ -56,11 +56,20 @@ New UI work is allowed in `web/`, `server/` and `src-tauri/` for exactly these i
   - `ETag` / `If-Match` against lost updates;
   - the file path is fixed at server start, never taken from a request;
   - lowering a `required` layer needs an explicit confirmation field;
-  - whether writes also need a local bearer token is an owner question (B8 in
-    `owner-questions.md`).
+  - writes need the local bearer token from `$VULCAN_HOME/server-token` (B8, accepted).
 - **The minimum shared component extraction** the screens need: one shared
   `web/src/components/EditableField.tsx`. Moving the existing Config and WorkspaceDetail
   screens onto it is optional.
+
+### The brand and look of the whole app are in scope too
+
+Added with the owner's acceptance. `web/` has no stylesheet today. The app gets its brand,
+logo, motion rules and tokens first, through the hive's skills, and the existing screens
+(workspaces, one workspace, project map, repo config) are drawn and styled with them, in
+light and dark. Their behaviour does not change. This replaces owner question B15.
+
+A second epic, taking in a repo and offering what it is missing (triage `t-002`), needs
+screens of its own. Its plan brings its own ADR.
 
 ### Everything else stays frozen per ADR 0001 Q4
 
@@ -73,9 +82,10 @@ refactors in the settings epic count as bug-fix class: no new route, no new beha
 
 The UI stories in epic `vulcan-settings` do not start until both hold:
 
-1. The owner has accepted this ADR (status changed to Accepted).
-2. The owner has approved the wireframes for the three screens (pre-exec,
-   `/hive:design`).
+1. The owner has accepted this ADR. Done on 2026-12-28.
+2. The brand is settled, the owner has picked the logo, and the screens are drawn with
+   `/plugin-hive:design` and judged by Ariadne in light and dark (vs-17, vs-18). The owner
+   is shown the drawings; building does not wait for a separate approval.
 
 The settings model, rule generation and CLI stories are not gated by this ADR.
 
@@ -97,7 +107,3 @@ not take Q5's wording as current.
   `mkdocs.yml` is updated to say "frozen except settings (ADR 0002)". Not before.
 - The server gains a Host/Origin hook for the whole app, which also covers today's
   `/config` and `/workspaces` routes.
-- If this ADR is not accepted by the time the last non-UI settings story merges, the UI
-  stories move to a follow-up epic and the "readable and changeable in the UI" done-when
-  item moves with them (owner question B14).
-- If the owner rejects it, the settings stay CLI-only and ADR 0001 Q4 stands as written.

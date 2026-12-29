@@ -1,5 +1,5 @@
 name: vulcan-settings
-title: Vulcan owner settings - two shipped sets, strictness, repo overrides, generated rule file, CLI and UI
+title: Vulcan owner settings - two shipped sets, strictness, repo overrides, generated rule file, CLI and UI, in a full brand
 target_codebase: vulcan
 methodology: classic
 version_bump: minor
@@ -19,17 +19,14 @@ status: planned
 # Design section 8: neither ADR 0002 nor A1-A5 blocks stages 1-7, so nothing blocks the start.
 blocked_on_owner: []
 
-# Not start blockers, recorded so the build lane knows where owner answers bite.
+# All questions were answered on 2026-12-28: docs/owner-questions.md, "Answers of the owner".
 owner_gates:
-  answers_wanted_before_vs-02_merges: [B1, B2, B5, B6, B12]
-  ui_gated_on: [adr-0002-accepted, wireframes-approved]   # B13; affects vs-12..vs-15
-  vs-10_release_gated_on: [B7, pantheon-dispatcher-change]
-  decision_points: [B14]
-  to_ask_layers_stay_not_chosen: [A1, A2, A3, A4, A5]
+  logo_pick: vs-17-brand   # the only thing that still waits for the owner
+  vs-10_release_gated_on: [pantheon-dispatcher-change]
 
 adr:
   path: docs/decisions/0002-vulcan-settings-ui.md
-  status: proposed
+  status: accepted
 
 planning_team:
   matched_tags: [architecture, ui, security, data]
@@ -64,82 +61,112 @@ stories:
     title: Settings model, shipped sets, validator and settings show/get
     complexity: high
     depends_on: []
-    gated_on: [B1, B2, B5, B6, B10, B11, B12]
+    gated_on: []
 
   - id: vs-03-commands-read-settings
     title: All five commands read merged settings; hive config from layers
     complexity: high
     depends_on: [vs-01-parity-goldens, vs-02-settings-model-and-show]
-    gated_on: [B6, B10, B12]
+    gated_on: []
 
   - id: vs-04-rule-file-generator
     title: Generate the rule file and agent-facing text from a sentence map
     complexity: high
     depends_on: [vs-01-parity-goldens, vs-02-settings-model-and-show]
-    gated_on: [B11]
+    gated_on: []
 
   - id: vs-05-never-overwrite
     title: Known outputs list and repo_owned audit status
     complexity: medium
     depends_on: [vs-03-commands-read-settings, vs-04-rule-file-generator]
-    gated_on: [B9]
+    gated_on: []
 
   - id: vs-06-cli-set-and-history
     title: vulcan settings set with validation, history and weaken confirm
     complexity: medium
     depends_on: [vs-02-settings-model-and-show]
-    gated_on: [B1, B8]
+    gated_on: []
 
   - id: vs-07-first-run-walk
     title: vulcan settings init walk with not_chosen skips
     complexity: medium
     depends_on: [vs-06-cli-set-and-history]
-    gated_on: [A1, A2, A3, A4, A5, B5, B11]
+    gated_on: []
 
   - id: vs-08-repo-overrides-and-differences
     title: Repo overrides from the merged branch, deviations and settings differences
     complexity: high
     depends_on: [vs-03-commands-read-settings, vs-05-never-overwrite]
-    gated_on: [B3, B4, B5]
+    gated_on: []
 
   - id: vs-09-plain-set-no-trace
     title: Plain set gating and neutral text with a no-trace test
     complexity: high
     depends_on: [vs-03-commands-read-settings, vs-04-rule-file-generator, vs-05-never-overwrite]
-    gated_on: [B11]
+    gated_on: []
 
   - id: vs-10-container-fail-closed
     title: Container reads a read-only owner file and fails closed without one
     complexity: medium
     depends_on: [vs-03-commands-read-settings, vs-06-cli-set-and-history]
-    gated_on: [B7, B1, pantheon-dispatcher-change]
+    gated_on: [pantheon-dispatcher-change]
 
   - id: vs-11-fleet-parity-evidence
     title: Fleet parity evidence on the real repo list
     complexity: medium
     depends_on: [vs-05-never-overwrite, vs-08-repo-overrides-and-differences, vs-09-plain-set-no-trace, vs-10-container-fail-closed]
-    gated_on: [B9, B10]
+    gated_on: []
 
   - id: vs-12-settings-server-route
     title: Settings server route with Host/Origin hook, ETag and validation
     complexity: high
     depends_on: [vs-06-cli-set-and-history, vs-08-repo-overrides-and-differences]
-    gated_on: [adr-0002-accepted, B8, B13, B14]
+    gated_on: []
 
   - id: vs-13-settings-screen-read-edit
     title: Settings screen to read and edit layers
     complexity: high
-    depends_on: [vs-12-settings-server-route]
-    gated_on: [adr-0002-accepted, wireframes-approved, B5, B8, B14, B15]
+    depends_on: [vs-12-settings-server-route, vs-19-app-look]
+    gated_on: []
 
   - id: vs-14-set-picker-and-walk-screen
     title: Set picker, no-file empty state and walk screen
     complexity: medium
     depends_on: [vs-13-settings-screen-read-edit, vs-07-first-run-walk]
-    gated_on: [adr-0002-accepted, wireframes-approved, A1, A2, A3, A4, A5, B11, B14, B15]
+    gated_on: []
 
   - id: vs-15-differences-screen
     title: Read-only differences screen
     complexity: medium
     depends_on: [vs-13-settings-screen-read-edit, vs-08-repo-overrides-and-differences]
-    gated_on: [adr-0002-accepted, wireframes-approved, B3, B4, B14, B15]
+    gated_on: []
+
+  - id: vs-16-owner-answers-in-ours
+    title: The owner's answers go into the set "ours"
+    complexity: medium
+    depends_on: [vs-11-fleet-parity-evidence]
+    gated_on: []
+
+  - id: vs-17-brand
+    title: Brand, logo, motion and tokens of the app
+    complexity: high
+    depends_on: []
+    gated_on: []
+
+  - id: vs-18-drawings
+    title: Every screen drawn in the new look
+    complexity: high
+    depends_on: [vs-17-brand]
+    gated_on: []
+
+  - id: vs-19-app-look
+    title: The app gets its stylesheet, shell and logo
+    complexity: medium
+    depends_on: [vs-18-drawings]
+    gated_on: []
+
+  - id: vs-20-look-judged
+    title: The built app is judged and polished
+    complexity: medium
+    depends_on: [vs-13-settings-screen-read-edit, vs-14-set-picker-and-walk-screen, vs-15-differences-screen]
+    gated_on: []
