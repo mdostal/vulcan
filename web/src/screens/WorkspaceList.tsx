@@ -27,15 +27,16 @@ function checklistSummary(workspace: Workspace): string {
   return `${done}/${statuses.length} complete`;
 }
 
-/** The summary with its four little moulds, filled for each done item. The
- *  moulds only repeat the words, so screen readers get the words alone. */
+/** The summary with its four little moulds, the first one per done item filled,
+ *  as drawn. The moulds only repeat the words, so screen readers get the words alone. */
 function Four({ workspace }: { workspace: Workspace }) {
   const statuses = Object.values(workspace.checklist);
+  const done = statuses.filter((status) => status === 'done').length;
   return (
     <span className="four">
       <i aria-hidden="true">
-        {statuses.map((status, index) => (
-          <b key={index} className={status === 'done' ? 'on' : undefined} />
+        {statuses.map((_status, index) => (
+          <b key={index} className={index < done ? 'on' : undefined} />
         ))}
       </i>
       {checklistSummary(workspace)}

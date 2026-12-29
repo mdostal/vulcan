@@ -7,6 +7,12 @@ const PATHS = {
   pencil: <path d="M2 14l1-4 8-8 3 3-8 8z" />,
   tick: <path d="M2.5 8.5l3.5 4 7.5-9" />,
   cross: <path d="M3 3l10 10M13 3L3 13" />,
+  question: (
+    <>
+      <circle cx="8" cy="8" r="6.5" />
+      <path d="M6 6.4c0-1.2.9-1.9 2-1.9s2 .7 2 1.8c0 1.3-2 1.5-2 2.9M8 11.5v.1" />
+    </>
+  ),
   circle: <circle cx="8" cy="8" r="5.5" />,
   mould: <rect x="2" y="3" width="12" height="10" rx="1" strokeDasharray="2.6 2.2" />,
   left: <path d="M13 8H3M7 4L3 8l4 4" />,

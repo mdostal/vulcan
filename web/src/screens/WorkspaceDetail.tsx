@@ -86,8 +86,8 @@ const CHECKLIST_ITEMS: Array<{ key: keyof Checklist; label: string }> = [
 
 const STATUS_ICON: Record<ChecklistStatus, IconName> = {
   done: 'tick',
-  'pending-decision': 'circle',
-  missing: 'mould'
+  'pending-decision': 'question',
+  missing: 'circle'
 };
 
 /** The first empty field behind a checklist item, so an item that is not
@@ -99,7 +99,7 @@ function ChecklistItem({ label, status, empty }: { label: string; status: Checkl
     <li className={`checklist-status ${statusClass(status)}`} data-testid={`checklist-${label.toLowerCase()}`}>
       <strong>{label}</strong>
       <span data-testid={`checklist-status-${label.toLowerCase()}`}>
-        <Icon name={STATUS_ICON[status] ?? 'mould'} />
+        <Icon name={STATUS_ICON[status] ?? 'circle'} />
         {statusLabel(status)}
       </span>
       {status !== 'done' && empty && (
