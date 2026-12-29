@@ -29,7 +29,7 @@ items:
       - state: plan-ready
         at: 2026-12-29T03:09:16.801Z
   - id: t-002
-    state: prioritized
+    state: plan-ready
     kind: feature
     title: "Take in a repo, say what it is missing, and offer to make it"
     description: |
@@ -43,8 +43,8 @@ items:
     priority: p1
     severity: high
     assignee: null
-    linked_epic: null
-    linked_story: null
+    linked_epic: vulcan-repo-checkup
+    linked_story: [rc-01-adr-and-checkup-doc, rc-02-safe-repo-reader, rc-03-repo-list, rc-04-checkup-core, rc-05-look-pieces, rc-06-settings-additions, rc-07-offers-and-decisions, rc-08-tickets, rc-09-archive-and-pick-guard, rc-10-panel-reader-run-pick, rc-10b-screen-drawings, rc-11-server-routes, rc-12-list-and-checkup-screens, rc-13-panel-screen, rc-14-screens-judged, rc-15-pantheon-free-proof]
     closed_reason: null
     closed_at: null
     state_history:
@@ -54,3 +54,5 @@ items:
         at: 2026-12-29T04:00:33Z
       - state: prioritized
         at: 2026-12-29T04:00:33Z
+      - state: plan-ready
+        at: 2026-12-29T05:15:49.654Z

@@ -1,0 +1,312 @@
+{
+  "scenario": "maintain",
+  "description": "maintain --json, report only, no pantheon home",
+  "args": [
+    "maintain",
+    "mdostal/node-app",
+    "--json"
+  ],
+  "exit": 1,
+  "stdout": {
+    "ok": false,
+    "slug": "mdostal/node-app",
+    "findings": [
+      {
+        "check": "branch-policy.allow_rebase_merge",
+        "expected": false,
+        "actual": true,
+        "fixable": true,
+        "step": "configure-branch-policy"
+      },
+      {
+        "check": "branch-policy.allow_squash_merge",
+        "expected": false,
+        "actual": true,
+        "fixable": true,
+        "step": "configure-branch-policy"
+      },
+      {
+        "check": "github-workflows.ci.yml",
+        "expected": "absent",
+        "actual": "gate",
+        "fixable": false,
+        "kind": "gate",
+        "action": "unknown",
+        "detail": "dev:.github/workflows/ci.yml: gate workflow (node checks), replaced by the repo's registered gate_steps (scripts/verify); pass --pantheon-home to check the registry"
+      },
+      {
+        "check": "github-workflows.deploy.yml",
+        "expected": "absent",
+        "actual": "deploy",
+        "fixable": false,
+        "kind": "deploy",
+        "action": "manual",
+        "detail": "dev:.github/workflows/deploy.yml: deploy workflow (file name): never removed automatically. Give it a documented local replacement, or add a workflow_exceptions entry to the repo's pantheon.gods.yaml entry ({ file, reason, replacement? })"
+      },
+      {
+        "check": "verify-script",
+        "expected": "present and executable",
+        "actual": "missing",
+        "fixable": false,
+        "detail": "run `vulcan nurse` to open the PR that adds it (node: lint, test)"
+      },
+      {
+        "check": "pre-push-hook",
+        "expected": "present and executable",
+        "actual": "missing",
+        "fixable": false,
+        "detail": "run `vulcan nurse` to open the PR that adds it; each clone enables it with `git config core.hooksPath .githooks`"
+      },
+      {
+        "check": "branch-protection.main",
+        "expected": "protected",
+        "actual": "unprotected",
+        "fixable": true,
+        "step": "protect-branches"
+      },
+      {
+        "check": "branch-protection.dev",
+        "expected": "protected",
+        "actual": "unprotected",
+        "fixable": true,
+        "step": "protect-branches"
+      }
+    ],
+    "workingBranch": "dev",
+    "gateCheck": "skipped: pass --pantheon-home (or set VULCAN_PANTHEON_HOME) to check gate_steps",
+    "promotionCheck": "skipped: the promotion policy is read from pantheon.gods.yaml; pass --pantheon-home",
+    "productStandard": {
+      "profile": "missing",
+      "kind": "product",
+      "exempt": false,
+      "items": [
+        {
+          "key": "ui",
+          "label": "UI",
+          "status": "undeclared"
+        },
+        {
+          "key": "runs_alone",
+          "label": "runs alone",
+          "status": "undeclared"
+        },
+        {
+          "key": "download",
+          "label": "download",
+          "status": "undeclared"
+        },
+        {
+          "key": "links_optional",
+          "label": "links optional",
+          "status": "undeclared"
+        }
+      ],
+      "meets": false
+    },
+    "workflows": {
+      "ref": "dev",
+      "items": [
+        {
+          "file": "ci.yml",
+          "kind": "gate",
+          "reason": "node checks",
+          "action": "unknown",
+          "detail": "gate workflow (node checks), replaced by the repo's registered gate_steps (scripts/verify); pass --pantheon-home to check the registry"
+        },
+        {
+          "file": "deploy.yml",
+          "kind": "deploy",
+          "reason": "file name",
+          "action": "manual",
+          "detail": "deploy workflow (file name): never removed automatically. Give it a documented local replacement, or add a workflow_exceptions entry to the repo's pantheon.gods.yaml entry ({ file, reason, replacement? })"
+        }
+      ]
+    }
+  },
+  "stderr": "",
+  "findingStatus": {
+    "findings": [
+      {
+        "check": "branch-policy.allow_rebase_merge",
+        "status": "blocking"
+      },
+      {
+        "check": "branch-policy.allow_squash_merge",
+        "status": "blocking"
+      },
+      {
+        "check": "github-workflows.ci.yml",
+        "status": "blocking"
+      },
+      {
+        "check": "github-workflows.deploy.yml",
+        "status": "blocking"
+      },
+      {
+        "check": "verify-script",
+        "status": "blocking"
+      },
+      {
+        "check": "pre-push-hook",
+        "status": "blocking"
+      },
+      {
+        "check": "branch-protection.main",
+        "status": "blocking"
+      },
+      {
+        "check": "branch-protection.dev",
+        "status": "blocking"
+      }
+    ]
+  },
+  "calls": [
+    {
+      "bin": "gh",
+      "argv": [
+        "repo",
+        "view",
+        "mdostal/node-app",
+        "--json",
+        "name"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/branches"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/branches/dev",
+        "--jq",
+        ".name"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app",
+        "--jq",
+        "{allow_rebase_merge,allow_squash_merge,allow_merge_commit,delete_branch_on_merge}"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/.github/workflows?ref=dev",
+        "--jq",
+        ".[].name"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/.github/workflows/ci.yml?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/.github/workflows/deploy.yml?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/git/trees/dev?recursive=1",
+        "--jq",
+        ".tree[] | select(.type == \"blob\") | \"\\(.mode) \\(.path)\""
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/package.json?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/branches/main/protection",
+        "--jq",
+        ".url"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/branches/dev/protection",
+        "--jq",
+        ".url"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/.pHive/project-profile.yaml?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    }
+  ],
+  "pushes": [],
+  "prs": [],
+  "issues": [],
+  "multica": {
+    "agent": [
+      {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "name": "auriga-build",
+        "runtime_id": "22222222-2222-4222-8222-222222222222",
+        "model": "claude-opus-5-5",
+        "permission_mode": "public_to",
+        "invocation_targets": [
+          {
+            "target_type": "workspace"
+          }
+        ],
+        "instructions": "You are agent \"auriga-build\" (id 11111111-1111-4111-8111-111111111111).\nAdd the trailer Pantheon-Agent: auriga-build (11111111-1111-4111-8111-111111111111).\n"
+      }
+    ],
+    "runtime": [
+      {
+        "id": "22222222-2222-4222-8222-222222222222",
+        "name": "golden-runtime",
+        "provider": "claude",
+        "status": "online"
+      }
+    ]
+  }
+}

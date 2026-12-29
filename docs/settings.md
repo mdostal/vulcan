@@ -6,9 +6,13 @@ something different in its own **repo override**. Vulcan ships two complete
 sets to start from: **ours** and **plain**.
 
 `lib/settings.mjs` is the only code that parses, validates, merges, saves and
-traces settings. In this release the settings can be read with
-`vulcan settings show` and `vulcan settings get`. No other command reads them
-yet; later stories switch each command over.
+traces settings. `vulcan settings show` and `vulcan settings get` print them.
+`provision`, `import`, `kickoff`, `baseline`, `maintain`, `nurse` and `fleet`
+load them once per run (`bin/vulcan.mjs`) and pass the loaded settings down;
+`lib/layer-records.mjs` turns them into what a command writes or checks.
+With no owner file they use shipped ours and say
+`shipped:ours (no owner file)`. Under ours every command writes exactly what
+it wrote before settings existed.
 
 ## Where the owner file lives
 
@@ -124,6 +128,15 @@ sets, `when_python`, `programs_talk`, `ui_framework`, `local_store` and
 (`[{step, command}]`). They can be set only in the owner file or a shipped
 set, never in a repo override.
 
+Commands read `code_root` and `meta_repo` after `--code-root`/`--meta-repo`
+and their environment variables, and `reference_agent` after
+`--reference-agent`. `maintain` and `provision`'s configure-branch-policy step
+use `branch_policy`, but only when the `git` layer is required or preferred.
+A legacy `pantheon.gods.yaml` entry cannot lower a required layer (S-8):
+`working_branch: main` is ignored under a required `dev-then-main-merge`, and
+`gate_steps` with no verify step is a blocking `gate-steps` finding under a
+required `verify-plus-pantheon-gate`.
+
 ## How the effective settings are worked out
 
 From lowest to highest precedence:
@@ -144,6 +157,51 @@ From lowest to highest precedence:
 A layer missing from the owner file comes from the recorded base only. With
 `base: plain`, a missing layer is never filled in from ours.
 
+## What the rule file says
+
+`vulcan baseline --apply` (and the other commands that write the
+ways-of-working rule file) renders the file from the effective settings over
+`templates/sentence-map.yaml`. The same map renders the CLAUDE.md pointer,
+the rule file's path and branch, the commit message, the PR title and the PR
+body. Under the `ours` set the output is byte-for-byte the rule file Vulcan
+always wrote. Changing a layer changes the sentences it owns, with no code
+change.
+
+Each heading, sentence and bullet in the map names its owning layers and a
+plain text:
+
+- `layer`: holds when the layer is chosen. An open layer (`not_chosen`) or one
+  set to `strictness: off` holds nothing.
+- `layer:choice`: holds when the layer has that choice. For `models_keys` this
+  compares the key source (`portunus`, `env`, `none`).
+- `layer.detail=value`: holds when the detail has that value.
+
+A line renders its text when all its owners hold and its plain text otherwise.
+The plain text may be empty, and an empty line is left out. A whole sentence (a `parts` or `list` node) may carry its own owners as a
+guard. When the guard fails, the sentence renders nothing, so a fragment's
+plain text never survives without the sentence around it. A section whose
+lines all end up empty is dropped, and the sections after it renumber.
+
+| Rule-file section | Owning layers |
+| --- | --- |
+| Title, preamble | `merge_gate` (Pantheon gate), `way_of_working` |
+| §1 The full Hive loop | `way_of_working`, `tickets` (Multica tickets), `memory` (Mnemosyne), `merge_gate` |
+| §2 Local testing before every PR | `merge_gate` |
+| §3 Merge gate | `merge_gate` |
+| §4 GitHub Actions is not used | `merge_gate` (`no_github_actions: true`) |
+| §5 Git flow & PR hygiene | `git` |
+| §6 Systems & autonomous execution | `tickets`, `memory`, `models_keys` (Portunus or env keys), `way_of_working` (escalation) |
+| §7 Product standard | `interface` |
+| §8 Use the hive's skills | `way_of_working` (`hive`), `look_and_motion` (Ariadne), `models_keys` (Portunus) |
+
+Under the `plain` set the file is `.claude/rules/ways-of-working.md`, its PR
+branch is `vulcan/ways-of-working`, and it names no Pantheon system. With
+`tickets: {not_chosen: true}` over `ours`, the Multica sentences in §1 and §6
+and the Multica part of the PR title are left out.
+
+A repo override's `reason` is never rendered into the rule file, the pointer
+or the PR text.
+
 ## Secrets never go in settings
 
 Every key and string value is scanned before the schema check. Vulcan refuses
@@ -163,20 +221,116 @@ is not stripped or rewritten; it stays exactly as it was.
 ## Provenance and history
 
 - `provenance(loaded)` returns `{source, sha256, base, schema_version,
-  overrides}`. Run results and the run log record it.
+  overrides}`. The result of every settings-reading command carries it as a
+top-level `settings` key (the text reports of `maintain`, `baseline` and
+`fleet` end with a `settings: <source>` line instead), and each command's
+`runs.jsonl` record carries it as `settings`.
+`VULCAN_SETTINGS_TRACE=1` prints `vulcan: settings loaded (<source>)` on
+stderr for each load.
 - Every accepted write appends
   `{ts, actor, layer, field, before, after, weakened_required, file_sha_before, file_sha_after}`
   to `$VULCAN_HOME/settings-history.jsonl` (mode `0600`).
 - A rejection appends only `{ts, actor, path, rule}`.
+- `settings init` appends one line for the whole walk:
+  `{ts, actor: "init", field: "init", base, kept, changed, not_chosen, weakened_required, file_sha_before, file_sha_after}`,
+  where `kept`, `changed` and `not_chosen` are lists of layer ids.
+- Several fields changed by one `settings set` are still one line: `field` is
+  the comma-joined field names and `before` / `after` are objects keyed by them.
+- Setting a value that is already in effect writes nothing and appends nothing.
+- `settings show` prints the last line as `last change: …`.
 
 ## Commands
 
 ```sh
-vulcan settings show [--json]      # all 16 layers: choice, strictness, why, source
+vulcan settings init [--set ours|plain] [--yes] [--force]
+vulcan settings show [--json] [--repo <owner/repo> [--branch <wb>]]
 vulcan settings get <layer> [--json]
+vulcan settings set <layer> [--choice X] [--strictness Y] [--why "..."] \
+    [--detail k=v ...] [--source S] [--ref NAME ...] [--yes]
+vulcan settings accept-deviation <owner/repo> <layer> [--branch <wb>]
 ```
 
-Both commands only read. Example output with no owner file:
+`show` and `get` only read. `show` prints each layer's source (`shipped:<set>`,
+`owner:<path>` or `override:<repo>@<sha>`) and the last history entry. With
+`--repo` it also applies that repo's `.vulcan/settings.yaml` as read from the
+merged working branch (`origin/dev`, `development` or `develop`, never a PR
+branch or the working tree) and lists any deviations from required layers.
+
+### `settings init`
+
+Writes the owner file the first time, by walking the 16 layers in order
+(the same order as the UI). `--set` picks the shipped set the walk starts from
+(`ours` by default). Each step shows the layer, its possible choices, the set's
+value with its strictness and why, and asks once:
+
+- **Enter** keeps the set's value.
+- **Typing** a choice (for `models_keys`, a source) changes it. The walk then
+  asks for the strictness (Enter keeps the set's), and a one-line why, which
+  is required. For `models_keys` it also asks for reference names. The set's
+  why and details are not carried over to a changed choice.
+- **`s`** skips the layer and records `{not_chosen: true}`. A skipped layer is
+  never written as off, none or an empty string.
+
+A layer the set leaves open (`not_chosen` in the set file) is shown with no
+value. Enter or `s` leaves it not chosen; typing a choice chooses it, with
+`preferred` as the default strictness. An answered layer is only ever
+prefilled from the set file, never from what repos use.
+
+When the walk ends, the whole document is validated once, secrets scan first,
+and written once, atomically, with mode `0600` and `base` set to the set's
+name. Places come from that base. A refused answer is never printed or
+logged: the error names the path and the rule, and nothing is written.
+Interrupting the walk (Ctrl-C, or end of input) also writes nothing and exits
+with status 130.
+
+`--set X --yes` writes set X unchanged without asking anything.
+
+`init` refuses inside the Vulcan container (`VULCAN_CONTAINER=1`), and when
+the owner file is inside the code root. If an owner file already exists it
+refuses and points at `vulcan settings set`. `--force` walks again and
+replaces the file; the walk still starts from the chosen set, not from the old
+file. A read-only file or a file that changed during the walk is refused, and
+lowering a `required` layer of the old file is listed in the output and
+recorded as `weakened_required: true`.
+
+### `settings set`
+
+Changes one layer of the owner file:
+
+1. It refuses inside the Vulcan container (`VULCAN_CONTAINER=1`), when there
+   is no owner file (run `vulcan settings init` first), and when the owner file is
+   read-only.
+2. It re-reads the file, applies the flags to that layer and validates the
+   whole merged document, secrets scan first. `--detail` merges into the
+   layer's details; `--ref` replaces `refs`. `--source` and `--ref` apply to
+   `models_keys` only, `--choice` to every other layer. A layer the owner file
+   does not hold yet starts from the shipped record; an open layer needs a
+   choice, a strictness and a why.
+3. Lowering a `required` layer (lower strictness, another choice, or another
+   `models_keys` source) asks you to type the layer name. Without a terminal
+   it refuses unless you pass `--yes`. The history line then has
+   `weakened_required: true`.
+4. It checks the file's sha again just before writing. If the file changed
+   since it was read, it refuses rather than lose the other update.
+5. It writes the file atomically with mode `0600` and appends one history line.
+
+A refused value is never printed or logged: the error gives the path and the
+rule only. If a refused value looks like a credential, `set` also warns that
+it came in on the command line and may be in your shell history, so rotate it.
+
+`accepted_deviations` cannot be changed with `set`.
+
+### `settings accept-deviation`
+
+Accepts a repo's override of a required layer. It reads the repo's
+`.vulcan/settings.yaml` from the merged working branch of the checkout at
+`$VULCAN_CODE_ROOT/<repo>`, finds the deviation for that layer and adds
+`{repo, layer, reason_sha256, accepted_at}` to `accepted_deviations`.
+`reason_sha256` is the sha256 of the override's `reason`. When the repo edits
+the reason, the hash no longer matches and the deviation shows as not accepted
+until you run `accept-deviation` again. That replaces the old entry. Running it
+twice on the same reason writes nothing. The container, read-only and
+changed-on-disk refusals of `set` apply here too. Example output with no owner file:
 
 ```text
 settings: shipped:ours (no owner file)

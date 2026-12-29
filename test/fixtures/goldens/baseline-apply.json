@@ -1,0 +1,703 @@
+{
+  "scenario": "baseline-apply",
+  "description": "baseline --apply across the golden gods.yaml fleet",
+  "args": [
+    "baseline",
+    "--apply",
+    "--json",
+    "--no-multica",
+    "--gods-yaml",
+    "<ROOT>/pantheon/pantheon-v2/pantheon.gods.yaml"
+  ],
+  "exit": 0,
+  "stdout": {
+    "ok": true,
+    "apply": true,
+    "total": 3,
+    "compliant": 0,
+    "drifted": 3,
+    "applied": 3,
+    "failed": 0,
+    "results": [
+      {
+        "slug": "mdostal/pantheon-v2",
+        "source": "host",
+        "phase": "building",
+        "ok": false,
+        "workingBranch": "dev",
+        "waysOfWorking": "missing",
+        "hiveConfig": "missing",
+        "claudePointer": "no-claude-md",
+        "missingItems": [
+          "ways-of-working:missing",
+          "hive-config:missing"
+        ],
+        "action": {
+          "ok": true,
+          "wired": true,
+          "prUrl": "https://github.com/mdostal/pantheon-v2/pull/1",
+          "files": [
+            ".claude/rules/pantheon-ways-of-working.md",
+            "hive.config.yaml"
+          ],
+          "baseBranch": "dev",
+          "detail": "opened ways-of-working PR (.claude/rules/pantheon-ways-of-working.md, hive.config.yaml): https://github.com/mdostal/pantheon-v2/pull/1"
+        }
+      },
+      {
+        "slug": "mdostal/node-app",
+        "source": "god:node-app",
+        "phase": "building",
+        "ok": false,
+        "workingBranch": "dev",
+        "waysOfWorking": "missing",
+        "hiveConfig": "missing",
+        "claudePointer": "missing",
+        "missingItems": [
+          "ways-of-working:missing",
+          "hive-config:missing",
+          "claude-md:missing-pointer"
+        ],
+        "action": {
+          "ok": true,
+          "wired": true,
+          "prUrl": "https://github.com/mdostal/node-app/pull/1",
+          "files": [
+            ".claude/rules/pantheon-ways-of-working.md",
+            "hive.config.yaml",
+            "CLAUDE.md"
+          ],
+          "baseBranch": "dev",
+          "detail": "opened ways-of-working PR (.claude/rules/pantheon-ways-of-working.md, hive.config.yaml, CLAUDE.md): https://github.com/mdostal/node-app/pull/1"
+        }
+      },
+      {
+        "slug": "mdostal/bare-app",
+        "source": "god:bare-app",
+        "phase": "spec",
+        "ok": false,
+        "workingBranch": "main",
+        "waysOfWorking": "missing",
+        "hiveConfig": "missing",
+        "claudePointer": "no-claude-md",
+        "missingItems": [
+          "ways-of-working:missing",
+          "hive-config:missing"
+        ],
+        "action": {
+          "ok": true,
+          "wired": true,
+          "prUrl": "https://github.com/mdostal/bare-app/pull/1",
+          "files": [
+            ".claude/rules/pantheon-ways-of-working.md",
+            "hive.config.yaml"
+          ],
+          "baseBranch": "main",
+          "detail": "opened ways-of-working PR (.claude/rules/pantheon-ways-of-working.md, hive.config.yaml): https://github.com/mdostal/bare-app/pull/1"
+        }
+      }
+    ]
+  },
+  "stderr": "",
+  "calls": [
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/pantheon-v2/contents/.claude/rules/pantheon-ways-of-working.md?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/pantheon-v2/contents/hive.config.yaml?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/pantheon-v2/contents/CLAUDE.md?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "pr",
+        "list",
+        "--repo",
+        "mdostal/pantheon-v2",
+        "--head",
+        "vulcan/pantheon-ways-of-working",
+        "--state",
+        "open",
+        "--json",
+        "url,number"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "clone",
+        "--quiet",
+        "--depth",
+        "1",
+        "--branch",
+        "dev",
+        "git@github.com:mdostal/pantheon-v2.git",
+        "<TMP>/vulcan-wow-pantheon-v2-XXXXXX"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<TMP>/vulcan-wow-pantheon-v2-XXXXXX",
+        "ls-remote",
+        "--exit-code",
+        "--heads",
+        "origin",
+        "vulcan/pantheon-ways-of-working"
+      ],
+      "code": 2
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<TMP>/vulcan-wow-pantheon-v2-XXXXXX",
+        "checkout",
+        "--quiet",
+        "-b",
+        "vulcan/pantheon-ways-of-working"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<TMP>/vulcan-wow-pantheon-v2-XXXXXX",
+        "add",
+        ".claude/rules/pantheon-ways-of-working.md",
+        "hive.config.yaml"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<TMP>/vulcan-wow-pantheon-v2-XXXXXX",
+        "commit",
+        "--quiet",
+        "-m",
+        "chore: wire Pantheon ways of working and Multica hive config (Vulcan)"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<TMP>/vulcan-wow-pantheon-v2-XXXXXX",
+        "push",
+        "--quiet",
+        "-u",
+        "origin",
+        "vulcan/pantheon-ways-of-working"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "pr",
+        "create",
+        "--repo",
+        "mdostal/pantheon-v2",
+        "--base",
+        "dev",
+        "--head",
+        "vulcan/pantheon-ways-of-working",
+        "--title",
+        "chore: wire Pantheon ways of working and Multica hive config (Vulcan)",
+        "--body",
+        "Wires Pantheon ways of working (.claude/rules/pantheon-ways-of-working.md, hive.config.yaml):\n- Mandates the full Hive loop (plan → grill → execute → test → verify → ship + Pantheon feedback)\n- Requires running full local tests before every PR and Pantheon local integration gate before merge\n- States the merge gate is the Pantheon gate steps; GitHub Actions is not used\n- Configures `hive.config.yaml` with `task_tracking.adapter: multica`\n"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/.claude/rules/pantheon-ways-of-working.md?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/hive.config.yaml?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/CLAUDE.md?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "pr",
+        "list",
+        "--repo",
+        "mdostal/node-app",
+        "--head",
+        "vulcan/pantheon-ways-of-working",
+        "--state",
+        "open",
+        "--json",
+        "url,number"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "clone",
+        "--quiet",
+        "--depth",
+        "1",
+        "--branch",
+        "dev",
+        "git@github.com:mdostal/node-app.git",
+        "<TMP>/vulcan-wow-node-app-XXXXXX"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<TMP>/vulcan-wow-node-app-XXXXXX",
+        "ls-remote",
+        "--exit-code",
+        "--heads",
+        "origin",
+        "vulcan/pantheon-ways-of-working"
+      ],
+      "code": 2
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<TMP>/vulcan-wow-node-app-XXXXXX",
+        "checkout",
+        "--quiet",
+        "-b",
+        "vulcan/pantheon-ways-of-working"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<TMP>/vulcan-wow-node-app-XXXXXX",
+        "add",
+        ".claude/rules/pantheon-ways-of-working.md",
+        "hive.config.yaml",
+        "CLAUDE.md"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<TMP>/vulcan-wow-node-app-XXXXXX",
+        "commit",
+        "--quiet",
+        "-m",
+        "chore: wire Pantheon ways of working and Multica hive config (Vulcan)"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<TMP>/vulcan-wow-node-app-XXXXXX",
+        "push",
+        "--quiet",
+        "-u",
+        "origin",
+        "vulcan/pantheon-ways-of-working"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "pr",
+        "create",
+        "--repo",
+        "mdostal/node-app",
+        "--base",
+        "dev",
+        "--head",
+        "vulcan/pantheon-ways-of-working",
+        "--title",
+        "chore: wire Pantheon ways of working and Multica hive config (Vulcan)",
+        "--body",
+        "Wires Pantheon ways of working (.claude/rules/pantheon-ways-of-working.md, hive.config.yaml, CLAUDE.md):\n- Mandates the full Hive loop (plan → grill → execute → test → verify → ship + Pantheon feedback)\n- Requires running full local tests before every PR and Pantheon local integration gate before merge\n- States the merge gate is the Pantheon gate steps; GitHub Actions is not used\n- Configures `hive.config.yaml` with `task_tracking.adapter: multica`\n"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/bare-app/branches/dev",
+        "--jq",
+        ".name"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/bare-app/branches/development",
+        "--jq",
+        ".name"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/bare-app/branches/develop",
+        "--jq",
+        ".name"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/bare-app",
+        "--jq",
+        ".default_branch"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/bare-app/contents/.claude/rules/pantheon-ways-of-working.md?ref=main",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/bare-app/contents/hive.config.yaml?ref=main",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/bare-app/contents/CLAUDE.md?ref=main",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "pr",
+        "list",
+        "--repo",
+        "mdostal/bare-app",
+        "--head",
+        "vulcan/pantheon-ways-of-working",
+        "--state",
+        "open",
+        "--json",
+        "url,number"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "clone",
+        "--quiet",
+        "--depth",
+        "1",
+        "--branch",
+        "main",
+        "git@github.com:mdostal/bare-app.git",
+        "<TMP>/vulcan-wow-bare-app-XXXXXX"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<TMP>/vulcan-wow-bare-app-XXXXXX",
+        "ls-remote",
+        "--exit-code",
+        "--heads",
+        "origin",
+        "vulcan/pantheon-ways-of-working"
+      ],
+      "code": 2
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<TMP>/vulcan-wow-bare-app-XXXXXX",
+        "checkout",
+        "--quiet",
+        "-b",
+        "vulcan/pantheon-ways-of-working"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<TMP>/vulcan-wow-bare-app-XXXXXX",
+        "add",
+        ".claude/rules/pantheon-ways-of-working.md",
+        "hive.config.yaml"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<TMP>/vulcan-wow-bare-app-XXXXXX",
+        "commit",
+        "--quiet",
+        "-m",
+        "chore: wire Pantheon ways of working and Multica hive config (Vulcan)"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<TMP>/vulcan-wow-bare-app-XXXXXX",
+        "push",
+        "--quiet",
+        "-u",
+        "origin",
+        "vulcan/pantheon-ways-of-working"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "pr",
+        "create",
+        "--repo",
+        "mdostal/bare-app",
+        "--base",
+        "main",
+        "--head",
+        "vulcan/pantheon-ways-of-working",
+        "--title",
+        "chore: wire Pantheon ways of working and Multica hive config (Vulcan)",
+        "--body",
+        "Wires Pantheon ways of working (.claude/rules/pantheon-ways-of-working.md, hive.config.yaml):\n- Mandates the full Hive loop (plan → grill → execute → test → verify → ship + Pantheon feedback)\n- Requires running full local tests before every PR and Pantheon local integration gate before merge\n- States the merge gate is the Pantheon gate steps; GitHub Actions is not used\n- Configures `hive.config.yaml` with `task_tracking.adapter: multica`\n"
+      ],
+      "code": 0
+    }
+  ],
+  "pushes": [
+    {
+      "repo": "mdostal/pantheon-v2",
+      "refs": [
+        {
+          "branch": "vulcan/pantheon-ways-of-working",
+          "created": true,
+          "commits": [
+            {
+              "message": "chore: wire Pantheon ways of working and Multica hive config (Vulcan)",
+              "files": [
+                {
+                  "path": ".claude/rules/pantheon-ways-of-working.md",
+                  "mode": "100644",
+                  "status": "A",
+                  "content": "# Pantheon Ways of Working\n\n> Managed by Vulcan (`vulcan baseline --apply` / `vulcan nurse` / `vulcan provision --kickoff`). Applies to every Pantheon and product repo and mirrors the top-level operator rules stored in Mnemosyne (`scope: top`).\n\n## 1. The Full Hive Loop (mandatory for every repo)\n\nEvery piece of work across every Pantheon and product repo runs the complete Hive loop — never skip steps or jump straight into ad-hoc untested code:\n\n1. **Plan:** Define the epic/story spec, acceptance criteria, system boundaries, and Multica tickets before writing code. Track planning artifacts and decisions in `.pHive/` / `docs/` and Multica.\n2. **Grill:** Pressure-test and collaboratively review the plan and architecture before building — challenge assumptions, trust boundaries, scope creep, edge cases, and Pantheon contracts early while changes are cheap.\n3. **Execute:** Branch from the repo's working branch (`dev` / `development`) as `<ticket-id>-<short-slug>`, push immediately, commit small focused increments referencing the ticket, and keep `.pHive/` and Multica updated as you go.\n4. **Test (local, mandatory before every PR):** Run the full local test, lint, typecheck, and build suite **before** opening or updating any PR. Cite the exact commands and pass/fail results.\n5. **Verify (local Pantheon integration gate + independent review):** Run the full local integration test gate hitting all parts of the app before merge, and obtain an independent reviewer verdict backed by live evidence. Absent evidence never counts as a pass.\n6. **Ship & feed back into Pantheon:** Review closer merges approved PRs to the working branch (`dev` / `development`); promote to `main` via release PR after full integration verification. Feed progress, durable decisions/lessons (Mnemosyne), ticket states (Multica), and god/product registry updates (`pantheon.gods.yaml`) back into Pantheon so the whole swarm stays aligned.\n\n## 2. Local testing before every PR (non-negotiable)\n\n- **Run the full local test, lint, typecheck, and build suite BEFORE opening or updating any PR.** Never push untested code and wait for GitHub Actions to tell you whether it passes — that is lazy, bad engineering practice, and wastes CI minutes and money.\n- In your PR description / ticket handoff, list every acceptance criterion with exact verification commands and pass/fail results.\n- **`scripts/verify` is the one local check.** It runs the repo's build, lint, typecheck and tests and is the same script the Pantheon gate runs. Never make it pass trivially: a repo with no tests gets tests, not an empty script.\n- **Enable the pre-push hook once per clone:** `git config core.hooksPath .githooks`. `.githooks/pre-push` runs `scripts/verify` before every push and refuses direct pushes to `main` and the working branch.\n\n## 3. Pantheon merge gate (run by Pantheon agents, not GitHub Actions)\n\n- The repo's merge gate is its **Pantheon gate steps**: the tenant registry's `gate_steps` (seeded from the repo's `pantheon.gods.yaml` entry, registered by Vulcan; by default `verify` → `scripts/verify`). The build lane runs them and reports them in the PR body's `<!-- pantheon-gate -->` block.\n- The review closer merges into the working branch (`dev` / `development`) only on a fresh GATE-PASS for the PR's head commit.\n\n## 4. GitHub Actions is not used\n\n- Do **not** add `.github/workflows` (no `ci.yml`, no `promote.yml`). Tests run locally and the merge gate runs through Pantheon. `vulcan maintain` reports an existing `.github/workflows` directory as drift to remove.\n- **NEVER stop, block, refuse to work, refuse to review, refuse to merge, or escalate because a GitHub Actions run is missing.** There is none to wait for; your local tests and the Pantheon gate are the evidence.\n\n## 5. Git flow & PR hygiene\n\n- Branch from the repo's working branch (`dev` unless the repo's own docs say `development` or `develop`) as `<ticket-id>-<short-slug>`, push immediately, commit and push as you go.\n- Update with `git merge origin/<working-branch>` — **never rebase, never force-push**.\n- Target PRs to the working branch (`dev` / `development`). Releases promote the working branch → `main` via a release PR after full integration testing.\n- Use real git identities and ticket-referenced commit messages; never placeholder authors (`x@x`, `t@t`).\n\n## 6. Pantheon systems & autonomous execution\n\n- **Task tracking (Multica):** `hive.config.yaml` uses `task_tracking.adapter: multica`. Track work, status transitions, and handoff comments on the Multica ticket.\n- **Memory (Mnemosyne):** Recall `top` and this repo's Mnemosyne scope before making architectural assumptions; record durable decisions, progress milestones, and corrections so lessons persist across the swarm.\n- **Secrets (Portunus):** Never commit or print secrets, tokens, or personal credentials. Resolve runtime secrets through Pantheon's `core-api` `/api/secrets/inject` facade.\n- **When to escalate (Consus) vs. decide:** Only escalate genuine human decisions (live money/billing switches, brand/product direction, irreversible external actions). Do **not** stop to ask basic process, git-flow, CI, or tooling questions answered here.\n\n## 7. Product standard: full UI, runs on its own, ends as a download\n\n- **Every product has a full UI for everything it holds and does.** Every entity it stores can be seen and edited there, and every action it takes can be started or watched there.\n- **It runs on its own**, with its own local store, for somebody who has no Pantheon.\n- **It ends as an app ordinary people can download** (desktop and/or mobile).\n- **Links to other products go through adapters and are optional.** The product still works when none of them is there.\n- Declare where the repo stands in `.pHive/project-profile.yaml` (`kind`, and `product_standard`: `ui`, `runs_alone`, `download`, `links_optional`). Libraries and one-off tools set `kind: library` / `kind: tool` and are exempt only with a written `exempt_reason`. `vulcan maintain` reports each item for every repo.\n- **A new product without a UI plan gets a planning ticket, never generated code.** Plan the UI (entities, actions, screens, local store, download target, optional links) first; build tickets come from that plan. See Vulcan's `docs/product-standard.md`.\n\n## 8. Use the hive's skills, by name (mandatory)\n\nWork runs through the `plugin-hive` skills. Do not do by hand what a skill below covers, and never swap in your own version of a skill the owner named: its agents, steps and output files are the point.\n\n| Work                                   | Skill                                                                                         |\n| -------------------------------------- | --------------------------------------------------------------------------------------------- |\n| Set up a repo or project               | `/plugin-hive:kickoff`                                                                        |\n| New bug or idea                        | `/plugin-hive:triage`                                                                         |\n| Plan anything larger than a small fix  | `/plugin-hive:plan` (it calls `grill`)                                                        |\n| Build planned stories                  | `/plugin-hive:execute`                                                                        |\n| Colours, type, spacing, voice          | `/plugin-hive:brand-system`                                                                   |\n| Logo                                   | `/plugin-hive:logo-exploration`                                                               |\n| Design tokens                          | `/plugin-hive:design-system`                                                                  |\n| New screen, flow or page               | `/plugin-hive:design`, then `/plugin-hive:design-review`                                      |\n| Built screen against its design        | `/plugin-hive:visual-qa`                                                                      |\n| Motion and finish                      | `/plugin-hive:polish-audit`                                                                   |\n| Tests                                  | `/plugin-hive:test`                                                                           |\n| Review of a change                     | `/plugin-hive:review`; `/plugin-hive:security-review` when it touches trust, secrets or input |\n| Evidence for each acceptance criterion | `/plugin-hive:verify`                                                                         |\n| Release                                | `/plugin-hive:ship`                                                                           |\n\n- **Order for anything with a UI:** brand, logo, tokens and motion rules are settled before the first screen is built, so every screen is built with them. Ariadne judges contrast in light and dark, and motion once its motion grading is available, before release.\n- **A tool the skill needs is missing** (an MCP server, an image model): run the same skill with another provider through Portunus. If that fails too, say which step did not run. Do not quietly replace the step.\n- **No plugin in your harness** (Codex, Gemini and others): read the skill's `SKILL.md` from the plugin and follow it step by step.\n- In the PR or ticket, name the skills you ran.\n"
+                },
+                {
+                  "path": "hive.config.yaml",
+                  "mode": "100644",
+                  "status": "A",
+                  "content": "# Hive configuration (consumer override layer; provisioned by Vulcan).\nschema_version: \"1.2\"\n\npaths:\n  state_dir: .pHive\n\ngit_flow:\n  default_pr_base: dev\n\ntask_tracking:\n  adapter: multica\n"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "repo": "mdostal/node-app",
+      "refs": [
+        {
+          "branch": "vulcan/pantheon-ways-of-working",
+          "created": true,
+          "commits": [
+            {
+              "message": "chore: wire Pantheon ways of working and Multica hive config (Vulcan)",
+              "files": [
+                {
+                  "path": ".claude/rules/pantheon-ways-of-working.md",
+                  "mode": "100644",
+                  "status": "A",
+                  "content": "# Pantheon Ways of Working\n\n> Managed by Vulcan (`vulcan baseline --apply` / `vulcan nurse` / `vulcan provision --kickoff`). Applies to every Pantheon and product repo and mirrors the top-level operator rules stored in Mnemosyne (`scope: top`).\n\n## 1. The Full Hive Loop (mandatory for every repo)\n\nEvery piece of work across every Pantheon and product repo runs the complete Hive loop — never skip steps or jump straight into ad-hoc untested code:\n\n1. **Plan:** Define the epic/story spec, acceptance criteria, system boundaries, and Multica tickets before writing code. Track planning artifacts and decisions in `.pHive/` / `docs/` and Multica.\n2. **Grill:** Pressure-test and collaboratively review the plan and architecture before building — challenge assumptions, trust boundaries, scope creep, edge cases, and Pantheon contracts early while changes are cheap.\n3. **Execute:** Branch from the repo's working branch (`dev` / `development`) as `<ticket-id>-<short-slug>`, push immediately, commit small focused increments referencing the ticket, and keep `.pHive/` and Multica updated as you go.\n4. **Test (local, mandatory before every PR):** Run the full local test, lint, typecheck, and build suite **before** opening or updating any PR. Cite the exact commands and pass/fail results.\n5. **Verify (local Pantheon integration gate + independent review):** Run the full local integration test gate hitting all parts of the app before merge, and obtain an independent reviewer verdict backed by live evidence. Absent evidence never counts as a pass.\n6. **Ship & feed back into Pantheon:** Review closer merges approved PRs to the working branch (`dev` / `development`); promote to `main` via release PR after full integration verification. Feed progress, durable decisions/lessons (Mnemosyne), ticket states (Multica), and god/product registry updates (`pantheon.gods.yaml`) back into Pantheon so the whole swarm stays aligned.\n\n## 2. Local testing before every PR (non-negotiable)\n\n- **Run the full local test, lint, typecheck, and build suite BEFORE opening or updating any PR.** Never push untested code and wait for GitHub Actions to tell you whether it passes — that is lazy, bad engineering practice, and wastes CI minutes and money.\n- In your PR description / ticket handoff, list every acceptance criterion with exact verification commands and pass/fail results.\n- **`scripts/verify` is the one local check.** It runs the repo's build, lint, typecheck and tests and is the same script the Pantheon gate runs. Never make it pass trivially: a repo with no tests gets tests, not an empty script.\n- **Enable the pre-push hook once per clone:** `git config core.hooksPath .githooks`. `.githooks/pre-push` runs `scripts/verify` before every push and refuses direct pushes to `main` and the working branch.\n\n## 3. Pantheon merge gate (run by Pantheon agents, not GitHub Actions)\n\n- The repo's merge gate is its **Pantheon gate steps**: the tenant registry's `gate_steps` (seeded from the repo's `pantheon.gods.yaml` entry, registered by Vulcan; by default `verify` → `scripts/verify`). The build lane runs them and reports them in the PR body's `<!-- pantheon-gate -->` block.\n- The review closer merges into the working branch (`dev` / `development`) only on a fresh GATE-PASS for the PR's head commit.\n\n## 4. GitHub Actions is not used\n\n- Do **not** add `.github/workflows` (no `ci.yml`, no `promote.yml`). Tests run locally and the merge gate runs through Pantheon. `vulcan maintain` reports an existing `.github/workflows` directory as drift to remove.\n- **NEVER stop, block, refuse to work, refuse to review, refuse to merge, or escalate because a GitHub Actions run is missing.** There is none to wait for; your local tests and the Pantheon gate are the evidence.\n\n## 5. Git flow & PR hygiene\n\n- Branch from the repo's working branch (`dev` unless the repo's own docs say `development` or `develop`) as `<ticket-id>-<short-slug>`, push immediately, commit and push as you go.\n- Update with `git merge origin/<working-branch>` — **never rebase, never force-push**.\n- Target PRs to the working branch (`dev` / `development`). Releases promote the working branch → `main` via a release PR after full integration testing.\n- Use real git identities and ticket-referenced commit messages; never placeholder authors (`x@x`, `t@t`).\n\n## 6. Pantheon systems & autonomous execution\n\n- **Task tracking (Multica):** `hive.config.yaml` uses `task_tracking.adapter: multica`. Track work, status transitions, and handoff comments on the Multica ticket.\n- **Memory (Mnemosyne):** Recall `top` and this repo's Mnemosyne scope before making architectural assumptions; record durable decisions, progress milestones, and corrections so lessons persist across the swarm.\n- **Secrets (Portunus):** Never commit or print secrets, tokens, or personal credentials. Resolve runtime secrets through Pantheon's `core-api` `/api/secrets/inject` facade.\n- **When to escalate (Consus) vs. decide:** Only escalate genuine human decisions (live money/billing switches, brand/product direction, irreversible external actions). Do **not** stop to ask basic process, git-flow, CI, or tooling questions answered here.\n\n## 7. Product standard: full UI, runs on its own, ends as a download\n\n- **Every product has a full UI for everything it holds and does.** Every entity it stores can be seen and edited there, and every action it takes can be started or watched there.\n- **It runs on its own**, with its own local store, for somebody who has no Pantheon.\n- **It ends as an app ordinary people can download** (desktop and/or mobile).\n- **Links to other products go through adapters and are optional.** The product still works when none of them is there.\n- Declare where the repo stands in `.pHive/project-profile.yaml` (`kind`, and `product_standard`: `ui`, `runs_alone`, `download`, `links_optional`). Libraries and one-off tools set `kind: library` / `kind: tool` and are exempt only with a written `exempt_reason`. `vulcan maintain` reports each item for every repo.\n- **A new product without a UI plan gets a planning ticket, never generated code.** Plan the UI (entities, actions, screens, local store, download target, optional links) first; build tickets come from that plan. See Vulcan's `docs/product-standard.md`.\n\n## 8. Use the hive's skills, by name (mandatory)\n\nWork runs through the `plugin-hive` skills. Do not do by hand what a skill below covers, and never swap in your own version of a skill the owner named: its agents, steps and output files are the point.\n\n| Work                                   | Skill                                                                                         |\n| -------------------------------------- | --------------------------------------------------------------------------------------------- |\n| Set up a repo or project               | `/plugin-hive:kickoff`                                                                        |\n| New bug or idea                        | `/plugin-hive:triage`                                                                         |\n| Plan anything larger than a small fix  | `/plugin-hive:plan` (it calls `grill`)                                                        |\n| Build planned stories                  | `/plugin-hive:execute`                                                                        |\n| Colours, type, spacing, voice          | `/plugin-hive:brand-system`                                                                   |\n| Logo                                   | `/plugin-hive:logo-exploration`                                                               |\n| Design tokens                          | `/plugin-hive:design-system`                                                                  |\n| New screen, flow or page               | `/plugin-hive:design`, then `/plugin-hive:design-review`                                      |\n| Built screen against its design        | `/plugin-hive:visual-qa`                                                                      |\n| Motion and finish                      | `/plugin-hive:polish-audit`                                                                   |\n| Tests                                  | `/plugin-hive:test`                                                                           |\n| Review of a change                     | `/plugin-hive:review`; `/plugin-hive:security-review` when it touches trust, secrets or input |\n| Evidence for each acceptance criterion | `/plugin-hive:verify`                                                                         |\n| Release                                | `/plugin-hive:ship`                                                                           |\n\n- **Order for anything with a UI:** brand, logo, tokens and motion rules are settled before the first screen is built, so every screen is built with them. Ariadne judges contrast in light and dark, and motion once its motion grading is available, before release.\n- **A tool the skill needs is missing** (an MCP server, an image model): run the same skill with another provider through Portunus. If that fails too, say which step did not run. Do not quietly replace the step.\n- **No plugin in your harness** (Codex, Gemini and others): read the skill's `SKILL.md` from the plugin and follow it step by step.\n- In the PR or ticket, name the skills you ran.\n"
+                },
+                {
+                  "path": "CLAUDE.md",
+                  "mode": "100644",
+                  "status": "M",
+                  "content": "# node-app\n\nProject notes for agents.\n\n## Pantheon Ways of Working\n\nFollow `.claude/rules/pantheon-ways-of-working.md` (full Hive loop, run through the named `plugin-hive` skills: plan → grill → execute → test → verify → ship; local tests before every PR; Pantheon gate steps as the merge gate; GitHub Actions not used; Multica + Mnemosyne + Portunus rules).\n"
+                },
+                {
+                  "path": "hive.config.yaml",
+                  "mode": "100644",
+                  "status": "A",
+                  "content": "# Hive configuration (consumer override layer; provisioned by Vulcan).\nschema_version: \"1.2\"\n\npaths:\n  state_dir: .pHive\n\ngit_flow:\n  default_pr_base: dev\n\ntask_tracking:\n  adapter: multica\n"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "repo": "mdostal/bare-app",
+      "refs": [
+        {
+          "branch": "vulcan/pantheon-ways-of-working",
+          "created": true,
+          "commits": [
+            {
+              "message": "chore: wire Pantheon ways of working and Multica hive config (Vulcan)",
+              "files": [
+                {
+                  "path": ".claude/rules/pantheon-ways-of-working.md",
+                  "mode": "100644",
+                  "status": "A",
+                  "content": "# Pantheon Ways of Working\n\n> Managed by Vulcan (`vulcan baseline --apply` / `vulcan nurse` / `vulcan provision --kickoff`). Applies to every Pantheon and product repo and mirrors the top-level operator rules stored in Mnemosyne (`scope: top`).\n\n## 1. The Full Hive Loop (mandatory for every repo)\n\nEvery piece of work across every Pantheon and product repo runs the complete Hive loop — never skip steps or jump straight into ad-hoc untested code:\n\n1. **Plan:** Define the epic/story spec, acceptance criteria, system boundaries, and Multica tickets before writing code. Track planning artifacts and decisions in `.pHive/` / `docs/` and Multica.\n2. **Grill:** Pressure-test and collaboratively review the plan and architecture before building — challenge assumptions, trust boundaries, scope creep, edge cases, and Pantheon contracts early while changes are cheap.\n3. **Execute:** Branch from the repo's working branch (`dev` / `development`) as `<ticket-id>-<short-slug>`, push immediately, commit small focused increments referencing the ticket, and keep `.pHive/` and Multica updated as you go.\n4. **Test (local, mandatory before every PR):** Run the full local test, lint, typecheck, and build suite **before** opening or updating any PR. Cite the exact commands and pass/fail results.\n5. **Verify (local Pantheon integration gate + independent review):** Run the full local integration test gate hitting all parts of the app before merge, and obtain an independent reviewer verdict backed by live evidence. Absent evidence never counts as a pass.\n6. **Ship & feed back into Pantheon:** Review closer merges approved PRs to the working branch (`dev` / `development`); promote to `main` via release PR after full integration verification. Feed progress, durable decisions/lessons (Mnemosyne), ticket states (Multica), and god/product registry updates (`pantheon.gods.yaml`) back into Pantheon so the whole swarm stays aligned.\n\n## 2. Local testing before every PR (non-negotiable)\n\n- **Run the full local test, lint, typecheck, and build suite BEFORE opening or updating any PR.** Never push untested code and wait for GitHub Actions to tell you whether it passes — that is lazy, bad engineering practice, and wastes CI minutes and money.\n- In your PR description / ticket handoff, list every acceptance criterion with exact verification commands and pass/fail results.\n- **`scripts/verify` is the one local check.** It runs the repo's build, lint, typecheck and tests and is the same script the Pantheon gate runs. Never make it pass trivially: a repo with no tests gets tests, not an empty script.\n- **Enable the pre-push hook once per clone:** `git config core.hooksPath .githooks`. `.githooks/pre-push` runs `scripts/verify` before every push and refuses direct pushes to `main` and the working branch.\n\n## 3. Pantheon merge gate (run by Pantheon agents, not GitHub Actions)\n\n- The repo's merge gate is its **Pantheon gate steps**: the tenant registry's `gate_steps` (seeded from the repo's `pantheon.gods.yaml` entry, registered by Vulcan; by default `verify` → `scripts/verify`). The build lane runs them and reports them in the PR body's `<!-- pantheon-gate -->` block.\n- The review closer merges into the working branch (`dev` / `development`) only on a fresh GATE-PASS for the PR's head commit.\n\n## 4. GitHub Actions is not used\n\n- Do **not** add `.github/workflows` (no `ci.yml`, no `promote.yml`). Tests run locally and the merge gate runs through Pantheon. `vulcan maintain` reports an existing `.github/workflows` directory as drift to remove.\n- **NEVER stop, block, refuse to work, refuse to review, refuse to merge, or escalate because a GitHub Actions run is missing.** There is none to wait for; your local tests and the Pantheon gate are the evidence.\n\n## 5. Git flow & PR hygiene\n\n- Branch from the repo's working branch (`dev` unless the repo's own docs say `development` or `develop`) as `<ticket-id>-<short-slug>`, push immediately, commit and push as you go.\n- Update with `git merge origin/<working-branch>` — **never rebase, never force-push**.\n- Target PRs to the working branch (`dev` / `development`). Releases promote the working branch → `main` via a release PR after full integration testing.\n- Use real git identities and ticket-referenced commit messages; never placeholder authors (`x@x`, `t@t`).\n\n## 6. Pantheon systems & autonomous execution\n\n- **Task tracking (Multica):** `hive.config.yaml` uses `task_tracking.adapter: multica`. Track work, status transitions, and handoff comments on the Multica ticket.\n- **Memory (Mnemosyne):** Recall `top` and this repo's Mnemosyne scope before making architectural assumptions; record durable decisions, progress milestones, and corrections so lessons persist across the swarm.\n- **Secrets (Portunus):** Never commit or print secrets, tokens, or personal credentials. Resolve runtime secrets through Pantheon's `core-api` `/api/secrets/inject` facade.\n- **When to escalate (Consus) vs. decide:** Only escalate genuine human decisions (live money/billing switches, brand/product direction, irreversible external actions). Do **not** stop to ask basic process, git-flow, CI, or tooling questions answered here.\n\n## 7. Product standard: full UI, runs on its own, ends as a download\n\n- **Every product has a full UI for everything it holds and does.** Every entity it stores can be seen and edited there, and every action it takes can be started or watched there.\n- **It runs on its own**, with its own local store, for somebody who has no Pantheon.\n- **It ends as an app ordinary people can download** (desktop and/or mobile).\n- **Links to other products go through adapters and are optional.** The product still works when none of them is there.\n- Declare where the repo stands in `.pHive/project-profile.yaml` (`kind`, and `product_standard`: `ui`, `runs_alone`, `download`, `links_optional`). Libraries and one-off tools set `kind: library` / `kind: tool` and are exempt only with a written `exempt_reason`. `vulcan maintain` reports each item for every repo.\n- **A new product without a UI plan gets a planning ticket, never generated code.** Plan the UI (entities, actions, screens, local store, download target, optional links) first; build tickets come from that plan. See Vulcan's `docs/product-standard.md`.\n\n## 8. Use the hive's skills, by name (mandatory)\n\nWork runs through the `plugin-hive` skills. Do not do by hand what a skill below covers, and never swap in your own version of a skill the owner named: its agents, steps and output files are the point.\n\n| Work                                   | Skill                                                                                         |\n| -------------------------------------- | --------------------------------------------------------------------------------------------- |\n| Set up a repo or project               | `/plugin-hive:kickoff`                                                                        |\n| New bug or idea                        | `/plugin-hive:triage`                                                                         |\n| Plan anything larger than a small fix  | `/plugin-hive:plan` (it calls `grill`)                                                        |\n| Build planned stories                  | `/plugin-hive:execute`                                                                        |\n| Colours, type, spacing, voice          | `/plugin-hive:brand-system`                                                                   |\n| Logo                                   | `/plugin-hive:logo-exploration`                                                               |\n| Design tokens                          | `/plugin-hive:design-system`                                                                  |\n| New screen, flow or page               | `/plugin-hive:design`, then `/plugin-hive:design-review`                                      |\n| Built screen against its design        | `/plugin-hive:visual-qa`                                                                      |\n| Motion and finish                      | `/plugin-hive:polish-audit`                                                                   |\n| Tests                                  | `/plugin-hive:test`                                                                           |\n| Review of a change                     | `/plugin-hive:review`; `/plugin-hive:security-review` when it touches trust, secrets or input |\n| Evidence for each acceptance criterion | `/plugin-hive:verify`                                                                         |\n| Release                                | `/plugin-hive:ship`                                                                           |\n\n- **Order for anything with a UI:** brand, logo, tokens and motion rules are settled before the first screen is built, so every screen is built with them. Ariadne judges contrast in light and dark, and motion once its motion grading is available, before release.\n- **A tool the skill needs is missing** (an MCP server, an image model): run the same skill with another provider through Portunus. If that fails too, say which step did not run. Do not quietly replace the step.\n- **No plugin in your harness** (Codex, Gemini and others): read the skill's `SKILL.md` from the plugin and follow it step by step.\n- In the PR or ticket, name the skills you ran.\n"
+                },
+                {
+                  "path": "hive.config.yaml",
+                  "mode": "100644",
+                  "status": "A",
+                  "content": "# Hive configuration (consumer override layer; provisioned by Vulcan).\nschema_version: \"1.2\"\n\npaths:\n  state_dir: .pHive\n\ngit_flow:\n  default_pr_base: main\n\ntask_tracking:\n  adapter: multica\n"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "prs": [
+    {
+      "repo": "mdostal/pantheon-v2",
+      "base": "dev",
+      "head": "vulcan/pantheon-ways-of-working",
+      "title": "chore: wire Pantheon ways of working and Multica hive config (Vulcan)",
+      "body": "Wires Pantheon ways of working (.claude/rules/pantheon-ways-of-working.md, hive.config.yaml):\n- Mandates the full Hive loop (plan → grill → execute → test → verify → ship + Pantheon feedback)\n- Requires running full local tests before every PR and Pantheon local integration gate before merge\n- States the merge gate is the Pantheon gate steps; GitHub Actions is not used\n- Configures `hive.config.yaml` with `task_tracking.adapter: multica`\n"
+    },
+    {
+      "repo": "mdostal/node-app",
+      "base": "dev",
+      "head": "vulcan/pantheon-ways-of-working",
+      "title": "chore: wire Pantheon ways of working and Multica hive config (Vulcan)",
+      "body": "Wires Pantheon ways of working (.claude/rules/pantheon-ways-of-working.md, hive.config.yaml, CLAUDE.md):\n- Mandates the full Hive loop (plan → grill → execute → test → verify → ship + Pantheon feedback)\n- Requires running full local tests before every PR and Pantheon local integration gate before merge\n- States the merge gate is the Pantheon gate steps; GitHub Actions is not used\n- Configures `hive.config.yaml` with `task_tracking.adapter: multica`\n"
+    },
+    {
+      "repo": "mdostal/bare-app",
+      "base": "main",
+      "head": "vulcan/pantheon-ways-of-working",
+      "title": "chore: wire Pantheon ways of working and Multica hive config (Vulcan)",
+      "body": "Wires Pantheon ways of working (.claude/rules/pantheon-ways-of-working.md, hive.config.yaml):\n- Mandates the full Hive loop (plan → grill → execute → test → verify → ship + Pantheon feedback)\n- Requires running full local tests before every PR and Pantheon local integration gate before merge\n- States the merge gate is the Pantheon gate steps; GitHub Actions is not used\n- Configures `hive.config.yaml` with `task_tracking.adapter: multica`\n"
+    }
+  ],
+  "issues": [],
+  "multica": {
+    "agent": [
+      {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "name": "auriga-build",
+        "runtime_id": "22222222-2222-4222-8222-222222222222",
+        "model": "claude-opus-5-5",
+        "permission_mode": "public_to",
+        "invocation_targets": [
+          {
+            "target_type": "workspace"
+          }
+        ],
+        "instructions": "You are agent \"auriga-build\" (id 11111111-1111-4111-8111-111111111111).\nAdd the trailer Pantheon-Agent: auriga-build (11111111-1111-4111-8111-111111111111).\n"
+      }
+    ],
+    "runtime": [
+      {
+        "id": "22222222-2222-4222-8222-222222222222",
+        "name": "golden-runtime",
+        "provider": "claude",
+        "status": "online"
+      }
+    ]
+  }
+}

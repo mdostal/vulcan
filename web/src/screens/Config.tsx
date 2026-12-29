@@ -28,6 +28,11 @@
 // Missing-config state: GET /config resolves to `null` (api.ts's
 // getConfig()) when hive.config.yaml doesn't exist yet — rendered as a
 // clear "not configured yet" message rather than an empty-looking form.
+//
+// Look (vs-19): .pHive/design/app-look/7-config.html. GET /config returns
+// only the parsed file, not the repo's name or the file's full path, so the
+// band names the file as it is found (hive.config.yaml at the root of the
+// repo Vulcan runs in). Settings has no route yet, so its line is plain text.
 import { useEffect, useState } from 'react';
 import {
   getConfig,
@@ -35,38 +40,35 @@ import {
   type HiveConfig,
   type HiveConfigDeveloper
 } from '../api';
+import { Band, EmberScope, Icon, Mark, Waiting, useEmber } from '../parts';
 
 function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-/** One editable text field, independently dirty-tracked and saved — mirrors
- *  WorkspaceDetail.tsx's EditableField exactly (draft state, disabled-until-
- *  dirty Save button, inline error on failure, edit buffer never reverted). */
-function EditableTextField({
-  id,
-  label,
-  value,
-  onSave
-}: {
-  id: string;
-  label: string;
-  value: string;
-  onSave: (next: string) => Promise<void>;
-}) {
+/** The draft, the save and its outcome for one field — the same pattern as
+ *  WorkspaceDetail.tsx's EditableField (draft state, disabled-until-dirty
+ *  Save button, inline error on failure, edit buffer never reverted). */
+function useFieldSave<T>(id: string, value: T, onSave: (next: T) => Promise<void>) {
   const [draft, setDraft] = useState(value);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Only for the look: "Saved" stays under the field until it is changed again.
+  const [saved, setSaved] = useState(false);
 
   useEffect(() => {
     setDraft(value);
   }, [value]);
+
+  const changed = draft !== value;
+  const { go, touch } = useEmber(id, changed);
 
   async function handleSave() {
     setError(null);
     setSaving(true);
     try {
       await onSave(draft);
+      setSaved(true);
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -74,14 +76,85 @@ function EditableTextField({
     }
   }
 
+  function change(next: T) {
+    setDraft(next);
+    setSaved(false);
+    touch();
+  }
+
+  return { draft, change, saving, error, saved, changed, go, handleSave };
+}
+
+type Field = ReturnType<typeof useFieldSave<never>>;
+
+function fieldClass(field: Pick<Field, 'changed' | 'error'>, extra = ''): string {
+  return `editable-field${extra}${field.changed ? ' changed' : ''}${field.error ? ' failed' : ''}`;
+}
+
+function SaveButton({ field, label }: { field: Pick<Field, 'go' | 'saving' | 'changed' | 'handleSave'>; label: string }) {
   return (
-    <div className="editable-field">
-      <label htmlFor={id}>{label}</label>
-      <input id={id} value={draft} onChange={(event) => setDraft(event.target.value)} />
-      <button type="button" onClick={handleSave} disabled={saving || draft === value}>
-        {saving ? 'Saving…' : 'Save'}
-      </button>
-      {error && <p role="alert">{error}</p>}
+    <button
+      className={`btn${field.go ? ' go' : ''}`}
+      type="button"
+      onClick={field.handleSave}
+      disabled={field.saving || !field.changed}
+    >
+      {field.saving ? 'Saving…' : 'Save'}
+      <span className="sr"> {label}</span>
+    </button>
+  );
+}
+
+function Outcome({ id, field }: { id: string; field: Pick<Field, 'error' | 'changed' | 'saved'> }) {
+  return field.error ? (
+    <p className="err" role="alert" id={`${id}-e`}>
+      <Icon name="cross" />
+      <span>Not saved: {field.error}</span>
+    </p>
+  ) : (
+    <Mark state={field.changed ? 'changed' : field.saved ? 'saved' : 'idle'} />
+  );
+}
+
+function describedBy(id: string, error: string | null): string {
+  return error ? `${id}-h ${id}-e` : `${id}-h`;
+}
+
+/** One editable text field, independently dirty-tracked and saved. */
+function EditableTextField({
+  id,
+  label,
+  hint,
+  value,
+  onSave
+}: {
+  id: string;
+  label: string;
+  hint: string;
+  value: string;
+  onSave: (next: string) => Promise<void>;
+}) {
+  const field = useFieldSave(id, value, onSave);
+  return (
+    <div className={fieldClass(field)}>
+      <label className="fl" htmlFor={id}>
+        {label}
+      </label>
+      <p className="hint" id={`${id}-h`}>
+        {hint}
+      </p>
+      <div className="fr">
+        <input
+          className={`field${field.error ? ' bad' : ''}`}
+          id={id}
+          value={field.draft}
+          aria-invalid={field.error ? true : undefined}
+          aria-describedby={describedBy(id, field.error)}
+          onChange={(event) => field.change(event.target.value)}
+        />
+        <SaveButton field={field} label={label} />
+      </div>
+      <Outcome id={id} field={field} />
     </div>
   );
 }
@@ -91,58 +164,53 @@ function EditableTextField({
 function EditableCheckboxField({
   id,
   label,
+  hint,
   value,
   onSave
 }: {
   id: string;
   label: string;
+  hint: string;
   value: boolean;
   onSave: (next: boolean) => Promise<void>;
 }) {
-  const [draft, setDraft] = useState(value);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setDraft(value);
-  }, [value]);
-
-  async function handleSave() {
-    setError(null);
-    setSaving(true);
-    try {
-      await onSave(draft);
-    } catch (err) {
-      setError(errorText(err));
-    } finally {
-      setSaving(false);
-    }
-  }
-
+  const field = useFieldSave(id, value, onSave);
   return (
-    <div className="editable-field">
-      <label htmlFor={id}>
-        <input
-          id={id}
-          type="checkbox"
-          checked={draft}
-          onChange={(event) => setDraft(event.target.checked)}
-        />{' '}
-        {label}
-      </label>
-      <button type="button" onClick={handleSave} disabled={saving || draft === value}>
-        {saving ? 'Saving…' : 'Save'}
-      </button>
-      {error && <p role="alert">{error}</p>}
+    <div className={fieldClass(field, ' check')}>
+      <p className="hint" id={`${id}-h`}>
+        {hint}
+      </p>
+      <div className="fr">
+        <label className="tick" htmlFor={id}>
+          <input
+            id={id}
+            type="checkbox"
+            checked={field.draft}
+            aria-describedby={describedBy(id, field.error)}
+            onChange={(event) => field.change(event.target.checked)}
+          />
+          {label}
+        </label>
+        <SaveButton field={field} label={label} />
+      </div>
+      <Outcome id={id} field={field} />
     </div>
   );
 }
 
-const DEVELOPER_FIELDS: Array<{ key: keyof HiveConfigDeveloper; label: string }> = [
-  { key: 'pr_style', label: 'PR style' },
-  { key: 'commit_granularity', label: 'Commit granularity' },
-  { key: 'review_depth', label: 'Review depth' },
-  { key: 'notes', label: 'Notes' }
+const DEVELOPER_FIELDS: Array<{ key: keyof HiveConfigDeveloper; label: string; hint: string }> = [
+  { key: 'review_depth', label: 'Review depth', hint: 'How closely changes are reviewed: thorough, standard or light.' },
+  {
+    key: 'pr_style',
+    label: 'PR style',
+    hint: 'How a pull request is put together: single-commit, squash-merge, atomic-prs or bundled.'
+  },
+  {
+    key: 'commit_granularity',
+    label: 'Commit granularity',
+    hint: 'One commit for each change (fine), task (medium) or story (coarse).'
+  },
+  { key: 'notes', label: 'Notes', hint: 'Anything else the agents should know about how you work.' }
 ];
 
 export function Config() {
@@ -196,51 +264,96 @@ export function Config() {
   }
 
   return (
-    <section>
-      <h1>Config</h1>
+    <EmberScope>
+      <Band>
+        <div className="bh">
+          <div>
+            <h1>Repo config</h1>
+            <p className="say">What the hive does in this repo, and only there.</p>
+          </div>
+          <dl className="facts">
+            <div>
+              <dt>File</dt>
+              <dd className="mono">hive.config.yaml</dd>
+            </div>
+          </dl>
+        </div>
+        <p className="count">What holds for every repo is in Settings.</p>
+      </Band>
+      <div className="in body">
+        {loadError && (
+          <div className="note n-error over" role="alert">
+            <Icon name="cross" />
+            <div>
+              <p>
+                <b>Failed to load config:</b> {loadError}
+              </p>
+              <p>Reload the page; if it comes back, close Vulcan and open it again.</p>
+            </div>
+          </div>
+        )}
+        {!loadError && config === undefined && (
+          <div className="blank over">
+            <Waiting>Loading config…</Waiting>
+          </div>
+        )}
+        {!loadError && config === null && (
+          <div className="blank over">
+            <p className="big">Not configured yet — no hive.config.yaml found.</p>
+            <p>Vulcan writes this file when it sets up the repo.</p>
+          </div>
+        )}
 
-      {loadError && <p role="alert">Failed to load config: {loadError}</p>}
-      {!loadError && config === undefined && <p>Loading config…</p>}
-      {!loadError && config === null && <p>Not configured yet — no hive.config.yaml found.</p>}
-
-      {!loadError && config !== undefined && config !== null && (
-        <>
-          <h2>Metrics</h2>
-          <EditableCheckboxField
-            id="config-metrics-enabled"
-            label="Enabled"
-            value={config.metrics?.enabled ?? false}
-            onSave={saveMetricsEnabled}
-          />
-
-          <h2>Execution</h2>
-          <EditableTextField
-            id="config-execution-default-methodology"
-            label="Default methodology"
-            value={config.execution?.default_methodology ?? ''}
-            onSave={saveExecutionMethodology}
-          />
-
-          <h2>Developer</h2>
-          {DEVELOPER_FIELDS.map(({ key, label }) => (
-            <EditableTextField
-              key={key}
-              id={`config-developer-${key.replace(/_/g, '-')}`}
-              label={label}
-              value={config.developer?.[key] ?? ''}
-              onSave={(next) => saveDeveloperField(key, next)}
-            />
-          ))}
-
-          <h2>Planning</h2>
-          <EditableCheckboxField
-            id="config-planning-collaborative-review"
-            label="Collaborative review"
-            value={config.planning?.collaborative_review ?? false}
-            onSave={savePlanningCollaborativeReview}
-          />
-        </>
-      )}
-    </section>
+        {!loadError && config !== undefined && config !== null && (
+          <div className="cfg over">
+            <section className="card">
+              <h2>Developer</h2>
+              {DEVELOPER_FIELDS.map(({ key, label, hint }) => (
+                <EditableTextField
+                  key={key}
+                  id={`config-developer-${key.replace(/_/g, '-')}`}
+                  label={label}
+                  hint={hint}
+                  value={config.developer?.[key] ?? ''}
+                  onSave={(next) => saveDeveloperField(key, next)}
+                />
+              ))}
+            </section>
+            <div className="stack">
+              <section className="card">
+                <h2>Execution</h2>
+                <EditableTextField
+                  id="config-execution-default-methodology"
+                  label="Default methodology"
+                  hint="How work is done when a plan does not say."
+                  value={config.execution?.default_methodology ?? ''}
+                  onSave={saveExecutionMethodology}
+                />
+              </section>
+              <section className="card">
+                <h2>Planning</h2>
+                <EditableCheckboxField
+                  id="config-planning-collaborative-review"
+                  label="Collaborative review"
+                  hint="Plans are reviewed by a team of agents before work starts."
+                  value={config.planning?.collaborative_review ?? false}
+                  onSave={savePlanningCollaborativeReview}
+                />
+              </section>
+              <section className="card">
+                <h2>Metrics</h2>
+                <EditableCheckboxField
+                  id="config-metrics-enabled"
+                  label="Enabled"
+                  hint="The hive writes down how its runs went."
+                  value={config.metrics?.enabled ?? false}
+                  onSave={saveMetricsEnabled}
+                />
+              </section>
+            </div>
+          </div>
+        )}
+      </div>
+    </EmberScope>
   );
 }

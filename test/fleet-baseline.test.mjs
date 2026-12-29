@@ -6,13 +6,13 @@ import path from 'node:path';
 import {
   resolveWorkingBranch,
   auditWaysOfWorking,
-  WAYS_OF_WORKING_TEMPLATE,
   WAYS_OF_WORKING_REL_PATH
 } from '../lib/ways-of-working.mjs';
 import { collectFleetRepos, runFleetBaseline, formatFleetReport } from '../lib/fleet-baseline.mjs';
+import { renderRules } from '../lib/rule-file.mjs';
 
 test('template mandates the full Hive loop (plan, grill, execute, test, verify, ship)', () => {
-  const tpl = fs.readFileSync(WAYS_OF_WORKING_TEMPLATE, 'utf8');
+  const tpl = renderRules();
   assert.match(tpl, /Full Hive Loop/i);
   for (const stage of ['Plan', 'Grill', 'Execute', 'Test', 'Verify', 'Ship']) {
     assert.match(tpl, new RegExp(`\\*\\*${stage}`, 'i'), `missing stage ${stage}`);
@@ -43,7 +43,7 @@ test('resolveWorkingBranch picks dev, development, or falls back to default_bran
 });
 
 test('auditWaysOfWorking distinguishes compliant, drifted, and missing repos', () => {
-  const tpl = fs.readFileSync(WAYS_OF_WORKING_TEMPLATE, 'utf8');
+  const tpl = renderRules();
   const b64 = (s) => Buffer.from(s, 'utf8').toString('base64');
 
   const okRun = (cmd, args) => {
@@ -134,7 +134,7 @@ gods:
 });
 
 test('runFleetBaseline and formatFleetReport summarize compliant vs drifted repos', () => {
-  const tpl = fs.readFileSync(WAYS_OF_WORKING_TEMPLATE, 'utf8');
+  const tpl = renderRules();
   const b64 = (s) => Buffer.from(s, 'utf8').toString('base64');
   const fakeRun = (cmd, args) => {
     const p = args[1] || '';

@@ -141,7 +141,7 @@ not_chosen:  # no answer yet. It is not a strictness
   says: "Vulcan writes and checks nothing here until you choose."
   never: "Red, a cross, an unticked box, an empty cell, a dash alone, or the words no, none, off, missing or disabled"
 differences:  # a repo that does not follow a layer. Read only: the repo decides, Vulcan reports
-  with_reason: {word: "Advisory", shape: "outline, and a small page with lines", colour: advisory, says: "Differs, reason given. The reason is shown in full."}
+  with_reason: {word: "Advisory", shape: "outline, and a small page: with lines when a reason is given, empty when none is", colour: advisory, says: "Differs, and only advice. A reason is shown in full; without one it says No reason written."}
   without_reason: {word: "Blocking", shape: "solid fill, and a barred octagon", colour: blocking_fill, says: "Differs from a required layer, no reason written."}
 mould:  # the brand's own shape
   rule: "A choice and the empty place for it have the same size and the same corners. Choosing fills the mould; nothing else moves."

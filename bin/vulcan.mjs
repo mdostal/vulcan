@@ -14,6 +14,9 @@
 //   vulcan agents provision         create the agents pantheon.gods.yaml maps
 //   vulcan metrics                  summarize the local run log (TTR, success rate)
 //   vulcan settings show|get <layer> read the owner settings (read-only)
+//   vulcan settings set <layer> ...  change one layer (validated, history, weaken confirm)
+//   vulcan settings accept-deviation <owner/repo> <layer>  accept a required-layer deviation
+//   vulcan settings init [--set ours|plain]  first-run walk over the 16 layers, one atomic write
 //   vulcan reap                     report merged worktrees and stale scratch (report-only)
 //
 // Provisioning shells out to gh / git / multica; all of it is idempotent.
@@ -65,7 +68,24 @@ import { oneShotResult } from '../lib/one-shot.mjs';
 import { GOD_PHASES, GOD_SHAPES } from '../lib/gods-yaml.mjs';
 import { runAgentsProvision } from '../lib/agent-provision.mjs';
 import { planReap, formatReapReport, DEFAULTS as REAP_DEFAULTS } from '../lib/reap.mjs';
-import { loadSettings, LAYER_IDS, layerRow, formatSettingsShow, formatSettingsGet } from '../lib/settings.mjs';
+import {
+  runSettingsSet,
+  runAcceptDeviation,
+  readMergedOverride,
+  withRepoOverride,
+  lastHistoryEntry,
+  formatHistoryEntry
+} from '../lib/settings-write.mjs';
+import { runSettingsInit, lineAsker } from '../lib/settings-walk.mjs';
+import {
+  loadSettings,
+  provenance,
+  LAYER_IDS,
+  layerRow,
+  formatSettingsShow,
+  formatSettingsGet
+} from '../lib/settings.mjs';
+import { placePath, placeValue } from '../lib/layer-records.mjs';
 import readline from 'node:readline/promises';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -83,10 +103,53 @@ try {
   process.exit(2);
 }
 const { flags, pos, flagVal, flagVals } = parsed;
-// --code-root/--meta-repo (or VULCAN_CODE_ROOT/VULCAN_META_REPO): where local
-// checkouts and the meta repo live, so import reuses an existing checkout.
-const paths = () =>
-  resolvePaths({ codeRoot: flagVal('--code-root'), metaRepo: flagVal('--meta-repo') });
+// vs-03: these commands load settings once per run (loadSettings(), the only
+// settings reader) and pass the loaded object down as `settings`; every
+// result and run-log record they write carries its provenance.
+const SETTINGS_COMMANDS = new Set([
+  'provision',
+  'import',
+  'maintain',
+  'nurse',
+  'baseline',
+  'fleet',
+  'kickoff'
+]);
+let loadedSettings;
+function runSettings() {
+  if (loadedSettings === undefined) {
+    try {
+      loadedSettings = loadSettings({
+        codeRoot: flagVal('--code-root') || process.env.VULCAN_CODE_ROOT || undefined
+      });
+    } catch (e) {
+      loadedSettings = null;
+      die(e.message);
+    }
+  }
+  return loadedSettings;
+}
+const settingsProv = () => (loadedSettings ? provenance(loadedSettings) : undefined);
+// --code-root/--meta-repo (or VULCAN_CODE_ROOT/VULCAN_META_REPO, then the
+// settings' places.code_root/meta_repo): where local checkouts and the meta
+// repo live, so import reuses an existing checkout.
+const paths = () => {
+  const settings = SETTINGS_COMMANDS.has(cmd) ? runSettings() : null;
+  const codeRoot =
+    flagVal('--code-root') ||
+    process.env.VULCAN_CODE_ROOT ||
+    (settings && placePath(settings, 'code_root')) ||
+    undefined;
+  let metaRepo = flagVal('--meta-repo') || process.env.VULCAN_META_REPO;
+  const metaPlace = settings && !metaRepo ? placeValue(settings, 'meta_repo') : null;
+  if (typeof metaPlace === 'string' && metaPlace.trim()) {
+    // A bare name lives under the code root; a path is used as it is.
+    metaRepo = /^(~|\/)/.test(metaPlace)
+      ? placePath(settings, 'meta_repo')
+      : path.join(resolvePaths({ codeRoot }).codeRoot, metaPlace);
+  }
+  return resolvePaths({ codeRoot, metaRepo });
+};
 // --profile (or VULCAN_MULTICA_PROFILE): the multica CLI profile every Multica
 // call targets; with neither, the CLI's default config (PANT-1312). The env
 // fallback itself lives in lib/multica-workspace.mjs's resolveProfile().
@@ -102,15 +165,24 @@ function out(obj) {
 function die(msg) {
   console.error(`vulcan: ${msg}`);
   if (jsonMode) {
-    console.log(JSON.stringify({ ok: false, command: cmd, error: msg, run_log: runLogPath() }));
+    const settings = settingsProv();
+    console.log(
+      JSON.stringify({
+        ok: false,
+        command: cmd,
+        error: msg,
+        run_log: runLogPath(),
+        ...(settings ? { settings } : {})
+      })
+    );
   }
   process.exit(1);
 }
 // Print a provision/import report: the full record by default, the one-shot
 // document under --json (exit code 1 when any step failed).
 function report(rep) {
-  if (!jsonMode) return out(rep);
-  const doc = oneShotResult(cmd, rep, { runLog: runLogPath() });
+  if (!jsonMode) return out({ ...rep, settings: settingsProv() });
+  const doc = oneShotResult(cmd, rep, { runLog: runLogPath(), settings: settingsProv() });
   console.log(JSON.stringify(doc));
   if (!doc.ok) process.exitCode = 1;
 }
@@ -251,8 +323,8 @@ Usage:
                    excepted, manual). With no repos, audits the same fleet as baseline.
   vulcan baseline  [--apply] [--json] [--gods-yaml <path>] [--pantheon-home <path>] [--repos <a/b,c/d>] [--no-multica]
                    audits every active Pantheon/product repo against the full Hive loop baseline
-                   (.claude/rules/pantheon-ways-of-working.md, hive.config.yaml Multica adapter,
-                   CLAUDE.md pointer). Report-only by default; --apply opens idempotent PRs on
+                   (the rule file rendered from the owner settings, .claude/rules/pantheon-ways-of-working.md
+                   under "ours"; hive.config.yaml Multica adapter; CLAUDE.md pointer). Report-only by default; --apply opens idempotent PRs on
                    every drifted repo's working branch without touching local checkouts.
                    --repos audits only those repos. --gods-yaml must exist. --pantheon-home is
                    the same directory maintain/provision take (pantheon-v2's parent or the
@@ -314,12 +386,30 @@ Usage:
                    summarize the local run log (\${VULCAN_HOME:-~/.vulcan}/runs.jsonl) that every
                    provision/import/verify/skill install run appends to: run count, success rate,
                    p50/p95 Time-To-Ready of successful provisions, per-step failure counts.
-  vulcan settings show [--json] [--code-root <dir>]
+  vulcan settings show [--json] [--repo <owner/repo>] [--code-root <dir>]
   vulcan settings get <layer> [--json]
                    read-only view of the owner settings: VULCAN_SETTINGS, else
                    \${VULCAN_HOME:-~/.vulcan}/settings.yaml, else the shipped "ours" set.
-                   show prints all 16 layers with choice, strictness, why and source;
-                   open layers print "open (not chosen yet)". get prints one layer.
+                   show prints all 16 layers with choice, strictness, why and source
+                   (shipped, owner, or override@sha with --repo) and the last history
+                   entry; open layers print "open (not chosen yet)". get prints one layer.
+  vulcan settings set <layer> [--choice X] [--strictness Y] [--why "..."] [--detail k=v]...
+                   [--source S] [--ref R]... [--yes]
+                   change one layer of the owner file: the whole result is validated, the
+                   file is written atomically (0600) only if nobody changed it meanwhile,
+                   and one line goes to settings-history.jsonl. Lowering a required layer
+                   asks for confirmation (or --yes). Refused inside the container
+                   (VULCAN_CONTAINER=1) and on a read-only file.
+  vulcan settings init [--set ours|plain] [--yes] [--force]
+                   first-run walk: one step per layer with the set's choice, strictness and
+                   why filled in. Enter keeps it, typing changes it, s skips (records not
+                   chosen). A layer the set leaves open starts empty. Validated, then written
+                   once (0600) with base recorded; an interrupt writes nothing. --yes writes
+                   the set unchanged. Refuses an existing owner file (use settings set, or
+                   --force to replace it) and inside the container (VULCAN_CONTAINER=1).
+  vulcan settings accept-deviation <owner/repo> <layer> [--branch <b>] [--code-root <dir>]
+                   accept a repo's override of a required layer: records the hash of the
+                   reason in its merged .vulcan/settings.yaml (origin/<working branch>).
                    See docs/settings.md.
 
 Provision makes a repo whose build stories LAND: repo exists, has a default
@@ -339,6 +429,7 @@ async function main() {
         () =>
           provision(pos[0], {
             ...paths(),
+            settings: runSettings(),
             profile: multicaProfile(),
             name: flagVal('--name'),
             public: flags.has('--public'),
@@ -366,7 +457,8 @@ async function main() {
             // auriga-build.
             referenceAgent: flagVal('--reference-agent')
           }),
-        provisionRecord
+        provisionRecord,
+        { settings: provenance(runSettings()) }
       );
       report(rep);
       break;
@@ -385,6 +477,7 @@ async function main() {
         () =>
           provision(pos[0], {
             ...paths(),
+            settings: runSettings(),
             profile: multicaProfile(),
             name: flagVal('--name'),
             public: flags.has('--public'),
@@ -409,7 +502,8 @@ async function main() {
             // auriga-build.
             referenceAgent: flagVal('--reference-agent')
           }),
-        provisionRecord
+        provisionRecord,
+        { settings: provenance(runSettings()) }
       );
       if (verifyOnly) {
         // provision() already short-circuited before its executor loop (see
@@ -433,14 +527,24 @@ async function main() {
     }
     case 'maintain': {
       if (!pos[0]) die('maintain needs <owner/repo>');
-      const rep = await maintain(pos[0], {
-        fix: flags.has('--fix'),
-        pantheonHome: pantheonHomeFlag(),
-        gateSteps: gateStepFlags(),
-        promotionThresholds: promotionThresholdFlags()
-      });
-      if (flags.has('--json')) out(rep);
-      else console.log(formatMaintainReport(rep));
+      const fix = flags.has('--fix');
+      const settings = runSettings();
+      const rep = await withRunLog(
+        'maintain',
+        pos[0],
+        () =>
+          maintain(pos[0], {
+            fix,
+            settings,
+            pantheonHome: pantheonHomeFlag(),
+            gateSteps: gateStepFlags(),
+            promotionThresholds: promotionThresholdFlags()
+          }),
+        (r) => maintainRecord(r, { fix }),
+        { settings: provenance(settings) }
+      );
+      if (flags.has('--json')) out({ ...rep, settings: provenance(settings) });
+      else console.log(`${formatMaintainReport(rep)}\n${settingsLine(settings)}`);
       if (!rep.ok) process.exitCode = 1;
       break;
     }
@@ -449,8 +553,11 @@ async function main() {
       const { slug, repo } = parseSlug(pos[0]);
       const dry = flags.has('--dry');
       const runFix = !flags.has('--no-fix') && !dry;
+      const settings = runSettings();
+      const startedAt = Date.now();
       const maintainRep = await maintain(slug, {
         fix: runFix,
+        settings,
         pantheonHome: pantheonHomeFlag(),
         gateSteps: gateStepFlags()
       });
@@ -473,7 +580,8 @@ async function main() {
             repo,
             baseBranch,
             localVerify: true,
-            kickoff
+            kickoff,
+            settings
           });
       // vulcan#60: remove gate/promotion workflows whose replacement is
       // registered, in their own PR. Deploy/release/other never go here.
@@ -517,8 +625,25 @@ async function main() {
         maintain: maintainRep,
         waysOfWorking: wowRep,
         workflows: wfRep,
-        ...(storyTickets ? { storyTickets } : {})
+        ...(storyTickets ? { storyTickets } : {}),
+        settings: provenance(settings)
       };
+      await withRunLog(
+        'nurse',
+        slug,
+        () => combined,
+        (r) => ({
+          ok: r.ok,
+          dry,
+          steps: [
+            ...maintainRecord(maintainRep, { fix: runFix }).steps,
+            { step: 'ways-of-working', ok: !!wowRep.ok, detail: wowRep.detail ?? null },
+            { step: 'remove-workflows', ok: !!wfRep.ok, detail: wfRep.detail ?? null },
+            ...(storyTickets ? [{ step: 'story-tickets', ok: !!storyTickets.ok }] : [])
+          ]
+        }),
+        { settings: combined.settings, now: nurseClock(startedAt) }
+      );
       out(combined);
       if (!combined.ok) process.exitCode = 1;
       break;
@@ -562,13 +687,24 @@ async function main() {
         die(e.message);
         break;
       }
-      const rep = runFleetBaseline({
-        repos,
-        apply: flags.has('--apply'),
-        run: defaultRun
-      });
-      if (flags.has('--json')) out(rep);
-      else console.log(formatFleetReport(rep));
+      const apply = flags.has('--apply');
+      const settings = runSettings();
+      const rep = await withRunLog(
+        'baseline',
+        null,
+        () => runFleetBaseline({ repos, apply, settings, run: defaultRun }),
+        (r) => ({
+          ok: r.ok,
+          dry: !apply,
+          // One step per repo baseline wired (or tried to).
+          steps: (r.results || [])
+            .filter((row) => row.action)
+            .map((row) => ({ step: row.slug, ok: !!row.action.ok, detail: row.action.detail }))
+        }),
+        { settings: provenance(settings) }
+      );
+      if (flags.has('--json')) out({ ...rep, settings: provenance(settings) });
+      else console.log(`${formatFleetReport(rep)}\n${settingsLine(settings)}`);
       if (!rep.ok) process.exitCode = 1;
       break;
     }
@@ -629,13 +765,30 @@ async function main() {
         die(e.message);
         break;
       }
-      const rep = await runFleetCheck({
-        repos,
-        apply,
-        pantheonHome: pantheonHomeFlag(),
-        previous,
-        run: defaultRun
-      });
+      const settings = runSettings();
+      const rep = await withRunLog(
+        'fleet',
+        null,
+        () =>
+          runFleetCheck({
+            repos,
+            apply,
+            settings,
+            pantheonHome: pantheonHomeFlag(),
+            previous,
+            run: defaultRun
+          }),
+        (r) => ({
+          ok: r.ok,
+          dry: !apply,
+          steps: (r.results || []).map((row) => ({
+            step: row.slug,
+            ok: row.status !== 'error',
+            detail: row.status ?? null
+          }))
+        }),
+        { settings: provenance(settings) }
+      );
       if (useState) {
         writeFleetState(statePath, previous, rep);
         rep.statePath = statePath;
@@ -658,8 +811,8 @@ async function main() {
               errors: [{ slug: '*', error: `could not resolve Multica workspace: ${ws.error}` }]
             };
       }
-      if (flags.has('--json')) out(rep);
-      else console.log(formatFleetCheckReport(rep));
+      if (flags.has('--json')) out({ ...rep, settings: provenance(settings) });
+      else console.log(`${formatFleetCheckReport(rep)}\n${settingsLine(settings)}`);
       if (!rep.ok || (rep.tickets && !rep.tickets.ok)) process.exitCode = 1;
       break;
     }
@@ -691,8 +844,17 @@ async function main() {
         return answer.trim() === '' && currentValue !== undefined ? currentValue : answer;
       };
       try {
-        const profile = await runKickoff({ local, prompt, all: flags.has('--all') });
-        out(profile);
+        // Kickoff asks the north-star questions; no layer changes them, but the
+        // run still records which settings it ran under.
+        const settings = runSettings();
+        const profile = await withRunLog(
+          'kickoff',
+          pos[0],
+          () => runKickoff({ local, prompt, all: flags.has('--all') }),
+          () => ({ ok: true, steps: [] }),
+          { settings: provenance(settings) }
+        );
+        out({ ...profile, settings: provenance(settings) });
       } catch (e) {
         rl.close();
         die(e.message);
@@ -879,26 +1041,119 @@ async function main() {
       break;
     }
     case 'settings': {
-      // Read-only (vs-02): no command reads settings yet; nothing is written.
       const sub = pos[0];
-      if (sub !== 'show' && sub !== 'get') die('usage: vulcan settings show [--json] | vulcan settings get <layer> [--json]');
+      const codeRootFlag = flagVal('--code-root') || undefined;
+      const readSettings = (mutating = false) => loadSettings({ codeRoot: codeRootFlag, mutating });
+      const readOwner = () => readSettings(true);
+      const emit = (r) => {
+        for (const l of r.out) console.log(l);
+        for (const l of r.err) console.error(l.startsWith('  ') || l.startsWith('warning') ? l : `vulcan: ${l}`);
+        process.exitCode = r.status;
+      };
+      if (sub === 'set') {
+        const layer = pos[1];
+        if (!LAYER_IDS.includes(layer)) die(`unknown layer "${layer ?? ''}" (one of: ${LAYER_IDS.join(', ')})`);
+        const interactive = process.stdin.isTTY && process.stderr.isTTY;
+        const confirm = interactive
+          ? async (l) => {
+              const { createInterface } = await import('node:readline/promises');
+              const rl = createInterface({ input: process.stdin, output: process.stderr });
+              try {
+                const a = await rl.question(`${l} is required; this lowers it. Type the layer name to confirm: `);
+                return a.trim() === l;
+              } finally {
+                rl.close();
+              }
+            }
+          : null;
+        emit(
+          await runSettingsSet({
+            readOwner,
+            layer,
+            change: {
+              choice: flagVal('--choice'),
+              strictness: flagVal('--strictness'),
+              why: flagVal('--why'),
+              details: flagVals('--detail'),
+              source: flagVal('--source'),
+              refs: flagVals('--ref')
+            },
+            yes: flags.has('--yes'),
+            confirm,
+            codeRoot: codeRootFlag
+          })
+        );
+        break;
+      }
+      if (sub === 'init') {
+        const yes = flags.has('--yes');
+        const asker = yes ? null : lineAsker({ input: process.stdin, output: process.stderr });
+        try {
+          emit(
+            await runSettingsInit({
+              set: flagVal('--set') || 'ours',
+              yes,
+              force: flags.has('--force'),
+              ask: asker ? asker.ask : undefined,
+              say: asker ? asker.say : undefined,
+              codeRoot: codeRootFlag
+            })
+          );
+        } finally {
+          if (asker) asker.close();
+        }
+        break;
+      }
+      if (sub === 'accept-deviation') {
+        emit(await runAcceptDeviation({ readOwner, repo: pos[1], layer: pos[2], branch: flagVal('--branch'), codeRoot: codeRootFlag }));
+        break;
+      }
+      if (sub !== 'show' && sub !== 'get') {
+        die('usage: vulcan settings show|get|set|init|accept-deviation (see vulcan help)');
+      }
       let loaded;
       try {
-        loaded = loadSettings({ codeRoot: flagVal('--code-root') || undefined });
+        loaded = readSettings();
       } catch (e) {
         die(e.message);
         break;
       }
       if (sub === 'show') {
+        const repo = flagVal('--repo');
+        let view = { ...loaded, override: null, deviations: [] };
+        if (repo) {
+          try {
+            const override = readMergedOverride(repo, { codeRoot: paths().codeRoot, branch: flagVal('--branch') });
+            view = withRepoOverride(loaded, override);
+          } catch (e) {
+            die(e.message);
+            break;
+          }
+        }
+        const last = lastHistoryEntry();
         if (flags.has('--json')) {
           out({
-            source: loaded.source,
-            base: loaded.base,
-            sha256: loaded.sha256,
-            schema_version: loaded.schema_version,
-            layers: LAYER_IDS.map((id) => layerRow(id, loaded.merged))
+            source: view.source,
+            base: view.base,
+            sha256: view.sha256,
+            schema_version: view.schema_version,
+            override: view.override
+              ? { repo: view.override.repo, ref: view.override.ref, commit_sha: view.override.commit_sha, sha256: view.override.sha256 }
+              : null,
+            deviations: view.deviations.map(({ repo: r, layer, choice, effective, reason_sha256, accepted }) => ({
+              repo: r,
+              layer,
+              choice,
+              effective,
+              reason_sha256,
+              accepted
+            })),
+            last_change: last,
+            layers: LAYER_IDS.map((id) => layerRow(id, view.merged))
           });
-        } else console.log(formatSettingsShow(loaded));
+        } else {
+          console.log(formatSettingsShow(view, { lastChange: formatHistoryEntry(last), override: view.override, deviations: view.deviations }));
+        }
         break;
       }
       const id = pos[1];
@@ -943,6 +1198,32 @@ function writeWorkspacesFile(text) {
 
 // Run-log record for provision/import: a dry / --verify-only run executes
 // nothing, so it's flagged `dry` and excluded from metrics.
+// Run-log record for maintain (and nurse's maintain half): a report-only run
+// executes nothing, so it's flagged `dry`; the steps are the --fix repairs.
+function maintainRecord(r, { fix }) {
+  return {
+    repo: r.slug,
+    dry: !fix,
+    ok: !!r.ok,
+    steps: (r.fixes || []).map((f) => ({ step: f.step, ok: !!f.ok, detail: f.detail ?? null }))
+  };
+}
+
+// nurse's run-log record starts when nurse starts, not when it is logged.
+function nurseClock(startedAt) {
+  let first = true;
+  return () => {
+    if (!first) return Date.now();
+    first = false;
+    return startedAt;
+  };
+}
+
+// The text reports' last line: which settings the run used (S-40).
+function settingsLine(settings) {
+  return `settings: ${settings.source}`;
+}
+
 function provisionRecord(r) {
   const steps = r.results || [];
   return {
