@@ -1,0 +1,31 @@
+{
+ "name": "Vulcan",
+ "about": "Vulcan, a desktop app and command line tool for people who own many software projects. You choose once how your projects should be set up, one choice per layer, and it sets every project up that way, shows what is missing or different, and never overwrites a choice a project made itself. The name is the Roman smith of the gods, who makes the tools the others use.",
+ "brief": "Vulcan was thrown from Olympus and walked with a limp ever after. Down in his mountain he made what all the other gods carry. This one makes projects: you say once how, it takes in each one, sees what is missing, and makes it. Plain, warm, exact. Charcoal #3A3532, steel #3E6690, ember #C1440E, orange heat #F47B36, cold ash #E6E4E0.",
+ "directions": [
+  {
+   "name": "The mountain is the smith",
+   "direction": "The old smith never left his mountain; he became it. A broad peak is also his bearded head: the summit is his pointed felt cap, the slopes are his beard, and the band of empty space between them is his calm, lowered face. One warm glow where the crater, or his mouth, would be. Kind, not fierce. Few, heavy shapes."
+  },
+  {
+   "name": "The made finger",
+   "direction": "A smith's open hand is also a set of layers, and one was missing. Four parts of the hand are dark and worn; one finger is new, glowing, just made, and fits the gap exactly. Upright, broad, friendly, clearly a worker's palm. Clean gaps separate the fingers, so the new one still stands apart in a single colour."
+  },
+  {
+   "name": "The one-eyed helper",
+   "direction": "The Cyclopes worked his fire. A round, bald, good-natured head with one large eye is also a furnace with its door open: the heavy eyelid is the arch, the iris is the heat inside. It looks at your project, sees what is missing, and lights up. A squat dome, one opening, one glow; curious, never a monster."
+  },
+  {
+   "name": "The donkey that brought him home",
+   "direction": "Vulcan rode back to Olympus on a donkey, the patient one who carries everything. Its head seen from the front is also a pair of tongs: the two long ears are the open jaws, gripping one glowing piece between them, and the muzzle is where the arms meet. Stubborn, gentle, slightly funny. Tall ears make the silhouette."
+  },
+  {
+   "name": "The crane sets it in place",
+   "direction": "The crane was the smith's own bird, and a crane also lifts what is being built. One long, thin-legged bird leans forward; its neck is the boom, and from its beak hangs the one missing block, glowing, just above the empty place waiting for it. Bird first, machine second. Elegant, careful, tall and asymmetrical, with thick enough legs."
+  },
+  {
+   "name": "The maker inside the helmet",
+   "direction": "He made the armour; others got the glory. An ancient helmet seen from the front is empty, and its opening for eyes and nose is a small, sturdy man standing inside, arms spread, holding up the brow. What is missing is the maker himself. Two curved cheek plates, one warm figure between them. No crest, no menace."
+  }
+ ]
+}

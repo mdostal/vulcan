@@ -1,71 +1,265 @@
-# Vulcan brand system.
-# Produced by ui-designer (Part 1 of the /brand-system pipeline, run directly per
-# story d-09-brand-identity — no openai-image MCP configured in this repo).
-# .pHive/brand/brand-system.yaml
+# The brand of Vulcan. Read by /plugin-hive:logo-exploration and /plugin-hive:design-system. See brand-guide.html.
+# Refreshed 2026-12-28 from the September brand. The four named colours and both fonts are the same; "revised" below
+# lists what changed and why.
+# pms values are the nearest match by eye: check them against a printed swatch book.
+# cmyk values are plain arithmetic from the screen colour: have the printer proof them.
+# Keys avoid the words YAML 1.1 reads as true or false: the strictness Off is switched_off, a background is ground.
+name: "Vulcan"
+story: >-
+  Vulcan is the smith of the gods: he makes what the others work with. This Vulcan makes repos. You say once
+  how a repo is made, layer by layer, how strict that is, and why. That is the mould. Every repo comes out of
+  it, and Vulcan keeps it that way.
 colors:
   primary:
     name: "Forge Ember"
     hex: "#C1440E"
     rgb: "rgb(193, 68, 14)"
     cmyk: "cmyk(0, 65, 93, 24)"
-    pms: "PMS 7578 C"
-    usage: "Primary actions, CTAs, provisioning status highlights"
+    pms: "PMS 167 C"
+    usage: "Hot metal: the one thing to do on a screen, and what you changed and have not saved. One ember button on a screen. White text on it. Never on charcoal or steel: only 2.36 and 1.16 to 1"
   secondary:
     name: "Temper Steel"
     hex: "#3E6690"
     rgb: "rgb(62, 102, 144)"
     cmyk: "cmyk(57, 29, 0, 44)"
-    pms: "PMS 5405 C"
-    usage: "Secondary actions, links, informational accents — the cooled-metal counterweight to the ember"
+    pms: "PMS 653 C"
+    usage: "Finding your way: the bar at the top, links, information, where you are, what is picked. It is the largest colour in Vulcan"
   neutral:
     name: "Anvil Charcoal"
     hex: "#3A3532"
     rgb: "rgb(58, 53, 50)"
     cmyk: "cmyk(0, 9, 14, 77)"
-    pms: "PMS 4995 C"
-    usage: "Body text, secondary content, iron-dark UI chrome"
+    pms: "PMS Black 7 C"
+    usage: "Iron: reading text, headings, and how strict a layer is. The stricter, the more iron"
   surface:
     name: "Ash Parchment"
     hex: "#FAF7F2"
     rgb: "rgb(250, 247, 242)"
     cmyk: "cmyk(0, 1, 3, 2)"
-    pms: "PMS 9180 C"
-    usage: "Backgrounds, cards, containers — the pale ash-and-limestone surface a forge is built on"
+    pms: "PMS 7527 C (25% tint)"
+    usage: "What is laid on the page: a layer, a card, a field"
+  ground:
+    name: "Cold Ash"
+    hex: "#E6E4E0"
+    rgb: "rgb(230, 228, 224)"
+    cmyk: "cmyk(0, 1, 3, 10)"
+    pms: "PMS Cool Gray 1 C"
+    usage: "New. The page itself, in light. Grey ash, so the parts on it stand out and Vulcan does not look like the cream page of Vesta"
+  hot:
+    name: "Orange Heat"
+    hex: "#F47B36"
+    rgb: "rgb(244, 123, 54)"
+    cmyk: "cmyk(0, 50, 78, 4)"
+    pms: "PMS 1585 C"
+    usage: "New. Ember for the logo and large shapes on charcoal or black, where Forge Ember is too dark. Not for text or buttons, and never on ash: 2.13 to 1"
+  light:  # every role on a light screen
+    page: "#E6E4E0"  # the page: cold ash
+    lift: "#FAF7F2"  # a part laid on the page: a layer, a card, a field
+    ink: "#3A3532"  # text
+    soft: "#5F5852"  # softer text: hints, the why, dates
+    line: "#CAC5BE"  # dividing lines, decoration only
+    edge: "#7B736B"  # outline of fields and other controls, at least 3:1
+    action: "#C1440E"  # fill: the one thing this screen is for
+    action_hover: "#A03508"  # the same, pointed at or pressed
+    on_action: "#FFFFFF"  # text on action and action_hover
+    changed: "#A03508"  # a change you made and have not saved: the word with a pencil, and the outline of that layer
+    bar: "#3E6690"  # fill: the bar at the top, and the brand as a field
+    on_bar: "#FFFFFF"  # text on bar
+    link: "#2F557D"  # links, information, where you are, a picked radio or tick box
+    link_pale: "#D8E2EC"  # behind information and the picked choice
+    required: "#3A3532"  # Required: fill, solid iron
+    on_required: "#FAF7F2"  # text and mark on Required
+    preferred: "#D3CEC7"  # Preferred: fill, with an ink outline
+    on_preferred: "#3A3532"  # text, mark and outline of Preferred
+    allowed: "#3A3532"  # Allowed: text, mark and outline, no fill
+    switched_off: "#5F5852"  # Off: text and mark only, no fill, no outline
+    not_chosen: "#5F5852"  # Not chosen: text
+    not_chosen_edge: "#7B736B"  # Not chosen: the dashed outline, the empty mould
+    advisory: "#6B4A00"  # a repo differs, with a reason: word, mark and outline
+    advisory_pale: "#F4E3B5"  # behind advisory
+    blocking: "#6E2A66"  # a repo differs, without a reason: word, mark and outline
+    blocking_fill: "#6E2A66"  # fill behind the word Blocking
+    on_blocking: "#FFFFFF"  # text on blocking_fill
+    blocking_pale: "#EEDCEB"  # behind the row of a blocking repo
+    done: "#24603C"  # done or saved: a tick and a word
+    done_pale: "#D9EADC"  # behind done
+    error: "#AB1730"  # something failed: a cross and a word; also the outline of a field with an error
+    error_pale: "#F8DDDD"  # behind error
+    focus: "#1E4166"  # focus ring, 3 px, 2 px away from the control
+    focus_on_bar: "#FFFFFF"  # focus ring on the bar
+  dark:  # every role on a dark screen
+    page: "#15191D"  # the page: cold ash
+    lift: "#21272D"  # a part laid on the page: a layer, a card, a field
+    ink: "#ECE8E2"  # text
+    soft: "#B5B2AC"  # softer text: hints, the why, dates
+    line: "#3A424A"  # dividing lines, decoration only
+    edge: "#808A94"  # outline of fields and other controls, at least 3:1
+    action: "#CB4A12"  # fill: the one thing this screen is for
+    action_hover: "#B23E0C"  # the same, pointed at or pressed
+    on_action: "#FFFFFF"  # text on action and action_hover
+    changed: "#FF9A63"  # a change you made and have not saved: the word with a pencil, and the outline of that layer
+    bar: "#2B4A69"  # fill: the bar at the top, and the brand as a field
+    on_bar: "#EAF1F8"  # text on bar
+    link: "#9FC4EA"  # links, information, where you are, a picked radio or tick box
+    link_pale: "#22364A"  # behind information and the picked choice
+    required: "#ECE8E2"  # Required: fill, solid iron
+    on_required: "#15191D"  # text and mark on Required
+    preferred: "#3E464E"  # Preferred: fill, with an ink outline
+    on_preferred: "#ECE8E2"  # text, mark and outline of Preferred
+    allowed: "#ECE8E2"  # Allowed: text, mark and outline, no fill
+    switched_off: "#B5B2AC"  # Off: text and mark only, no fill, no outline
+    not_chosen: "#B5B2AC"  # Not chosen: text
+    not_chosen_edge: "#808A94"  # Not chosen: the dashed outline, the empty mould
+    advisory: "#EBC46A"  # a repo differs, with a reason: word, mark and outline
+    advisory_pale: "#3A2F12"  # behind advisory
+    blocking: "#EBB5E3"  # a repo differs, without a reason: word, mark and outline
+    blocking_fill: "#EBB5E3"  # fill behind the word Blocking
+    on_blocking: "#2A0F27"  # text on blocking_fill
+    blocking_pale: "#3A2038"  # behind the row of a blocking repo
+    done: "#93D3A6"  # done or saved: a tick and a word
+    done_pale: "#193325"  # behind done
+    error: "#FF9FA6"  # something failed: a cross and a word; also the outline of a field with an error
+    error_pale: "#461C22"  # behind error
+    focus: "#B9D8F7"  # focus ring, 3 px, 2 px away from the control
+    focus_on_bar: "#FFFFFF"  # focus ring on the bar
+  rules:
+    - "Ember is the thing to do. Steel is finding your way. Iron is how strict. No other job for any of the three."
+    - "Straw and purple are the colours steel turns when it is heated, and they are only for a repo that differs: straw with a reason, purple without one."
+    - "Green is done, red is broken. Neither says anything about a choice."
+    - "Never colour alone: there is always a word, and a shape or an outline too."
+    - "Strictness has no hue. It reads the same in grey, on paper and without seeing colour."
+    - "Red is only for something that failed. A repo that differs, a layer that is Off and a layer that is not chosen are not failures."
+    - "A disabled button has a line outline, soft text and the word that says why. It is never dashed: dashed means not chosen."
+strictness:  # how a layer is held; the word is always there, the mark beside it is decoration for a screen reader
+  mark: "Three upright bars, like three blows of a hammer. The number of solid bars is how strict it is."
+  required: {word: "Required", bars: 3, fill: required, outline: none, text: on_required}
+  preferred: {word: "Preferred", bars: 2, fill: preferred, outline: on_preferred, text: on_preferred}
+  allowed: {word: "Allowed", bars: 1, fill: none, outline: allowed, text: allowed}
+  switched_off: {word: "Off", bars: 0, fill: none, outline: none, text: switched_off}
+not_chosen:  # no answer yet. It is not a strictness
+  look: "An empty mould: a dashed outline as large as the choice would be, no fill, no bars, the words Not chosen, and a button that says Choose"
+  says: "Vulcan writes and checks nothing here until you choose."
+  never: "Red, a cross, an unticked box, an empty cell, a dash alone, or the words no, none, off, missing or disabled"
+differences:  # a repo that does not follow a layer. Read only: the repo decides, Vulcan reports
+  with_reason: {word: "Advisory", shape: "outline, and a small page with lines", colour: advisory, says: "Differs, reason given. The reason is shown in full."}
+  without_reason: {word: "Blocking", shape: "solid fill, and a barred octagon", colour: blocking_fill, says: "Differs from a required layer, no reason written."}
+mould:  # the brand's own shape
+  rule: "A choice and the empty place for it have the same size and the same corners. Choosing fills the mould; nothing else moves."
+  used_for: "Layers in Settings, steps of the first walk, and rows of layers in a picture of the brand. Never as decoration."
 typography:
   heading_font: "Space Grotesk"
   body_font: "IBM Plex Sans"
-  scale: [12, 14, 16, 20, 24, 32, 48]
+  mono_font: "IBM Plex Mono"
+  fallbacks:
+    heading: "'IBM Plex Sans', system-ui, sans-serif"
+    body: "system-ui, -apple-system, 'Segoe UI', sans-serif"
+    mono: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+  scale: [13, 14, 16, 20, 24, 32, 48, 72]
   weights:
-    - weight: 400
-      name: "Regular"
-      usage: "Body text, captions, terminal output"
-    - weight: 500
-      name: "Medium"
-      usage: "Labels, nav items, command flags"
-    - weight: 600
-      name: "SemiBold"
-      usage: "Subheadings, status labels, table headers"
-    - weight: 700
-      name: "Bold"
-      usage: "Headings, hero statements, CTAs"
-  usage_guidance: "Space Grotesk (heading_font) carries every display moment — hero lines, section titles, the wordmark itself — for its squared, machined-metal geometry. IBM Plex Sans (body_font) carries all reading text and UI labels for its engineering-grade legibility at small sizes, including CLI output and code-adjacent copy."
+    - {weight: 400, name: "Regular", usage: "Reading text, the why, paths and commands"}
+    - {weight: 500, name: "Medium", usage: "The choice itself, menu items"}
+    - {weight: 600, name: "SemiBold", usage: "Labels, strictness words, buttons, table heads"}
+    - {weight: 700, name: "Bold", usage: "Headings and the name, Space Grotesk only"}
+  line_height: {small: 1.4, text: 1.5, heading: 1.2, display: 1.0}
+  usage_guidance: "Space Grotesk for the name, headings and the names of layers, 20 px and up. IBM Plex Sans for everything you read or press. IBM Plex Mono for what a computer reads: repo names, paths, commands. Text is 16, hints and badges 14, dates and notes 13, and nothing is smaller. No headings in small spaced capitals."
+  licence: "SIL Open Font License 1.1, all three on Google Fonts. The app ships them, because it has to work offline"
 spacing:
   base: 4
   scale: [4, 8, 12, 16, 24, 32, 48, 64]
-radius:
-  small: 2
-  medium: 6
-  large: 12
-  full: 9999
+radius: {small: 2, medium: 6, large: 12, full: 9999}
+radius_use: "small: badges. medium: buttons, fields, layers. large: dialogs and cards that stand alone. full: radio buttons only."
+minimums:
+  touch_target: "44px high and wide for anything you can press or tick. The area may be larger than the shape"
+  text: "13px"
+  contrast_text: 4.5
+  contrast_outline: 3
+  focus: "A 3px ring, 2px away from the control, always visible with the keyboard"
 personality:
-  statement: "Vulcan is the quiet certainty of a well-run forge: every repo comes out the other side built to spec, fully wired, with nothing left half-finished or orphaned on the floor."
-  tone: "deterministic, unflashy, exacting, dependable"
+  statement: "A well-run forge: you say once how your repos are made, and every one comes out that way."
+  tone: "plain, warm, exact, dependable"
   voice_principles:
-    - "State what was built, not what might happen — provisioning output is a fact, not a promise."
-    - "Idempotence over enthusiasm: report 'already provisioned' as plainly as 'provisioned' — a repeat run is not a lesser result."
-    - "Name the exact resource touched (repo, branch, skill, MCP, workspace) — never speak in vague collective nouns like 'stuff' or 'things'."
-    - "No orphaned resources, no orphaned sentences: every claim traces to a step that actually ran."
+    - "Say what was done, not what might happen."
+    - "'Already set up' is as good a result as 'set up'. Say both just as plainly."
+    - "Name the exact thing: the repo, the branch, the file."
+    - "Put the why beside the choice. If there is none, say 'no reason written'."
+    - "'Not chosen' is never 'no'. Nobody has answered yet."
+    - "A repo may differ. Say how and why, and leave it alone."
+    - "The forge is in the look, never in the words: a button says Save, not Strike."
+logo:
+  present: "Wordmark + Symbol: a hammer beside the name, chosen in September and in use on the docs site. It stays until the owner picks another."
+  weakness: "Beside the name the hammer reads as a letter T. The next mark should have a head with two different ends, a flat face and a wedge."
+  rules:
+    - "On charcoal or black the hammer is Orange Heat #F47B36, not Forge Ember, which is only 2.36 to 1 there."
+    - "Vesta's mark is a V in three courses with the top one lit. A new mark for Vulcan is not a V and has no lit top."
+    - "It has to work at 16 px and in one colour."
+revised:  # against the September brand
+  - "Kept: Forge Ember, Temper Steel, Anvil Charcoal and Ash Parchment to the digit, both fonts, spacing, radius, and the hammer."
+  - "Page: Cold Ash instead of Ash Parchment, which now lies on top of it. Vesta has nearly the same ember (#C2410C) and cream (#FAF6F0), so the two looked alike."
+  - "Balance: steel is now the large colour and ember is one button. For the same reason."
+  - "New: a dark theme, a role for every job, and measured contrast."
+  - "New: Orange Heat, because the hammer and small ember words on charcoal were only 2.36 to 1."
+  - "Type: 12 px became 13, the smallest allowed. 72 and a mono font were added."
+  - "Strictness: iron and bars instead of the ember, steel and charcoal outlines proposed in the settings notes. Ten ember badges in a list would hide the one ember button."
+  - "PMS: Black 7 C for charcoal (4995 C is a mauve), 167 C for ember and 653 C for steel, which are closer. Still by eye."
+contrast:  # WCAG 2 ratios, computed, rounded down; text needs 4.5, outlines and shapes need 3
+  - {ground: page, use: ink, needs: 4.5, light: 9.53, dark: 14.47}
+  - {ground: page, use: soft, needs: 4.5, light: 5.50, dark: 8.35}
+  - {ground: page, use: changed, needs: 4.5, light: 5.49, dark: 8.45}
+  - {ground: page, use: link, needs: 4.5, light: 6.08, dark: 9.72}
+  - {ground: page, use: allowed, needs: 4.5, light: 9.53, dark: 14.47}
+  - {ground: page, use: switched_off, needs: 4.5, light: 5.50, dark: 8.35}
+  - {ground: page, use: not_chosen, needs: 4.5, light: 5.50, dark: 8.35}
+  - {ground: page, use: advisory, needs: 4.5, light: 6.34, dark: 10.63}
+  - {ground: page, use: blocking, needs: 4.5, light: 7.56, dark: 10.30}
+  - {ground: page, use: done, needs: 4.5, light: 5.87, dark: 10.18}
+  - {ground: page, use: error, needs: 4.5, light: 5.70, dark: 9.05}
+  - {ground: lift, use: ink, needs: 4.5, light: 11.32, dark: 12.35}
+  - {ground: lift, use: soft, needs: 4.5, light: 6.54, dark: 7.12}
+  - {ground: lift, use: changed, needs: 4.5, light: 6.53, dark: 7.21}
+  - {ground: lift, use: link, needs: 4.5, light: 7.23, dark: 8.29}
+  - {ground: lift, use: allowed, needs: 4.5, light: 11.32, dark: 12.35}
+  - {ground: lift, use: switched_off, needs: 4.5, light: 6.54, dark: 7.12}
+  - {ground: lift, use: not_chosen, needs: 4.5, light: 6.54, dark: 7.12}
+  - {ground: lift, use: advisory, needs: 4.5, light: 7.54, dark: 9.07}
+  - {ground: lift, use: blocking, needs: 4.5, light: 8.98, dark: 8.79}
+  - {ground: lift, use: done, needs: 4.5, light: 6.98, dark: 8.69}
+  - {ground: lift, use: error, needs: 4.5, light: 6.78, dark: 7.72}
+  - {ground: action, use: on_action, needs: 4.5, light: 5.12, dark: 4.63}
+  - {ground: action_hover, use: on_action, needs: 4.5, light: 6.98, dark: 5.85}
+  - {ground: bar, use: on_bar, needs: 4.5, light: 5.98, dark: 8.06}
+  - {ground: link_pale, use: ink, needs: 4.5, light: 9.22, dark: 10.15}
+  - {ground: link_pale, use: link, needs: 4.5, light: 5.89, dark: 6.82}
+  - {ground: link_pale, use: soft, needs: 4.5, light: 5.32, dark: 5.85}
+  - {ground: required, use: on_required, needs: 4.5, light: 11.32, dark: 14.47}
+  - {ground: preferred, use: on_preferred, needs: 4.5, light: 7.73, dark: 7.85}
+  - {ground: advisory_pale, use: ink, needs: 4.5, light: 9.50, dark: 10.78}
+  - {ground: advisory_pale, use: advisory, needs: 4.5, light: 6.33, dark: 7.92}
+  - {ground: blocking_fill, use: on_blocking, needs: 4.5, light: 9.60, dark: 10.24}
+  - {ground: blocking_pale, use: ink, needs: 4.5, light: 9.26, dark: 11.91}
+  - {ground: blocking_pale, use: blocking, needs: 4.5, light: 7.35, dark: 8.48}
+  - {ground: done_pale, use: ink, needs: 4.5, light: 9.65, dark: 11.16}
+  - {ground: done_pale, use: done, needs: 4.5, light: 5.95, dark: 7.85}
+  - {ground: error_pale, use: ink, needs: 4.5, light: 9.43, dark: 11.87}
+  - {ground: error_pale, use: error, needs: 4.5, light: 5.65, dark: 7.42}
+  - {ground: page, use: edge, needs: 3, light: 3.66, dark: 5.03}
+  - {ground: page, use: not_chosen_edge, needs: 3, light: 3.66, dark: 5.03}
+  - {ground: page, use: action, needs: 3, light: 4.03, dark: 3.80}
+  - {ground: page, use: focus, needs: 3, light: 8.25, dark: 11.96}
+  - {ground: page, use: required, needs: 3, light: 9.53, dark: 14.47}
+  - {ground: page, use: on_preferred, needs: 3, light: 9.53, dark: 14.47}
+  - {ground: page, use: blocking_fill, needs: 3, light: 7.56, dark: 10.30}
+  - {ground: lift, use: edge, needs: 3, light: 4.36, dark: 4.29}
+  - {ground: lift, use: not_chosen_edge, needs: 3, light: 4.36, dark: 4.29}
+  - {ground: lift, use: action, needs: 3, light: 4.79, dark: 3.25}
+  - {ground: lift, use: focus, needs: 3, light: 9.81, dark: 10.21}
+  - {ground: lift, use: required, needs: 3, light: 11.32, dark: 12.35}
+  - {ground: lift, use: on_preferred, needs: 3, light: 11.32, dark: 12.35}
+  - {ground: lift, use: blocking_fill, needs: 3, light: 8.98, dark: 8.79}
+  - {ground: link_pale, use: edge, needs: 3, light: 3.55, dark: 3.52}
+  - {ground: link_pale, use: focus, needs: 3, light: 7.99, dark: 8.39}
+  - {ground: bar, use: focus_on_bar, needs: 3, light: 5.98, dark: 9.18}
+  # line is decoration and has no minimum
 concept_directions:
-  - "blunt industrial geometric — squared terminals, machined edges, no soft curves"
-  - "molten-edge wordmark — a single glowing seam of ember color cutting through a dark charcoal mark"
-  - "cast monogram badge — a struck-medallion V, like a maker's mark stamped into metal"
+  - "Flat vector app icon, seen straight on, centred on a plain cold-ash #E6E4E0 background: one solid charcoal #3A3532 square block with slightly rounded corners is a casting mould, cut by one continuous opening that runs straight down from the middle of its top edge as a channel and widens low in the block into a broad cavity, and this whole opening is filled edge to edge with flat orange #F47B36, so the metal poured into the mould is at the same time a blacksmith's hammer standing on its head, narrow haft above reaching the top edge, heavy head below with a square flat face at the left and a blunt wedge at the right, only these three flat colours, thick shapes that at 16 px still read as a dark square with a bright hammer in it, no gradient, no glow, no outline, no letter V, no text."
+  - "Flat vector symbol, seen straight on, centred on a plain cold-ash #E6E4E0 background: one solid charcoal #3A3532 silhouette is a blacksmith's anvil and a volcano at once, with a flat top, one short thick horn curving to a point at the left, a square heel at the right, a short waist, and a broad foot whose two sides run down and outward as straight mountain slopes, and exactly where the crater would be one flat ember #C1440E square block, a third as wide as the anvil's top, stands above the flat top with a thin ash gap below it, the new piece just made, only these three flat colours, thick shapes that at 16 px still read as a dark anvil with one hot square on it, no smoke, no lava, no flame, no sparks, no gradient, no letter V, no text."
+  - "Flat vector symbol, seen straight on, centred on a plain cold-ash #E6E4E0 background: one upright blacksmith's hammer whose heavy horizontal head starts at the left as three separate stacked charcoal #3A3532 bars, equal in length and thickness, with clear ash gaps between them, and ends at the right as one solid ember #C1440E block exactly as tall as the three bars and their gaps together, the bars running straight into the block so that three layers are struck into one piece, with one short thick temper-steel #3E6690 haft centred below the head and a thin ash gap between head and haft, only these four flat colours, square ends, thick shapes that at 16 px still read as a hammer with a striped left half and a solid bright right half, no gradient, no sparks, no outline, no letter V, no letter E, no text."
