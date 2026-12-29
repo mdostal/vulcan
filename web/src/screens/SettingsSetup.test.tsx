@@ -171,6 +171,18 @@ describe('SettingsSetup: set picker', () => {
     expect(postBody().layers.tickets).toEqual({ not_chosen: true });
   });
 
+  it('mid-walk, Review all keeps the answers given and the rest as the set has them (vs-20)', async () => {
+    const user = userEvent.setup();
+    route();
+    await start(user, 'ours');
+    expect(screen.getByText('Our choice is filled in. Keep it, change it or skip it.')).toBeInTheDocument();
+    await skip(user);
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Skip' }));
+    await user.click(screen.getByRole('button', { name: 'Review all 4 now' }));
+    expect(screen.getByText('Based on: Ours. 3 kept, 0 changed, 1 not chosen.')).toBeInTheDocument();
+    expect(posts()).toHaveLength(0);
+  });
+
   it('an existing owner file shows a note with a link to Settings, not the picker', async () => {
     route(true);
     renderSetup();

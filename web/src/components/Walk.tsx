@@ -434,7 +434,7 @@ export function Walk({ set, options, path, onBack, onSave, startOnReview = false
               <p className="prefill">We haven’t chosen this yet. Choose now, or skip to leave it not chosen.</p>
             ) : (
               <p className="prefill">
-                {setLabel(set.name)}’s choice is filled in. Keep it, change it or skip it.
+                {set.name === 'ours' ? 'Our' : `${setLabel(set.name)}’s`} choice is filled in. Keep it, change it or skip it.
               </p>
             )}
             <div className="two">
@@ -568,12 +568,16 @@ export function Walk({ set, options, path, onBack, onSave, startOnReview = false
               <button className="btn" type="button" aria-describedby={`${id}-skip-h`} onClick={skip}>
                 Skip this layer
               </button>
+              <button className="btn txt" type="button" aria-describedby={`${id}-skip-h`} onClick={() => goTo(total)}>
+                Review all {total} now
+              </button>
               <button className="btn back" type="button" onClick={back}>
                 <Icon name="left" />
                 Back
               </button>
               <p className="hint" id={`${id}-skip-h`}>
-                Skipping records “Not chosen”. You can choose later in Settings.
+                Skipping records “Not chosen”. You can choose later in Settings. The review opens with the layers you
+                have not answered as this set has them. It saves nothing.
               </p>
             </div>
           </form>
