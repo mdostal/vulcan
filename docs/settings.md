@@ -141,6 +141,15 @@ app:
 \* A repo override may set this detail. The other details can be set only in
 the owner file.
 
+Each layer also has a one-line description, and every choice, source, detail
+and detail value has a plain label (some choices add a one-line `about`).
+They live next to the ids in `lib/settings.mjs` and reach the app through
+`GET /settings` (`options[].about`, `options[].labels`,
+`options[].details.<key>.label` and `.labels`). The ids are what files,
+commands and the API read and write; the labels are only for showing. The
+`schemaWordProblems()` check in the settings tests fails when a choice has no
+label, a label names an unknown id, or a description runs past one line.
+
 `settings/ours.yaml` and `settings/plain.yaml` list every layer. In both
 sets, `when_python`, `programs_talk`, `ui_framework`, `local_store` and
 `licence` are open.
@@ -504,8 +513,11 @@ the menu) shows the same layers as `vulcan settings show`, read from the
 server's `GET /settings`. The app keeps no list of layers: every row, title,
 choice list and strictness comes from the server.
 
-Each row shows the choice, its strictness as a word with bars, the why line,
-any details and where the value comes from. A layer nobody has chosen shows
+Each row shows the layer's one-line description under its title, then the
+choice by its label (the id is kept as the hover title), its strictness as a
+word with bars, the why line, any details and where the value comes from.
+The walk, its review and the repo differences screen show labels the same
+way. A layer nobody has chosen shows
 **Not chosen**, never "no", "none", "off" or a blank.
 
 **Edit** (or **Choose** on an open layer) opens the layer's form in its row.
