@@ -471,3 +471,33 @@ tickets: multica, preferred
 when_python: open (not chosen yet)
   source: shipped:ours (no owner file)
 ```
+
+## The settings screen
+
+The app's **Settings** page (`/settings`, between Workspaces and Repo config in
+the menu) shows the same layers as `vulcan settings show`, read from the
+server's `GET /settings`. The app keeps no list of layers: every row, title,
+choice list and strictness comes from the server.
+
+Each row shows the choice, its strictness as a word with bars, the why line,
+any details and where the value comes from. A layer nobody has chosen shows
+**Not chosen**, never "no", "none", "off" or a blank.
+
+**Edit** (or **Choose** on an open layer) opens the layer's form in its row.
+**Save layer** sends only the fields that changed to
+`PATCH /settings/layers/<layer>`, with the file's last `ETag` as `If-Match`.
+**Mark as not chosen** clears the layer.
+
+- Lowering a `required` layer (a lower strictness, a new choice, or not chosen)
+  asks first. Only **Lower to …** sends the change, with `confirm_weaken`.
+- If the file changed on disk since the page read it (412), the page reads it
+  again and says so. Make the change again.
+- A refused value (422) is listed by path and rule. What you typed stays.
+- Saving needs the server token from `$VULCAN_HOME/server-token`. When the
+  server asks for it (401), paste it into the row. The page keeps it in memory
+  only, never in browser storage, until Vulcan is closed.
+- With no owner file, or a read-only one, the rows show without Edit. Run
+  `vulcan settings init` to make the file.
+
+Text from the file is always shown as text, never as HTML. The desktop app has
+a content security policy (`src-tauri/tauri.conf.json`) as a second guard.
