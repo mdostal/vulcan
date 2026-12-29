@@ -534,3 +534,31 @@ test('schedule: the systemd units run vulcan fleet report-only, daily, outside G
   assert.match(timer, /^OnCalendar=/m);
   assert.match(timer, /^Persistent=true$/m);
 });
+
+test('formatFleetCheckReport shows a repo_owned advisory on an OK row (vs-05)', () => {
+  const rep = {
+    checked: 1,
+    clean: 1,
+    drifted: 0,
+    errors: 0,
+    skipped: 0,
+    newDrift: 0,
+    apply: false,
+    gateCheck: 'checked',
+    results: [
+      {
+        slug: 'o/owned',
+        mode: 'managed',
+        status: 'ok',
+        workingBranch: 'dev',
+        baseline: { missingItems: [], advisories: ['ways-of-working:repo_owned'] },
+        maintain: { drift: [] },
+        findingKeys: []
+      }
+    ]
+  };
+  assert.match(
+    formatFleetCheckReport(rep),
+    /\[OK {3}\] o\/owned .* advisory=\[ways-of-working:repo_owned\]/
+  );
+});
