@@ -6,10 +6,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
+  GATE_SUMMARY_PATH,
   PRE_PUSH_HOOK_PATH,
   VERIFY_SCRIPT_PATH,
   detectVerifyPlan,
   probeBranchProtection,
+  renderGateSummary,
   renderPrePushHook,
   renderVerifyScript,
   scaffoldLocalVerify
@@ -165,7 +167,7 @@ test('scaffoldLocalVerify never overwrites, only adds the executable bit', () =>
     fs.mkdirSync(path.join(tmp, 'scripts'));
     fs.writeFileSync(path.join(tmp, VERIFY_SCRIPT_PATH), '#!/bin/sh\nmine\n', { mode: 0o644 });
     const r = scaffoldLocalVerify(tmp);
-    assert.deepEqual(r.created, [PRE_PUSH_HOOK_PATH]);
+    assert.deepEqual(r.created, [PRE_PUSH_HOOK_PATH, GATE_SUMMARY_PATH]);
     assert.deepEqual(r.chmod, [VERIFY_SCRIPT_PATH]);
     assert.equal(fs.readFileSync(path.join(tmp, VERIFY_SCRIPT_PATH), 'utf8'), '#!/bin/sh\nmine\n');
     assert.ok(fs.statSync(path.join(tmp, PRE_PUSH_HOOK_PATH)).mode & 0o100);
@@ -181,11 +183,33 @@ test('scaffoldLocalVerify with no tests: hook only, plus a no-tests finding', ()
     const r = scaffoldLocalVerify(tmp);
     assert.deepEqual(r.created, [PRE_PUSH_HOOK_PATH]);
     assert.equal(fs.existsSync(path.join(tmp, VERIFY_SCRIPT_PATH)), false);
+    // No gate to run, so no gate block either.
+    assert.equal(fs.existsSync(path.join(tmp, GATE_SUMMARY_PATH)), false);
     assert.equal(r.findings.length, 1);
     assert.equal(r.findings[0].actual, 'missing; no detectable tests');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test('gate-summary: valid bash that prints the gate block for the working branch', () => {
+  const text = renderGateSummary('development');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-gs-'));
+  try {
+    const file = path.join(tmp, 'gate-summary');
+    fs.writeFileSync(file, text);
+    assert.equal(spawnSync('bash', ['-n', file]).status, 0);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+  assert.match(text, /git fetch --quiet origin development/);
+  assert.match(text, /merge-base --is-ancestor origin\/development HEAD/);
+  assert.match(text, /<!-- pantheon-gate -->/);
+  assert.match(
+    text,
+    /\$word base=\$\(git rev-parse origin\/development\) head=\$\(git rev-parse HEAD\)/
+  );
+  assert.match(text, /\| verify \| \$result \|/);
 });
 
 test('probeBranchProtection reads GitHub errors', () => {
@@ -306,7 +330,8 @@ test('wireWaysOfWorking --localVerify: an open PR gets what it lacks, never a se
     assert.equal(res.ok, true, res.detail);
     assert.equal(res.updated, true);
     assert.equal(res.prUrl, pr.url);
-    assert.deepEqual(res.files, [VERIFY_SCRIPT_PATH, PRE_PUSH_HOOK_PATH]);
+    assert.deepEqual(res.files, [VERIFY_SCRIPT_PATH, PRE_PUSH_HOOK_PATH, GATE_SUMMARY_PATH]);
+    assert.equal(r.mode(GATE_SUMMARY_PATH), '100755');
     assert.equal(r.mode(VERIFY_SCRIPT_PATH), '100755');
 
     // Re-run: nothing left to add.

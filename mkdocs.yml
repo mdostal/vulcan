@@ -64,6 +64,7 @@ nav:
       - status: commands/status.md
       - verify: commands/verify.md
       - maintain: commands/maintain.md
+      - fleet: commands/fleet.md
       - agents: commands/agents.md
       - reap: commands/reap.md
       - skill: commands/skill.md

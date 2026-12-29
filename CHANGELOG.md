@@ -14,6 +14,47 @@ All notable changes to Vulcan are documented in this file.
   Prints the commands a removal would run, the bytes it would free and
   everything kept with its reason, and alerts (exit 1) at 85% disk use. It
   removes nothing; `--apply` is refused until the plan has been checked.
+
+- **One fleet-wide process check (PANT-3795, vulcan#62).** New `vulcan fleet`
+  runs baseline's Ways of Working audit and maintain's checks (branch policy,
+  workflows, local verification, branch protection, gate_steps/promotion with
+  `--pantheon-home`) for every repo and prints one row per repo. It is
+  report-only by default. `--apply` runs `maintain --fix` plus nurse's
+  idempotent PR on managed repos, and needs `--repos` or `--fleet-wide`.
+  A `fleet: managed|audit-only|exclude` key on `pantheon.gods.yaml` and
+  `pantheon.client-repos.yaml` entries sets each repo's mode. Client repos
+  default to audit-only, `--audit-only`/`--exclude` override, and
+  `vulcan baseline` honours the key too. A state file
+  (`$VULCAN_HOME/fleet-state.json`) shows new and resolved drift.
+  `--file-tickets` files one Multica ticket per drifted managed repo, tagged
+  `vulcan_fleet_drift`; a re-run files nothing and adds only new drift as a
+  comment. A systemd user timer in `scripts/schedule/` runs the check daily
+  without GitHub Actions.
+
+- **One-command product setup (PANT-3789, vulcan#70).** `--kickoff` on
+  `provision`, `import` and now `nurse` writes the whole Hive file set in the
+  one ways-of-working PR: `hive.config.yaml` shared defaults (missing keys
+  only, every existing value and comment kept), `.pHive/project-profile.yaml`
+  from a repo scan (never rewriting an answer), `CONTEXT.md`, cross-cutting
+  concerns, a team file and `scripts/gate-summary` (vulcan#59). It then files
+  every story in `.pHive/epics` as a Multica ticket with `--blocked-by` links,
+  tagged `vulcan_story` metadata so a re-run files nothing, and assigns the
+  first ready story to `<repo>-build`. `vulcan kickoff` asks only the
+  north-star questions still open (`--all` re-asks).
+
+- **GitHub Actions migration (PANT-3796, vulcan#60).** `vulcan maintain`
+  classifies each `.github/workflows` file as gate, promotion, deploy, release
+  or other (one `github-workflows.<file>` finding each, with its `kind` and
+  `action`) instead of reporting the directory. `vulcan nurse` opens a PR
+  (branch `vulcan/remove-github-actions`) removing gate and promotion
+  workflows only once the repo's replacement is registered (`gate_steps`, and
+  `working_branch` for promotion), dropping README/docs badges and links to
+  them in the same PR and listing remaining prose mentions. Deploy, release
+  and other workflows are never removed automatically; a `workflow_exceptions`
+  list (`{ file, reason, replacement? }`) on the repo's `pantheon.gods.yaml`
+  entry keeps a file explicitly. New read-only `vulcan workflows
+[<owner/repo>...]` reports the classification fleet-wide. Vulcan itself now
+  carries `scripts/verify` and `.githooks/pre-push`.
 - **Local verification scaffold and audit (PANT-3794, vulcan#59).** `vulcan
 nurse` and `vulcan provision --kickoff` add `scripts/verify` (detected from
   the stack: node, python, go, rust or a Makefile `test` target) and a
@@ -112,6 +153,16 @@ nurse` and `vulcan provision --kickoff` add `scripts/verify` (detected from
 - Applies the epic's planned minor version bump (0.4.0 → 0.5.0).
 
 ### Fixed
+
+- **maintain `gate-steps` reads pantheon-v2's real working branch (PANT-3793,
+  vulcan#58).** pantheon-v2's default branch now comes from GitHub or the
+  remote's HEAD before the checkout's stale `origin/HEAD`, and a branch whose
+  fetch fails is read through the GitHub API. Registration PRs
+  (`register-gods-yaml`, `register-gate-steps`) refuse to target `main` or
+  `master`. The `host:` entry and `pantheon.client-repos.yaml` count as
+  registrations (the promotion audit reads a client's `branch`), and a repo
+  registered only in Multica gets a distinct finding that says where to
+  register it.
 
 - **`create-dispatch-agent` finds its reference agent and gives the new agent
   its own identity (PANT-1313).** The step ran `multica agent get auriga-build`,

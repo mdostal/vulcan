@@ -18,6 +18,8 @@ import { dispatchAndDefer } from '../lib/dispatch.mjs';
 import { resolveWorkspaceId } from '../lib/multica-workspace.mjs';
 import { dispatch as multicaAdapter } from '../lib/adapters/multica.mjs';
 import { writeMetaEntry } from '../lib/meta-manifest.mjs';
+import { fileStoryTickets } from '../lib/story-tickets.mjs';
+import { fileDriftTickets } from '../lib/fleet-check.mjs';
 import { parseHelpFlags, COMMANDS } from '../scripts/refresh-multica-flags.mjs';
 import { mkMulticaHome } from './helpers/multica-home.mjs';
 import { branchesReply } from './helpers/gh-branches.mjs';
@@ -69,8 +71,12 @@ export function checkMulticaArgv(args, fixture = FIXTURE) {
     const tok = String(args[i]);
     if (!tok.startsWith('-') || tok === '-') {
       positionals.push(tok);
-      if (!command && positionals.length === 2) {
-        command = positionals.join(' ');
+      // Two words name most subcommands; a group such as `issue metadata`
+      // takes a third (`issue metadata set`).
+      const joined = positionals.join(' ');
+      const isGroup = Object.keys(fixture.commands).some((c) => c.startsWith(`${joined} `));
+      if (!command && positionals.length >= 2 && !(positionals.length === 2 && isGroup)) {
+        command = joined;
         if (!fixture.commands[command]) {
           errors.push(`unknown subcommand \`multica ${command}\` (not in the flag fixture)`);
         }
@@ -241,6 +247,73 @@ function setupWorld() {
 
 const SCENARIOS = [
   {
+    name: 'fileStoryTickets(): issue list + issue create + issue metadata set (PANT-3789)',
+    requiresProfile: true,
+    async record() {
+      let n = 0;
+      const rec = makeRecordingRun({
+        'issue list': () => ({ has_more: false, issues: [] }),
+        'issue create': () => ({ id: `issue-${++n}`, identifier: `NR-${n}` }),
+        'issue metadata set': () => ({ ok: true })
+      });
+      const story = (id, depends_on = []) => ({
+        id,
+        epic: 'first',
+        title: id,
+        status: 'pending',
+        depends_on,
+        acceptance_criteria: ['works']
+      });
+      const r = fileStoryTickets(rec.run, {
+        repo: 'newrepo',
+        epics: [{ id: 'first', status: 'active', stories: [story('s-1'), story('s-2', ['s-1'])] }],
+        projectId: 'proj-1',
+        workspaceId: 'ws-1',
+        profile: PROFILE,
+        agentId: 'agent-1',
+        agentName: 'newrepo-build'
+      });
+      assert.equal(r.ok, true, r.error);
+      assert.equal(r.created.length, 2);
+      return rec.multicaCalls();
+    }
+  },
+  {
+    name: 'fileDriftTickets(): issue list + issue create + metadata set + comment add (PANT-3795)',
+    requiresProfile: true,
+    async record() {
+      const rec = makeRecordingRun({
+        'issue list': (args) =>
+          args.includes('vulcan_fleet_drift=o/old')
+            ? [{ id: 'old-1', identifier: 'NR-1', status: 'todo', metadata: { vulcan_fleet_drift: 'o/old' } }]
+            : [],
+        'issue create': () => ({ id: 'issue-2', identifier: 'NR-2' }),
+        'issue metadata set': () => ({ ok: true }),
+        'issue comment add': () => ({ id: 'c-1' })
+      });
+      const row = (slug, extra = {}) => ({
+        slug,
+        mode: 'managed',
+        status: 'drift',
+        workingBranch: 'dev',
+        baseline: { missingItems: ['ways-of-working:drifted'] },
+        maintain: { drift: [] },
+        newDrift: ['baseline:ways-of-working:drifted'],
+        firstSeen: false,
+        ...extra
+      });
+      const r = fileDriftTickets(
+        rec.run,
+        { results: [row('o/new', { firstSeen: true }), row('o/old')] },
+        { workspaceId: 'ws-1', profile: PROFILE, projectId: 'proj-1' }
+      );
+      assert.equal(r.ok, true, JSON.stringify(r.errors));
+      assert.equal(r.created.length, 1);
+      assert.equal(r.commented.length, 1);
+      return rec.multicaCalls();
+    }
+  },
+  {
     name: 'provision(): register-multica + create-multica-project + create-dispatch-agent',
     requiresProfile: true,
     async record() {
@@ -276,7 +349,12 @@ const SCENARIOS = [
     requiresProfile: true,
     async record() {
       const rec = makeRecordingRun(emptyMulticaWorld());
-      await provision(undefined, { run: rec.run, runHttp: fakeRunHttp, profile: PROFILE, multicaHome: MULTICA_HOME });
+      await provision(undefined, {
+        run: rec.run,
+        runHttp: fakeRunHttp,
+        profile: PROFILE,
+        multicaHome: MULTICA_HOME
+      });
       return rec.multicaCalls();
     }
   },
@@ -372,7 +450,10 @@ test('checkMulticaArgv: accepts real argv shapes, global flags before or after t
     ]).errors,
     []
   );
-  assert.deepEqual(checkMulticaArgv(['agent', 'get', REFERENCE_AGENT_ID, '--output=json']).errors, []);
+  assert.deepEqual(
+    checkMulticaArgv(['agent', 'get', REFERENCE_AGENT_ID, '--output=json']).errors,
+    []
+  );
 });
 
 test('checkMulticaArgv: a flag value that looks like a flag is consumed as the value', () => {

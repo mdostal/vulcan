@@ -34,7 +34,9 @@ import {
   resolveGateSteps,
   verifyPushedGodEntry,
   dispatchAgentProblems,
-  resolveDispatchAgentModel
+  resolveDispatchAgentModel,
+  storyTicketsDetail,
+  kickoffStoryTickets
 } from '../lib/provision.mjs';
 import { writeMetaEntry } from '../lib/meta-manifest.mjs';
 import { run as execRun } from '../lib/exec.mjs';
@@ -228,7 +230,7 @@ test('planProvision: --no-seed skips seeding (safe wiring-only mode)', () => {
   assert.deepEqual(steps, ['fetch-local', 'register-multica', 'setup-branding']);
 });
 
-test('planProvision: --kickoff appends hive wiring (after setup-branding)', () => {
+test('planProvision: --kickoff appends hive wiring then story tickets (after setup-branding)', () => {
   const steps = planProvision(
     {
       repoExists: true,
@@ -242,7 +244,7 @@ test('planProvision: --kickoff appends hive wiring (after setup-branding)', () =
     },
     { kickoff: true }
   ).map((p) => p.step);
-  assert.deepEqual(steps, ['fetch-local', 'setup-branding', 'hive-wiring']);
+  assert.deepEqual(steps, ['fetch-local', 'setup-branding', 'hive-wiring', 'story-tickets']);
 });
 
 // --- planProvision: seed-dev-branch --------------------------------------
@@ -1320,16 +1322,18 @@ test('provision(): configure-branch-policy only PATCHes settings and never write
   }
 });
 
-test('no code in lib/ refers to .github/workflows except the maintain read-only probe', () => {
+test('no code in lib/ refers to .github/workflows except the workflows probe and removal', () => {
   const libDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'lib');
   for (const name of fs.readdirSync(libDir).filter((n) => n.endsWith('.mjs'))) {
     const text = fs.readFileSync(path.join(libDir, name), 'utf8');
     for (const m of text.matchAll(/\.github\/workflows/g)) {
       const line = text.slice(text.lastIndexOf('\n', m.index) + 1, text.indexOf('\n', m.index));
       const isComment = /^\s*(\/\/|\*)/.test(line);
-      // maintain.mjs reads the directory listing (gh api GET) to report it as drift.
+      // maintain.mjs and workflows.mjs read the files (gh api GET) to classify
+      // them as drift; workflows.mjs also `git rm`s them in nurse's removal PR.
+      // Neither ever writes a workflow.
       assert.ok(
-        isComment || name === 'maintain.mjs',
+        isComment || name === 'maintain.mjs' || name === 'workflows.mjs',
         `${name}: unexpected .github/workflows reference: ${line.trim()}`
       );
     }
@@ -2148,7 +2152,7 @@ test('planProvision: register-gods-yaml skipped when the entry is already regist
  * never touches the network) seeded with an optional initial
  * pantheon.gods.yaml on `main`, then a real working clone at the EXACT path
  * register-gods-yaml expects: pantheonV2CheckoutPath(pantheonHome). */
-function setupPantheonV2Checkout(pantheonHome, { initialGodsYaml } = {}) {
+function setupPantheonV2Checkout(pantheonHome, { initialGodsYaml, withDev = true } = {}) {
   const bareDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-p11-origin-'));
   // -b main on the bare repo itself too: without it, the bare repo's own
   // HEAD symref stays on whatever init.defaultBranch's ambient default is
@@ -2170,6 +2174,9 @@ function setupPantheonV2Checkout(pantheonHome, { initialGodsYaml } = {}) {
   execFileSync('git', ['-C', seedDir, 'commit', '--quiet', '-m', 'seed pantheon-v2']);
   execFileSync('git', ['-C', seedDir, 'remote', 'add', 'origin', bareDir]);
   execFileSync('git', ['-C', seedDir, 'push', '--quiet', '-u', 'origin', 'main']);
+  // PANT-3793: like the real pantheon-v2, work lands on dev; registration
+  // PRs are never opened against main.
+  if (withDev) execFileSync('git', ['-C', seedDir, 'push', '--quiet', 'origin', 'main:dev']);
   fs.rmSync(seedDir, { recursive: true, force: true });
 
   const pantheonV2Path = pantheonV2CheckoutPath(pantheonHome);
@@ -2362,10 +2369,10 @@ test("register-gods-yaml: executor's own defensive re-check skips when the entry
 
   // Simulate another process registering this repo on pantheon-v2 in the
   // window between probeState() (which saw no entry, so the step got
-  // planned) and the step's own turn in the switch -- right on the SECOND
-  // `git -C <pantheonV2Path> fetch origin main` call (the first is
-  // probeState()'s own live check; the second is the executor's own
-  // defensive re-check at the top of its case). Proves the re-check inside
+  // planned) and the step's own turn in the switch -- right on the THIRD
+  // `git -C <pantheonV2Path> fetch origin` call (each check fetches main,
+  // then dev; the first two are probeState()'s own live check, the third
+  // opens the executor's own defensive re-check at the top of its case). Proves the re-check inside
   // the executor itself -- not just planProvision()'s own gate -- is what
   // catches a registration that landed after this run started, same pattern
   // as the link-pantheon-repos "appears mid-run" test above.
@@ -2388,7 +2395,7 @@ test("register-gods-yaml: executor's own defensive re-check skips when the entry
         args[3] === 'origin'
       ) {
         fetchCount += 1;
-        if (fetchCount === 2) {
+        if (fetchCount === 3) {
           const concurrentClone = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-p11-concurrent-'));
           execFileSync('git', ['clone', '--quiet', bareDir, concurrentClone]);
           execFileSync('git', ['-C', concurrentClone, 'config', 'user.email', 'test@vulcan.local']);
@@ -2406,7 +2413,7 @@ test("register-gods-yaml: executor's own defensive re-check skips when the entry
             '-m',
             'concurrently registered by someone else'
           ]);
-          execFileSync('git', ['-C', concurrentClone, 'push', '--quiet', 'origin', 'main']);
+          execFileSync('git', ['-C', concurrentClone, 'push', '--quiet', 'origin', 'HEAD:dev']);
           fs.rmSync(concurrentClone, { recursive: true, force: true });
         }
       }
@@ -2595,7 +2602,7 @@ test('register-gods-yaml: fresh registration -- branch/commit/push/PR-create seq
     assert.ok(prCreateArgs);
     assert.ok(prCreateArgs.includes('--repo'));
     assert.ok(prCreateArgs.includes('--base'));
-    assert.ok(prCreateArgs.includes('main'));
+    assert.equal(prCreateArgs[prCreateArgs.indexOf('--base') + 1], 'dev');
     assert.ok(prCreateArgs.includes('--head'));
     assert.ok(prCreateArgs.includes('vulcan/register-newrepo'));
 
@@ -5805,7 +5812,8 @@ test('PANT-3439 checkGodsYamlRegistered: reports the branch it read (working vs 
   const pantheonHome = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-3439-check-'));
   const host = 'host:\n  name: pantheon\n  repo: mdostal/pantheon-v2\n  working_branch: dev\n';
   const { bareDir, pantheonV2Path } = setupPantheonV2Checkout(pantheonHome, {
-    initialGodsYaml: host + 'gods: []\n'
+    initialGodsYaml: host + 'gods: []\n',
+    withDev: false
   });
   try {
     // host names dev but origin has no dev yet: fall back to main.
@@ -6042,6 +6050,80 @@ test('verifyPushedGodEntry: empty when the pushed entry matches, names every fie
   assert.match(diff, /multica_project is null, expected "proj-9"/);
   assert.match(diff, /multica_agent is null, expected "sosia-build"/);
   assert.match(verifyPushedGodEntry('gods: []\n', want, 'sosia', 'mdostal/sosia'), /no entry for sosia/);
+});
+
+// --- story-tickets step (PANT-3789) ----------------------------------------
+
+test('storyTicketsDetail: says what was filed, who got the first story, and any findings', () => {
+  assert.equal(
+    storyTicketsDetail({
+      ok: true,
+      created: [{ story: 's-2' }, { story: 's-3' }],
+      existing: [{ story: 's-1' }],
+      assigned: { story: 's-2', id: 'i-2', identifier: 'NR-2', agent: 'newrepo-build' },
+      findings: [{ detail: 'epic later is a draft' }]
+    }),
+    '2 ticket(s) filed, 1 already filed; NR-2 (s-2) assigned to newrepo-build; epic later is a draft'
+  );
+  assert.equal(storyTicketsDetail({ ok: false, error: 'boom' }), 'boom');
+});
+
+test('kickoffStoryTickets: finds the repo project and its build agent, files into the project', () => {
+  const calls = [];
+  const issues = [];
+  const run = (cmd, args) => {
+    calls.push(args);
+    const sub = args
+      .filter((a) => !a.startsWith('-'))
+      .slice(0, 2)
+      .join(' ');
+    if (sub === 'workspace list')
+      return { code: 0, stdout: JSON.stringify([{ id: 'ws-1', slug: 'acme' }]), stderr: '' };
+    if (sub === 'project list') {
+      return { code: 0, stdout: JSON.stringify([{ id: 'proj-9', title: 'Newrepo' }]), stderr: '' };
+    }
+    if (sub === 'agent list') {
+      return {
+        code: 0,
+        stdout: JSON.stringify([
+          { id: '11111111-2222-3333-4444-555555555555', name: 'newrepo-build' }
+        ]),
+        stderr: ''
+      };
+    }
+    if (sub === 'issue list')
+      return { code: 0, stdout: JSON.stringify({ issues: [] }), stderr: '' };
+    if (sub === 'issue create') {
+      issues.push(args);
+      return {
+        code: 0,
+        stdout: JSON.stringify({ id: `i-${issues.length}`, identifier: `NR-${issues.length}` }),
+        stderr: ''
+      };
+    }
+    return { code: 0, stdout: '', stderr: '' };
+  };
+  const res = kickoffStoryTickets(run, {
+    slug: 'acme/newrepo',
+    repo: 'newrepo',
+    workspace: 'acme',
+    epics: [
+      {
+        id: 'e',
+        status: 'active',
+        stories: [{ id: 's-1', epic: 'e', title: 'one', status: 'pending', depends_on: [] }]
+      }
+    ]
+  });
+  assert.equal(res.ok, true, res.detail);
+  assert.equal(
+    res.detail,
+    '1 ticket(s) filed, 0 already filed; NR-1 (s-1) assigned to newrepo-build'
+  );
+  const create = issues[0];
+  assert.equal(create[create.indexOf('--project') + 1], 'proj-9');
+  assert.equal(create[create.indexOf('--workspace-id') + 1], 'ws-1');
+  assert.equal(create[create.indexOf('--assignee-id') + 1], '11111111-2222-3333-4444-555555555555');
 });
 
 test('provision(): plan-product-ui files nothing when the profile it finds already declares the UI', async () => {
