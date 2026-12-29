@@ -10,7 +10,9 @@
 #   plain   what renders when an owner does not hold ("" renders nothing).
 # A node is a leaf, {parts: [node]} (joined as is) or {list: [node], sep, two,
 # last, prefix, suffix} (non-empty items joined like "a, b, and c"; prefix and
-# suffix only when an item renders).
+# suffix only when an item renders). A parts or list node may carry `owners`
+# too: when one does not hold, the whole node renders nothing, so a fragment's
+# plain text never outlives the sentence it belongs to.
 # Lines in a block join with a newline, blocks with a blank line. A section
 # whose heading renders empty, or whose blocks all render empty, is dropped.
 # `{n}` in a heading is the section's number among the sections that render;
@@ -21,37 +23,44 @@ schema: 1
 rules:
   - heading: { text: '# Pantheon Ways of Working', owners: [merge_gate:verify-plus-pantheon-gate], plain: '# Ways of Working' }
     blocks:
-      - - parts:
+      - - owners: [way_of_working]
+          parts:
             - { text: '> Managed by Vulcan (`vulcan baseline --apply` / `vulcan nurse` / `vulcan provision --kickoff`).', owners: [way_of_working], plain: '' }
             - { text: ' Applies to every Pantheon and product repo', owners: [merge_gate:verify-plus-pantheon-gate], plain: ' Applies to every repo' }
             - { text: ' and mirrors the top-level operator rules stored in Mnemosyne (`scope: top`).', owners: [memory:mnemosyne], plain: '.' }
 
   - heading: { text: '## {n}. The Full Hive Loop (mandatory for every repo)', owners: [way_of_working:hive], plain: '' }
     blocks:
-      - - parts:
+      - - owners: [way_of_working:hive]
+          parts:
             - { text: 'Every piece of work across every ', owners: [way_of_working:hive], plain: '' }
             - { text: 'Pantheon and product repo', owners: [merge_gate:verify-plus-pantheon-gate], plain: 'repo' }
             - { text: ' runs the complete Hive loop — never skip steps or jump straight into ad-hoc untested code:', owners: [way_of_working:hive], plain: '' }
-      - - parts:
+      - - owners: [way_of_working:hive]
+          parts:
             - { text: '1. **Plan:** Define the epic/story spec, acceptance criteria, ', owners: [way_of_working:hive], plain: '' }
             - { text: 'system boundaries, and Multica tickets', owners: [tickets:multica], plain: 'and system boundaries' }
             - { text: ' before writing code. Track planning artifacts and decisions in `.pHive/` / `docs/`', owners: [way_of_working:hive], plain: '' }
             - { text: ' and Multica', owners: [tickets:multica], plain: '' }
             - { text: '.', owners: [way_of_working:hive], plain: '' }
-        - parts:
+        - owners: [way_of_working:hive]
+          parts:
             - { text: '2. **Grill:** Pressure-test and collaboratively review the plan and architecture before building — challenge assumptions, trust boundaries, scope creep, ', owners: [way_of_working:hive], plain: '' }
             - { text: 'edge cases, and Pantheon contracts', owners: [merge_gate:verify-plus-pantheon-gate], plain: 'and edge cases' }
             - { text: ' early while changes are cheap.', owners: [way_of_working:hive], plain: '' }
-        - parts:
+        - owners: [way_of_working:hive]
+          parts:
             - { text: "3. **Execute:** Branch from the repo's working branch (`dev` / `development`) as `<ticket-id>-<short-slug>`, push immediately, commit small focused increments referencing the ticket, and keep `.pHive/`", owners: [way_of_working:hive], plain: '' }
             - { text: ' and Multica', owners: [tickets:multica], plain: '' }
             - { text: ' updated as you go.', owners: [way_of_working:hive], plain: '' }
         - { text: '4. **Test (local, mandatory before every PR):** Run the full local test, lint, typecheck, and build suite **before** opening or updating any PR. Cite the exact commands and pass/fail results.', owners: [way_of_working:hive], plain: '' }
-        - parts:
+        - owners: [way_of_working:hive]
+          parts:
             - { text: '5. **Verify (local ', owners: [way_of_working:hive], plain: '' }
             - { text: 'Pantheon ', owners: [merge_gate:verify-plus-pantheon-gate], plain: '' }
             - { text: 'integration gate + independent review):** Run the full local integration test gate hitting all parts of the app before merge, and obtain an independent reviewer verdict backed by live evidence. Absent evidence never counts as a pass.', owners: [way_of_working:hive], plain: '' }
-        - parts:
+        - owners: [way_of_working:hive]
+          parts:
             - { text: '6. **Ship & feed back', owners: [way_of_working:hive], plain: '' }
             - { text: ' into Pantheon', owners: [merge_gate:verify-plus-pantheon-gate], plain: '' }
             - { text: ':** Review closer merges approved PRs to the working branch (`dev` / `development`); promote to `main` via release PR after full integration verification. Feed ', owners: [way_of_working:hive], plain: '' }
@@ -69,7 +78,8 @@ rules:
     blocks:
       - - { text: '- **Run the full local test, lint, typecheck, and build suite BEFORE opening or updating any PR.** Never push untested code and wait for GitHub Actions to tell you whether it passes — that is lazy, bad engineering practice, and wastes CI minutes and money.', owners: [merge_gate], plain: '' }
         - { text: '- In your PR description / ticket handoff, list every acceptance criterion with exact verification commands and pass/fail results.', owners: [merge_gate], plain: '' }
-        - parts:
+        - owners: [merge_gate]
+          parts:
             - { text: "- **`scripts/verify` is the one local check.** It runs the repo's build, lint, typecheck and tests and is the same script the ", owners: [merge_gate], plain: '' }
             - { text: 'Pantheon gate', owners: [merge_gate:verify-plus-pantheon-gate], plain: 'merge gate' }
             - { text: ' runs. Never make it pass trivially: a repo with no tests gets tests, not an empty script.', owners: [merge_gate], plain: '' }
@@ -99,6 +109,7 @@ rules:
         - { text: '- Use real git identities and ticket-referenced commit messages; never placeholder authors (`x@x`, `t@t`).', owners: [git], plain: '' }
 
   - heading:
+      owners: [way_of_working]
       parts:
         - { text: '## {n}. ', owners: [way_of_working], plain: '' }
         - { text: 'Pantheon systems', owners: [merge_gate:verify-plus-pantheon-gate], plain: 'Systems' }
@@ -172,7 +183,9 @@ pointer:
     - list:
         - { text: 'full Hive loop, run through the named `plugin-hive` skills: plan → grill → execute → test → verify → ship', owners: [way_of_working:hive], plain: '' }
         - { text: 'local tests before every PR', owners: [merge_gate], plain: '' }
-        - { text: 'Pantheon gate steps as the merge gate', owners: [merge_gate:verify-plus-pantheon-gate], plain: '`scripts/verify` as the merge gate' }
+        - owners: [merge_gate]
+          parts:
+            - { text: 'Pantheon gate steps as the merge gate', owners: [merge_gate:verify-plus-pantheon-gate], plain: '`scripts/verify` as the merge gate' }
         - { text: 'GitHub Actions not used', owners: [merge_gate.no_github_actions=true], plain: '' }
         - list:
             - { text: 'Multica', owners: [tickets:multica], plain: '' }
@@ -232,11 +245,13 @@ pr:
       - { text: 'Pantheon ', owners: [merge_gate:verify-plus-pantheon-gate], plain: '' }
       - { text: 'ways of working ({files}):', owners: [way_of_working], plain: 'ways of working ({files}):' }
   body_lines:
-    - parts:
+    - owners: [way_of_working:hive]
+      parts:
         - { text: '- Mandates the full Hive loop (plan → grill → execute → test → verify → ship', owners: [way_of_working:hive], plain: '' }
         - { text: ' + Pantheon feedback', owners: [merge_gate:verify-plus-pantheon-gate], plain: '' }
         - { text: ')', owners: [way_of_working:hive], plain: '' }
-    - parts:
+    - owners: [merge_gate]
+      parts:
         - { text: '- Requires running full local tests before every PR', owners: [merge_gate], plain: '' }
         - { text: ' and Pantheon local integration gate before merge', owners: [merge_gate:verify-plus-pantheon-gate], plain: '' }
     - parts:

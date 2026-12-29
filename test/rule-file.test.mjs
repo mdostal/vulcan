@@ -241,3 +241,26 @@ test('baseline --apply on the plain set pushes .claude/rules/ways-of-working.md 
     f.cleanup();
   }
 });
+
+test("a fragment never outlives its sentence when the sentence's layer is off or open", () => {
+  const noWay = withOwner({ way_of_working: { not_chosen: true } });
+  const rules = renderRules(noWay);
+  assert.doesNotMatch(rules, /^ /m);
+  assert.doesNotMatch(rules, /Applies to every/);
+  assert.doesNotMatch(rules, /Pantheon systems/);
+  assert.ok(prText(noWay).bodyLines.every((l) => l.startsWith('- ')));
+  const gateOff = claudeMdPointer(withOwner({ merge_gate: { strictness: 'off' } }));
+  assert.doesNotMatch(gateOff, /merge gate/);
+  assert.match(gateOff, /\(full Hive loop, .*; Multica \+ Mnemosyne \+ Portunus rules\)\./);
+});
+
+test("the validator checks a guard's owners", () => {
+  const map = yaml.load(fs.readFileSync(SENTENCE_MAP_PATH, 'utf8'), { schema: yaml.CORE_SCHEMA });
+  map.rules[0].blocks[0][0].owners = ['no_such_layer'];
+  assert.match(
+    validateSentenceMap(map).join('\n'),
+    /rules\[0\]\.blocks\[0\]\[0\]: owner "no_such_layer" names no layer/
+  );
+  map.rules[0].blocks[0][0].owners = [];
+  assert.match(validateSentenceMap(map).join('\n'), /guard's owners must name at least one layer/);
+});
