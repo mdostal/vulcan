@@ -643,13 +643,21 @@ export interface SettingsDifferenceRepo {
   error?: string;
   rows: SettingsDifferenceRow[];
   findings?: SettingsDifferenceFinding[];
+  /** The choice (a keyless layer's source) each layer uses in this repo; null
+   *  for an open layer. Absent when the repo's override couldn't be read. */
+  choices?: Record<string, string | null>;
 }
+
+/** Per layer id, how many repos use each choice (the walk's fleet hint). */
+export type SettingsChoiceCounts = Record<string, Record<string, number>>;
 
 export interface SettingsDifferences {
   ok: boolean;
   repos: SettingsDifferenceRepo[];
   /** Repos that differ, per layer id. */
   counts: Record<string, number>;
+  /** Repos that use each choice, per layer id. Repos that couldn't be read are left out. */
+  choice_counts?: SettingsChoiceCounts;
 }
 
 /** GET /settings/differences. */
