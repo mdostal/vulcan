@@ -5,16 +5,23 @@
 // changed. Lowering a required layer asks first (lib/settings-write.mjs's
 // lowersRequired) and then sends confirm_weaken. Every string from the server
 // is rendered as React text, never as HTML (S-27).
-import { useState, type FormEvent } from 'react';
+//
+// PANT-4057 (8-states.html): a save keeps the form open with "Saved. The next
+// run uses this." and a "Saved now: …" line naming what was sent, until the
+// next change. The lowering question names the repos the last differences
+// check found on this layer.
+import { Fragment, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import {
   SettingsError,
   setSettingsToken,
+  type LastDifferences,
   type SettingsLayer,
   type SettingsLayerChange,
   type SettingsLayerOptions,
   type SettingsProblem,
   type Strictness
 } from '../api';
+import { layerDifferences } from '../differences';
 import { Icon, Mark, plainError } from '../parts';
 import { ConfirmDialog } from './ConfirmDialog';
 import { NotChosenPill } from './NotChosenPill';
@@ -91,6 +98,56 @@ function detailText(details: Record<string, string | boolean>): string {
     .join(' · ');
 }
 
+/** "Node.js, Preferred, “One set of tools for all repos.”": what a save sent, in the row's words. */
+export function savedLine(change: SettingsLayerChange): string {
+  if (change.not_chosen) return 'Not chosen';
+  const parts: string[] = [];
+  if (change.choice !== undefined) parts.push(change.choice);
+  if (change.source !== undefined) parts.push(`source ${change.source}`);
+  if (change.refs !== undefined) parts.push(change.refs.length ? `refs: ${change.refs.join(', ')}` : 'no refs');
+  if (change.strictness) parts.push(STRICTNESS_WORD[change.strictness]);
+  if (change.why !== undefined) parts.push(change.why ? `“${change.why}”` : 'no why');
+  if (change.details) parts.push(detailText(change.details));
+  return parts.join(', ');
+}
+
+/** "example/site", "example/site and example/shop", "a, b, c and 2 more". */
+function repoNames(slugs: string[]): ReactNode {
+  const shown = slugs.length > 4 ? slugs.slice(0, 3) : slugs;
+  const more = slugs.length - shown.length;
+  return shown.map((slug, i) => (
+    <Fragment key={slug}>
+      {i > 0 && (i === shown.length - 1 && !more ? ' and ' : ', ')}
+      <span className="mono">{slug}</span>
+      {i === shown.length - 1 && more > 0 && ` and ${more} more`}
+    </Fragment>
+  ));
+}
+
+/** What lowering changes for the repos the last check found on this layer. */
+function lowerRepos(layer: string, last: LastDifferences | null | undefined): ReactNode {
+  if (!last?.report) return 'Vulcan has not checked the repos yet, so it can’t say which ones differ today.';
+  const { blocking, other } = layerDifferences(last.report, layer);
+  if (!blocking.length && !other.length) return 'No repo differs today.';
+  const one = (n: number, a: string, b: string) => (n === 1 ? a : b);
+  return (
+    <>
+      {blocking.length > 0 && (
+        <>
+          {repoNames(blocking)} {one(blocking.length, 'blocks', 'block')} today and will not after this.
+        </>
+      )}
+      {blocking.length > 0 && other.length > 0 && ' '}
+      {other.length > 0 && (
+        <>
+          {repoNames(other)} {one(other.length, 'differs', 'differ')} today and {one(other.length, 'is', 'are')} already
+          accepted, so nothing changes there.
+        </>
+      )}
+    </>
+  );
+}
+
 interface Props {
   row: SettingsLayer;
   options: SettingsLayerOptions;
@@ -98,9 +155,11 @@ interface Props {
   canEdit: boolean;
   /** Sends the change with If-Match; the screen handles 412 (reload) itself and rethrows. */
   onSave: (layer: string, change: SettingsLayerChange) => Promise<void>;
+  /** The last differences check, for the lowering question; null while unknown. */
+  differences?: LastDifferences | null;
 }
 
-export function LayerRow({ row, options, canEdit, onSave }: Props) {
+export function LayerRow({ row, options, canEdit, onSave, differences }: Props) {
   const id = row.layer;
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(() => draftOf(row, options));
@@ -110,11 +169,19 @@ export function LayerRow({ row, options, canEdit, onSave }: Props) {
   const [tokenAsk, setTokenAsk] = useState<string | null>(null);
   const [token, setToken] = useState('');
   const [pending, setPending] = useState<SettingsLayerChange | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
+
+  // After a save the server's row is the new start, so the form reads as unchanged.
+  useEffect(() => {
+    setDraft(draftOf(row, options));
+  }, [row]);
 
   const change = changeOf(row, options, draft);
   const changed = Object.keys(change).length > 0;
+  const mark = changed ? 'changed' : saved !== null ? 'saved' : 'idle';
 
   function open() {
+    setSaved(null);
     setDraft(draftOf(row, options));
     setProblems([]);
     setError(null);
@@ -123,6 +190,7 @@ export function LayerRow({ row, options, canEdit, onSave }: Props) {
   }
 
   function close() {
+    setSaved(null);
     setEditing(false);
     setPending(null);
     document.getElementById(`le-${id}`)?.focus();
@@ -135,7 +203,10 @@ export function LayerRow({ row, options, canEdit, onSave }: Props) {
     try {
       await onSave(id, next);
       setTokenAsk(null);
-      close();
+      setPending(null);
+      setSaved(savedLine(next));
+      // Save layer goes quiet, so Cancel (now "close") takes the focus.
+      document.getElementById(`lc-${id}`)?.focus();
     } catch (err) {
       if (err instanceof SettingsError && err.status === 401) {
         setTokenAsk(err.problems[0]?.message ?? 'Vulcan’s server needs its token to save.');
@@ -421,7 +492,7 @@ export function LayerRow({ row, options, canEdit, onSave }: Props) {
             >
               {saving ? 'Saving…' : 'Save layer'}
             </button>
-            <button className="btn" type="button" onClick={close}>
+            <button className="btn" type="button" id={`lc-${id}`} onClick={close}>
               Cancel
             </button>
             {!row.open && (
@@ -430,17 +501,27 @@ export function LayerRow({ row, options, canEdit, onSave }: Props) {
               </button>
             )}
             <div className="said">
-              <Mark state={changed ? 'changed' : 'idle'} />
+              <Mark state={mark} saved="Saved. The next run uses this." />
+              {mark === 'saved' && saved && (
+                <p className="hint saved-now" data-testid="saved-now">
+                  Saved now: {saved}.
+                </p>
+              )}
             </div>
           </div>
         </form>
       )}
       <ConfirmDialog
         open={pending !== null}
-        title={`Lower ${row.title}?`}
-        body={`${row.title} is Required. ${
-          lowerTo ? `Making it ${lowerTo}` : 'Changing its choice'
-        } means repos that differ stop being blocked. You can raise it again later.`}
+        title={lowerTo ? `Lower ${row.title} to ${lowerTo}?` : `Lower ${row.title}?`}
+        body={
+          <>
+            {lowerTo
+              ? 'A repo that differs will no longer block.'
+              : `${row.title} is Required. Changing its choice means repos that differ stop being blocked.`}{' '}
+            {lowerRepos(id, differences)} The next run writes the new rule into every repo.
+          </>
+        }
         confirmLabel={lowerTo ? `Lower to ${lowerTo}` : 'Change it'}
         cancelLabel="Keep Required"
         onConfirm={() => {

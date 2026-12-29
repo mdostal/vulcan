@@ -13,7 +13,7 @@
   :is(.btn, .cell, .pick, .setc, .node, .opt, .wss li):active { transform: none; }
   .bars rect { transition: none; }
   .mark > * { transition: none !important; }
-  .chg, .err, .note, .diffs .r-blocking, .diffs .r-blocking > * { animation: none; }
+  .chg, .err, .note, .notice, .saved-now, .diffs .r-blocking, .diffs .r-blocking > * { animation: none; }
   /* The mould changes in place: a short fade, no rising or draining. */
   .layer::before, .layer.empty::before { transform: none; transition: opacity var(--v-duration-quick) var(--v-ease-settle); }
   .layer.empty::before { opacity: 0; }
