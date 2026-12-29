@@ -1,7 +1,7 @@
 # Ariadne crawl of the built app, light and dark (PANT-3965, vs-20)
 
 - **Tool:** Ariadne `main` at 7266cc7 (`mdostal/ariadne`), Playwright Chromium headless shell 1248.
-- **App:** Vulcan web on the sandbox data (`scripts/sandbox`) at `http://127.0.0.1:5183`.
+- **App:** Vulcan web on the sandbox data (`tools/screens/sandbox.mjs`) at `http://127.0.0.1:5183`.
 - **Config:** `vulcan-local.json`, kept here.
   - Contrast themes: light and dark.
   - `prefers-reduced-motion: reduce`.
