@@ -426,10 +426,7 @@ export function Walk({ set, options, path, onBack, onSave }: Props) {
         <div className="walk over">
           <form className="card" onSubmit={submit} aria-labelledby={`${id}-h`} noValidate>
             <h2 id={`${id}-h`} tabIndex={-1} ref={headingRef}>
-              <span className="sr">
-                Step {index + 1} of {total}:{' '}
-              </span>
-              {step.title}
+              <span className="sr">{`Step ${index + 1} of ${total}: `}</span> {step.title}
             </h2>
             {step.open ? (
               <p className="prefill">We haven’t chosen this yet. Choose now, or skip to leave it not chosen.</p>

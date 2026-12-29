@@ -318,6 +318,20 @@ describe('Settings', () => {
     expect(screen.getByText('vulcan settings init')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /edit/i })).toBeNull();
   });
+
+  it('vs-14: the no-file empty state links to setup', async () => {
+    fetchMock.mockResolvedValue(json(200, { ...body(), exists: false, sha256: null }));
+    renderSettings();
+    expect(await screen.findByText('No settings file yet.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Set up settings' })).toHaveAttribute('href', '/settings/setup');
+  });
+
+  it('vs-14: an existing owner file shows no setup link', async () => {
+    fetchMock.mockResolvedValue(json(200, body(), '"abc"'));
+    renderSettings();
+    await screen.findAllByTestId('layer-row');
+    expect(screen.queryByRole('link', { name: 'Set up settings' })).toBeNull();
+  });
 });
 
 describe('S-27: server text is never HTML', () => {
