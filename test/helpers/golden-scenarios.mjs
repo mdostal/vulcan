@@ -458,14 +458,21 @@ export async function runScenario(scenario) {
 /**
  * Run one scenario; returns { golden, settings, stderr }: the golden object,
  * the settings provenance split off its stdout, and the raw stderr.
- * `extraEnv` is merged over the scenario's own env.
+ * `extraEnv` is merged over the scenario's own env, which defaults
+ * VULCAN_SETTINGS_SET to ours.
  */
 export async function runScenarioWithSettings(scenario, { extraEnv = {} } = {}) {
   const f = makeRecordingFakes();
   try {
     const w = buildWorld(f);
     const { args, cwd = f.root, env = {} } = scenario.setup(f, w);
-    const r = await runCli(f, args, { cwd, env: { ...env, ...extraEnv } });
+    // vs-10 (S-31): changing commands refuse with no owner file, so the
+    // scenarios run the way Pantheon's dispatcher runs the image, on an
+    // explicit VULCAN_SETTINGS_SET=ours (pantheon-v2 PANT-4060).
+    const r = await runCli(f, args, {
+      cwd,
+      env: { VULCAN_SETTINGS_SET: 'ours', ...env, ...extraEnv }
+    });
     const { stdout, settings } = splitSettings(parseMaybeJson(r.stdout));
     const golden = {
       scenario: scenario.name,

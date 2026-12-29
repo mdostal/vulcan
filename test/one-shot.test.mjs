@@ -27,7 +27,13 @@ function vulcan(args) {
   }
   try {
     const r = spawnSync(process.execPath, [BIN, ...args, '--code-root', path.join(home, 'code')], {
-      env: sandboxEnv(home, { PATH: stubs, GH_TOKEN: '', MULTICA_TOKEN: '' }),
+      // vs-10: the dispatcher's explicit set; a changing run refuses without one (S-31).
+      env: sandboxEnv(home, {
+        PATH: stubs,
+        GH_TOKEN: '',
+        MULTICA_TOKEN: '',
+        VULCAN_SETTINGS_SET: 'ours'
+      }),
       encoding: 'utf8'
     });
     return { ...r, home };

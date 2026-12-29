@@ -16,9 +16,15 @@ import { provenance, shippedSettings } from '../lib/settings.mjs';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const scenario = (name) => SCENARIOS.find((s) => s.name === name);
 const OURS = provenance(shippedSettings('ours'));
+// vs-10: the scenario harness runs on VULCAN_SETTINGS_SET=ours, as Pantheon's
+// dispatcher does; changing commands refuse with no owner file and no set.
+const SET_SOURCE = 'shipped:ours (VULCAN_SETTINGS_SET)';
+const OURS_SET = provenance(shippedSettings('ours', { source: SET_SOURCE }));
+const NO_SET = { VULCAN_SETTINGS_SET: '' };
 const tmpdir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-vs03-'));
 
-// The JSON-printing scenario per settings-reading command.
+// The JSON-printing report-only scenario per settings-reading command (nurse
+// always changes something, so it runs on the explicit set).
 const JSON_SCENARIOS = {
   provision: 'provision-dry',
   import: 'import-verify-only',
@@ -33,8 +39,11 @@ test('vs-03 with no owner file the JSON result says shipped:ours (no owner file)
   assert.deepEqual(OURS.overrides, []);
   for (const [command, name] of Object.entries(JSON_SCENARIOS)) {
     if (command === 'import') continue; // import prints text; its report is below
-    const { settings } = await runScenarioWithSettings(scenario(name));
-    assert.deepEqual(settings, OURS, command);
+    const changing = command === 'nurse';
+    const { settings } = await runScenarioWithSettings(scenario(name), {
+      extraEnv: changing ? {} : NO_SET
+    });
+    assert.deepEqual(settings, changing ? OURS_SET : OURS, command);
     assert.deepEqual(Object.keys(settings).sort(), [
       'base',
       'overrides',
@@ -63,7 +72,7 @@ test('vs-03 the runs.jsonl record of each command carries settings provenance', 
       assert.equal(golden.signal, undefined, name);
       const lines = fs.readFileSync(path.join(home, 'runs.jsonl'), 'utf8').trim().split('\n');
       assert.ok(lines.length >= 1, name);
-      for (const line of lines) assert.deepEqual(JSON.parse(line).settings, OURS, name);
+      for (const line of lines) assert.deepEqual(JSON.parse(line).settings, OURS_SET, name);
     } finally {
       fs.rmSync(home, { recursive: true, force: true });
     }
@@ -86,6 +95,8 @@ test('vs-03 kickoff records settings provenance in its result and run log', () =
       if (k.startsWith('VULCAN_') && !['VULCAN_HOME', 'VULCAN_SETTINGS_TRACE'].includes(k))
         delete env[k];
     }
+    // vs-10: kickoff writes the profile, so it needs an explicit set (S-31).
+    env.VULCAN_SETTINGS_SET = 'ours';
     const r = spawnSync(
       process.execPath,
       [
@@ -99,11 +110,11 @@ test('vs-03 kickoff records settings provenance in its result and run log', () =
       { env, input: '', encoding: 'utf8' }
     );
     assert.equal(r.status, 0, r.stderr);
-    assert.deepEqual(JSON.parse(r.stdout).settings, OURS);
+    assert.deepEqual(JSON.parse(r.stdout).settings, OURS_SET);
     assert.equal(r.stderr.match(/vulcan: settings loaded/g).length, 1);
     const rec = JSON.parse(fs.readFileSync(path.join(home, 'runs.jsonl'), 'utf8').trim());
     assert.equal(rec.command, 'kickoff');
-    assert.deepEqual(rec.settings, OURS);
+    assert.deepEqual(rec.settings, OURS_SET);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -122,7 +133,7 @@ test('vs-03 loadSettings runs exactly once per run', async () => {
       extraEnv: { VULCAN_SETTINGS_TRACE: '1' }
     });
     const loads = stderr.split('\n').filter((l) => l.startsWith('vulcan: settings loaded'));
-    assert.deepEqual(loads, ['vulcan: settings loaded (shipped:ours (no owner file))'], name);
+    assert.deepEqual(loads, [`vulcan: settings loaded (${SET_SOURCE})`], name);
   }
 });
 
