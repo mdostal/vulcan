@@ -120,16 +120,16 @@ export function Settings() {
             <p className="say">How every repo is made. You say it once, layer by layer.</p>
           </div>
           <dl className="facts">
-          <div>
-            <dt>File</dt>
-            <dd className="mono">{settings.path}</dd>
-          </div>
-          {settings.base && (
             <div>
-              <dt>Based on</dt>
-              <dd>{settings.base}</dd>
+              <dt>File</dt>
+              <dd className="mono">{settings.path}</dd>
             </div>
-          )}
+            {settings.base && (
+              <div>
+                <dt>Based on</dt>
+                <dd>{settings.base}</dd>
+              </div>
+            )}
           </dl>
         </div>
         <p className="count">{countLine(settings.layers)}</p>
