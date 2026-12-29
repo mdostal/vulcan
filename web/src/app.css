@@ -477,6 +477,8 @@ progress::-moz-progress-bar { background: var(--v-link); }
 }
 
 /* ---- forced colours: what was told by a fill or a line is told again ---- */
+/* Touch screens zoom into any field under 16px; keep fields at 16px there. */
+@media (pointer: coarse), (max-width: 760px) { .field { font-size: 16px; } }
 @media (forced-colors: active) {
   .seg :checked + span, .prog .answered, .prog .here, .four .on { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; box-shadow: none; }
   .prog li { opacity: 1; }

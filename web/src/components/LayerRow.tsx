@@ -204,9 +204,9 @@ export function LayerRow({ row, options, canEdit, onSave }: Props) {
           ) : (
             <>
               <p className="ch">{row.choice}</p>
-              {row.why && <p className="why">Why: {row.why}</p>}
+              {row.why && <p className="why" title={`Why: ${row.why}`}>Why: {row.why}</p>}
               {row.details && Object.keys(row.details).length > 0 && (
-                <p className="why">{detailText(row.details)}</p>
+                <p className="why" title={detailText(row.details)}>{detailText(row.details)}</p>
               )}
             </>
           )}
