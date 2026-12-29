@@ -9,18 +9,26 @@
 // reads it again and says so. The server's answer row replaces the row; when
 // the new ETag header can't be read (a cross-origin Tauri fetch), the screen
 // reads the file again for it.
+//
+// vs-21: an "App icon" section above the layers picks the maker or the
+// furnace (PATCH /settings/app, same ETag). It is the app's own preference,
+// never a layer, so it is not in the layer count.
 import { setLabel } from '../components/SetPicker';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   getSettings,
+  patchAppIcon,
   patchSettingsLayer,
+  type AppIconName,
   SettingsError,
   type Settings as SettingsBody,
   type SettingsLayer,
   type SettingsLayerChange,
   type SettingsLayerOptions
 } from '../api';
+import { useAppIcon } from '../appIcon';
+import { IconPicker } from '../components/IconPicker';
 import { LayerRow } from '../components/LayerRow';
 import { Band, Icon, Waiting, plainError } from '../parts';
 
@@ -59,10 +67,12 @@ export function Settings() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [said, setSaid] = useState('');
+  const { setIcon } = useAppIcon();
 
   const load = useCallback(async () => {
     try {
-      setSettings(await getSettings());
+      const next = await getSettings();
+      setSettings(next);
       setLoadError(null);
     } catch (err) {
       setLoadError(plainError(err, 'Try again.'));
@@ -97,6 +107,24 @@ export function Settings() {
         setNotice(
           'The settings file changed outside this screen, so Vulcan read it again. Check the layer and make your change again.'
         );
+      }
+      throw err;
+    }
+  }
+
+  async function saveIcon(icon: AppIconName) {
+    if (!settings?.etag) throw new SettingsError(409, [{ path: '', rule: 'no-owner-file', message: 'There is no settings file to change yet.' }]);
+    setNotice(null);
+    try {
+      const result = await patchAppIcon(icon, settings.etag);
+      const etag = result.etag ?? `"${result.sha256}"`;
+      setSettings((s) => s && { ...s, etag, app: { icon: result.icon, icons: result.icons } });
+      setIcon(result.icon);
+      setSaid(`Saved. The app icon is now ${result.icon === 'maker' ? 'the maker' : 'the furnace'}.`);
+    } catch (err) {
+      if (err instanceof SettingsError && err.status === 412) {
+        await load();
+        setNotice('The settings file changed outside this screen, so Vulcan read it again. Pick the icon and save again.');
       }
       throw err;
     }
@@ -214,6 +242,7 @@ export function Settings() {
         <p className="sr" role="status" aria-live="polite">
           {said}
         </p>
+        <IconPicker current={settings.app?.icon ?? 'maker'} canEdit={canEdit} onSave={saveIcon} />
         <section aria-labelledby="lh">
           <h2 id="lh">Layers</h2>
           <ol role="list" className="layers">

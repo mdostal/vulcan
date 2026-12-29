@@ -503,3 +503,30 @@ progress::-moz-progress-bar { background: var(--v-link); }
 .canvas .react-flow__attribution { background: var(--v-page); padding: 0 var(--v-space-1); }
 .canvas .react-flow__attribution a { display: inline-block; min-height: 24px; line-height: 24px; color: var(--v-ink); font-size: var(--v-size-1); }
 @media (forced-colors: active) { .canvas .react-flow__node.node.picked { outline: 3px solid Highlight; outline-offset: -3px; } }
+
+/* vs-21: the app icon picker. The card in use has a thick edge, a tick and
+   the words "In use"; the picked card's radio is filled. Each picture is the
+   icon's light-page file, swapped for its dark-page file in dark. */
+.icons { margin-bottom: var(--v-space-6); }
+.ipk { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--v-space-3); margin-top: var(--v-space-3); }
+.ipc { position: relative; display: grid; grid-template-columns: auto 1fr; grid-template-areas: 'r p' 'r n' 'r u'; gap: var(--v-space-2) var(--v-space-3); align-items: center; padding: var(--v-space-3) var(--v-space-4); border: 2px solid var(--v-line); border-radius: var(--v-radius-medium); background: var(--v-lift); cursor: pointer; }
+.ipc > input { grid-area: r; align-self: center; }
+.ipc:has(input:checked) { border-color: var(--v-link); }
+.ipc[data-in-use] { border-width: 3px; border-style: double; border-color: var(--v-ink); }
+.ipc:has(input:checked)[data-in-use] { border-color: var(--v-link); }
+.ipc:has(input:focus-visible) { outline: var(--v-focus-width) solid var(--v-focus); outline-offset: var(--v-focus-offset); }
+.ipp { grid-area: p; display: block; width: 96px; height: 96px; }
+.ipp img { width: 96px; height: 96px; }
+.ipn { grid-area: n; font-weight: var(--v-weight-semibold); }
+.ipu { grid-area: u; display: inline-flex; align-items: center; gap: 6px; font-size: var(--v-size-2); font-weight: var(--v-weight-semibold); }
+.ipu .ic { width: 14px; height: 14px; }
+.ipl { margin-top: var(--v-space-3); color: var(--v-soft); font-size: var(--v-size-2); max-width: 70ch; }
+fieldset:disabled .ipc { cursor: default; opacity: .75; }
+.ip-dk { display: none; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .ip-lt { display: none; }
+  :root:not([data-theme='light']) .ip-dk { display: block; }
+}
+:root[data-theme='dark'] .ip-lt { display: none; }
+:root[data-theme='dark'] .ip-dk { display: block; }
+@media (forced-colors: active) { .ipc[data-in-use] { border-color: CanvasText; } .ipc:has(input:checked) { border-color: Highlight; } }

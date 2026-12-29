@@ -11,21 +11,24 @@
 // main menu, and <main id="main"> that each screen fills with its band and
 // body. Workspaces stays the current menu item on a workspace and its map,
 // as drawn. The menu is Workspaces | Settings | Repo config, as drawn.
+// The bar's tile is the owner's app icon, the maker or the furnace (vs-21,
+// appIcon.tsx).
 import { BrowserRouter, Routes, Route, Link, useLocation } from 'react-router-dom';
 import { WorkspaceList } from './screens/WorkspaceList';
 import { WorkspaceDetail } from './screens/WorkspaceDetail';
 import { ProjectMap } from './screens/ProjectMap';
 import { Config } from './screens/Config';
 import { Settings } from './screens/Settings';
+import { APP_ICON_FILES, AppIconProvider, useAppIcon } from './appIcon';
 import { SettingsSetup } from './screens/SettingsSetup';
 import { SettingsDifferences } from './screens/SettingsDifferences';
-import appIcon from './assets/app-icon.svg';
 
 function Shell() {
   const { pathname } = useLocation();
   const onConfig = pathname.startsWith('/config');
   const onSettings = pathname.startsWith('/settings');
   const onWorkspaces = !onConfig && !onSettings;
+  const { icon } = useAppIcon();
   return (
     <>
       <a className="skip" href="#main">
@@ -34,7 +37,7 @@ function Shell() {
       <header className="bar">
         <div className="in">
           <Link className="brand" to="/">
-            <img src={appIcon} width={32} height={32} alt="Vulcan" />
+            <img src={APP_ICON_FILES[icon].tile} width={32} height={32} alt="Vulcan" data-icon={icon} />
             <span aria-hidden="true">Vulcan</span>
           </Link>
           <nav aria-label="Main">
@@ -76,7 +79,9 @@ function Shell() {
 export function App() {
   return (
     <BrowserRouter>
-      <Shell />
+      <AppIconProvider>
+        <Shell />
+      </AppIconProvider>
     </BrowserRouter>
   );
 }

@@ -406,6 +406,8 @@ export interface Settings {
   layers: SettingsLayer[];
   options: SettingsLayerOptions[];
   counts: SettingsCounts;
+  /** vs-21: absent from an older server; read it as the maker. */
+  app?: AppSettings;
   etag: string | null;
 }
 
@@ -495,6 +497,45 @@ export async function patchSettingsLayer(
   });
   if (!res.ok) throw await settingsError(res);
   const body = (await res.json()) as Omit<SettingsPatchResult, 'etag'>;
+  return { ...body, etag: res.headers.get('ETag') };
+}
+
+// App icon (vs-21) — GET/PATCH /settings/app. The owner's own preference for
+// the app, kept beside the layers in the settings file but never a rule.
+export type AppIconName = 'maker' | 'furnace';
+export const APP_ICON_NAMES: readonly AppIconName[] = ['maker', 'furnace'];
+
+export interface AppSettings {
+  icon: AppIconName;
+  icons: AppIconName[];
+}
+
+export interface AppIconPatchResult extends AppSettings {
+  changed: boolean;
+  sha256: string;
+  etag: string | null;
+}
+
+/** GET /settings/app. Anything the screen can't use reads as the maker. */
+export async function getAppSettings(): Promise<AppSettings> {
+  const res = await fetch(`${BASE_URL}/settings/app`);
+  if (!res.ok) throw await settingsError(res);
+  const body = (await res.json()) as Partial<AppSettings>;
+  const icon = APP_ICON_NAMES.includes(body.icon as AppIconName) ? (body.icon as AppIconName) : 'maker';
+  return { icon, icons: [...APP_ICON_NAMES] };
+}
+
+/** PATCH /settings/app {icon} with If-Match (S-26) and the bearer token (S-22). */
+export async function patchAppIcon(icon: AppIconName, ifMatch: string): Promise<AppIconPatchResult> {
+  const headers: Record<string, string> = { ...JSON_HEADERS, 'If-Match': ifMatch };
+  if (settingsToken) headers.Authorization = `Bearer ${settingsToken}`;
+  const res = await fetch(`${BASE_URL}/settings/app`, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify({ icon })
+  });
+  if (!res.ok) throw await settingsError(res);
+  const body = (await res.json()) as Omit<AppIconPatchResult, 'etag'>;
   return { ...body, etag: res.headers.get('ETag') };
 }
 
