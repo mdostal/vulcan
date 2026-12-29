@@ -6,7 +6,7 @@ complexity: high
 methodology: classic
 depends_on: [rc-04-checkup-core, rc-06-settings-additions, vs-10-container-fail-closed]
 owner_questions: [Q2, Q3, Q9, Q21, Q24]
-gated_on: [owner-plan-approval, Q2]
+gated_on: []
 notes: "Waits for vs-10 merged (not shipped; vs-10 itself needs vs-03 and vs-06). Q2 decides when Vulcan asks again (proposal: not_now after 30 days or a changed evidence_sha; not_needed and keep only on a changed evidence_sha). Q3 decided no: a repo cannot say not_needed for itself. Q21: the --all --defaults command is built here either way; the screen button waits for Q21 in rc-12. Filing itself lands in rc-08; this story records the accepted answer and builds the ticket specs' inputs."
 
 description: |

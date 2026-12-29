@@ -6,7 +6,7 @@ complexity: medium
 methodology: classic
 depends_on: [rc-01-adr-and-checkup-doc, vs-19-app-look]
 owner_questions: [Q20, Q26, Q27, Q28]
-gated_on: [owner-plan-approval, Q20, Q27]
+gated_on: []
 notes: "Vulcan draws nothing: the drawings come from /plugin-hive:design, never from Vulcan code. Waits for vs-19 merged (the app's look). Q26 proposal: screens wait for vs-19 (no plain first). Q28 asks if the owner says yes to the panel drawing before rc-13."
 
 description: |

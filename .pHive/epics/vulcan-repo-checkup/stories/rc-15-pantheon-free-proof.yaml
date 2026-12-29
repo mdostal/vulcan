@@ -6,7 +6,7 @@ complexity: medium
 methodology: classic
 depends_on: [rc-08-tickets, rc-10-panel-reader-run-pick, rc-14-screens-judged]
 owner_questions: [Q5, Q6]
-gated_on: [owner-plan-approval, Q5, Q6]
+gated_on: []
 notes: "Done-when 7 of the ticket. Q5 decides that plain gets github-issues; Q6 that the panel reader and run work without Pantheon. The manual run uses mdostal/vulcan and two more repos the owner names, plus the real panel run 20261229T040800Z."
 
 description: |

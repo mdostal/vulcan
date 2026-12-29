@@ -6,7 +6,7 @@ complexity: medium
 methodology: classic
 depends_on: [rc-12-list-and-checkup-screens]
 owner_questions: [Q18, Q26, Q28]
-gated_on: [owner-plan-approval, Q18, Q26, Q28]
+gated_on: [Q18, Q28]
 notes: "Q28: the panel drawing waits for the owner's yes before this screen is built. The screen never starts a panel run (CLI only); when the run is missing it shows the 'can't run yet' list and the CLI line."
 
 description: |

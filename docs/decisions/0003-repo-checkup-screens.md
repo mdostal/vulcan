@@ -1,9 +1,9 @@
 # ADR 0003: Repo check-up screens reopen the UI for `/repos` only (PANT-3966)
 
-- **Status:** **Proposed**. Waits for the owner (owner question Q18; proposal: accept after
-  rc-10b's drawings)
+- **Status:** **Proposed**. The owner agreed on 2026-12-29 to decide after seeing rc-10b's
+  drawings (Q18)
 - **Date:** 2026-12-29
-- **Decided by:** not yet decided. Asked of the owner in
+- **Decided by:** not yet decided. The plan itself is accepted (A0). See
   `.pHive/epics/vulcan-repo-checkup/docs/owner-questions.md` (A0, Q18)
 - **Recorded by:** vulcan-build (PANT-3966)
 

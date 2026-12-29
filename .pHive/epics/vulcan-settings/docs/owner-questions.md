@@ -28,6 +28,18 @@ section and a proposal differ, this section counts.
 "Ours" first has to equal today's output (vs-01 to vs-11). The new answers and `memory:
 required` change that output on purpose, so they come in one separate, visible step: vs-16.
 
+## Answers of the owner (2026-12-29)
+
+- **Switching sets:** after setup the owner can switch between Ours and Plain, run setup again,
+  import what a repo already has and run with it, or say "leave it alone, it's different".
+- **Existing repos on `main`** keep working on `main` and keep their own checks until the owner
+  says otherwise for each one. They show as yellow (different). No `dev` branch is made in an
+  existing repo without the owner's yes. This changes S-8 (vs-03) and unblocks vs-11.
+- **The one-sentence refresh** that PANT-4005 brings to votum and sosia is a documented
+  exception for vs-11.
+- **First save in setup:** the sixteen tiles may take one second to fill in, once. This is an
+  exception to the 320 ms limit in `motion.yaml`. With reduced motion nothing moves.
+
 ## Part A: To ask (from vulcan#89)
 
 Until the owner answers, each layer stays `not_chosen` in both shipped sets. Nothing is

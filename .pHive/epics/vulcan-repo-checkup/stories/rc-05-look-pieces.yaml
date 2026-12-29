@@ -6,7 +6,7 @@ complexity: medium
 methodology: classic
 depends_on: [rc-04-checkup-core]
 owner_questions: [Q10, Q11, Q15]
-gated_on: [owner-plan-approval, Q10]
+gated_on: []
 notes: "Q10 decides whether branding/ alone counts (proposal: old). Q11 (decided for now) fixes the Ariadne report path; judgement is unknown until the skill exists. Q15 is read-only here: this epic does not replace setup-branding's status."
 
 description: |

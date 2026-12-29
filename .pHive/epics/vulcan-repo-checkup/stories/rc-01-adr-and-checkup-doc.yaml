@@ -6,7 +6,7 @@ complexity: low
 methodology: classic
 depends_on: []
 owner_questions: [Q4, Q15, Q18]
-gated_on: [owner-plan-approval, Q4]
+gated_on: []
 notes: "Can start as soon as the owner says yes to the plan. Q4 decides the docs, licence and self-update rules written here; the Proposal in design §6 is written as the default and marked as waiting for the owner until Q4 is answered. The ADR is written by another agent during planning; this story lands it in the repo as Proposed and links it from docs/checkup.md."
 
 description: |

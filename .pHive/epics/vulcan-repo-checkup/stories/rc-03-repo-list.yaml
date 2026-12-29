@@ -6,7 +6,7 @@ complexity: medium
 methodology: classic
 depends_on: [rc-02-safe-repo-reader]
 owner_questions: [Q1, Q24, Q30]
-gated_on: [owner-plan-approval, Q1]
+gated_on: []
 notes: "Q1 decides where the list lives without Pantheon (proposal: $VULCAN_HOME/repos.yaml). Q24 (decided) says removing keeps answers. Q30 is a cross-epic ask: vs-08 should iterate listKnownRepos(); not built here. `vulcan repos add` runs a check-up only once rc-04 exists; until then it appends and says how to check."
 
 description: |
