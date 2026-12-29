@@ -1,0 +1,65 @@
+id: rc-14-screens-judged
+epic: vulcan-repo-checkup
+title: The built screens are judged and polished - visual-qa, Ariadne or fallback, axe, polish-audit
+status: planned
+complexity: medium
+methodology: classic
+depends_on: [rc-12-list-and-checkup-screens, rc-13-panel-screen]
+owner_questions: [Q7, Q18, Q27]
+gated_on: [owner-plan-approval, Q18, Q27]
+notes: "Ariadne is not in plugin-hive today (Q7, Q27). Until it is, the Q27 fallback (proposal: design-review, visual-qa and axe in light and dark, and the record says Ariadne was not run) is the gate. Playwright with --workers=2 and --disable-gpu per the operator's CPU rule."
+
+description: |
+  Run /plugin-hive:visual-qa on the running app against the rc-10b drawings; Ariadne (or the Q27
+  fallback) on the running app in light and dark; axe on every screen and every state named in
+  rc-12 and rc-13; /plugin-hive:polish-audit. Findings scored 80 or more are fixed in this story;
+  lower ones are recorded.
+
+acceptance_criteria:
+  - "Given the running app with fixture data, when visual-qa runs against .pHive/design/repo-checkup/index.yaml, then every drawn screen and state has a match record and no open finding scored 80 or more"
+  - "Given every screen and state (list, check-up with each offer state, replace dialog, tickets section, panel, scored-only, can't-run, server down, writable false) in light and dark, when axe runs, then it reports zero serious or critical violations"
+  - "Given Ariadne or the Q27 fallback, when run on the running app in light and dark, then its record is committed under .pHive/epics/vulcan-repo-checkup/evidence/, has no open finding scored 80 or more, and, when Ariadne was not run, says so (Q27)"
+  - "Given the polish-audit record, when read, then no finding scored 80 or more is open"
+  - "Given the Playwright runs of this story, when inspected, then they use at most 2 workers and --disable-gpu, and every browser and dev server started is closed"
+  - "Given scripts/verify, when run after the fixes, then it passes"
+
+steps:
+  - id: research
+    description: Read rc-10b index.yaml, ui-notes §8-§9 and the owner's Q27 answer
+    agent: researcher
+  - id: implement
+    description: Start the app with fixture data; run visual-qa, Ariadne or fallback, axe, polish-audit; fix 80+ findings
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: Re-run axe and visual-qa after fixes; scripts/verify
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Independent check of the records and screenshots
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push to the epic branch
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - web/src/
+  - .pHive/epics/vulcan-repo-checkup/evidence/
+
+cross_cutting:
+  - concern: documentation
+    action: Evidence records committed with the story.
+
+metric:
+  applies: false
+  justification: Quality gate on the UI.
+
+references:
+  - path: .pHive/epics/vulcan-repo-checkup/docs/ui-notes.md
+    lines: "415-477"
+    relevant_excerpt: "§8 Shared behaviour: widths, keyboard, focus, motion, screen readers; §9 Gates before build (as ADR 0002 gated vs-12..15)"
+  - path: .pHive/epics/vulcan-repo-checkup/docs/design-discussion.md
+    lines: "734-746"
+    relevant_excerpt: "§3.12.5 rc-14 after build: /plugin-hive:visual-qa against rc-10b, Ariadne (or Q27's fallback) on the running app in light and dark, axe on every screen and state, /plugin-hive:polish-audit"

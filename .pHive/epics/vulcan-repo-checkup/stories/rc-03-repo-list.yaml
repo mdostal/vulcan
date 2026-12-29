@@ -1,0 +1,89 @@
+id: rc-03-repo-list
+epic: vulcan-repo-checkup
+title: Repo list - repos.yaml, listKnownRepos, vulcan repos add/remove, import appends
+status: planned
+complexity: medium
+methodology: classic
+depends_on: [rc-02-safe-repo-reader]
+owner_questions: [Q1, Q24, Q30]
+gated_on: [owner-plan-approval, Q1]
+notes: "Q1 decides where the list lives without Pantheon (proposal: $VULCAN_HOME/repos.yaml). Q24 (decided) says removing keeps answers. Q30 is a cross-epic ask: vs-08 should iterate listKnownRepos(); not built here. `vulcan repos add` runs a check-up only once rc-04 exists; until then it appends and says how to check."
+
+description: |
+  Add lib/repos.mjs (design §3.10). $VULCAN_HOME/repos.yaml holds [{slug, added_at}], written
+  atomically with mode 0600, each slug checked with rc-02's checkSlug on load and on add.
+  listKnownRepos() returns the union of repos.yaml, collectFleetRepos and collectClientRepos,
+  each row tagged with its source, fleet exclude rows hidden with a count, audit-only rows
+  marked so later stories skip writes for them. CLI: `vulcan repos`, `vulcan repos add
+  <owner/repo>` (check slug, append, then run a check-up when rc-04 is present; never
+  provisions), `vulcan repos remove <owner/repo>` (only for repos.yaml rows; Pantheon-sourced
+  rows say where they come from). `vulcan import` is unchanged except that after a successful
+  import it appends the repo to repos.yaml. Works with an empty PANTHEON_HOME.
+
+acceptance_criteria:
+  - "Given `vulcan repos add mdostal/vulcan` with an empty $VULCAN_HOME, when run, then $VULCAN_HOME/repos.yaml exists with mode 0600 and one row {slug: mdostal/vulcan, added_at: <ISO>}, and a recording run shows no gh write, no git push and no multica call (no provisioning)"
+  - "Given `vulcan repos add 'a/..'`, `vulcan repos add 'x/y?z'` or a 40-character owner, when run, then it exits non-zero naming the slug rule and repos.yaml is unchanged (RC-S-10, add part)"
+  - "Given a repos.yaml holding one valid row and one row with slug '../../etc', when loaded, then the bad row is dropped with a warning naming its index (not its value), and the valid row is listed (RC-S-10, load part)"
+  - "Given repos.yaml with A, a pantheon.gods.yaml listing B and C (C with fleet mode exclude), and a clients file listing D, when listKnownRepos() runs, then it returns A, B and D each with its source, hides C, and reports excluded: 1"
+  - "Given a repo listed both in repos.yaml and gods.yaml, when listed, then it appears once with both sources"
+  - "Given PANTHEON_HOME empty and no multica on PATH, when `vulcan repos` runs, then it lists the repos.yaml rows and exits 0"
+  - "Given `vulcan repos remove` on a gods.yaml-sourced repo, when run, then it refuses and names the source file; on a repos.yaml row, then the row is removed and $VULCAN_HOME/checkup-decisions.json (if present) is byte-identical before and after (Q24)"
+  - "Given a successful `vulcan import owner/x` with a fake run, when it finishes, then owner/x is appended to repos.yaml once; given a failed import, then repos.yaml is unchanged; the existing import tests pass unchanged"
+  - "Given two concurrent adds of different slugs, when both finish, then repos.yaml holds both rows (atomic write with re-read under a lock or retry)"
+  - "Given scripts/verify, when run, then it passes and test/repos.test.mjs is part of it"
+
+  - "Given rc-04 is merged and `vulcan repos add mdostal/vulcan` (or `vulcan import`) is run, when it finishes, then a check-up of that repo has run through the same runCheckup() the CLI uses and its result is cached, with nothing written to the target repo (#93: adding a repo starts a check-up; done-when 6)"
+steps:
+  - id: research
+    description: Read design §3.10, lib/fleet-baseline.mjs:34, lib/fleet-check.mjs:75, bin/vulcan.mjs:365-418 (import), server/index.mjs:47 atomicWriteFileSync, rc-02's checkSlug
+    agent: researcher
+  - id: implement
+    description: Write lib/repos.mjs (loadRepos, addRepo, removeRepo, listKnownRepos); add `vulcan repos` subcommands and the import append in bin/vulcan.mjs; docs/commands entry
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: test/repos.test.mjs (union, exclude count, dedupe, slug on add and load, remove keeps decisions, empty PANTHEON_HOME); import append tests; scripts/verify
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Review against RC-S-10 (add and load), Q24 and the "never provisions" rule
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push to the epic branch
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - lib/repos.mjs
+  - bin/vulcan.mjs
+  - test/repos.test.mjs
+  - docs/commands/repos.md
+  - docs/checkup.md
+
+cross_cutting:
+  - concern: idempotency
+    action: Adding a listed repo is a no-op; import appends once.
+  - concern: documentation
+    action: docs/commands/repos.md; docs/checkup.md local files list includes repos.yaml.
+
+metric:
+  applies: false
+  justification: A local list; there is no runtime behaviour worth a metric beyond the tests.
+
+references:
+  - path: lib/fleet-baseline.mjs
+    lines: "34-40"
+    relevant_excerpt: "export function collectFleetRepos({ godsYamlPath = null, includeMultica = true, multicaProfile = null, run = defaultRun } = {}) { const bySlug = new Map();"
+  - path: lib/fleet-check.mjs
+    lines: "75-80"
+    relevant_excerpt: "export function collectClientRepos(clientReposPath) { if (!clientReposPath || !fs.existsSync(clientReposPath)) return []; const doc = yaml.load(...)"
+  - path: bin/vulcan.mjs
+    lines: "365-418"
+    relevant_excerpt: "case 'import': reuses provision's slug parsing and plan computation; import-specific safety defaults (--no-seed). The append to repos.yaml goes after its success path."
+  - path: .pHive/epics/vulcan-repo-checkup/docs/design-discussion.md
+    lines: "657-673"
+    relevant_excerpt: "§3.10: $VULCAN_HOME/repos.yaml holds [{slug, added_at}], each slug checked on load. listKnownRepos() returns the union ... Fleet exclude rows are hidden, with a count. vulcan repos add only checks the slug, appends, and runs a check-up. It never provisions."
+  - path: .pHive/epics/vulcan-repo-checkup/docs/security-review.md
+    lines: "68"
+    relevant_excerpt: "RC-S-10 (80): owner/repo matches GitHub's rule on every entry point: CLI args, POST /repos body, route params, repos.yaml on load."

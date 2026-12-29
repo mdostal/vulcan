@@ -1,0 +1,87 @@
+id: rc-13-panel-screen
+epic: vulcan-repo-checkup
+title: Panel screen - candidates, scores, runoff, arguments and the pick
+status: planned
+complexity: medium
+methodology: classic
+depends_on: [rc-12-list-and-checkup-screens]
+owner_questions: [Q18, Q26, Q28]
+gated_on: [owner-plan-approval, Q18, Q26, Q28]
+notes: "Q28: the panel drawing waits for the owner's yes before this screen is built. The screen never starts a panel run (CLI only); when the run is missing it shows the 'can't run yet' list and the CLI line."
+
+description: |
+  Add /repos/:owner/:repo/panel/:run (ui-notes §7): CandidateCard per mark (image from the
+  marks route only), ScoreTable, RunoffTable, ArgumentList (for, against, answer, must_fix as
+  text), and PickDialog (a ConfirmDialog use) whose candidate select starts empty and whose
+  direction (max 200) and notes (max 500) fields post to the pick route. A run with no panel.json
+  shows "scored only, not judged". Marks drawn on white are shown as they are with a line saying
+  so (Q25). When the kit cannot run, the screen lists what is missing and shows the CLI line.
+
+acceptance_criteria:
+  - "Given a panel response, when the screen renders, then the pick select starts empty and the Pick button is disabled until a candidate is chosen (done-when 5)"
+  - "Given a candidate and direction chosen, when Pick is confirmed, then the POST body is exactly {id, direction, notes} with the chosen id and no other field (done-when 5)"
+  - "Given direction over 200 chars or notes over 500, when typed, then the field shows the limit and Pick stays disabled"
+  - "Given argument text containing '<script>alert(1)</script>' and an SVG string with onload, and a brief name '<img src=x onerror=alert(1)>', when rendered, then each appears as text and no script, img or svg element is created from it (RC-S-50, RC-S-02)"
+  - "Given every image on the screen, when inspected, then each src is the marks route for this run and never a data: or blob: URL built from repo bytes, and no repo HTML or SVG is loaded (RC-S-50)"
+  - "Given any rendered screen state, when searched for K or a key field, then none is present; the screen has no control that starts a panel run (RC-S-60)"
+  - "Given a run with no panel.json, when rendered, then the screen says 'scored only, not judged' and shows no runoff or arguments"
+  - "Given the reader reports K, PERSONAS, PLAYWRIGHT or HIVE_LIB missing, when rendered, then a 'can't run yet' list names each and the CLI line `vulcan panel run owner/x` is shown"
+  - "Given marks on white, when rendered on dark, then they are shown unchanged with the line saying they are drawn on white (Q25)"
+  - "Given `npm --prefix web test` and scripts/verify, when run, then they pass with web/src/screens/PanelScreen.test.tsx included"
+
+  - "Given a panel response with 30 scores, a top-5 runoff, a vote and arguments, when the screen renders, then every candidate's mark, its score from each judge, the runoff table with the vote count, and each argument (for, against) are visible and reachable by keyboard (done-when 5)"
+  - "Given a panel.json with no arguments (as in run 20261229T040800Z), when the screen renders, then it says the arguments were not saved for this run instead of showing an empty list"
+steps:
+  - id: research
+    description: Read ui-notes §7, design §3.9 and §3.12.4, the rc-10b panel drawing and the owner's Q28 answer
+    agent: researcher
+  - id: implement
+    description: Build CandidateCard, ScoreTable, RunoffTable, ArgumentList, PickDialog and the screen; add the route
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: Select-starts-empty, pick body, limits, text-only rendering, image src, no key, scored-only, can't-run list; scripts/verify
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Review against RC-S-02, RC-S-50, RC-S-60 and the drawing
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push to the epic branch
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - web/src/App.tsx
+  - web/src/api.ts
+  - web/src/screens/PanelScreen.tsx
+  - web/src/screens/PanelScreen.test.tsx
+  - web/src/components/CandidateCard.tsx
+  - web/src/components/ScoreTable.tsx
+  - web/src/components/RunoffTable.tsx
+  - web/src/components/ArgumentList.tsx
+  - web/src/components/PickDialog.tsx
+
+cross_cutting:
+  - concern: secret-safety
+    action: No key on screen; images only through the marks route; text only.
+  - concern: api-contract-validation
+    action: The pick body has a fixed shape matched by rc-11's route.
+  - concern: documentation
+    action: Footer CLI line `vulcan panel pick`.
+
+metric:
+  applies: false
+  justification: UI over existing lib.
+
+references:
+  - path: .pHive/epics/vulcan-repo-checkup/docs/ui-notes.md
+    lines: "340-414"
+    relevant_excerpt: "§7 The panel (/repos/:owner/:repo/panel/:run): candidates, score table, runoff, arguments, pick"
+  - path: .pHive/epics/vulcan-repo-checkup/docs/design-discussion.md
+    lines: "724-732"
+    relevant_excerpt: "§3.12.4 Repo HTML and SVG are never served and never put in dangerouslySetInnerHTML, srcdoc or <object>. Judge text, brief.json names and reasons render as React text."
+  - path: tools/brand-kit/judge.mjs
+    lines: "195-198"
+    relevant_excerpt: "judge ballots carry for / against per candidate (the text ArgumentList shows)"

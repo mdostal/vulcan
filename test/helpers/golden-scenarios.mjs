@@ -317,14 +317,37 @@ function runCli(f, args, { cwd, env }) {
   });
 }
 
+/**
+ * Settings provenance (vs-03) is not pinned: every settings-reading command
+ * adds a top-level `settings` key to its JSON stdout, which the scenario
+ * goldens predate. It is split off here and asserted on its own
+ * (test/settings-commands.test.mjs); everything else stays byte-equal.
+ */
+function splitSettings(stdout) {
+  if (!stdout || typeof stdout !== 'object' || Array.isArray(stdout) || !('settings' in stdout)) {
+    return { stdout, settings: undefined };
+  }
+  const { settings, ...rest } = stdout;
+  return { stdout: rest, settings };
+}
+
 /** Run one scenario in a fresh world; returns the normalised golden object. */
 export async function runScenario(scenario) {
+  return (await runScenarioWithSettings(scenario)).golden;
+}
+
+/**
+ * Run one scenario; returns { golden, settings, stderr }: the golden object,
+ * the settings provenance split off its stdout, and the raw stderr.
+ * `extraEnv` is merged over the scenario's own env.
+ */
+export async function runScenarioWithSettings(scenario, { extraEnv = {} } = {}) {
   const f = makeRecordingFakes();
   try {
     const w = buildWorld(f);
     const { args, cwd = f.root, env = {} } = scenario.setup(f, w);
-    const r = await runCli(f, args, { cwd, env });
-    const stdout = parseMaybeJson(r.stdout);
+    const r = await runCli(f, args, { cwd, env: { ...env, ...extraEnv } });
+    const { stdout, settings } = splitSettings(parseMaybeJson(r.stdout));
     const golden = {
       scenario: scenario.name,
       description: scenario.description,
@@ -338,7 +361,7 @@ export async function runScenario(scenario) {
       multica: f.multica(),
       ...(scenario.collect ? scenario.collect(f, w, stdout) : {})
     };
-    return normalizer({ root: f.root })(golden);
+    return { golden: normalizer({ root: f.root })(golden), settings, stderr: r.stderr };
   } finally {
     f.cleanup();
   }
