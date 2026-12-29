@@ -118,12 +118,39 @@ const SETTINGS_COMMANDS = new Set([
   'fleet',
   'kickoff'
 ]);
+// vs-10 (S-30): the runs that change something. With no owner file they refuse
+// before their first gh, git or multica call unless VULCAN_SETTINGS_SET or
+// --settings-set names a shipped set (S-31). Report-only runs and --dry keep
+// running on shipped "ours", labelled `shipped:ours (no owner file)`.
+function isMutatingRun() {
+  switch (cmd) {
+    case 'provision':
+      return !flags.has('--dry');
+    case 'import':
+      return !flags.has('--verify-only');
+    case 'kickoff':
+      return true;
+    case 'baseline':
+      return flags.has('--apply');
+    case 'maintain':
+      return flags.has('--fix');
+    case 'nurse':
+      return !flags.has('--dry');
+    case 'fleet':
+      // fleet --apply runs maintain --fix and nurse's PR on each repo.
+      return flags.has('--apply');
+    default:
+      return false;
+  }
+}
 let loadedSettings;
 function runSettings() {
   if (loadedSettings === undefined) {
     try {
       loadedSettings = loadSettings({
-        codeRoot: flagVal('--code-root') || process.env.VULCAN_CODE_ROOT || undefined
+        codeRoot: flagVal('--code-root') || process.env.VULCAN_CODE_ROOT || undefined,
+        mutating: isMutatingRun(),
+        settingsSet: flagVal('--settings-set')
       });
     } catch (e) {
       loadedSettings = null;
