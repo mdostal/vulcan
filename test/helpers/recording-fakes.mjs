@@ -13,30 +13,18 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { sandboxEnv } from './sandbox-env.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FAKE_BIN = path.join(HERE, 'recording-fake-bin.mjs');
+const FIXED_CLOCK = path.join(HERE, 'fixed-clock.mjs');
 export const VULCAN_BIN = path.join(HERE, '..', '..', 'bin', 'vulcan.mjs');
 
-// Host env that changes what Vulcan does; dropped from every fake run.
-const HOST_ENV = [
-  'VULCAN_HOME',
-  'VULCAN_PANTHEON_HOME',
-  'VULCAN_RUNTIME_ID',
-  'VULCAN_AGENT_MODEL',
-  'VULCAN_AGENT_PROVIDER',
-  'VULCAN_SCRATCH_ROOT',
-  'VULCAN_MNEMOSYNE_URL',
-  'MNEMOSYNE_URL',
-  'PANTHEON_CORE_API_URL',
-  'CORE_API_URL',
-  'GH_TOKEN',
-  'GITHUB_TOKEN',
-  'GIT_DIR',
-  'GIT_WORK_TREE'
-];
+// Host env that changes what Vulcan does; dropped from every fake run (a
+// scenario can still set one on purpose through vulcan(args, { env })).
+const HOST_ENV_PREFIXES = ['VULCAN_', 'PANTHEON_', 'MNEMOSYNE_', 'MULTICA_', 'GIT_', 'GH_'];
+const HOST_ENV = ['GITHUB_TOKEN', 'CORE_API_URL', 'NODE_OPTIONS'];
 
 export const GIT_IDENTITY = Object.freeze({
   GIT_AUTHOR_NAME: 'Vulcan Golden',
@@ -110,16 +98,20 @@ export function makeRecordingFakes({ rules = [] } = {}) {
     home,
     gitEnv,
     env(extra = {}) {
-      const env = sandboxEnv(home, {
+      const base = sandboxEnv(home);
+      for (const k of Object.keys(base)) {
+        if (HOST_ENV.includes(k) || HOST_ENV_PREFIXES.some((p) => k.startsWith(p))) delete base[k];
+      }
+      return {
+        ...base,
         ...gitEnv,
         FAKE_STATE: state,
         FAKE_REAL_GIT: gitBin,
         PATH: `${binDir}${path.delimiter}${process.env.PATH}`,
         TZ: 'UTC',
+        NODE_OPTIONS: `--import=${pathToFileURL(FIXED_CLOCK).href}`,
         ...extra
-      });
-      for (const k of HOST_ENV) if (!(k in extra)) delete env[k];
-      return env;
+      };
     },
     setRules(next) {
       fs.writeFileSync(path.join(state, 'rules.json'), JSON.stringify(next, null, 2));
@@ -164,12 +156,22 @@ export function makeRecordingFakes({ rules = [] } = {}) {
         if (!first) first = branch;
       }
       fs.rmSync(work, { recursive: true, force: true });
+      const head = settings.default_branch || Object.keys(branches)[0];
+      fakes.git(['--git-dir', bare, 'symbolic-ref', 'HEAD', `refs/heads/${head}`]);
       return bare;
     },
-    // A local checkout of a fake remote whose origin is that remote.
+    // A local checkout of a fake remote; its origin keeps the GitHub URL.
     clone(slug, dest) {
-      fakes.git(['clone', '--quiet', fakes.remoteUrl(slug), dest]);
+      fakes.git(['clone', '--quiet', `git@github.com:${slug}.git`, dest]);
       return dest;
+    },
+    // Seed the fake Multica workspace: { agent: [...], project: [...], ... }.
+    seedMultica(db) {
+      fs.writeFileSync(path.join(state, 'multica.json'), JSON.stringify(db, null, 2));
+    },
+    multica() {
+      const p = path.join(state, 'multica.json');
+      return fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : {};
     },
     records() {
       const p = path.join(state, 'record.jsonl');

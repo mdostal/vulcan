@@ -507,25 +507,94 @@ function runGh() {
   if (sub === 'pr' && sub2 === 'list') return { code: 0, stdout: '[]\n' };
   if (sub === 'pr' && sub2 === 'create') {
     const slug = flagValue(argv, '--repo') || 'unknown/unknown';
-    return { code: 0, stdout: `https://github.com/${slug}/pull/${nextCounter(`pr-${slug.replace('/', '-')}`)}\n` };
+    const n = nextCounter(`pr-${slug.replace(/[^A-Za-z0-9]+/g, '-')}`);
+    return { code: 0, stdout: `https://github.com/${slug}/pull/${n}\n` };
   }
   if (sub === 'issue' && sub2 === 'list') return { code: 0, stdout: '[]\n' };
   return { code: 1, stderr: `recording fake gh: no answer for: gh ${argv.join(' ')}\n` };
 }
 
 // --- multica -----------------------------------------------------------------
-function runMultica() {
-  const words = argv.filter((a, i) => !a.startsWith('-') && !/^--/.test(argv[i - 1] || ''));
-  if (words.includes('list')) return { code: 0, stdout: '[]\n' };
-  if (words.includes('create')) {
-    const kind = words[0] || 'thing';
-    const n = nextCounter(`multica-${kind}`);
-    return {
-      code: 0,
-      stdout: `${JSON.stringify({ id: `fake-${kind}-${n}`, identifier: `GOLD-${n}` })}\n`
-    };
+// A tiny stateful workspace in $FAKE_STATE/multica.json ({ <kind>: [rows] },
+// seeded by the scenario): `<kind> list` returns the rows, `create` adds one
+// built from the flags, `get`/`update` find one by id, `repo add` registers a URL.
+const MULTICA_VALUE_FLAGS = new Set([
+  '--profile',
+  '--output',
+  '--workspace-id',
+  '--title',
+  '--name',
+  '--description',
+  '--instructions',
+  '--runtime-id',
+  '--model',
+  '--permission-mode',
+  '--status',
+  '--priority',
+  '--assignee',
+  '--assignee-id',
+  '--parent',
+  '--project',
+  '--description-file',
+  '--content',
+  '--content-file',
+  '--limit',
+  '--stage',
+  '--due-date'
+]);
+
+function multicaArgs() {
+  const words = [];
+  const opts = {};
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a.startsWith('--')) {
+      if (MULTICA_VALUE_FLAGS.has(a)) opts[a.slice(2)] = argv[++i];
+      else opts[a.slice(2)] = true;
+    } else words.push(a);
   }
-  return { code: 0, stdout: '{}\n' };
+  return { words, opts };
+}
+
+function runMultica() {
+  const p = path.join(STATE, 'multica.json');
+  const db = fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : {};
+  const save = () => fs.writeFileSync(p, JSON.stringify(db, null, 2));
+  const { words, opts } = multicaArgs();
+  const [kind, verb, target] = words;
+  const rows = (db[kind] ||= []);
+  const json = (v) => ({ code: 0, stdout: `${JSON.stringify(v, null, 2)}\n` });
+  if (verb === 'list') return json(rows);
+  if (kind === 'repo' && verb === 'add') {
+    rows.push({ url: target });
+    save();
+    return json({ url: target });
+  }
+  const fields = { ...opts };
+  for (const k of ['profile', 'output', 'workspace-id', 'public-to-workspace']) delete fields[k];
+  const shaped = Object.fromEntries(
+    Object.entries(fields).map(([k, v]) => [k.replace(/-/g, '_'), v])
+  );
+  if (opts['public-to-workspace']) shaped.invocation_targets = [{ target_type: 'workspace' }];
+  if (verb === 'create') {
+    const n = nextCounter(`multica-${kind}`);
+    const row = {
+      id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
+      ...(kind === 'issue' ? { identifier: `GOLD-${n}` } : {}),
+      ...shaped
+    };
+    rows.push(row);
+    save();
+    return json(row);
+  }
+  if (verb === 'get' || verb === 'update') {
+    const row = rows.find((r) => r.id === target || r.identifier === target);
+    if (!row) return { code: 1, stderr: `${kind} ${target} not found\n` };
+    if (verb === 'update') Object.assign(row, shaped);
+    save();
+    return json(row);
+  }
+  return json({});
 }
 
 // --- main --------------------------------------------------------------------
