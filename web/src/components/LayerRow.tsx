@@ -18,6 +18,8 @@ import {
 } from '../api';
 import { KIND, type LayerFlag } from '../differences';
 import { Icon, Mark, plainError } from '../parts';
+import { choiceWords, detailLabel, detailValue, detailsText } from '../words';
+import { ChoiceText, LayerAbout } from './ChoiceText';
 import { ConfirmDialog } from './ConfirmDialog';
 import { setLabel } from './SetPicker';
 import { NotChosenPill } from './NotChosenPill';
@@ -83,23 +85,12 @@ export function lowersRequired(row: SettingsLayer, options: SettingsLayerOptions
   return options.keyless ? change.source !== undefined : change.choice !== undefined;
 }
 
-function humanKey(key: string): string {
-  const words = key.replace(/_/g, ' ');
-  return words[0].toUpperCase() + words.slice(1);
-}
-
 /** Plain words for lib/settings.mjs's row.source ("shipped:ours (no owner file)", "owner:/path"). */
 export function sourceText(source: string): string {
   const shipped = /^shipped:(\S+)/.exec(source);
   if (shipped) return `the shipped set ${setLabel(shipped[1])}`;
   if (source.startsWith('owner')) return 'your settings file';
   return source;
-}
-
-function detailText(details: Record<string, string | boolean>): string {
-  return Object.entries(details)
-    .map(([k, v]) => `${humanKey(k)}: ${typeof v === 'boolean' ? (v ? 'yes' : 'no') : v}`)
-    .join(' · ');
 }
 
 interface Props {
@@ -200,17 +191,26 @@ export function LayerRow({ row, options, canEdit, onSave, flag }: Props) {
       tabIndex={-1}
       data-testid="layer-row"
     >
-      <h3 className="ln">{row.title}</h3>
+      <div className="ln">
+        <h3>{row.title}</h3>
+        <LayerAbout options={options} />
+      </div>
       <div className="lb">
         <div className="lw">
           {row.open ? (
             <p className="ch">Vulcan writes and checks nothing here until you choose.</p>
           ) : (
             <>
-              <p className="ch">{row.choice}</p>
-              {row.why && <p className="why" title={`Why: ${row.why}`}>Why: {row.why}</p>}
+              <p className="ch">{row.choice && <ChoiceText options={options} value={row.choice} />}</p>
+              {row.why && (
+                <p className="why" title={`Why: ${row.why}`}>
+                  Why: {row.why}
+                </p>
+              )}
               {row.details && Object.keys(row.details).length > 0 && (
-                <p className="why" title={detailText(row.details)}>{detailText(row.details)}</p>
+                <p className="why" title={detailsText(options, row.details)}>
+                  {detailsText(options, row.details)}
+                </p>
               )}
             </>
           )}
@@ -260,7 +260,9 @@ export function LayerRow({ row, options, canEdit, onSave, flag }: Props) {
                         >
                           {!draft.source && <option value="">Pick a source</option>}
                           {options.sources.map((s) => (
-                            <option key={s}>{s}</option>
+                            <option key={s} value={s} title={s}>
+                              {choiceWords(options, s).label}
+                            </option>
                           ))}
                         </select>
                       </span>
@@ -300,11 +302,14 @@ export function LayerRow({ row, options, canEdit, onSave, flag }: Props) {
                         className="field"
                         id={`${id}-choice`}
                         value={draft.choice}
+                        aria-describedby={draft.choice && choiceWords(options, draft.choice).about ? `${id}-choice-a` : undefined}
                         onChange={(e) => setDraft({ ...draft, choice: e.target.value })}
                       >
                         {!draft.choice && <option value="">Pick a choice</option>}
                         {options.choices.map((c) => (
-                          <option key={c}>{c}</option>
+                          <option key={c} value={c} title={c}>
+                            {choiceWords(options, c).label}
+                          </option>
                         ))}
                       </select>
                     </span>
@@ -315,6 +320,11 @@ export function LayerRow({ row, options, canEdit, onSave, flag }: Props) {
                       value={draft.choice}
                       onChange={(e) => setDraft({ ...draft, choice: e.target.value })}
                     />
+                  )}
+                  {draft.choice && choiceWords(options, draft.choice).about && (
+                    <p className="hint" id={`${id}-choice-a`}>
+                      {choiceWords(options, draft.choice).about}
+                    </p>
                   )}
                 </div>
               )}
@@ -346,13 +356,13 @@ export function LayerRow({ row, options, canEdit, onSave, flag }: Props) {
                             checked={draft.details[key] === true}
                             onChange={(e) => setDraft({ ...draft, details: { ...draft.details, [key]: e.target.checked } })}
                           />
-                          {humanKey(key)}
+                          {detailLabel(options, key)}
                         </label>
                       </div>
                     ) : (
                       <div className="f" key={key}>
                         <label className="fl" htmlFor={`${id}-d-${key}`}>
-                          {humanKey(key)}
+                          {detailLabel(options, key)}
                         </label>
                         <span className="sel">
                           <select
@@ -363,7 +373,9 @@ export function LayerRow({ row, options, canEdit, onSave, flag }: Props) {
                           >
                             {draft.details[key] === undefined && <option value="">Pick one</option>}
                             {(spec.values ?? []).map((v) => (
-                              <option key={v}>{v}</option>
+                              <option key={v} value={v} title={v}>
+                                {detailValue(options, key, v)}
+                              </option>
                             ))}
                           </select>
                         </span>

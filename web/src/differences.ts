@@ -23,7 +23,12 @@ export interface Difference {
   kind: Kind;
   /** A required layer the repo differs on, not accepted yet: the CLI can accept it. */
   waits: boolean;
+  /** A rule file the repo wrote itself: its path. Not an override row. */
+  rule?: string;
 }
+
+/** The filter value and title of the repo-owned rule file row (not a layer id). */
+export const RULE_FILE = 'rule_file';
 
 /**
  * Which word a server status reads as (lib/settings.mjs resolveRepoOverride):
@@ -55,6 +60,23 @@ export function differencesOf(body: SettingsDifferences): Difference[] {
         waits: row.status.startsWith('deviation (blocking)')
       });
     });
+    if (repo.rule_file?.state === 'repo_owned') {
+      out.push({
+        key: `${repo.slug}:${RULE_FILE}`,
+        repo,
+        row: {
+          layer: null,
+          owner: 'The file Vulcan writes',
+          repo: 'Its own file',
+          strictness: null,
+          reason: null,
+          status: 'repo_owned'
+        },
+        kind: 'information',
+        waits: false,
+        rule: repo.rule_file.path
+      });
+    }
   }
   // Blocking rows first, then Advisory, then Information, as drawn (vs-20);
   // within a kind the server's order stays.
@@ -64,6 +86,7 @@ export function differencesOf(body: SettingsDifferences): Difference[] {
 /** What a difference is waiting on, in a few words ("no reason written"); null when it just differs. */
 export function noteOf(d: Difference): string | null {
   const s = d.row.status;
+  if (d.rule) return 'writes its own rule file';
   if (d.row.layer === null || s.startsWith('refused')) return 'its settings file was refused';
   if (s.includes('reason missing')) return 'no reason written';
   if (d.waits) return 'waits for your yes';

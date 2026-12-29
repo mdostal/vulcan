@@ -6,7 +6,7 @@
 //   GET   /settings                 layers, options, counts, base, path, writable, ETag
 //   GET   /settings/layers/:layer   one layer row, ETag
 //   PATCH /settings/layers/:layer   merge one layer; If-Match + bearer token required
-//   GET   /settings/differences     the vs-08 report plus per-layer counts
+//   GET   /settings/differences     the vs-08 report plus per-layer counts and per-choice repo counts
 //   GET   /settings/sets            the two shipped sets: description, counts, walk steps (vs-14)
 //   POST  /settings/init            the web first-run walk's one write; bearer token required (vs-14)
 //   GET   /settings/app             the app's own preferences: {icon, icons} (vs-21)
@@ -52,6 +52,8 @@ import {
 } from '../lib/settings-write.mjs';
 import { runSettingsInit, walkSteps } from '../lib/settings-walk.mjs';
 import { settingsDifferences } from '../lib/working-branch.mjs';
+import { ruleFileState } from '../lib/ways-of-working.mjs';
+import { knownHashes, renderedLogPath } from '../lib/known-outputs.mjs';
 import { resolveBaselineRepos } from '../lib/fleet-baseline.mjs';
 import { resolveProfile } from '../lib/multica-workspace.mjs';
 
@@ -121,22 +123,34 @@ function ifMatchTags(header) {
 
 const etag = (sha) => `"${sha}"`;
 
-/** What a choice may be, per layer, for the UI's pickers. */
+/** {id: {label, about?}} as plain objects. */
+const labelsOut = (labels) =>
+  Object.fromEntries(Object.entries(labels || {}).map(([id, l]) => [id, l.about ? { label: l.label, about: l.about } : { label: l.label }]));
+
+/** What a choice may be, per layer, for the UI's pickers, with the words to show for each id (PANT-4053). */
 function layerOptions() {
   return LAYER_IDS.map((id) => {
     const spec = LAYERS[id];
     return {
       layer: id,
       title: spec.title,
+      about: spec.about,
       keyless: !!spec.keyless,
       choices: spec.keyless ? null : [...spec.choices],
       sources: spec.keyless ? [...spec.sources] : null,
+      labels: labelsOut(spec.labels),
       strictness: [...STRICTNESS],
       details: spec.details
         ? Object.fromEntries(
             Object.entries(spec.details).map(([k, d]) => [
               k,
-              { type: d.type, values: d.values ? [...d.values] : null, repo_may_override: d.repo_may_override }
+              {
+                type: d.type,
+                label: d.label,
+                values: d.values ? [...d.values] : null,
+                labels: d.labels ? labelsOut(d.labels) : null,
+                repo_may_override: d.repo_may_override
+              }
             ])
           )
         : null
@@ -167,6 +181,24 @@ export function setDescription(text) {
     if (t) lines.push(t);
   }
   return lines.join(' ');
+}
+
+/**
+ * The walk's fleet hint (PANT-4056): per layer, how many repos use each
+ * choice. A repo whose override couldn't be read has no `choices` and is
+ * left out, so it never counts toward any choice.
+ */
+export function choiceCounts(repos) {
+  const out = Object.fromEntries(LAYER_IDS.map((id) => [id, Object.create(null)]));
+  for (const repo of repos) {
+    if (!repo.choices) continue;
+    for (const id of LAYER_IDS) {
+      const value = repo.choices[id];
+      if (value == null) continue;
+      out[id][value] = (out[id][value] ?? 0) + 1;
+    }
+  }
+  return out;
 }
 
 const INIT_KEYS = ['set', 'layers'];
@@ -337,7 +369,11 @@ export function settingsRoutes(app, opts, done) {
 
   app.get('/settings/differences', async () => {
     const loaded = load();
-    const report = settingsDifferences(run, differenceEntries(), loaded);
+    // Each repo's rule file too, so one the repo wrote itself is listed (PANT-4055).
+    const known = knownHashes('rule_file', { logFile: renderedLogPath({ env, home }) });
+    const report = settingsDifferences(run, differenceEntries(), loaded, {
+      ruleFile: (slug, branch, settings) => ruleFileState(run, { slug, branch, settings, known })
+    });
     const counts = Object.fromEntries(LAYER_IDS.map((id) => [id, 0]));
     for (const repo of report.repos) {
       const seen = new Set();
@@ -346,7 +382,7 @@ export function settingsRoutes(app, opts, done) {
       }
       for (const id of seen) if (id in counts) counts[id]++;
     }
-    return { ...report, counts };
+    return { ...report, counts, choice_counts: choiceCounts(report.repos) };
   });
 
   app.get('/settings/sets', async () => ({

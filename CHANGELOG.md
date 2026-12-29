@@ -14,6 +14,14 @@ All notable changes to Vulcan are documented in this file.
   row a repo differs on. Everything comes from `GET /settings` and
   `GET /settings/differences`. See `docs/settings.md`.
 
+- **Plain labels for choices and a line for each layer (PANT-4053).** Every
+  settings choice, source, detail and value now has a label, and each layer a
+  one-line description. `GET /settings` sends them in `options`, and Settings,
+  the setup walk, its review and the repo differences screen show the label
+  with the id as a hover hint. The ids in files, commands and the API are
+  unchanged. A new `schemaWordProblems()` check keeps the words complete. See
+  `docs/settings.md`.
+
 - **Set up settings from the app (PANT-3963, vs-14).** With no owner settings
   file, `/settings` says so and links to `/settings/setup`. There you pick
   Ours or Plain, walk the 16 layers with the set's choice filled in (Skip

@@ -6,7 +6,10 @@
 // record; a layer the set leaves open shows empty fields. Skip records
 // {not_chosen: true}. Back keeps later answers. Nothing is written until the
 // review's one Save, which goes to POST /settings/init; a refusal for one
-// layer sends the owner back to that step with the server's message. Every
+// layer sends the owner back to that step with the server's message. Under
+// the picked choice, "Seen in N repos" says how many registered repos use it
+// (GET /settings/differences's choice_counts); hidden when N is 0 or unknown.
+// Every
 // string from the server is rendered as React text (S-27).
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
@@ -15,11 +18,14 @@ import {
   type SettingsLayerOptions,
   type SettingsProblem,
   type SettingsRecord,
+  type SettingsChoiceCounts,
   type SettingsSet,
   type SettingsSetStep,
   type Strictness
 } from '../api';
 import { Band, Icon, plainError } from '../parts';
+import { choiceWords } from '../words';
+import { ChoiceText, LayerAbout } from './ChoiceText';
 import { ConfirmDialog } from './ConfirmDialog';
 import { LayerRack } from './LayerRack';
 import { StrictnessBadge, NotChosenPill } from './StrictnessBadge';
@@ -100,6 +106,8 @@ interface Props {
   set: SettingsSet;
   /** GET /settings's options: the choices, sources and strictness each layer allows. */
   options: SettingsLayerOptions[];
+  /** Repos that use each choice, per layer; null or missing while unknown. */
+  fleet?: SettingsChoiceCounts | null;
   /** Where the file will be written (GET /settings's path). */
   path: string;
   /** Back from the first step: to the set picker. */
@@ -110,7 +118,15 @@ interface Props {
   startOnReview?: boolean;
 }
 
-export function Walk({ set, options, path, onBack, onSave, startOnReview = false }: Props) {
+export function Walk({
+  set,
+  options,
+  fleet = null,
+  path,
+  onBack,
+  onSave,
+  startOnReview = false
+}: Props) {
   const steps = set.steps;
   const total = steps.length;
   const optionsOf = new Map(options.map((o) => [o.layer, o]));
@@ -328,14 +344,19 @@ export function Walk({ set, options, path, onBack, onSave, startOnReview = false
           tabIndex={-1}
           data-testid="review-row"
         >
-          <h3 className="ln">{s.title}</h3>
+          <div className="ln">
+            <h3>{s.title}</h3>
+            <LayerAbout options={optionsOf.get(s.layer)} />
+          </div>
           <button className="btn le" type="button" onClick={() => goTo(i)}>
             {rec.not_chosen ? 'Choose' : 'Edit'}
             <span className="sr"> {s.title}</span>
           </button>
           <div className="lb">
             {value ? (
-              <p className="ch">{value}</p>
+              <p className="ch">
+                <ChoiceText options={optionsOf.get(s.layer)} value={value} />
+              </p>
             ) : (
               <p className="why">Vulcan writes and checks nothing here until you choose.</p>
             )}
@@ -484,6 +505,8 @@ export function Walk({ set, options, path, onBack, onSave, startOnReview = false
   if (!step || !opt) return null;
   const id = `w-${step.layer}`;
   const stepProblems = problems[step.layer] ?? [];
+  const picked = opt.keyless ? draft.source : draft.choice;
+  const seen = picked && fleet?.[step.layer] ? (fleet[step.layer][picked] ?? 0) : 0;
 
   return (
     <>
@@ -498,6 +521,7 @@ export function Walk({ set, options, path, onBack, onSave, startOnReview = false
             <h2 id={`${id}-h`} tabIndex={-1} ref={headingRef}>
               <span className="sr">{`Step ${index + 1} of ${total}: `}</span> {step.title}
             </h2>
+            {opt.about && <p className="lead">{opt.about}</p>}
             {step.open ? (
               <p className="prefill">
                 We haven’t chosen this yet. Choose now, or skip to leave it not chosen.
@@ -526,7 +550,9 @@ export function Walk({ set, options, path, onBack, onSave, startOnReview = false
                           >
                             {!draft.source && <option value="">Pick a source</option>}
                             {opt.sources.map((s) => (
-                              <option key={s}>{s}</option>
+                              <option key={s} value={s} title={s}>
+                                {choiceWords(opt, s).label}
+                              </option>
                             ))}
                           </select>
                         </span>
@@ -566,11 +592,14 @@ export function Walk({ set, options, path, onBack, onSave, startOnReview = false
                           className="field"
                           id={`${id}-choice`}
                           value={draft.choice}
+                          aria-describedby={draft.choice && choiceWords(opt, draft.choice).about ? `${id}-choice-a` : undefined}
                           onChange={(e) => setDraft({ ...draft, choice: e.target.value })}
                         >
                           {!draft.choice && <option value="">Pick a choice</option>}
                           {opt.choices.map((c) => (
-                            <option key={c}>{c}</option>
+                            <option key={c} value={c} title={c}>
+                              {choiceWords(opt, c).label}
+                            </option>
                           ))}
                         </select>
                       </span>
@@ -581,6 +610,11 @@ export function Walk({ set, options, path, onBack, onSave, startOnReview = false
                         value={draft.choice}
                         onChange={(e) => setDraft({ ...draft, choice: e.target.value })}
                       />
+                    )}
+                    {draft.choice && choiceWords(opt, draft.choice).about && (
+                      <p className="hint" id={`${id}-choice-a`}>
+                        {choiceWords(opt, draft.choice).about}
+                      </p>
                     )}
                   </div>
                 )}
@@ -599,6 +633,18 @@ export function Walk({ set, options, path, onBack, onSave, startOnReview = false
                     One line. It is written into every repo’s rule file.
                   </p>
                 </div>
+                {seen > 0 && (
+                  <div className="note n-info" data-testid="fleet-hint">
+                    <Icon name="info" />
+                    <div>
+                      <p>
+                        <b>Good to know.</b> Seen in {seen} {seen === 1 ? 'repo' : 'repos'}:{' '}
+                        <span title={picked}>{choiceWords(opt, picked).label}</span>. This is only what
+                        Vulcan found. It changes nothing.
+                      </p>
+                    </div>
+                  </div>
+                )}
               </div>
               <StrictnessField
                 name={`${id}-strictness`}

@@ -22,7 +22,8 @@ import {
   provenance,
   appendHistory,
   atomicWriteFileSync,
-  sha256
+  sha256,
+  schemaWordProblems
 } from '../lib/settings.mjs';
 import { CREDENTIAL_FIXTURES, leakOf } from './fixtures/credentials.mjs';
 import { sandboxEnv } from './helpers/sandbox-env.mjs';
@@ -680,4 +681,31 @@ test('`vulcan settings show` reads the owner file and writes nothing', () => {
   assert.match(out, /^memory: open \(not chosen yet\)$/m);
   assert.match(out, /^ {2}source: shipped:plain$/m);
   assert.deepEqual(fs.readdirSync(path.dirname(sb.ownerFile)), before);
+});
+
+test('schema words: every layer has an about line, every choice, source and detail value a label (PANT-4053)', () => {
+  assert.deepEqual(schemaWordProblems(), []);
+  for (const id of LAYER_IDS) {
+    const spec = LAYERS[id];
+    for (const c of spec.keyless ? spec.sources : spec.choices) assert.notEqual(spec.labels[c].label, c, `${id}.${c} label is not the bare id`);
+  }
+});
+
+test('schema words: a missing label, an extra label, a two-line about and a credential are refused', () => {
+  const broken = {
+    tests: {
+      title: 'Tests',
+      about: 'one\ntwo',
+      choices: ['tdd', 'classic'],
+      labels: { tdd: { label: 'Tests first' }, extra: { label: 'Extra' } },
+      details: { mode: { type: 'enum', label: 'Mode', values: ['a'], labels: { a: { label: 'ghp_' + 'a'.repeat(36) } } } }
+    }
+  };
+  const rules = schemaWordProblems(broken).map((e) => `${e.path} ${e.rule}`);
+  assert.deepEqual(rules, [
+    'layers.tests.about bad-text',
+    'layers.tests.labels.classic missing-key',
+    'layers.tests.labels.extra unknown-key',
+    'layers.tests.details.mode.labels.a.label credential:github-token'
+  ]);
 });

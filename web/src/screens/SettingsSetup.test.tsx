@@ -1,7 +1,7 @@
 // vs-14: the setup screen against a faked fetch, so the real api.ts client
 // runs and the one POST /settings/init can be read back.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { SettingsSetup } from './SettingsSetup';
@@ -51,7 +51,7 @@ function settingsBody(exists = false) {
     schema_version: 1,
     sha256: exists ? 'abc' : null,
     layers: [],
-    options: OPTIONS,
+    options,
     counts: { layers: 4, chosen: 4, open: 0, by_strictness: { required: 0, preferred: 0, allowed: 0, off: 0 } }
   };
 }
@@ -62,11 +62,13 @@ function json(status: number, data: unknown): Response {
 
 let fetchMock: ReturnType<typeof vi.fn>;
 let initAnswers: Response[];
+let options: SettingsLayerOptions[] = OPTIONS;
 
-function route(exists = false) {
+function route(exists = false, differences: Response | (() => Response) = () => json(404, { error: 'no route' })) {
   fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET';
     if (url.endsWith('/settings/sets')) return json(200, { sets: SETS });
+    if (url.endsWith('/settings/differences')) return typeof differences === 'function' ? differences() : differences;
     if (url.endsWith('/settings/init') && method === 'POST') {
       return initAnswers.shift() ?? json(201, { path: '/home/me/.vulcan/settings.yaml', base: 'plain', sha256: 'x', layers: [] });
     }
@@ -78,6 +80,7 @@ function route(exists = false) {
 beforeEach(() => {
   fetchMock = vi.fn();
   initAnswers = [];
+  options = OPTIONS;
   vi.stubGlobal('fetch', fetchMock);
   setSettingsToken(null);
 });
@@ -118,6 +121,49 @@ async function start(user: ReturnType<typeof userEvent.setup>, set: 'ours' | 'pl
 
 const keep = (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole('button', { name: 'Keep and continue' }));
 const skip = (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole('button', { name: 'Skip this layer' }));
+
+describe('SettingsSetup: fleet hint (PANT-4056)', () => {
+  const fleet = (choice_counts: Record<string, Record<string, number>>) => () =>
+    json(200, { ok: true, repos: [], counts: {}, choice_counts });
+
+  it('shows "Seen in N repos" under the picked choice when N > 0', async () => {
+    const user = userEvent.setup();
+    route(false, fleet({ way_of_working: { hive: 3 }, models_keys: { portunus: 1 } }));
+    await start(user, 'ours');
+    expect(await screen.findByTestId('fleet-hint')).toHaveTextContent(
+      'Good to know. Seen in 3 repos: hive. This is only what Vulcan found. It changes nothing.'
+    );
+    await keep(user);
+    await keep(user);
+    expect(screen.getByTestId('fleet-hint')).toHaveTextContent('Seen in 1 repo: portunus.');
+  });
+
+  it('hides the hint when N is 0', async () => {
+    const user = userEvent.setup();
+    route(false, fleet({ way_of_working: { hive: 3, none: 0 }, tickets: {} }));
+    await start(user, 'ours');
+    await screen.findByTestId('fleet-hint');
+    await user.selectOptions(screen.getByLabelText('Choice'), 'none');
+    expect(screen.queryByTestId('fleet-hint')).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Choice'), 'hive');
+    expect(screen.getByTestId('fleet-hint')).toHaveTextContent('Seen in 3 repos: hive.');
+    await keep(user);
+    expect(screen.getByRole('heading', { level: 2, name: 'Step 2 of 4: Tickets' })).toBeVisible();
+    expect(screen.queryByTestId('fleet-hint')).not.toBeInTheDocument();
+  });
+
+  it('hides the hint when the count is unknown', async () => {
+    const user = userEvent.setup();
+    route(false, () => json(500, { errors: [{ path: '', rule: 'x', message: 'offline' }] }));
+    await start(user, 'ours');
+    expect(screen.getByText('Step 1 of 4')).toBeVisible();
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/settings/differences'))).toBe(true));
+    expect(screen.queryByTestId('fleet-hint')).not.toBeInTheDocument();
+    // A layer the counts leave out is unknown too.
+    await keep(user);
+    expect(screen.queryByTestId('fleet-hint')).not.toBeInTheDocument();
+  });
+});
 
 describe('SettingsSetup: set picker', () => {
   it('shows each set with the server’s description and counts', async () => {
@@ -388,5 +434,47 @@ describe('SettingsSetup: saving and leaving', () => {
     await user.click(screen.getByRole('button', { name: 'Save settings' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('an owner settings file already exists');
     expect(screen.getByText(/Saves one file/)).toHaveTextContent('Saves one file, /home/me/.vulcan/settings.yaml. No repo changes until the next run.');
+  });
+});
+
+describe('SettingsSetup: words (PANT-4053)', () => {
+  const words: Record<string, Partial<SettingsLayerOptions>> = {
+    way_of_working: {
+      about: 'How work is planned, built and checked.',
+      labels: { hive: { label: 'Hive plugin, skills by name', about: 'Plan, review, test and verify before every merge.' }, none: { label: 'No set way' } }
+    },
+    tickets: { about: 'Where the work is tracked.', labels: { multica: { label: 'Multica' }, 'github-issues': { label: 'GitHub issues' } } },
+    models_keys: { about: 'Where model keys come from.', labels: { portunus: { label: 'Keys from Portunus' }, env: { label: 'Keys from the environment' } } },
+    licence: { about: 'The licence a new repo gets.', labels: { mit: { label: 'MIT' }, proprietary: { label: 'Proprietary, all rights kept' } } }
+  };
+
+  it('the walk shows the layer line and choice labels; the review shows labels, never a raw id', async () => {
+    const user = userEvent.setup();
+    options = OPTIONS.map((o) => ({ ...o, ...words[o.layer] }));
+    route(false, () => json(200, { ok: true, repos: [], counts: {}, choice_counts: { way_of_working: { hive: 3 } } }));
+    await start(user, 'ours');
+    expect(await screen.findByTestId('fleet-hint')).toHaveTextContent('Seen in 3 repos: Hive plugin, skills by name.');
+    expect(within(screen.getByTestId('fleet-hint')).getByText('Hive plugin, skills by name')).toHaveAttribute('title', 'hive');
+    expect(screen.getByText('How work is planned, built and checked.')).toHaveClass('lead');
+    const hive = screen.getByRole('option', { name: 'Hive plugin, skills by name' }) as HTMLOptionElement;
+    expect(hive.value).toBe('hive');
+    expect(hive).toHaveAttribute('title', 'hive');
+    expect(screen.getByLabelText('Choice')).toHaveAccessibleDescription('Plan, review, test and verify before every merge.');
+    await keep(user);
+    await keep(user);
+    expect(screen.getByRole('option', { name: 'Keys from Portunus' })).toHaveValue('portunus');
+    await keep(user);
+    await keep(user);
+
+    const rows = screen.getAllByTestId('review-row');
+    expect(rows).toHaveLength(4);
+    for (const r of rows) {
+      const shown = r.querySelector('[data-choice-id]')!;
+      expect(shown).not.toBeNull();
+      expect(shown.firstChild?.textContent).not.toBe(shown.getAttribute('data-choice-id'));
+    }
+    expect(within(rows[0]).getByText('How work is planned, built and checked.')).toBeInTheDocument();
+    expect(within(rows[2]).getByText('Keys from Portunus')).toHaveAttribute('title', 'portunus');
+    expect(within(rows[3]).getByText('Proprietary, all rights kept')).toHaveAttribute('title', 'proprietary');
   });
 });
