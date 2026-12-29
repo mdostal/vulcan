@@ -1,0 +1,1258 @@
+{
+  "scenario": "fleet",
+  "description": "fleet --json over the golden gods.yaml, report only",
+  "args": [
+    "fleet",
+    "--json",
+    "--no-multica",
+    "--pantheon-home",
+    "<ROOT>/pantheon",
+    "--state",
+    "<ROOT>/fleet-state.json"
+  ],
+  "exit": 1,
+  "stdout": {
+    "ok": false,
+    "apply": false,
+    "total": 3,
+    "checked": 3,
+    "clean": 0,
+    "drifted": 3,
+    "errors": 0,
+    "skipped": 0,
+    "newDrift": 32,
+    "gateCheck": "checked",
+    "results": [
+      {
+        "slug": "mdostal/pantheon-v2",
+        "source": "host",
+        "mode": "managed",
+        "workingBranch": "dev",
+        "maintain": {
+          "ok": false,
+          "drift": [
+            {
+              "check": "branch-policy.allow_rebase_merge",
+              "expected": false,
+              "actual": true,
+              "fixable": true
+            },
+            {
+              "check": "branch-policy.allow_squash_merge",
+              "expected": false,
+              "actual": true,
+              "fixable": true
+            },
+            {
+              "check": "verify-script",
+              "expected": "present and executable",
+              "actual": "missing; no detectable tests",
+              "fixable": false,
+              "detail": "unknown: no recognized stack (package.json, pyproject.toml, go.mod, Cargo.toml, Makefile). Add tests and a test command first; Vulcan does not scaffold a scripts/verify that passes trivially"
+            },
+            {
+              "check": "pre-push-hook",
+              "expected": "present and executable",
+              "actual": "missing",
+              "fixable": false,
+              "detail": "run `vulcan nurse` to open the PR that adds it; each clone enables it with `git config core.hooksPath .githooks`"
+            },
+            {
+              "check": "branch-protection.dev",
+              "expected": "protected",
+              "actual": "unprotected",
+              "fixable": true
+            },
+            {
+              "check": "gate-steps",
+              "expected": "registered",
+              "actual": "missing",
+              "fixable": false,
+              "detail": "add gate_steps to its entry in pantheon-v2 dev:pantheon.gods.yaml (host entry) in a pantheon-v2 PR"
+            },
+            {
+              "check": "release-branch",
+              "expected": "main exists",
+              "actual": "missing or unrelated",
+              "fixable": false,
+              "detail": "promotion PRs target main; it must exist and share history with dev"
+            },
+            {
+              "check": "issues-webhook",
+              "expected": "one Pantheon issues webhook, last delivery answered 2xx",
+              "actual": "missing",
+              "fixable": true,
+              "detail": "issues opened on this repo never become tickets"
+            }
+          ],
+          "advisory": 0,
+          "gateCheck": "checked"
+        },
+        "baseline": {
+          "ok": false,
+          "waysOfWorking": "missing",
+          "hiveConfig": "missing",
+          "claudePointer": "no-claude-md",
+          "missingItems": [
+            "ways-of-working:missing",
+            "hive-config:missing"
+          ]
+        },
+        "status": "drift",
+        "findingKeys": [
+          "baseline:ways-of-working:missing",
+          "baseline:hive-config:missing",
+          "maintain:branch-policy.allow_rebase_merge",
+          "maintain:branch-policy.allow_squash_merge",
+          "maintain:verify-script",
+          "maintain:pre-push-hook",
+          "maintain:branch-protection.dev",
+          "maintain:gate-steps",
+          "maintain:release-branch",
+          "maintain:issues-webhook"
+        ],
+        "newDrift": [
+          "baseline:ways-of-working:missing",
+          "baseline:hive-config:missing",
+          "maintain:branch-policy.allow_rebase_merge",
+          "maintain:branch-policy.allow_squash_merge",
+          "maintain:verify-script",
+          "maintain:pre-push-hook",
+          "maintain:branch-protection.dev",
+          "maintain:gate-steps",
+          "maintain:release-branch",
+          "maintain:issues-webhook"
+        ],
+        "resolved": [],
+        "firstSeen": true
+      },
+      {
+        "slug": "mdostal/node-app",
+        "source": "god:node-app",
+        "mode": "managed",
+        "workingBranch": "dev",
+        "maintain": {
+          "ok": false,
+          "drift": [
+            {
+              "check": "branch-policy.allow_rebase_merge",
+              "expected": false,
+              "actual": true,
+              "fixable": true
+            },
+            {
+              "check": "branch-policy.allow_squash_merge",
+              "expected": false,
+              "actual": true,
+              "fixable": true
+            },
+            {
+              "check": "github-workflows.ci.yml",
+              "expected": "absent",
+              "actual": "gate",
+              "fixable": false,
+              "detail": "dev:.github/workflows/ci.yml: gate workflow (node checks), replaced by the repo's registered gate_steps (scripts/verify); `vulcan nurse` opens the PR that removes it"
+            },
+            {
+              "check": "verify-script",
+              "expected": "present and executable",
+              "actual": "missing",
+              "fixable": false,
+              "detail": "run `vulcan nurse` to open the PR that adds it (node: lint, test)"
+            },
+            {
+              "check": "pre-push-hook",
+              "expected": "present and executable",
+              "actual": "missing",
+              "fixable": false,
+              "detail": "run `vulcan nurse` to open the PR that adds it; each clone enables it with `git config core.hooksPath .githooks`"
+            },
+            {
+              "check": "branch-protection.main",
+              "expected": "protected",
+              "actual": "unprotected",
+              "fixable": true
+            },
+            {
+              "check": "branch-protection.dev",
+              "expected": "protected",
+              "actual": "unprotected",
+              "fixable": true
+            },
+            {
+              "check": "issues-webhook",
+              "expected": "one Pantheon issues webhook, last delivery answered 2xx",
+              "actual": "missing",
+              "fixable": true,
+              "detail": "issues opened on this repo never become tickets"
+            }
+          ],
+          "advisory": 2,
+          "gateCheck": "checked"
+        },
+        "baseline": {
+          "ok": false,
+          "waysOfWorking": "missing",
+          "hiveConfig": "missing",
+          "claudePointer": "missing",
+          "missingItems": [
+            "ways-of-working:missing",
+            "hive-config:missing",
+            "claude-md:missing-pointer"
+          ]
+        },
+        "status": "drift",
+        "findingKeys": [
+          "baseline:ways-of-working:missing",
+          "baseline:hive-config:missing",
+          "baseline:claude-md:missing-pointer",
+          "maintain:branch-policy.allow_rebase_merge",
+          "maintain:branch-policy.allow_squash_merge",
+          "maintain:github-workflows.ci.yml",
+          "maintain:verify-script",
+          "maintain:pre-push-hook",
+          "maintain:branch-protection.main",
+          "maintain:branch-protection.dev",
+          "maintain:issues-webhook"
+        ],
+        "newDrift": [
+          "baseline:ways-of-working:missing",
+          "baseline:hive-config:missing",
+          "baseline:claude-md:missing-pointer",
+          "maintain:branch-policy.allow_rebase_merge",
+          "maintain:branch-policy.allow_squash_merge",
+          "maintain:github-workflows.ci.yml",
+          "maintain:verify-script",
+          "maintain:pre-push-hook",
+          "maintain:branch-protection.main",
+          "maintain:branch-protection.dev",
+          "maintain:issues-webhook"
+        ],
+        "resolved": [],
+        "firstSeen": true
+      },
+      {
+        "slug": "mdostal/bare-app",
+        "source": "god:bare-app",
+        "mode": "managed",
+        "workingBranch": "main",
+        "maintain": {
+          "ok": false,
+          "drift": [
+            {
+              "check": "working-branch-remote",
+              "expected": "present (dev)",
+              "actual": "missing",
+              "fixable": true
+            },
+            {
+              "check": "branch-policy.allow_rebase_merge",
+              "expected": false,
+              "actual": true,
+              "fixable": true
+            },
+            {
+              "check": "branch-policy.allow_squash_merge",
+              "expected": false,
+              "actual": true,
+              "fixable": true
+            },
+            {
+              "check": "verify-script",
+              "expected": "present and executable",
+              "actual": "missing; no detectable tests",
+              "fixable": false,
+              "detail": "unknown: no recognized stack (package.json, pyproject.toml, go.mod, Cargo.toml, Makefile). Add tests and a test command first; Vulcan does not scaffold a scripts/verify that passes trivially"
+            },
+            {
+              "check": "pre-push-hook",
+              "expected": "present and executable",
+              "actual": "missing",
+              "fixable": false,
+              "detail": "run `vulcan nurse` to open the PR that adds it; each clone enables it with `git config core.hooksPath .githooks`"
+            },
+            {
+              "check": "branch-protection.main",
+              "expected": "protected",
+              "actual": "unprotected",
+              "fixable": true
+            },
+            {
+              "check": "gate-steps",
+              "expected": "registered",
+              "actual": "missing",
+              "fixable": true
+            },
+            {
+              "check": "working-branch",
+              "expected": "registered",
+              "actual": "missing",
+              "fixable": false,
+              "detail": "the god entry has no working_branch, so Pantheon never opens a promo/ PR for it: add `working_branch: <branch>` in a pantheon-v2 PR"
+            },
+            {
+              "check": "issues-webhook",
+              "expected": "one Pantheon issues webhook, last delivery answered 2xx",
+              "actual": "missing",
+              "fixable": true,
+              "detail": "issues opened on this repo never become tickets"
+            }
+          ],
+          "advisory": 0,
+          "gateCheck": "checked"
+        },
+        "baseline": {
+          "ok": false,
+          "waysOfWorking": "missing",
+          "hiveConfig": "missing",
+          "claudePointer": "no-claude-md",
+          "missingItems": [
+            "ways-of-working:missing",
+            "hive-config:missing"
+          ]
+        },
+        "status": "drift",
+        "findingKeys": [
+          "baseline:ways-of-working:missing",
+          "baseline:hive-config:missing",
+          "maintain:working-branch-remote",
+          "maintain:branch-policy.allow_rebase_merge",
+          "maintain:branch-policy.allow_squash_merge",
+          "maintain:verify-script",
+          "maintain:pre-push-hook",
+          "maintain:branch-protection.main",
+          "maintain:gate-steps",
+          "maintain:working-branch",
+          "maintain:issues-webhook"
+        ],
+        "newDrift": [
+          "baseline:ways-of-working:missing",
+          "baseline:hive-config:missing",
+          "maintain:working-branch-remote",
+          "maintain:branch-policy.allow_rebase_merge",
+          "maintain:branch-policy.allow_squash_merge",
+          "maintain:verify-script",
+          "maintain:pre-push-hook",
+          "maintain:branch-protection.main",
+          "maintain:gate-steps",
+          "maintain:working-branch",
+          "maintain:issues-webhook"
+        ],
+        "resolved": [],
+        "firstSeen": true
+      }
+    ],
+    "statePath": "<ROOT>/fleet-state.json"
+  },
+  "stderr": "",
+  "findingStatus": [
+    {
+      "slug": "mdostal/pantheon-v2",
+      "mode": "managed",
+      "status": "drift",
+      "blocking": [
+        "baseline:ways-of-working:missing",
+        "baseline:hive-config:missing",
+        "maintain:branch-policy.allow_rebase_merge",
+        "maintain:branch-policy.allow_squash_merge",
+        "maintain:verify-script",
+        "maintain:pre-push-hook",
+        "maintain:branch-protection.dev",
+        "maintain:gate-steps",
+        "maintain:release-branch",
+        "maintain:issues-webhook"
+      ],
+      "advisoryCount": 0
+    },
+    {
+      "slug": "mdostal/node-app",
+      "mode": "managed",
+      "status": "drift",
+      "blocking": [
+        "baseline:ways-of-working:missing",
+        "baseline:hive-config:missing",
+        "baseline:claude-md:missing-pointer",
+        "maintain:branch-policy.allow_rebase_merge",
+        "maintain:branch-policy.allow_squash_merge",
+        "maintain:github-workflows.ci.yml",
+        "maintain:verify-script",
+        "maintain:pre-push-hook",
+        "maintain:branch-protection.main",
+        "maintain:branch-protection.dev",
+        "maintain:issues-webhook"
+      ],
+      "advisoryCount": 2
+    },
+    {
+      "slug": "mdostal/bare-app",
+      "mode": "managed",
+      "status": "drift",
+      "blocking": [
+        "baseline:ways-of-working:missing",
+        "baseline:hive-config:missing",
+        "maintain:working-branch-remote",
+        "maintain:branch-policy.allow_rebase_merge",
+        "maintain:branch-policy.allow_squash_merge",
+        "maintain:verify-script",
+        "maintain:pre-push-hook",
+        "maintain:branch-protection.main",
+        "maintain:gate-steps",
+        "maintain:working-branch",
+        "maintain:issues-webhook"
+      ],
+      "advisoryCount": 0
+    }
+  ],
+  "calls": [
+    {
+      "bin": "gh",
+      "argv": [
+        "repo",
+        "view",
+        "mdostal/pantheon-v2",
+        "--json",
+        "name"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<ROOT>/pantheon/pantheon-v2",
+        "remote",
+        "get-url",
+        "origin"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/pantheon-v2",
+        "--jq",
+        ".default_branch"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<ROOT>/pantheon/pantheon-v2",
+        "fetch",
+        "origin",
+        "dev"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<ROOT>/pantheon/pantheon-v2",
+        "show",
+        "origin/dev:pantheon.gods.yaml"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<ROOT>/pantheon/pantheon-v2",
+        "show",
+        "origin/dev:pantheon.gods.yaml"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/pantheon-v2/branches"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/pantheon-v2/branches/dev",
+        "--jq",
+        ".name"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/pantheon-v2",
+        "--jq",
+        "{allow_rebase_merge,allow_squash_merge,allow_merge_commit,delete_branch_on_merge}"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/pantheon-v2/contents/.github/workflows?ref=dev",
+        "--jq",
+        ".[].name"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/pantheon-v2/git/trees/dev?recursive=1",
+        "--jq",
+        ".tree[] | select(.type == \"blob\") | \"\\(.mode) \\(.path)\""
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/pantheon-v2/branches/main/protection",
+        "--jq",
+        ".url"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/pantheon-v2/branches/dev/protection",
+        "--jq",
+        ".url"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/pantheon-v2/contents/.pHive/project-profile.yaml?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/pantheon-v2",
+        "--jq",
+        ".default_branch"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/pantheon-v2/pulls?state=open&base=main&per_page=100",
+        "--jq",
+        "[.[] | {number, head: .head.ref, sha: .head.sha, created_at, url: .html_url, title}]"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/pantheon-v2/branches/dev",
+        "--jq",
+        ".commit.sha"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/pantheon-v2/compare/main...dev",
+        "--jq",
+        "{ahead_by, behind_by, oldest: (.commits[0].commit.committer.date // null)}"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/pantheon-v2/hooks?per_page=100"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "--paginate",
+        "repos/mdostal/pantheon-v2/issues?state=open&per_page=100",
+        "--jq",
+        ".[] | select(.pull_request == null) | .html_url"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/pantheon-v2/contents/.claude/rules/pantheon-ways-of-working.md?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/pantheon-v2/contents/hive.config.yaml?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/pantheon-v2/contents/CLAUDE.md?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "repo",
+        "view",
+        "mdostal/node-app",
+        "--json",
+        "name"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<ROOT>/pantheon/pantheon-v2",
+        "remote",
+        "get-url",
+        "origin"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/pantheon-v2",
+        "--jq",
+        ".default_branch"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<ROOT>/pantheon/pantheon-v2",
+        "fetch",
+        "origin",
+        "dev"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<ROOT>/pantheon/pantheon-v2",
+        "show",
+        "origin/dev:pantheon.gods.yaml"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<ROOT>/pantheon/pantheon-v2",
+        "show",
+        "origin/dev:pantheon.gods.yaml"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/branches"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/branches/dev",
+        "--jq",
+        ".name"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app",
+        "--jq",
+        "{allow_rebase_merge,allow_squash_merge,allow_merge_commit,delete_branch_on_merge}"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/.github/workflows?ref=dev",
+        "--jq",
+        ".[].name"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/.github/workflows/ci.yml?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/.github/workflows/deploy.yml?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/git/trees/dev?recursive=1",
+        "--jq",
+        ".tree[] | select(.type == \"blob\") | \"\\(.mode) \\(.path)\""
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/package.json?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/branches/main/protection",
+        "--jq",
+        ".url"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/branches/dev/protection",
+        "--jq",
+        ".url"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/.pHive/project-profile.yaml?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app",
+        "--jq",
+        ".default_branch"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/pulls?state=open&base=main&per_page=100",
+        "--jq",
+        "[.[] | {number, head: .head.ref, sha: .head.sha, created_at, url: .html_url, title}]"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/branches/dev",
+        "--jq",
+        ".commit.sha"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/compare/main...dev",
+        "--jq",
+        "{ahead_by, behind_by, oldest: (.commits[0].commit.committer.date // null)}"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/hooks?per_page=100"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "--paginate",
+        "repos/mdostal/node-app/issues?state=open&per_page=100",
+        "--jq",
+        ".[] | select(.pull_request == null) | .html_url"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/.claude/rules/pantheon-ways-of-working.md?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/hive.config.yaml?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/CLAUDE.md?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "repo",
+        "view",
+        "mdostal/bare-app",
+        "--json",
+        "name"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<ROOT>/pantheon/pantheon-v2",
+        "remote",
+        "get-url",
+        "origin"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/pantheon-v2",
+        "--jq",
+        ".default_branch"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<ROOT>/pantheon/pantheon-v2",
+        "fetch",
+        "origin",
+        "dev"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<ROOT>/pantheon/pantheon-v2",
+        "show",
+        "origin/dev:pantheon.gods.yaml"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<ROOT>/pantheon/pantheon-v2",
+        "show",
+        "origin/dev:pantheon.gods.yaml"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/bare-app/branches"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/bare-app/branches/dev",
+        "--jq",
+        ".name"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/bare-app/branches/development",
+        "--jq",
+        ".name"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/bare-app/branches/develop",
+        "--jq",
+        ".name"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/bare-app",
+        "--jq",
+        "{allow_rebase_merge,allow_squash_merge,allow_merge_commit,delete_branch_on_merge}"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/bare-app/contents/.github/workflows",
+        "--jq",
+        ".[].name"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/bare-app/git/trees/main?recursive=1",
+        "--jq",
+        ".tree[] | select(.type == \"blob\") | \"\\(.mode) \\(.path)\""
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/bare-app/branches/main/protection",
+        "--jq",
+        ".url"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/bare-app/branches/dev/protection",
+        "--jq",
+        ".url"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/bare-app/contents/.pHive/project-profile.yaml",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/bare-app",
+        "--jq",
+        ".default_branch"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/bare-app/pulls?state=open&base=main&per_page=100",
+        "--jq",
+        "[.[] | {number, head: .head.ref, sha: .head.sha, created_at, url: .html_url, title}]"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/bare-app/hooks?per_page=100"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "--paginate",
+        "repos/mdostal/bare-app/issues?state=open&per_page=100",
+        "--jq",
+        ".[] | select(.pull_request == null) | .html_url"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/bare-app/branches/dev",
+        "--jq",
+        ".name"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/bare-app/branches/development",
+        "--jq",
+        ".name"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/bare-app/branches/develop",
+        "--jq",
+        ".name"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/bare-app",
+        "--jq",
+        ".default_branch"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/bare-app/contents/.claude/rules/pantheon-ways-of-working.md?ref=main",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/bare-app/contents/hive.config.yaml?ref=main",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/bare-app/contents/CLAUDE.md?ref=main",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    }
+  ],
+  "pushes": [],
+  "prs": [],
+  "issues": [],
+  "multica": {
+    "agent": [
+      {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "name": "auriga-build",
+        "runtime_id": "22222222-2222-4222-8222-222222222222",
+        "model": "claude-opus-5-5",
+        "permission_mode": "public_to",
+        "invocation_targets": [
+          {
+            "target_type": "workspace"
+          }
+        ],
+        "instructions": "You are agent \"auriga-build\" (id 11111111-1111-4111-8111-111111111111).\nAdd the trailer Pantheon-Agent: auriga-build (11111111-1111-4111-8111-111111111111).\n"
+      }
+    ],
+    "runtime": [
+      {
+        "id": "22222222-2222-4222-8222-222222222222",
+        "name": "golden-runtime",
+        "provider": "claude",
+        "status": "online"
+      }
+    ]
+  },
+  "fleetState": {
+    "version": 1,
+    "updatedAt": "<TIME>",
+    "repos": {
+      "mdostal/pantheon-v2": {
+        "status": "drift",
+        "mode": "managed",
+        "workingBranch": "dev",
+        "findingKeys": [
+          "baseline:ways-of-working:missing",
+          "baseline:hive-config:missing",
+          "maintain:branch-policy.allow_rebase_merge",
+          "maintain:branch-policy.allow_squash_merge",
+          "maintain:verify-script",
+          "maintain:pre-push-hook",
+          "maintain:branch-protection.dev",
+          "maintain:gate-steps",
+          "maintain:release-branch",
+          "maintain:issues-webhook"
+        ],
+        "checkedAt": "<TIME>"
+      },
+      "mdostal/node-app": {
+        "status": "drift",
+        "mode": "managed",
+        "workingBranch": "dev",
+        "findingKeys": [
+          "baseline:ways-of-working:missing",
+          "baseline:hive-config:missing",
+          "baseline:claude-md:missing-pointer",
+          "maintain:branch-policy.allow_rebase_merge",
+          "maintain:branch-policy.allow_squash_merge",
+          "maintain:github-workflows.ci.yml",
+          "maintain:verify-script",
+          "maintain:pre-push-hook",
+          "maintain:branch-protection.main",
+          "maintain:branch-protection.dev",
+          "maintain:issues-webhook"
+        ],
+        "checkedAt": "<TIME>"
+      },
+      "mdostal/bare-app": {
+        "status": "drift",
+        "mode": "managed",
+        "workingBranch": "main",
+        "findingKeys": [
+          "baseline:ways-of-working:missing",
+          "baseline:hive-config:missing",
+          "maintain:working-branch-remote",
+          "maintain:branch-policy.allow_rebase_merge",
+          "maintain:branch-policy.allow_squash_merge",
+          "maintain:verify-script",
+          "maintain:pre-push-hook",
+          "maintain:branch-protection.main",
+          "maintain:gate-steps",
+          "maintain:working-branch",
+          "maintain:issues-webhook"
+        ],
+        "checkedAt": "<TIME>"
+      }
+    }
+  }
+}

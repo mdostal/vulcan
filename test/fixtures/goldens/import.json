@@ -1,0 +1,576 @@
+{
+  "scenario": "import",
+  "description": "import an existing repo (node-app) into Pantheon",
+  "args": [
+    "import",
+    "mdostal/node-app",
+    "--code-root",
+    "<ROOT>/code",
+    "--pantheon-home",
+    "<ROOT>/pantheon"
+  ],
+  "exit": 0,
+  "stdout": {
+    "slug": "mdostal/node-app",
+    "local": "<ROOT>/code/node-app",
+    "url": "git@github.com:mdostal/node-app.git",
+    "plan": [
+      {
+        "step": "clone-local",
+        "why": "no local checkout at code root"
+      },
+      {
+        "step": "configure-branch-policy",
+        "why": "merge-button settings not yet enforced (dev/main convention)"
+      },
+      {
+        "step": "register-multica",
+        "why": "not in workspace repo registry"
+      },
+      {
+        "step": "record-meta",
+        "why": "not in Dostal-Pantheon-Hive-v1/repos.yaml"
+      },
+      {
+        "step": "setup-branding",
+        "why": "brand identity not yet established"
+      },
+      {
+        "step": "setup-vision",
+        "why": "no project-profile.yaml scaffold yet (structure only — real content via `vulcan kickoff`)"
+      },
+      {
+        "step": "plan-product-ui",
+        "why": "new product with no declared UI: file a UI planning ticket, not code"
+      },
+      {
+        "step": "link-pantheon-repos",
+        "why": "local checkout not yet symlinked into pantheon-v2 shared repos dir"
+      },
+      {
+        "step": "create-multica-project",
+        "why": "no per-god Multica project yet (distinct from the generic repo registry)"
+      },
+      {
+        "step": "register-mnemosyne-scope",
+        "why": "repo not yet registered as a Mnemosyne scope (POST /lanes)"
+      },
+      {
+        "step": "create-dispatch-agent",
+        "why": "no dispatchable Multica build agent yet for this repo"
+      }
+    ],
+    "results": [
+      {
+        "step": "clone-local",
+        "ok": true,
+        "detail": "",
+        "duration_ms": 0
+      },
+      {
+        "step": "configure-branch-policy",
+        "ok": true,
+        "detail": "settings updated",
+        "duration_ms": 0
+      },
+      {
+        "step": "register-multica",
+        "ok": true,
+        "detail": "{\n  \"url\": \"git@github.com:mdostal/node-app.git\"\n}",
+        "duration_ms": 0
+      },
+      {
+        "step": "record-meta",
+        "ok": true,
+        "detail": "recorded in repos.yaml; repos.yaml committed as f257526 in <ROOT>/code/Dostal-Pantheon-Hive-v1 (local commit, not pushed)",
+        "duration_ms": 0
+      },
+      {
+        "step": "setup-branding",
+        "ok": false,
+        "detail": "Pantheon core-api config missing: set PANTHEON_API_URL and PANTHEON_CALLER_TOKEN. Get one of: PANTHEON_CALLER_TOKEN, PANTHEON_CALLER_TOKEN_FILE, PANTHEON_SECRETS_DIR (the vulcan container mounts the pantheon-secrets-vulcan volume there), or a Portunus reference (PANTHEON_CALLER_TOKEN_REF=vulcan-caller-token). To use Vulcan from a host shell, store the token once with `docker run --rm -v pantheon-secrets-vulcan:/s:ro alpine cat /s/caller-token | portunus drop vulcan-caller-token vulcan-caller-token --stdin`, then export PANTHEON_CALLER_TOKEN_REF=vulcan-caller-token; Vulcan reads it through `portunus resolve --exec` and never prints it (docs/core-api-token.md).",
+        "duration_ms": 0
+      },
+      {
+        "step": "setup-vision",
+        "ok": true,
+        "detail": "scaffolded empty project-profile.yaml (structure only; content via `vulcan kickoff`)",
+        "duration_ms": 0
+      },
+      {
+        "step": "plan-product-ui",
+        "ok": true,
+        "detail": "filed UI planning ticket: {\n  \"id\": \"00000000-0000-4000-8000-000000000001\",\n  \"identifier\": \"GOLD-1\",\n  \"title\": \"[plan] mdostal/node-app: plan the full UI before any code is generated\",\n  \"description\": \"mdostal/node-app is a",
+        "duration_ms": 0
+      },
+      {
+        "step": "link-pantheon-repos",
+        "ok": true,
+        "detail": "symlinked <ROOT>/pantheon/pantheon-repos/node-app -> <ROOT>/code/node-app",
+        "duration_ms": 0
+      },
+      {
+        "step": "create-multica-project",
+        "ok": true,
+        "detail": "created Multica project \"Node-app\" (00000000-0000-4000-8000-000000000001)",
+        "duration_ms": 0
+      },
+      {
+        "step": "register-mnemosyne-scope",
+        "ok": false,
+        "detail": "register-mnemosyne-scope: Pantheon core-api config missing: set PANTHEON_API_URL and PANTHEON_CALLER_TOKEN. Get one of: PANTHEON_CALLER_TOKEN, PANTHEON_CALLER_TOKEN_FILE, PANTHEON_SECRETS_DIR (the vulcan container mounts the pantheon-secrets-vulcan volume there), or a Portunus reference (PANTHEON_CALLER_TOKEN_REF=vulcan-caller-token). To use Vulcan from a host shell, store the token once with `docker run --rm -v pantheon-secrets-vulcan:/s:ro alpine cat /s/caller-token | portunus drop vulcan-caller-token vulcan-caller-token --stdin`, then export PANTHEON_CALLER_TOKEN_REF=vulcan-caller-token; Vulcan reads it through `portunus resolve --exec` and never prints it (docs/core-api-token.md).",
+        "duration_ms": 0
+      },
+      {
+        "step": "create-dispatch-agent",
+        "ok": true,
+        "detail": "created dispatch agent node-app-build (00000000-0000-4000-8000-000000000001; open to the workspace, model claude-opus-5-5; instructions derived from auriga-build, runtime 22222222-2222-4222-8222-222222222222 from reference-agent), identity set to node-app-build (00000000-0000-4000-8000-000000000001)",
+        "duration_ms": 0
+      }
+    ],
+    "state": {
+      "slug": "mdostal/node-app",
+      "repo": "node-app",
+      "local": "<ROOT>/code/node-app",
+      "metaFile": "<ROOT>/code/Dostal-Pantheon-Hive-v1/repos.yaml",
+      "repoExists": true,
+      "hasDefaultBranch": true,
+      "hasDevBranch": true,
+      "workingBranch": "dev",
+      "hasBranchPolicy": false,
+      "hasLocalCheckout": false,
+      "hasVisionScaffold": false,
+      "inMulticaRegistry": false,
+      "inMeta": false,
+      "metaEntry": null,
+      "hasBranding": false,
+      "brandingStatus": "missing",
+      "hasUiPlan": false,
+      "pantheonLinkPath": "<ROOT>/pantheon/pantheon-repos/node-app",
+      "hasPantheonLink": false,
+      "hasPantheonLinkConflict": false,
+      "hasGodsYamlEntry": true,
+      "hasGateSteps": true,
+      "hasMulticaProject": false,
+      "hasDispatchAgent": false,
+      "hasMnemosyneScope": false,
+      "issuesWebhook": {
+        "checked": false,
+        "reason": "PANTHEON_WEBHOOK_URL is not set: set it to core-api's public receiver, https://<public host>/api/github/webhook (docs/RUNBOOK.md \"Enabling the GitHub webhook\")"
+      }
+    },
+    "meta": {
+      "file": "<ROOT>/code/Dostal-Pantheon-Hive-v1/repos.yaml",
+      "changed": true,
+      "committed": true,
+      "sha": "f257526",
+      "detail": "repos.yaml committed as f257526 in <ROOT>/code/Dostal-Pantheon-Hive-v1 (local commit, not pushed)"
+    }
+  },
+  "stderr": "",
+  "calls": [
+    {
+      "bin": "gh",
+      "argv": [
+        "repo",
+        "view",
+        "mdostal/node-app",
+        "--json",
+        "name"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<ROOT>/pantheon/pantheon-v2",
+        "remote",
+        "get-url",
+        "origin"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/pantheon-v2",
+        "--jq",
+        ".default_branch"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<ROOT>/pantheon/pantheon-v2",
+        "fetch",
+        "origin",
+        "dev"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<ROOT>/pantheon/pantheon-v2",
+        "show",
+        "origin/dev:pantheon.gods.yaml"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<ROOT>/pantheon/pantheon-v2",
+        "show",
+        "origin/dev:pantheon.gods.yaml"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/branches"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/branches/dev",
+        "--jq",
+        ".name"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app",
+        "--jq",
+        "{allow_rebase_merge,allow_squash_merge,allow_merge_commit,delete_branch_on_merge}"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "multica",
+      "argv": [
+        "repo",
+        "list",
+        "--output",
+        "json"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "multica",
+      "argv": [
+        "project",
+        "list",
+        "--output",
+        "json"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "multica",
+      "argv": [
+        "agent",
+        "list",
+        "--output",
+        "json"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "clone",
+        "git@github.com:mdostal/node-app.git",
+        "<ROOT>/code/node-app"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app",
+        "-X",
+        "PATCH",
+        "-f",
+        "allow_rebase_merge=false",
+        "-f",
+        "allow_squash_merge=false",
+        "-f",
+        "allow_merge_commit=true",
+        "-f",
+        "delete_branch_on_merge=false"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "multica",
+      "argv": [
+        "repo",
+        "add",
+        "git@github.com:mdostal/node-app.git"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "multica",
+      "argv": [
+        "issue",
+        "create",
+        "--title",
+        "[plan] mdostal/node-app: plan the full UI before any code is generated",
+        "--description",
+        "mdostal/node-app is a new product and its `.pHive/project-profile.yaml` does not declare a UI yet.\n\nPer the product standard (vulcan `docs/product-standard.md`), a product without a UI gets a planning ticket, not generated code. Do not write product code on this ticket.\n\n## The standard\n- **UI:** a full UI for everything it holds and does.\n- **runs alone:** runs on its own, with its own local store.\n- **download:** ends as an app ordinary people can download.\n- **links optional:** links to other products go through adapters and are optional.\n\n## Done when\n- [ ] Every entity the product holds and every action it does is listed, with the screen that shows or does it.\n- [ ] The local store it runs on without Pantheon is chosen.\n- [ ] The download target (desktop and/or mobile app) is chosen.\n- [ ] Links to other products are listed as optional adapters.\n- [ ] `.pHive/project-profile.yaml` sets `product_standard` (`ui: \"planned: <this ticket>\"`, quoted, until it is built), or sets `kind: library` / `kind: tool` with an `exempt_reason`.\n- [ ] Build tickets for the UI are filed from the plan.\n"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "multica",
+      "argv": [
+        "project",
+        "list",
+        "--output",
+        "json"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "multica",
+      "argv": [
+        "project",
+        "create",
+        "--title",
+        "Node-app"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "multica",
+      "argv": [
+        "project",
+        "list",
+        "--output",
+        "json"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "multica",
+      "argv": [
+        "agent",
+        "list",
+        "--output",
+        "json"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "multica",
+      "argv": [
+        "agent",
+        "get",
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "multica",
+      "argv": [
+        "agent",
+        "create",
+        "--name",
+        "node-app-build",
+        "--runtime-id",
+        "22222222-2222-4222-8222-222222222222",
+        "--instructions",
+        "You are agent \"node-app-build\" (id id-pending-vulcan-create-dispatch-agent).\nAdd the trailer Pantheon-Agent: node-app-build (id-pending-vulcan-create-dispatch-agent).\n",
+        "--description",
+        "Node-app build lane for mdostal/node-app (plugin-hive execute/review/test).",
+        "--permission-mode",
+        "public_to",
+        "--public-to-workspace",
+        "--model",
+        "claude-opus-5-5"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "multica",
+      "argv": [
+        "agent",
+        "update",
+        "00000000-0000-4000-8000-000000000001",
+        "--instructions",
+        "You are agent \"node-app-build\" (id 00000000-0000-4000-8000-000000000001).\nAdd the trailer Pantheon-Agent: node-app-build (00000000-0000-4000-8000-000000000001).\n"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "multica",
+      "argv": [
+        "agent",
+        "get",
+        "00000000-0000-4000-8000-000000000001",
+        "--output",
+        "json"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<ROOT>/code/Dostal-Pantheon-Hive-v1",
+        "rev-parse",
+        "--is-inside-work-tree"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<ROOT>/code/Dostal-Pantheon-Hive-v1",
+        "status",
+        "--porcelain",
+        "--",
+        "repos.yaml"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<ROOT>/code/Dostal-Pantheon-Hive-v1",
+        "add",
+        "--",
+        "repos.yaml"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<ROOT>/code/Dostal-Pantheon-Hive-v1",
+        "commit",
+        "-m",
+        "chore(vulcan): record mdostal/node-app in repos.yaml",
+        "--",
+        "repos.yaml"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<ROOT>/code/Dostal-Pantheon-Hive-v1",
+        "rev-parse",
+        "--short",
+        "HEAD"
+      ],
+      "code": 0
+    }
+  ],
+  "pushes": [],
+  "prs": [],
+  "issues": [
+    {
+      "title": "[plan] mdostal/node-app: plan the full UI before any code is generated",
+      "argv": [
+        "issue",
+        "create",
+        "--title",
+        "[plan] mdostal/node-app: plan the full UI before any code is generated",
+        "--description",
+        "mdostal/node-app is a new product and its `.pHive/project-profile.yaml` does not declare a UI yet.\n\nPer the product standard (vulcan `docs/product-standard.md`), a product without a UI gets a planning ticket, not generated code. Do not write product code on this ticket.\n\n## The standard\n- **UI:** a full UI for everything it holds and does.\n- **runs alone:** runs on its own, with its own local store.\n- **download:** ends as an app ordinary people can download.\n- **links optional:** links to other products go through adapters and are optional.\n\n## Done when\n- [ ] Every entity the product holds and every action it does is listed, with the screen that shows or does it.\n- [ ] The local store it runs on without Pantheon is chosen.\n- [ ] The download target (desktop and/or mobile app) is chosen.\n- [ ] Links to other products are listed as optional adapters.\n- [ ] `.pHive/project-profile.yaml` sets `product_standard` (`ui: \"planned: <this ticket>\"`, quoted, until it is built), or sets `kind: library` / `kind: tool` with an `exempt_reason`.\n- [ ] Build tickets for the UI are filed from the plan.\n"
+      ]
+    }
+  ],
+  "multica": {
+    "agent": [
+      {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "name": "auriga-build",
+        "runtime_id": "22222222-2222-4222-8222-222222222222",
+        "model": "claude-opus-5-5",
+        "permission_mode": "public_to",
+        "invocation_targets": [
+          {
+            "target_type": "workspace"
+          }
+        ],
+        "instructions": "You are agent \"auriga-build\" (id 11111111-1111-4111-8111-111111111111).\nAdd the trailer Pantheon-Agent: auriga-build (11111111-1111-4111-8111-111111111111).\n"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "name": "node-app-build",
+        "runtime_id": "22222222-2222-4222-8222-222222222222",
+        "instructions": "You are agent \"node-app-build\" (id 00000000-0000-4000-8000-000000000001).\nAdd the trailer Pantheon-Agent: node-app-build (00000000-0000-4000-8000-000000000001).\n",
+        "description": "Node-app build lane for mdostal/node-app (plugin-hive execute/review/test).",
+        "permission_mode": "public_to",
+        "model": "claude-opus-5-5",
+        "invocation_targets": [
+          {
+            "target_type": "workspace"
+          }
+        ]
+      }
+    ],
+    "runtime": [
+      {
+        "id": "22222222-2222-4222-8222-222222222222",
+        "name": "golden-runtime",
+        "provider": "claude",
+        "status": "online"
+      }
+    ],
+    "repo": [
+      {
+        "url": "git@github.com:mdostal/node-app.git"
+      }
+    ],
+    "issue": [
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "identifier": "GOLD-1",
+        "title": "[plan] mdostal/node-app: plan the full UI before any code is generated",
+        "description": "mdostal/node-app is a new product and its `.pHive/project-profile.yaml` does not declare a UI yet.\n\nPer the product standard (vulcan `docs/product-standard.md`), a product without a UI gets a planning ticket, not generated code. Do not write product code on this ticket.\n\n## The standard\n- **UI:** a full UI for everything it holds and does.\n- **runs alone:** runs on its own, with its own local store.\n- **download:** ends as an app ordinary people can download.\n- **links optional:** links to other products go through adapters and are optional.\n\n## Done when\n- [ ] Every entity the product holds and every action it does is listed, with the screen that shows or does it.\n- [ ] The local store it runs on without Pantheon is chosen.\n- [ ] The download target (desktop and/or mobile app) is chosen.\n- [ ] Links to other products are listed as optional adapters.\n- [ ] `.pHive/project-profile.yaml` sets `product_standard` (`ui: \"planned: <this ticket>\"`, quoted, until it is built), or sets `kind: library` / `kind: tool` with an `exempt_reason`.\n- [ ] Build tickets for the UI are filed from the plan.\n"
+      }
+    ],
+    "project": [
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "title": "Node-app"
+      }
+    ]
+  },
+  "metaLocalCommits": [
+    {
+      "message": "chore(vulcan): record mdostal/node-app in repos.yaml\n",
+      "files": [
+        {
+          "path": "repos.yaml",
+          "status": "A",
+          "content": "repos:\n  - name: node-app\n    url: git@github.com:mdostal/node-app.git\n    branch: main\n    work_in: true\n    items:\n      configure-branch-policy: done\n      setup-vision: done\n      plan-product-ui: done\n      link-pantheon-repos: done\n      create-multica-project: done\n      create-dispatch-agent: done\n"
+        }
+      ]
+    }
+  ]
+}
