@@ -131,6 +131,16 @@
       "bin": "gh",
       "argv": [
         "api",
+        "repos/mdostal/owned-app/contents/scripts/gate-summary?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
         "repos/mdostal/owned-app/branches/main/protection",
         "--jq",
         ".url"

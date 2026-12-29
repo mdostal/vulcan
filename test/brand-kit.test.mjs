@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { cells } from '../tools/brand-kit/cells.mjs';
-import { DIMS, personas, rank, runoff, shuffled } from '../tools/brand-kit/judge.mjs';
+import { DIMS, darkInk, personas, rank, runoff, shuffled } from '../tools/brand-kit/judge.mjs';
 
 const inside = (boxes) => (x, y) =>
   boxes.some(([l, t, r, b]) => x >= l && x <= r && y >= t && y <= b);
@@ -104,4 +104,43 @@ test('every judge has an own order, and the same one each time', () => {
   assert.notDeepEqual(shuffled(list, 3), shuffled(list, 4));
   assert.deepEqual([...shuffled(list, 3)].sort(), list);
   assert.throws(() => personas('1. **One** — looks.'), /30 personas/);
+});
+
+test('the dark version of a black mark turns its greys around and keeps colour', () => {
+  const px = Uint8ClampedArray.from([
+    0,
+    0,
+    0,
+    255, // black ink
+    40,
+    44,
+    42,
+    255, // charcoal ink
+    250,
+    250,
+    250,
+    255, // white counter: turns dark, so the shape survives
+    200,
+    30,
+    40,
+    255, // red: colour, kept
+    0,
+    0,
+    0,
+    0 // transparent
+  ]);
+  assert.deepEqual(
+    [...darkInk(px)],
+    [255, 255, 255, 255, 215, 211, 213, 255, 5, 5, 5, 255, 200, 30, 40, 255, 0, 0, 0, 0]
+  );
+});
+
+test('a mark without dark ink stays as it is on the dark square', () => {
+  // Red with a white counter and one black speck in twenty: under a tenth.
+  const pixels = [...Array(19).fill([200, 30, 40, 255]), [0, 0, 0, 255], [255, 255, 255, 255]];
+  const px = Uint8ClampedArray.from(pixels.flat());
+  assert.deepEqual([...darkInk(px)], pixels.flat());
+  // The page runs it from its source, so it must not close over anything.
+  const again = new Function(`return ${darkInk}`)();
+  assert.deepEqual([...again(Uint8ClampedArray.from([0, 0, 0, 255]))], [255, 255, 255, 255]);
 });

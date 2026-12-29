@@ -55,6 +55,7 @@
       "localVerify": {
         "created": [],
         "chmod": [],
+        "replaced": [],
         "findings": []
       },
       "repoOwned": [
@@ -146,6 +147,16 @@
         "repos/mdostal/owned-app/git/trees/dev?recursive=1",
         "--jq",
         ".tree[] | select(.type == \"blob\") | \"\\(.mode) \\(.path)\""
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/owned-app/contents/scripts/gate-summary?ref=dev",
+        "--jq",
+        ".content"
       ],
       "code": 0
     },

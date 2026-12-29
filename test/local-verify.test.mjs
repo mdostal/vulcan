@@ -1,5 +1,6 @@
 // PANT-3794 (vulcan#59): scaffold and audit local verification.
 import './helpers/isolate-vulcan-home.mjs';
+import { loadSettings } from '../lib/settings.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -12,7 +13,10 @@ import {
   VERIFY_SCRIPT_PATH,
   detectVerifyPlan,
   probeBranchProtection,
+  auditLocalVerify,
+  isLegacyGateSummary,
   renderGateSummary,
+  renderLegacyGateSummary,
   renderPrePushHook,
   renderVerifyScript,
   scaffoldLocalVerify
@@ -204,13 +208,234 @@ test('gate-summary: valid bash that prints the gate block for the working branch
     fs.rmSync(tmp, { recursive: true, force: true });
   }
   assert.match(text, /git fetch --quiet origin development/);
-  assert.match(text, /merge-base --is-ancestor origin\/development HEAD/);
-  assert.match(text, /<!-- pantheon-gate -->/);
   assert.match(
     text,
-    /\$word base=\$\(git rev-parse origin\/development\) head=\$\(git rev-parse HEAD\)/
+    /base=\$\(git rev-parse origin\/development\) && head=\$\(git rev-parse HEAD\)/
   );
+  assert.match(text, /merge-base --is-ancestor "\$base" "\$head"/);
+  assert.match(text, /<!-- pantheon-gate -->/);
+  // PANT-4005: the block names the commits read before the tests, never fresh ones.
+  assert.match(text, /\$word base=\$base head=\$head/);
+  assert.doesNotMatch(text, /\$word base=\$\(/);
   assert.match(text, /\| verify \| \$result \|/);
+});
+
+const GIT_ID = ['-c', 'user.name=Vulcan test', '-c', 'user.email=vulcan-test@dostal.tech'];
+
+/**
+ * A bare remote with `dev`, a working clone on a feature branch that has
+ * scripts/gate-summary and a scripts/verify that does what $GS_ACTION says
+ * while "the tests run", and a second clone that can move dev.
+ */
+function gateRepo() {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-gs-run-'));
+  const bare = path.join(tmp, 'remote.git');
+  const work = path.join(tmp, 'work');
+  const other = path.join(tmp, 'other');
+  const git = (cwd, ...args) =>
+    execFileSync('git', ['-C', cwd, ...GIT_ID, ...args])
+      .toString()
+      .trim();
+  execFileSync('git', ['init', '--bare', '-q', '-b', 'dev', bare]);
+  execFileSync('git', ['clone', '-q', bare, work], { stdio: 'ignore' });
+  fs.mkdirSync(path.join(work, 'scripts'));
+  fs.writeFileSync(path.join(work, GATE_SUMMARY_PATH), renderGateSummary('dev'), { mode: 0o755 });
+  fs.writeFileSync(
+    path.join(work, VERIFY_SCRIPT_PATH),
+    `#!/usr/bin/env bash
+set -eu
+cd "$(dirname "\${BASH_SOURCE[0]}")/.."
+id=(-c "user.name=Vulcan test" -c "user.email=vulcan-test@dostal.tech")
+case "\${GS_ACTION:-pass}" in
+  pass) ;;
+  fail) exit 1 ;;
+  commit) echo x >> later.txt; git add later.txt; git "\${id[@]}" commit -qm later ;;
+  leftover) echo x > leftover.txt ;;
+  devmove)
+    git -C "$GS_OTHER" pull -q
+    echo y >> "$GS_OTHER/dev.txt"; git -C "$GS_OTHER" add dev.txt
+    git -C "$GS_OTHER" "\${id[@]}" commit -qm dev; git -C "$GS_OTHER" push -q origin dev
+    git fetch -q origin ;;
+esac
+`,
+    { mode: 0o755 }
+  );
+  git(work, 'add', '.');
+  git(work, 'commit', '-qm', 'seed');
+  git(work, 'push', '-q', 'origin', 'dev');
+  git(work, 'checkout', '-q', '-b', 'feature');
+  fs.writeFileSync(path.join(work, 'feature.txt'), 'f\n');
+  git(work, 'add', '.');
+  git(work, 'commit', '-qm', 'feature');
+  execFileSync('git', ['clone', '-q', '-b', 'dev', bare, other], { stdio: 'ignore' });
+  const runGate = (action) =>
+    spawnSync('bash', [path.join(work, GATE_SUMMARY_PATH)], {
+      cwd: work,
+      env: { ...process.env, GS_ACTION: action, GS_OTHER: other },
+      encoding: 'utf8'
+    });
+  return { tmp, work, git, runGate };
+}
+
+test('gate-summary run: pass and fail name the tested commits (PANT-4005)', () => {
+  const r = gateRepo();
+  try {
+    const base = r.git(r.work, 'rev-parse', 'origin/dev');
+    const head = r.git(r.work, 'rev-parse', 'HEAD');
+    const pass = r.runGate('pass');
+    assert.equal(pass.status, 0, pass.stderr);
+    assert.match(pass.stdout, new RegExp(`GATE-PASS base=${base} head=${head}\\n`));
+    assert.match(pass.stdout, /\| verify \| pass \|/);
+    const fail = r.runGate('fail');
+    assert.equal(fail.status, 1);
+    assert.match(fail.stdout, new RegExp(`GATE-FAIL base=${base} head=${head}\\n`));
+  } finally {
+    fs.rmSync(r.tmp, { recursive: true, force: true });
+  }
+});
+
+test('gate-summary run: a commit during the tests prints no block (PANT-4005)', () => {
+  const r = gateRepo();
+  try {
+    const out = r.runGate('commit');
+    assert.equal(out.status, 1);
+    assert.doesNotMatch(out.stdout, /GATE-/);
+    assert.match(out.stderr, /the checkout changed while the tests ran/);
+  } finally {
+    fs.rmSync(r.tmp, { recursive: true, force: true });
+  }
+});
+
+test('gate-summary run: a file left behind by the tests prints no block (PANT-4005)', () => {
+  const r = gateRepo();
+  try {
+    const out = r.runGate('leftover');
+    assert.equal(out.status, 1);
+    assert.doesNotMatch(out.stdout, /GATE-/);
+    assert.match(out.stderr, /the checkout changed while the tests ran/);
+  } finally {
+    fs.rmSync(r.tmp, { recursive: true, force: true });
+  }
+});
+
+test('gate-summary run: dev moving during the tests keeps the tested base (PANT-4005)', () => {
+  const r = gateRepo();
+  try {
+    const base = r.git(r.work, 'rev-parse', 'origin/dev');
+    const head = r.git(r.work, 'rev-parse', 'HEAD');
+    const out = r.runGate('devmove');
+    assert.equal(out.status, 0, out.stderr);
+    const moved = r.git(r.work, 'rev-parse', 'origin/dev');
+    assert.notEqual(moved, base, 'the test should have moved origin/dev');
+    // The block names the base that was tested, so the gate sees it as stale.
+    assert.match(out.stdout, new RegExp(`GATE-PASS base=${base} head=${head}\\n`));
+    assert.doesNotMatch(out.stdout, new RegExp(moved));
+  } finally {
+    fs.rmSync(r.tmp, { recursive: true, force: true });
+  }
+});
+
+test('gate-summary run: the old script names commits it never tested (PANT-4005 regression)', () => {
+  const r = gateRepo();
+  try {
+    fs.writeFileSync(path.join(r.work, GATE_SUMMARY_PATH), renderLegacyGateSummary('dev'));
+    r.git(r.work, 'commit', '-qam', 'old gate-summary');
+    const base = r.git(r.work, 'rev-parse', 'origin/dev');
+    const out = r.runGate('devmove');
+    assert.equal(out.status, 0, out.stderr);
+    assert.doesNotMatch(out.stdout, new RegExp(`base=${base}`));
+  } finally {
+    fs.rmSync(r.tmp, { recursive: true, force: true });
+  }
+});
+
+test('scaffoldLocalVerify replaces only an unedited old gate-summary (PANT-4005)', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-gs-up-'));
+  try {
+    fs.mkdirSync(path.join(tmp, 'scripts'));
+    fs.writeFileSync(path.join(tmp, VERIFY_SCRIPT_PATH), '#!/bin/sh\n', { mode: 0o755 });
+    const gs = path.join(tmp, GATE_SUMMARY_PATH);
+    fs.writeFileSync(gs, renderLegacyGateSummary('development'), { mode: 0o644 });
+    const r = scaffoldLocalVerify(tmp, { workingBranch: 'development' });
+    assert.deepEqual(r.replaced, [GATE_SUMMARY_PATH]);
+    assert.equal(r.created.includes(GATE_SUMMARY_PATH), false);
+    assert.equal(fs.readFileSync(gs, 'utf8'), renderGateSummary('development'));
+    assert.notEqual(fs.statSync(gs).mode & 0o111, 0);
+    // Second run: already current, nothing to replace.
+    assert.deepEqual(scaffoldLocalVerify(tmp, { workingBranch: 'development' }).replaced, []);
+
+    const edited = renderLegacyGateSummary('development') + '# local tweak\n';
+    fs.writeFileSync(gs, edited);
+    assert.deepEqual(scaffoldLocalVerify(tmp, { workingBranch: 'development' }).replaced, []);
+    assert.equal(fs.readFileSync(gs, 'utf8'), edited);
+    // The old text for another working branch is not this repo's scaffold either.
+    assert.equal(isLegacyGateSummary(renderLegacyGateSummary('dev'), 'development'), false);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('plain settings upgrade both legacy markers and keep the new gate neutral', () => {
+  const settings = loadSettings({
+    env: { VULCAN_SETTINGS_SET: 'plain' },
+    home: '/nonexistent-vulcan-home'
+  });
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-gs-plain-'));
+  try {
+    fs.mkdirSync(path.join(tmp, 'scripts'));
+    fs.writeFileSync(path.join(tmp, VERIFY_SCRIPT_PATH), '#!/bin/sh\n');
+    const gs = path.join(tmp, GATE_SUMMARY_PATH);
+    for (const marker of ['pantheon-gate', 'verify-gate']) {
+      fs.writeFileSync(gs, renderLegacyGateSummary().replaceAll('pantheon-gate', marker));
+      assert.deepEqual(scaffoldLocalVerify(tmp, { settings }).replaced, [GATE_SUMMARY_PATH]);
+      const script = fs.readFileSync(gs, 'utf8');
+      assert.match(script, /<!-- verify-gate -->/);
+      assert.match(script, /<!-- \/verify-gate -->/);
+      assert.doesNotMatch(script, /pantheon/i);
+      assert.match(script, /head=\$\(git rev-parse HEAD\).*if scripts\/verify/s);
+    }
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('auditLocalVerify reports the old gate-summary as outdated (PANT-4005)', () => {
+  const findingsFor = (text) => {
+    const run = (cmd, args) => {
+      const joined = args.join(' ');
+      if (joined.includes('git/trees/')) {
+        return {
+          code: 0,
+          stdout: [VERIFY_SCRIPT_PATH, PRE_PUSH_HOOK_PATH, GATE_SUMMARY_PATH]
+            .map((p) => `100755 ${p}`)
+            .join('\n'),
+          stderr: ''
+        };
+      }
+      if (joined.includes(`contents/${GATE_SUMMARY_PATH}`)) {
+        return { code: 0, stdout: Buffer.from(text).toString('base64'), stderr: '' };
+      }
+      if (joined.includes('/protection')) return { code: 0, stdout: 'u\n', stderr: '' };
+      return { code: 1, stdout: '', stderr: `unexpected: ${cmd} ${joined}` };
+    };
+    return auditLocalVerify(run, { slug: 'a/b', ref: 'dev' });
+  };
+  const old = findingsFor(renderLegacyGateSummary('dev'));
+  assert.deepEqual(
+    old.map((f) => [f.check, f.actual]),
+    [['gate-summary', 'outdated']]
+  );
+  assert.match(old[0].detail, /vulcan nurse/);
+  assert.deepEqual(findingsFor(renderGateSummary('dev')), []);
+  // An edited copy with the same flaw is reported for a hand port, not for nurse.
+  const edited = findingsFor(
+    renderLegacyGateSummary('dev').replace('# Scaffolded by Vulcan.\n', '')
+  );
+  assert.deepEqual(
+    edited.map((f) => [f.check, f.actual]),
+    [['gate-summary-edited', 'reads them after']]
+  );
+  assert.deepEqual(findingsFor('#!/bin/sh\necho custom\n'), []);
 });
 
 test('probeBranchProtection reads GitHub errors', () => {
@@ -240,7 +465,7 @@ test('probeBranchProtection reads GitHub errors', () => {
 });
 
 /** A bare remote with a node repo on dev, and a run() that fakes gh. */
-function remoteRepo({ openPr = () => null } = {}) {
+function remoteRepo({ openPr = () => null, files = {} } = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-lv-wire-'));
   const bare = path.join(tmp, 'remote.git');
   const seed = path.join(tmp, 'seed');
@@ -248,6 +473,10 @@ function remoteRepo({ openPr = () => null } = {}) {
   execFileSync('git', ['clone', '-q', bare, seed], { stdio: 'ignore' });
   fs.writeFileSync(path.join(seed, 'package.json'), '{"scripts":{"test":"node --test"}}\n');
   fs.writeFileSync(path.join(seed, 'hive.config.yaml'), 'task_tracking:\n  adapter: multica\n');
+  for (const [rel, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(seed, rel)), { recursive: true });
+    fs.writeFileSync(path.join(seed, rel), text, { mode: 0o755 });
+  }
   execFileSync('git', ['-C', seed, 'add', '.']);
   execFileSync('git', [
     '-C',
@@ -307,6 +536,34 @@ test('wireWaysOfWorking --localVerify: one PR with an executable scripts/verify 
     assert.equal(r.prCreates.length, 1);
     const body = r.prCreates[0][r.prCreates[0].indexOf('--body') + 1];
     assert.match(body, /git config core\.hooksPath \.githooks/);
+  } finally {
+    fs.rmSync(r.tmp, { recursive: true, force: true });
+  }
+});
+
+test('wireWaysOfWorking --localVerify: replaces the old gate-summary and says why (PANT-4005)', () => {
+  const r = remoteRepo({
+    files: {
+      [VERIFY_SCRIPT_PATH]: '#!/bin/sh\nnpm test\n',
+      [PRE_PUSH_HOOK_PATH]: renderPrePushHook('dev'),
+      [GATE_SUMMARY_PATH]: renderLegacyGateSummary('dev')
+    }
+  });
+  try {
+    const res = wireWaysOfWorking(r.run, {
+      slug: 'acme/demo',
+      url: r.bare,
+      repo: 'demo',
+      baseBranch: 'dev',
+      localVerify: true
+    });
+    assert.equal(res.ok, true, res.detail);
+    assert.ok(res.files.includes(GATE_SUMMARY_PATH));
+    assert.deepEqual(res.localVerify.replaced, [GATE_SUMMARY_PATH]);
+    assert.equal(r.show(GATE_SUMMARY_PATH), renderGateSummary('dev'));
+    assert.equal(r.mode(GATE_SUMMARY_PATH), '100755');
+    const body = r.prCreates[0][r.prCreates[0].indexOf('--body') + 1];
+    assert.match(body, /Replaces `scripts\/gate-summary`.*PANT-4005/);
   } finally {
     fs.rmSync(r.tmp, { recursive: true, force: true });
   }

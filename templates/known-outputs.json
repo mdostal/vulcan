@@ -66,6 +66,14 @@
       {
         "set": "plain",
         "sha256": "0b36935a1771a421a8aabd14295b6ed47bb8ecabd88da79f9fab647be2f1c35f"
+      },
+      {
+        "set": "ours",
+        "sha256": "9eb07f8ad8ff032fc0ad720b6dee4a7ff77fc9fc3e136807ec58c7e61e76eca6"
+      },
+      {
+        "set": "plain",
+        "sha256": "c8900cd5902f84380e0178f131d42a874a73b8aad40525a04ee565bd5ce83743"
       }
     ],
     "pointer": [

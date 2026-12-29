@@ -69,6 +69,37 @@ export function runoff(rankings) {
   }
 }
 
+/**
+ * The dark version of a mark, in place on RGBA pixels (PANT-4005). Without it
+ * a black logo vanishes on the dark square and the judges mark it down for
+ * that alone. When at least a tenth of the mark is dark, nearly grey ink
+ * (black, charcoal), every nearly grey pixel has its lightness turned around:
+ * the ink turns light and white counters turn dark, so the shape survives.
+ * Colour stays, and a mark without dark ink stays as it is. Self-contained,
+ * because the sheet page runs it from its source.
+ */
+export function darkInk(data) {
+  const grey = (i) =>
+    Math.max(data[i], data[i + 1], data[i + 2]) - Math.min(data[i], data[i + 1], data[i + 2]) <= 60;
+  const dark = (i) =>
+    Math.max(data[i], data[i + 1], data[i + 2]) + Math.min(data[i], data[i + 1], data[i + 2]) < 256;
+  let seen = 0;
+  let ink = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 128) continue;
+    seen++;
+    if (grey(i) && dark(i)) ink++;
+  }
+  if (!seen || ink * 10 < seen) return data;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] === 0 || !grey(i)) continue;
+    data[i] = 255 - data[i];
+    data[i + 1] = 255 - data[i + 1];
+    data[i + 2] = 255 - data[i + 2];
+  }
+  return data;
+}
+
 const dataUrl = (f) => `data:image/png;base64,${fs.readFileSync(f).toString('base64')}`;
 
 async function makeSheets(run, judges, picks) {
@@ -84,6 +115,7 @@ async function makeSheets(run, judges, picks) {
     await p.setContent(
       `<style>body{margin:0;padding:16px;background:#fff;font:700 26px system-ui;display:grid;grid-template-columns:repeat(5,1fr);gap:14px}div{border:1px solid #ccc;padding:8px;text-align:center}.big{width:170px;height:170px;display:block;margin:auto}p{display:flex;justify-content:space-between;align-items:center;margin:8px 0 0}canvas{width:60px;height:60px;image-rendering:pixelated}i{background:#141716;padding:6px}i img{width:48px;display:block}.one{width:52px;filter:brightness(0)}</style>`
     );
+    await p.addScriptTag({ content: `window.darkInk = ${darkInk}` });
     for (let j = queue.shift(); j; j = queue.shift()) {
       const { i } = j;
       const key = Object.fromEntries(shuffled(picks, i).map((id, n) => [LETTERS[n], id]));
@@ -97,9 +129,22 @@ async function makeSheets(run, judges, picks) {
             .join('');
           await Promise.all([...document.images].map((m) => m.decode()));
           for (const d of document.querySelectorAll('div')) {
+            const big = d.querySelector('.big');
             const x = d.querySelector('canvas').getContext('2d');
             x.imageSmoothingQuality = 'high';
-            x.drawImage(d.querySelector('.big'), 0, 0, 18, 18);
+            x.drawImage(big, 0, 0, 18, 18);
+            // On the dark square, the dark version of the mark: its ink turned light.
+            const dark = document.createElement('canvas');
+            dark.width = big.naturalWidth;
+            dark.height = big.naturalHeight;
+            const y = dark.getContext('2d');
+            y.drawImage(big, 0, 0);
+            const px = y.getImageData(0, 0, dark.width, dark.height);
+            window.darkInk(px.data);
+            y.putImageData(px, 0, 0);
+            const onDark = d.querySelector('i img');
+            onDark.src = dark.toDataURL();
+            await onDark.decode();
           }
         },
         [key, images]
@@ -162,7 +207,7 @@ async function score(run, judges, about) {
 
 The product: ${about}
 
-The picture has ${letters.length} logo candidates with letters ${letters.join(' ')}. The order is random and means nothing. For each: large on top; below, from left to right: at 48 px, at 18 px shown enlarged (a browser tab), on a dark background, and in one colour.
+The picture has ${letters.length} logo candidates with letters ${letters.join(' ')}. The order is random and means nothing. For each: large on top; below, from left to right: at 48 px, at 18 px shown enlarged (a browser tab), on a dark background (a dark mark is shown with its greys turned around), and in one colour.
 
 Score every letter from 1 to 10, using the whole range; no more than three may get the same score in one column:
 idea: how well it says what the product is, without a caption
