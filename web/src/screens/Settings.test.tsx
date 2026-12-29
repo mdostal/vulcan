@@ -493,6 +493,8 @@ describe('Settings', () => {
       'href',
       '/settings/differences'
     );
+    // The finished check's report also feeds the summary: example/a now blocks.
+    expect(within(screen.getByTestId('blocking')).getByRole('link', { name: /example\/a/ })).toBeInTheDocument();
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.getByTestId('check-done')).toBeInTheDocument();
     await userEvent.setup().click(within(notice).getByRole('button', { name: 'Close' }));

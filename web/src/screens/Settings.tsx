@@ -135,7 +135,11 @@ export function Settings() {
       .then((next) => {
         if (!live) return;
         setLast(next);
-        if (finished && next.report) setDone(checkCountsOf(next.report));
+        if (finished && next.report) {
+          setDone(checkCountsOf(next.report));
+          // The finished check's report also refreshes the summary and marks.
+          setDifferences(next.report);
+        }
       })
       .catch(() => {
         /* the rows then say the repos are not known */
@@ -143,12 +147,6 @@ export function Settings() {
     return () => {
       live = false;
     };
-  }, [finished]);
-
-  // A check that ended while the screen is open also refreshes the summary and marks.
-  useEffect(() => {
-    if (!finished) return;
-    getSettingsDifferences().then(setDifferences, () => undefined);
   }, [finished]);
 
   /** "Use Ours as is": the set's own record for every layer, written in one go. */
