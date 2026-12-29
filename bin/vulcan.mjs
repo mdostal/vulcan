@@ -440,6 +440,10 @@ Usage:
                    show prints all 16 layers with choice, strictness, why and source
                    (shipped, owner, or override@sha with --repo) and the last history
                    entry; open layers print "open (not chosen yet)". get prints one layer.
+                   Changing commands (provision, import, kickoff, baseline --apply,
+                   maintain --fix, nurse, fleet --apply) refuse when no owner file exists,
+                   unless VULCAN_SETTINGS_SET=ours|plain or --settings-set ours|plain names
+                   a shipped set on purpose; settings.source records which.
   vulcan settings set <layer> [--choice X] [--strictness Y] [--why "..."] [--detail k=v]...
                    [--source S] [--ref R]... [--yes]
                    change one layer of the owner file: the whole result is validated, the
