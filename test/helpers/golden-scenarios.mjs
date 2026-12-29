@@ -33,9 +33,9 @@ export function fixtureTree(name) {
   const base = path.join(REPOS, name);
   const out = {};
   const walk = (dir) => {
-    for (const e of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
-      a.name < b.name ? -1 : 1
-    )) {
+    for (const e of fs
+      .readdirSync(dir, { withFileTypes: true })
+      .sort((a, b) => (a.name < b.name ? -1 : 1))) {
       const p = path.join(dir, e.name);
       if (e.isDirectory()) walk(p);
       else out[path.relative(base, p).split(path.sep).join('/')] = fs.readFileSync(p, 'utf8');
@@ -156,6 +156,72 @@ export function fleetFindingStatus(report) {
   }));
 }
 
+/**
+ * vs-05: mdostal/owned-app, a repo with its own rule file (hand-edited, so
+ * neither today's render nor any known Vulcan output), its own
+ * hive.config.yaml and a CLAUDE.md that already points at the rule file.
+ * Created only by the repo_owned scenarios, so the other goldens' world is
+ * unchanged.
+ */
+const OWNED_RULES = `# Pantheon Ways of Working
+
+Our own version: we merge on two reviews and keep a staging branch.
+`;
+function ownedApp(f) {
+  const exec = (content) => ({ content, mode: 0o755 });
+  f.createRemote('mdostal/owned-app', {
+    branches: {
+      main: {
+        // node-app without its GitHub workflows: only the rule file is in question.
+        ...Object.fromEntries(
+          Object.entries(fixtureTree('node-app')).filter(([rel]) => !rel.startsWith('.github/'))
+        ),
+        '.claude/rules/pantheon-ways-of-working.md': OWNED_RULES,
+        'hive.config.yaml':
+          'schema_version: "1.2"\ntask_tracking:\n  adapter: multica\n  gate_mode: strict\n',
+        'CLAUDE.md':
+          '# owned-app\n\nRules: .claude/rules/pantheon-ways-of-working.md (ours, hand-edited).\n',
+        'scripts/verify': exec('#!/usr/bin/env bash\nset -euo pipefail\nnpm test\n'),
+        '.githooks/pre-push': exec('#!/usr/bin/env bash\nexec scripts/verify\n'),
+        'scripts/gate-summary': exec('#!/usr/bin/env bash\nexec scripts/verify\n')
+      },
+      dev: {}
+    },
+    // Merge buttons and branch protection already as Vulcan wants them.
+    settings: {
+      allow_rebase_merge: false,
+      allow_squash_merge: false,
+      allow_merge_commit: true,
+      protection: { main: {}, dev: {} }
+    }
+  });
+}
+
+/** owned-app's registry: one managed god (fleet scenarios). */
+function ownedGodsYaml(f) {
+  const p = path.join(f.root, 'owned-gods.yaml');
+  fs.writeFileSync(
+    p,
+    [
+      'version: 1',
+      'updated: 2026-01-01',
+      'host:',
+      '  name: pantheon',
+      '  repo: mdostal/pantheon-v2',
+      '  phase: building',
+      '  working_branch: dev',
+      'gods:',
+      '  - name: owned-app',
+      '    repo: mdostal/owned-app',
+      '    phase: building',
+      '    shape: service',
+      '    working_branch: dev',
+      ''
+    ].join('\n')
+  );
+  return p;
+}
+
 const PROVISION_PATHS = (w) => ['--code-root', w.code, '--pantheon-home', w.ph];
 
 /**
@@ -166,7 +232,9 @@ export const SCENARIOS = [
   {
     name: 'provision-kickoff',
     description: 'provision a new repo with --kickoff and a pantheon home',
-    setup: (f, w) => ({ args: ['provision', 'mdostal/newrepo', '--kickoff', ...PROVISION_PATHS(w)] }),
+    setup: (f, w) => ({
+      args: ['provision', 'mdostal/newrepo', '--kickoff', ...PROVISION_PATHS(w)]
+    }),
     collect: (f, w) => ({
       metaLocalCommits: localCommits(f, w.meta),
       pantheonV2LocalCommits: localCommits(f, path.join(w.ph, 'pantheon-v2'))
@@ -294,6 +362,57 @@ export const SCENARIOS = [
       ]
     }),
     findings: (out) => fleetFindingStatus(out)
+  },
+  {
+    name: 'baseline-apply-repo-owned',
+    description:
+      'vs-05: baseline --apply keeps a hand-edited rule file (repo_owned, advisory, no PR)',
+    setup: (f) => {
+      ownedApp(f);
+      return {
+        args: ['baseline', '--apply', '--json', '--no-multica', '--repos', 'mdostal/owned-app']
+      };
+    }
+  },
+  {
+    name: 'maintain-repo-owned',
+    description:
+      'vs-05: maintain on a repo with its own rule file reports no ways-of-working drift',
+    setup: (f) => {
+      ownedApp(f);
+      return { args: ['maintain', 'mdostal/owned-app', '--json'] };
+    },
+    findings: (out) => maintainFindingStatus(out)
+  },
+  {
+    name: 'nurse-repo-owned',
+    description: 'vs-05: nurse keeps a hand-edited rule file and pushes nothing',
+    setup: (f) => {
+      ownedApp(f);
+      return { args: ['nurse', 'mdostal/owned-app', '--json'] };
+    }
+  },
+  {
+    name: 'fleet-repo-owned',
+    description:
+      'vs-05: fleet --file-tickets: a repo_owned rule file is advisory and files no ticket for it',
+    setup: (f) => {
+      ownedApp(f);
+      return {
+        args: [
+          'fleet',
+          '--json',
+          '--file-tickets',
+          '--repos',
+          'mdostal/owned-app',
+          '--gods-yaml',
+          ownedGodsYaml(f),
+          '--no-state'
+        ]
+      };
+    },
+    findings: (out) => fleetFindingStatus(out),
+    collect: (f) => ({ multicaIssues: f.multica().issue || [] })
   }
 ];
 

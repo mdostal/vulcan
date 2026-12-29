@@ -1,6 +1,7 @@
 // PANT-3795 (vulcan#62): `vulcan fleet` runs baseline + maintain for every
 // repo, report-only unless --apply, honours per-repo fleet modes, keeps a
 // state file to tell new drift from old, and turns drift into tickets.
+import './helpers/isolate-vulcan-home.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -532,4 +533,32 @@ test('schedule: the systemd units run vulcan fleet report-only, daily, outside G
   assert.match(service, /^SuccessExitStatus=1$/m, 'drift (exit 1) is not a unit failure');
   assert.match(timer, /^OnCalendar=/m);
   assert.match(timer, /^Persistent=true$/m);
+});
+
+test('formatFleetCheckReport shows a repo_owned advisory on an OK row (vs-05)', () => {
+  const rep = {
+    checked: 1,
+    clean: 1,
+    drifted: 0,
+    errors: 0,
+    skipped: 0,
+    newDrift: 0,
+    apply: false,
+    gateCheck: 'checked',
+    results: [
+      {
+        slug: 'o/owned',
+        mode: 'managed',
+        status: 'ok',
+        workingBranch: 'dev',
+        baseline: { missingItems: [], advisories: ['ways-of-working:repo_owned'] },
+        maintain: { drift: [] },
+        findingKeys: []
+      }
+    ]
+  };
+  assert.match(
+    formatFleetCheckReport(rep),
+    /\[OK {3}\] o\/owned .* advisory=\[ways-of-working:repo_owned\]/
+  );
 });
