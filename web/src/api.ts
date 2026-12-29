@@ -366,9 +366,18 @@ export interface SettingsLayer {
   source: string;
 }
 
+/** PANT-4053: the plain words for one choice, source or detail value. */
+export interface ChoiceWords {
+  label: string;
+  about?: string;
+}
+
 export interface SettingsDetailSpec {
   type: 'enum' | 'boolean';
+  /** PANT-4053; absent from an older server. */
+  label?: string;
   values: string[] | null;
+  labels?: Record<string, ChoiceWords> | null;
   repo_may_override: boolean;
 }
 
@@ -376,9 +385,13 @@ export interface SettingsDetailSpec {
 export interface SettingsLayerOptions {
   layer: string;
   title: string;
+  /** PANT-4053: the one line shown under the title; absent from an older server. */
+  about?: string;
   keyless: boolean;
   choices: string[] | null;
   sources: string[] | null;
+  /** PANT-4053: words for each choice (or source) id; absent from an older server. */
+  labels?: Record<string, ChoiceWords>;
   strictness: Strictness[];
   details: Record<string, SettingsDetailSpec> | null;
 }
