@@ -430,7 +430,7 @@ test('probeBranchProtection reads GitHub errors', () => {
 });
 
 /** A bare remote with a node repo on dev, and a run() that fakes gh. */
-function remoteRepo({ openPr = () => null } = {}) {
+function remoteRepo({ openPr = () => null, files = {} } = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-lv-wire-'));
   const bare = path.join(tmp, 'remote.git');
   const seed = path.join(tmp, 'seed');
@@ -438,6 +438,10 @@ function remoteRepo({ openPr = () => null } = {}) {
   execFileSync('git', ['clone', '-q', bare, seed], { stdio: 'ignore' });
   fs.writeFileSync(path.join(seed, 'package.json'), '{"scripts":{"test":"node --test"}}\n');
   fs.writeFileSync(path.join(seed, 'hive.config.yaml'), 'task_tracking:\n  adapter: multica\n');
+  for (const [rel, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(seed, rel)), { recursive: true });
+    fs.writeFileSync(path.join(seed, rel), text, { mode: 0o755 });
+  }
   execFileSync('git', ['-C', seed, 'add', '.']);
   execFileSync('git', [
     '-C',
@@ -497,6 +501,34 @@ test('wireWaysOfWorking --localVerify: one PR with an executable scripts/verify 
     assert.equal(r.prCreates.length, 1);
     const body = r.prCreates[0][r.prCreates[0].indexOf('--body') + 1];
     assert.match(body, /git config core\.hooksPath \.githooks/);
+  } finally {
+    fs.rmSync(r.tmp, { recursive: true, force: true });
+  }
+});
+
+test('wireWaysOfWorking --localVerify: replaces the old gate-summary and says why (PANT-4005)', () => {
+  const r = remoteRepo({
+    files: {
+      [VERIFY_SCRIPT_PATH]: '#!/bin/sh\nnpm test\n',
+      [PRE_PUSH_HOOK_PATH]: renderPrePushHook('dev'),
+      [GATE_SUMMARY_PATH]: renderLegacyGateSummary('dev')
+    }
+  });
+  try {
+    const res = wireWaysOfWorking(r.run, {
+      slug: 'acme/demo',
+      url: r.bare,
+      repo: 'demo',
+      baseBranch: 'dev',
+      localVerify: true
+    });
+    assert.equal(res.ok, true, res.detail);
+    assert.ok(res.files.includes(GATE_SUMMARY_PATH));
+    assert.deepEqual(res.localVerify.replaced, [GATE_SUMMARY_PATH]);
+    assert.equal(r.show(GATE_SUMMARY_PATH), renderGateSummary('dev'));
+    assert.equal(r.mode(GATE_SUMMARY_PATH), '100755');
+    const body = r.prCreates[0][r.prCreates[0].indexOf('--body') + 1];
+    assert.match(body, /Replaces `scripts\/gate-summary`.*PANT-4005/);
   } finally {
     fs.rmSync(r.tmp, { recursive: true, force: true });
   }
