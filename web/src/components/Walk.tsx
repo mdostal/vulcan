@@ -557,7 +557,8 @@ export function Walk({ set, options, fleet = null, path, onBack, onSave }: Props
                     <Icon name="info" />
                     <div>
                       <p>
-                        <b>Good to know.</b> Seen in {seen} {seen === 1 ? 'repo' : 'repos'}: {picked}. This is only what
+                        <b>Good to know.</b> Seen in {seen} {seen === 1 ? 'repo' : 'repos'}:{' '}
+                        <span title={picked}>{choiceWords(opt, picked).label}</span>. This is only what
                         Vulcan found. It changes nothing.
                       </p>
                     </div>

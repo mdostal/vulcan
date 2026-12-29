@@ -387,8 +387,10 @@ describe('SettingsSetup: words (PANT-4053)', () => {
   it('the walk shows the layer line and choice labels; the review shows labels, never a raw id', async () => {
     const user = userEvent.setup();
     options = OPTIONS.map((o) => ({ ...o, ...words[o.layer] }));
-    route();
+    route(false, () => json(200, { ok: true, repos: [], counts: {}, choice_counts: { way_of_working: { hive: 3 } } }));
     await start(user, 'ours');
+    expect(await screen.findByTestId('fleet-hint')).toHaveTextContent('Seen in 3 repos: Hive plugin, skills by name.');
+    expect(within(screen.getByTestId('fleet-hint')).getByText('Hive plugin, skills by name')).toHaveAttribute('title', 'hive');
     expect(screen.getByText('How work is planned, built and checked.')).toHaveClass('lead');
     const hive = screen.getByRole('option', { name: 'Hive plugin, skills by name' }) as HTMLOptionElement;
     expect(hive.value).toBe('hive');
