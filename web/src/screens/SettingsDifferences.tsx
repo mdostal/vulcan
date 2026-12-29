@@ -95,7 +95,7 @@ function differencesOf(body: DifferencesBody): Difference[] {
           repo: 'Its own file',
           strictness: null,
           reason: null,
-          status: `${repo.rule_file.path}: repo_owned`
+          status: 'repo_owned'
         },
         kind: 'information',
         waits: false,
@@ -404,7 +404,7 @@ export function SettingsDifferences() {
                       <tr role="row" key={d.key} className={`r-${d.kind}`} data-testid="difference-row" data-kind={d.kind}>
                         <td role="cell" data-l="Status">
                           <StatusBadge kind={d.kind} />
-                          <span className="sha" data-testid="server-status">
+                          <span className="sha" data-testid="server-status" title={d.rule}>
                             {d.row.status}
                           </span>
                         </td>

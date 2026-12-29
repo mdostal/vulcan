@@ -298,6 +298,8 @@ describe('SettingsDifferences', () => {
     expect(within(archive).getByText('The file Vulcan writes')).toBeInTheDocument();
     expect(within(archive).getByTestId('repo-owned')).toHaveTextContent('The repo wrote this file itself, so Vulcan does not replace it.');
     expect(within(archive).queryByText('No reason written.')).toBeNull();
+    expect(within(archive).getByTestId('server-status')).toHaveTextContent(/^repo_owned$/);
+    expect(within(archive).getByTestId('server-status')).toHaveAttribute('title', '.claude/rules/pantheon-ways-of-working.md');
     expect(screen.getByTestId('differences-count')).toHaveTextContent('3 repos checked: 1 follows every layer, 2 differ, 0 of those block.');
 
     const user = userEvent.setup();
