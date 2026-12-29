@@ -202,6 +202,42 @@ and the Multica part of the PR title are left out.
 A repo override's `reason` is never rendered into the rule file, the pointer
 or the PR text.
 
+## What plain leaves out
+
+Some steps only make sense with one of the operator's own systems. Each runs
+only when the settings choose that system. Shipped ours chooses all of them,
+so under ours nothing changes.
+
+| Step or probe | Runs only when |
+| --- | --- |
+| `provision`'s register-multica, plan-product-ui, story-tickets, hive-wiring, create-multica-project and create-dispatch-agent | `tickets` is `multica` |
+| The Multica profile check, workspace lookup and `multica repo list` (provision, maintain, baseline, workflows, nurse's story tickets) | `tickets` is `multica` |
+| record-meta and every item status written to `repos.yaml` | `places.meta_repo` is set (or `--meta-repo` / `VULCAN_META_REPO` is given) |
+| register-mnemosyne-scope | `memory` is `mnemosyne`, and `--pantheon-home` is given |
+| setup-branding (Consus) | `look_and_motion` is `brand-first-ariadne` |
+
+So under `plain`, `provision --kickoff` creates the repo, seeds `main` and
+the working branch, clones it, sets the branch policy and writes the vision, but files
+no tickets and opens no hive-wiring PR. `baseline --apply` and `nurse` open
+that PR (the rule file, `hive.config.yaml`, `scripts/verify`, the pre-push
+hook and the kickoff files).
+
+The text Vulcan writes into a repo follows the settings too:
+
+- `merge_gate`: under `verify-plus-pantheon-gate` the seed README,
+  `scripts/verify`, `.githooks/pre-push`, `scripts/gate-summary`,
+  `CONTEXT.md` and `.pHive/project-profile.yaml` name the Pantheon gate and
+  the gate block is `<!-- pantheon-gate -->`. Otherwise they name only
+  `scripts/verify` and the block is `<!-- verify-gate -->`.
+- `models_keys`: the secrets concern in `.pHive/cross-cutting-concerns.yaml`
+  names Portunus only when the key source is `portunus`. Under `env` it says
+  secrets are read from environment variables.
+
+`test/plain-set-trace.test.mjs` runs `provision --kickoff`, `baseline --apply`
+and `nurse` under `plain` and checks that no pushed file, commit message,
+branch, PR title or body, or spawned command names Pantheon, Multica,
+Mnemosyne, Portunus, Consus, core-api, gods.yaml or the operator.
+
 ## Vulcan never overwrites a repo's own choice
 
 A rule file Vulcan finds in a repo is in one of four states:
