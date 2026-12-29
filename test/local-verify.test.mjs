@@ -1,4 +1,5 @@
 // PANT-3794 (vulcan#59): scaffold and audit local verification.
+import './helpers/isolate-vulcan-home.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

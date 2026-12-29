@@ -30,6 +30,11 @@ function makeConfig(overrides: Partial<HiveConfig> = {}): HiveConfig {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  mockedApi.getConfigSource.mockResolvedValue({
+    repo: 'example/planner',
+    path: '/home/me/code/planner/hive.config.yaml',
+    exists: true
+  });
 });
 
 afterEach(() => {
@@ -64,8 +69,30 @@ describe('Config', () => {
 
     render(<Config />);
 
-    expect(await screen.findByText(/failed to load config/i)).toBeInTheDocument();
-    expect(screen.getByText(/internal error/)).toBeInTheDocument();
+    expect(await screen.findByText(/could not load the repo config/i)).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(/something went wrong inside vulcan’s server/i);
+    expect(screen.getByRole('alert')).toHaveTextContent(/try again/i);
+    expect(screen.queryByText(/internal error/)).not.toBeInTheDocument();
+  });
+
+  it('names the repo and the path of its file in the head, both from the server', async () => {
+    mockedApi.getConfig.mockResolvedValue(makeConfig());
+
+    render(<Config />);
+
+    expect(await screen.findByTestId('config-path')).toHaveTextContent('/home/me/code/planner/hive.config.yaml');
+    expect(screen.getByTestId('config-repo')).toHaveTextContent('What the hive does in example/planner, and only there.');
+  });
+
+  it('names the file alone when the server cannot say which repo it is', async () => {
+    mockedApi.getConfigSource.mockRejectedValue(new Error('network error'));
+    mockedApi.getConfig.mockResolvedValue(makeConfig());
+
+    render(<Config />);
+
+    expect(await screen.findByLabelText(/pr style/i)).toBeInTheDocument();
+    expect(screen.getByTestId('config-path')).toHaveTextContent(/^hive\.config\.yaml$/);
+    expect(screen.getByTestId('config-repo')).toHaveTextContent('What the hive does in this repo, and only there.');
   });
 
   it('shows a clear "not configured yet" state when hive.config.yaml is missing (404)', async () => {

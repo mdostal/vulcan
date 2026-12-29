@@ -83,8 +83,24 @@ describe('WorkspaceList', () => {
 
     renderList();
 
-    expect(await screen.findByText(/failed to load workspaces/i)).toBeInTheDocument();
-    expect(screen.getByText(/internal error/)).toBeInTheDocument();
+    expect(await screen.findByText(/could not load the workspaces/i)).toBeInTheDocument();
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent(/something went wrong inside vulcan’s server/i);
+    expect(alert).toHaveTextContent(/try again/i);
+    expect(alert).toHaveTextContent(/still on this computer/i);
+    expect(screen.queryByText(/internal error/)).not.toBeInTheDocument();
+  });
+
+  it('says the server is not answering, and what to do, when the request never arrives', async () => {
+    mockedApi.listWorkspaces.mockRejectedValue(new TypeError('Failed to fetch'));
+
+    renderList();
+
+    expect(await screen.findByText(/could not load the workspaces/i)).toBeInTheDocument();
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent(/vulcan’s server is not answering/i);
+    expect(alert).toHaveTextContent(/then try again/i);
+    expect(alert).not.toHaveTextContent(/failed to fetch|network error/i);
   });
 
   it('creates a workspace on submit and shows it in the list without a reload', async () => {
@@ -140,6 +156,9 @@ describe('WorkspaceList', () => {
     await user.click(screen.getByRole('button', { name: /create workspace/i }));
 
     expect(await screen.findByText(/already exists/i)).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Workspace not created. Workspace "acme" already exists. Change the ID or the name, then create it again.'
+    );
     // The operator shouldn't have to retype everything after a failed
     // submit — the form fields stay exactly as they typed them.
     expect(screen.getByLabelText(/^id$/i)).toHaveValue('acme');

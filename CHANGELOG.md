@@ -6,6 +6,20 @@ All notable changes to Vulcan are documented in this file.
 
 ### Added
 
+- **Vulcan never overwrites a repo's own rule file (PANT-3950, vs-05).** A
+  ways-of-working rule file that is neither today's render nor any output
+  Vulcan produced earlier is now `repo_owned`: `baseline`, `maintain`,
+  `nurse` and `fleet` report the repo ok (exit 0, an advisory), push nothing,
+  open no PR and file no fleet ticket. Before, any difference was drift and
+  got an update PR over the repo's edits. Known outputs come from the new
+  `templates/known-outputs.json` (every past template and pointer version,
+  built from git history by `scripts/known-outputs.mjs`) and
+  `$VULCAN_HOME/rendered.jsonl` (each render Vulcan writes). A missing file
+  is still written and a known past output still gets an update PR.
+  `hive.config.yaml` gets `task_tracking.adapter` only when `tickets.choice`
+  is `multica`, and a CLAUDE.md that already names a rule path keeps its
+  text. See `docs/settings.md`.
+
 - **`vulcan reap`, report-only (PANT-3800, vulcan#55).** Lists the linked
   worktrees under the code root whose PR is merged (or closed past a grace
   period), with nothing unpushed (`HEAD` is the PR's `headRefOid` or an

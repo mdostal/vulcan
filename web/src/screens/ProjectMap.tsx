@@ -14,6 +14,11 @@
 // "graph"; a fan of trivial "belongs to this workspace" edges from a center
 // node would only add visual noise for zero informational gain here.
 //
+// Every node also shows how many of the 15 points are in place, without being
+// picked (vs-22): one getProjectSummary(id) call on mount, counted on the
+// server with lib/project-checklist.mjs. If that call fails, the nodes show
+// just their names and picking still works.
+//
 // Each node is a focusable toggle (role=button, aria-pressed): Enter or
 // Space on a focused node selects it like a click does.
 //
@@ -32,12 +37,15 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ReactFlow, Background, type Node, type NodeProps } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { getWorkspace, getProjectStatus, type ProjectStatus, type Workspace } from '../api';
-import { Band, Icon, Waiting } from '../parts';
-
-function errorText(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
-}
+import {
+  getWorkspace,
+  getProjectStatus,
+  getProjectSummary,
+  type ProjectStatus,
+  type ProjectSummary,
+  type Workspace
+} from '../api';
+import { Band, Icon, Waiting, plainError } from '../parts';
 
 /** Splits a "owner/repo" project slug into its two parts. Projects are
  *  always stored this way (see api.ts's Workspace.projects and
@@ -52,7 +60,8 @@ function splitSlug(slug: string): { owner: string; repo: string } {
 // The grid of the drawing: columns of at least 188px with 24px gaps and
 // 24px padding; at 760px wide or less two columns, 12px gaps, 16px padding.
 const NODE_MIN_WIDTH = 188;
-const NODE_HEIGHT = 64;
+// Room for a name over two lines and the count line under it.
+const NODE_HEIGHT = 84;
 const PHONE_WIDTH = 760;
 const FALLBACK_WIDTH = 1152;
 const CANVAS_BORDER = 2;
@@ -72,7 +81,18 @@ function layoutGrid(width: number, count: number, phone: boolean): Grid {
   return { width, pad, gap, columns, nodeWidth, rows, height };
 }
 
-function buildNodes(projects: string[], grid: Grid, picked: string | null): Node[] {
+/** "12 of 15 in place", or null when the summary has no count for the repo. */
+function countText(summary: ProjectSummary | undefined): string | null {
+  if (!summary || typeof summary.inPlace !== 'number' || typeof summary.total !== 'number') return null;
+  return `${summary.inPlace} of ${summary.total} in place`;
+}
+
+function buildNodes(
+  projects: string[],
+  grid: Grid,
+  picked: string | null,
+  summaries: Map<string, ProjectSummary>
+): Node[] {
   return projects.map((slug, index) => {
     const isPicked = slug === picked;
     return {
@@ -81,7 +101,7 @@ function buildNodes(projects: string[], grid: Grid, picked: string | null): Node
         x: grid.pad + (index % grid.columns) * (grid.nodeWidth + grid.gap),
         y: grid.pad + Math.floor(index / grid.columns) * (NODE_HEIGHT + grid.gap)
       },
-      data: { label: slug },
+      data: { label: slug, count: countText(summaries.get(slug)) },
       // A node with no handles: no edges are drawn (see header comment).
       type: 'project',
       className: isPicked ? 'node picked' : 'node',
@@ -93,7 +113,16 @@ function buildNodes(projects: string[], grid: Grid, picked: string | null): Node
 }
 
 function ProjectNode({ data }: NodeProps) {
-  return <span>{String(data.label)}</span>;
+  return (
+    <span className="node-text">
+      <span>{String(data.label)}</span>
+      {typeof data.count === 'string' && (
+        <span className="node-count" data-testid={`project-count-${String(data.label)}`}>
+          {data.count}
+        </span>
+      )}
+    </span>
+  );
 }
 
 const NODE_TYPES = { project: ProjectNode };
@@ -134,22 +163,32 @@ const STATUS_CHECKLIST_FIELDS: Array<{ key: keyof ProjectStatus; label: string }
   { key: 'hasLocalCheckout', label: 'Has local checkout' },
   { key: 'hasVisionScaffold', label: 'Has vision scaffold' },
   { key: 'inMulticaRegistry', label: 'In Multica registry' },
-  { key: 'inMeta', label: 'In meta' },
+  { key: 'inMeta', label: 'Listed in Vulcan’s list of repos' },
   { key: 'hasBranding', label: 'Has branding' },
   { key: 'hasPantheonLink', label: 'Has Pantheon link' },
-  { key: 'hasPantheonLinkConflict', label: 'Has Pantheon link conflict' },
-  { key: 'hasGodsYamlEntry', label: 'Has gods.yaml entry' },
+  { key: 'hasPantheonLinkConflict', label: 'Pantheon link conflict' },
+  { key: 'hasGodsYamlEntry', label: 'Listed in the product registry' },
   { key: 'hasMulticaProject', label: 'Has Multica project' },
   { key: 'hasDispatchAgent', label: 'Has dispatch agent' },
   { key: 'hasMnemosyneScope', label: 'Has Mnemosyne scope' }
 ];
+
+/** In place or Missing, never true or false. The conflict reads as a conflict. */
+function valueText(key: keyof ProjectStatus, value: unknown): string {
+  if (key === 'hasPantheonLinkConflict') {
+    if (value === false) return 'No link conflict';
+    if (value === true) return 'Link conflict';
+    return 'Not known';
+  }
+  return value === true ? 'In place' : 'Missing';
+}
 
 function StatusRow({ field, value, good }: { field: (typeof STATUS_CHECKLIST_FIELDS)[number]; value: unknown; good: boolean }) {
   return (
     <li className={good ? 'good' : 'open'} data-testid={`project-status-${String(field.key)}`}>
       <Icon name={good ? 'tick' : 'circle'} />
       <strong>{field.label}</strong>
-      <span className="mono">{String(value)}</span>
+      <span>{valueText(field.key, value)}</span>
     </li>
   );
 }
@@ -193,9 +232,8 @@ function StatusPanel({
           <Icon name="cross" />
           <div>
             <p>
-              <b>Failed to load status:</b> {error}
+              <b>Could not load what is in place for this repo.</b> {error}
             </p>
-            <p>Pick the project again; if it comes back, close Vulcan and open it again.</p>
           </div>
         </div>
       )}
@@ -240,6 +278,7 @@ export function ProjectMap() {
   const [statusLoading, setStatusLoading] = useState(false);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [status, setStatus] = useState<ProjectStatus | null>(null);
+  const [summaries, setSummaries] = useState<Map<string, ProjectSummary>>(new Map());
 
   // Tracks the slug the operator most recently clicked, synchronously —
   // used to discard a stale fetch's result if a different node was clicked
@@ -258,8 +297,15 @@ export function ProjectMap() {
         setWorkspace(fetched);
       })
       .catch((err: unknown) => {
-        if (!cancelled) setLoadError(errorText(err));
+        if (!cancelled) setLoadError(plainError(err, 'Go back to the workspace and open the map again.'));
       });
+    // The counts are extra: without them the nodes show just their names.
+    getProjectSummary(id)
+      .then((fetched) => {
+        if (cancelled || !Array.isArray(fetched)) return;
+        setSummaries(new Map(fetched.map((summary) => [summary.slug, summary])));
+      })
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -287,7 +333,7 @@ export function ProjectMap() {
       })
       .catch((err: unknown) => {
         if (selectedRef.current !== slug) return;
-        setStatusError(errorText(err));
+        setStatusError(plainError(err, 'Pick the repo again.'));
         setStatusLoading(false);
       });
   }
@@ -325,9 +371,8 @@ export function ProjectMap() {
               <Icon name="cross" />
               <div>
                 <p>
-                  <b>Failed to load workspace:</b> {loadError}
+                  <b>Could not load the workspace.</b> {loadError}
                 </p>
-                <p>Reload the page; if it comes back, close Vulcan and open it again.</p>
               </div>
             </div>
           ) : (
@@ -345,7 +390,7 @@ export function ProjectMap() {
       <Band>
         {back}
         <h1>{workspace.name}: Project Map</h1>
-        <p className="say">Pick a repo to see what is in place.</p>
+        <p className="say">Every repo shows how many of its points are in place. Pick one to see which.</p>
       </Band>
       <div className="in body">
         {projects.length === 0 ? (
@@ -364,7 +409,7 @@ export function ProjectMap() {
               onKeyDown={onCanvasKeyDown}
             >
               <ReactFlow
-                nodes={buildNodes(projects, grid, selectedSlug)}
+                nodes={buildNodes(projects, grid, selectedSlug, summaries)}
                 edges={[]}
                 nodeTypes={NODE_TYPES}
                 onNodeClick={(_event, node) => selectProject(node.id)}

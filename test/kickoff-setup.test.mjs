@@ -1,4 +1,5 @@
 // PANT-3789 (vulcan#70): kickoff sets a product up completely.
+import './helpers/isolate-vulcan-home.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

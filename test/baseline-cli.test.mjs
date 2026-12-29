@@ -6,6 +6,7 @@
 //
 // The CLI tests run bin/vulcan.mjs with fake `gh`/`multica` first on PATH that
 // log their argv and fail, so nothing reaches GitHub or Multica.
+import './helpers/isolate-vulcan-home.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -250,5 +251,8 @@ test('vulcan workflows <slug>... reports per repo and only reads', () => {
       ['mdostal/fama', 'error']
     ]
   );
-  assert.ok(r.calls.every((c) => c.startsWith('gh api repos/') && !/ -X | --method /.test(c)), r.calls.join('\n'));
+  assert.ok(
+    r.calls.every((c) => c.startsWith('gh api repos/') && !/ -X | --method /.test(c)),
+    r.calls.join('\n')
+  );
 });

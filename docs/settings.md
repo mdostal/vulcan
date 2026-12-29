@@ -202,6 +202,47 @@ and the Multica part of the PR title are left out.
 A repo override's `reason` is never rendered into the rule file, the pointer
 or the PR text.
 
+## Vulcan never overwrites a repo's own choice
+
+A rule file Vulcan finds in a repo is in one of four states:
+
+| State | What it means | What Vulcan does |
+| --- | --- | --- |
+| missing | no rule file | writes it (a PR), as before |
+| current | byte-equal to today's render | nothing |
+| drifted | byte-equal to an output Vulcan produced earlier | offers an update PR, as before |
+| `repo_owned` | anything else: the repo wrote or edited it | keeps it |
+
+`repo_owned` is not drift: the repo is ok and the command exits 0.
+`baseline` and `fleet` list the advisory `ways-of-working:repo_owned` (in
+`advisories`, and `advisory=[...]` in fleet's text report), `nurse` lists the
+kept file in `waysOfWorking.repoOwned`, and `maintain` reports nothing for it. Vulcan pushes no branch and
+opens no PR for it, and `fleet --file-tickets` files no ticket for it. A
+second `--apply` on the same repo still pushes nothing. To hand the file back
+to Vulcan, delete it; the next apply writes it again.
+
+"Produced earlier" is the union of two lists:
+
+- `templates/known-outputs.json`, checked in: the sha256 of every version of
+  the old static template (`templates/pantheon-ways-of-working.md`) and of
+  every `CLAUDE_MD_POINTER`, read from git history, plus the renders of the
+  shipped sets (`shipped`, only ever appended to). `node
+  scripts/known-outputs.mjs` rebuilds it, `--check` says whether it is stale,
+  and `test/known-outputs.test.mjs` recomputes it from git history. Rebuild it
+  in any PR that changes the `ours` or `plain` render.
+- `$VULCAN_HOME/rendered.jsonl` (default `~/.vulcan/rendered.jsonl`): each
+  time Vulcan writes a rule file or a CLAUDE.md pointer it appends
+  `{at, kind, sha256, path?}`, once per distinct render. A render made from
+  custom settings is recognised on the machine that wrote it; on another
+  machine the file is `repo_owned`, the safe side.
+
+The same rule covers the two other files a ways-of-working PR touches:
+
+- `hive.config.yaml`: a repo value is never changed. Only missing keys are
+  added, and `task_tracking.adapter` only when `tickets.choice` is `multica`.
+- `CLAUDE.md`: the pointer is added only when the file names no rule-file path
+  (any shipped set's path counts); its own text is kept.
+
 ## Secrets never go in settings
 
 Every key and string value is scanned before the schema check. Vulcan refuses

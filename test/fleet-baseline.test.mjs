@@ -1,3 +1,4 @@
+import './helpers/isolate-vulcan-home.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -10,6 +11,7 @@ import {
 } from '../lib/ways-of-working.mjs';
 import { collectFleetRepos, runFleetBaseline, formatFleetReport } from '../lib/fleet-baseline.mjs';
 import { renderRules } from '../lib/rule-file.mjs';
+import { sha256 } from '../lib/known-outputs.mjs';
 
 test('template mandates the full Hive loop (plan, grill, execute, test, verify, ship)', () => {
   const tpl = renderRules();
@@ -74,7 +76,9 @@ test('auditWaysOfWorking distinguishes compliant, drifted, and missing repos', (
     }
     return { code: 1, stdout: '', stderr: '404' };
   };
-  const old = auditWaysOfWorking(driftedRun, { slug: 'org/old', baseBranch: 'dev' });
+  // vs-05: "drifted" means equal to an earlier Vulcan output (here injected as known).
+  const known = new Set([sha256('# Old stale template\n')]);
+  const old = auditWaysOfWorking(driftedRun, { slug: 'org/old', baseBranch: 'dev', known });
   assert.equal(old.ok, false);
   assert.equal(old.waysOfWorking, 'drifted');
   assert.equal(old.hiveConfig, 'unconfigured');
@@ -84,6 +88,16 @@ test('auditWaysOfWorking distinguishes compliant, drifted, and missing repos', (
     'hive-config:unconfigured',
     'claude-md:missing-pointer'
   ]);
+
+  // The same text, not a known output: the repo wrote it, so it is repo_owned.
+  const owned = auditWaysOfWorking(driftedRun, {
+    slug: 'org/old',
+    baseBranch: 'dev',
+    known: new Set()
+  });
+  assert.equal(owned.waysOfWorking, 'repo_owned');
+  assert.deepEqual(owned.advisories, ['ways-of-working:repo_owned']);
+  assert.deepEqual(owned.missingItems, ['hive-config:unconfigured', 'claude-md:missing-pointer']);
 });
 
 test('collectFleetRepos merges gods.yaml + multica, skips deferred gods and deduplicates', () => {

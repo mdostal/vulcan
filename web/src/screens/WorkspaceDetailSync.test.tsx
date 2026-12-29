@@ -130,12 +130,15 @@ describe('WorkspaceDetail adapter sync', () => {
 
   it('shows a top-level error on a genuine request-level failure (the POST itself throwing), not a per-project result', async () => {
     await renderReady();
-    mockedApi.syncWorkspace.mockRejectedValue(new Error('network error'));
+    mockedApi.syncWorkspace.mockRejectedValue(new TypeError('Failed to fetch'));
 
     const user = userEvent.setup();
     await user.click(screen.getByTestId('sync-button'));
 
-    expect(await screen.findByTestId('sync-error')).toHaveTextContent('network error');
+    const syncError = await screen.findByTestId('sync-error');
+    expect(syncError).toHaveTextContent(/not added to your ticket tool/i);
+    expect(syncError).toHaveTextContent(/vulcan’s server is not answering/i);
+    expect(syncError).not.toHaveTextContent(/network error|failed to fetch/i);
     expect(screen.queryByTestId('sync-results')).not.toBeInTheDocument();
   });
 

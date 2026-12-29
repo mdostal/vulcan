@@ -27,6 +27,7 @@ import { fileURLToPath } from 'node:url';
 import { buildServer } from '../../server/index.mjs';
 import { addProjectToWorkspace } from '../../lib/workspace.mjs';
 import { branchesReply } from '../helpers/gh-branches.mjs';
+import { countInPlace, PROJECT_CHECKLIST_KEYS } from '../../lib/project-checklist.mjs';
 
 const FAKE_SYNC_ADAPTER_PATH = fileURLToPath(
   new URL('../fixtures/fake-sync-adapter.mjs', import.meta.url)
@@ -254,4 +255,90 @@ test('GET /workspaces/:id/projects/:owner/:repo/status: unknown workspace id ret
   assert.equal(res.statusCode, 404);
   const body = res.json();
   assert.match(body.error, /does-not-exist/);
+});
+
+// --- GET /workspaces/:id/projects/summary (vs-22) -------------------------
+
+test('GET /workspaces/:id/projects/summary: counts the points in place for every project, in order', async (t) => {
+  const codeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-server-adapter-code-'));
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-server-adapter-meta-'));
+  t.after(() => {
+    fs.rmSync(codeRoot, { recursive: true, force: true });
+    fs.rmSync(metaRepo, { recursive: true, force: true });
+  });
+
+  const app = buildTestAppWithFile({
+    probeStateOpts: { run: makeFakeRun(), codeRoot, metaRepo }
+  });
+  t.after(() => app.close());
+
+  await createWorkspaceWithProjects(app, 'acme', ['mdostal/repo-a', 'mdostal/repo-b']);
+
+  const single = await app.inject({ method: 'GET', url: '/workspaces/acme/projects/mdostal/repo-a/status' });
+  const expected = countInPlace(single.json());
+
+  const res = await app.inject({ method: 'GET', url: '/workspaces/acme/projects/summary' });
+  assert.equal(res.statusCode, 200);
+  const body = res.json();
+  assert.deepEqual(
+    body.map((row) => row.slug),
+    ['mdostal/repo-a', 'mdostal/repo-b']
+  );
+  assert.equal(body[0].total, 15);
+  assert.equal(body[0].inPlace, expected.inPlace);
+  // repoExists is true and the link conflict is false: at least those two count.
+  assert.ok(body[0].inPlace >= 2);
+  assert.ok(body[0].inPlace < 15);
+});
+
+test('GET /workspaces/:id/projects/summary: unknown workspace id returns 404', async (t) => {
+  const app = buildTestApp();
+  t.after(() => app.close());
+
+  const res = await app.inject({ method: 'GET', url: '/workspaces/does-not-exist/projects/summary' });
+  assert.equal(res.statusCode, 404);
+  assert.match(res.json().error, /does-not-exist/);
+});
+
+test('countInPlace: false is the good answer for the link conflict, true for every other point', () => {
+  const all = Object.fromEntries(PROJECT_CHECKLIST_KEYS.map((key) => [key, true]));
+  assert.deepEqual(countInPlace({ ...all, hasPantheonLinkConflict: false }), { inPlace: 15, total: 15 });
+  assert.deepEqual(countInPlace(all), { inPlace: 14, total: 15 });
+  assert.deepEqual(countInPlace({}), { inPlace: 0, total: 15 });
+});
+
+// --- GET /config/source (vs-22) -------------------------------------------
+
+test('GET /config/source: names the repo from the git remote and the full path of the file', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-server-config-source-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const hiveConfigPath = path.join(dir, 'hive.config.yaml');
+  fs.writeFileSync(hiveConfigPath, 'metrics:\n  enabled: true\n');
+  const calls = [];
+  const run = (cmd, args) => {
+    calls.push([cmd, ...args]);
+    return { code: 0, stdout: 'git@github.com:example/planner.git\n', stderr: '' };
+  };
+
+  const app = buildTestApp({ hiveConfigPath, run });
+  t.after(() => app.close());
+
+  const res = await app.inject({ method: 'GET', url: '/config/source' });
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(res.json(), { repo: 'example/planner', path: hiveConfigPath, exists: true });
+  assert.deepEqual(calls, [['git', '-C', dir, 'remote', 'get-url', 'origin']]);
+});
+
+test('GET /config/source: without a GitHub remote, the repo is the folder name, and a missing file is not a 404', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-server-config-source-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const hiveConfigPath = path.join(dir, 'hive.config.yaml');
+  const run = () => ({ code: 2, stdout: '', stderr: 'error: No such remote' });
+
+  const app = buildTestApp({ hiveConfigPath, run });
+  t.after(() => app.close());
+
+  const res = await app.inject({ method: 'GET', url: '/config/source' });
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(res.json(), { repo: path.basename(dir), path: hiveConfigPath, exists: false });
 });

@@ -16,7 +16,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { createWorkspace, listWorkspaces, type Workspace } from '../api';
-import { Band, Icon, Waiting } from '../parts';
+import { Band, Icon, Waiting, plainError } from '../parts';
 
 /** Cheap "N/4 complete" summary from computeWorkspaceChecklist()'s four
  *  fields (api.ts's Checklist type) — not a full checklist breakdown, just
@@ -44,10 +44,6 @@ function Four({ workspace }: { workspace: Workspace }) {
   );
 }
 
-function errorText(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
-}
-
 export function WorkspaceList() {
   // `null` = "fetch in flight" (loading state); `[]` once resolved is the
   // real empty state, distinct from "hasn't loaded yet".
@@ -67,7 +63,7 @@ export function WorkspaceList() {
         if (!cancelled) setWorkspaces(result);
       })
       .catch((err: unknown) => {
-        if (!cancelled) setLoadError(errorText(err));
+        if (!cancelled) setLoadError(plainError(err, 'Reload the page.'));
       });
     return () => {
       cancelled = true;
@@ -88,7 +84,7 @@ export function WorkspaceList() {
       setName('');
       setDescription('');
     } catch (err) {
-      setCreateError(errorText(err));
+      setCreateError(plainError(err, 'Change the ID or the name, then create it again.'));
     } finally {
       setSubmitting(false);
     }
@@ -108,9 +104,9 @@ export function WorkspaceList() {
                 <Icon name="cross" />
                 <div>
                   <p>
-                    <b>Failed to load workspaces:</b> {loadError}
+                    <b>Could not load the workspaces.</b> {loadError}
                   </p>
-                  <p>Reload the page; if it comes back, close Vulcan and open it again.</p>
+                  <p>Your workspaces are still on this computer.</p>
                 </div>
               </div>
             )}
@@ -180,7 +176,9 @@ export function WorkspaceList() {
               <div className="note n-error" role="alert">
                 <Icon name="cross" />
                 <div>
-                  <p>{createError}</p>
+                  <p>
+                    <b>Workspace not created.</b> {createError}
+                  </p>
                 </div>
               </div>
             )}
