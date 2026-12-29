@@ -29,88 +29,11 @@ import {
   type SettingsLayerOptions
 } from '../api';
 import { ChoiceText } from '../components/ChoiceText';
+import { KIND, RULE_FILE, differencesOf, type Difference, type Kind } from '../differences';
 import { NotChosenPill, StrictnessBadge } from '../components/StrictnessBadge';
-import { Band, Icon, Waiting, plainError, type IconName } from '../parts';
+import { Band, Icon, Waiting, plainError } from '../parts';
 
 export const ACCEPT_COMMAND = 'vulcan settings accept-deviation';
-
-type Kind = 'blocking' | 'advisory' | 'information';
-
-const KIND: Record<Kind, { word: string; icon: IconName }> = {
-  blocking: { word: 'Blocking', icon: 'octagon' },
-  advisory: { word: 'Advisory', icon: 'page' },
-  information: { word: 'Information', icon: 'info' }
-};
-
-/** One difference: a row the server sent that isn't the same as the owner's. */
-interface Difference {
-  key: string;
-  repo: SettingsDifferenceRepo;
-  row: SettingsDifferenceRow;
-  kind: Kind;
-  /** A required layer the repo differs on, not accepted yet: the CLI can accept it. */
-  waits: boolean;
-  /** A rule file the repo wrote itself: its path. Not an override row. */
-  rule?: string;
-}
-
-/** The filter value and title of the repo-owned rule file row (not a layer id). */
-const RULE_FILE = 'rule_file';
-
-/**
- * Which word a server status reads as (lib/settings.mjs resolveRepoOverride):
- * a refused file or an unaccepted deviation blocks; an accepted deviation, a
- * Preferred layer or a missing reason is advice; anything else is information.
- */
-function kindOf(row: SettingsDifferenceRow): Kind {
-  const s = row.status;
-  if (row.layer === null || s.startsWith('refused') || s.startsWith('deviation (blocking)')) return 'blocking';
-  if (s.startsWith('deviation, accepted') || row.strictness === 'preferred' || s.includes('reason missing')) return 'advisory';
-  return 'information';
-}
-
-/** Rows equal to the owner's don't differ; the server's per-layer counts skip them too. */
-function differs(row: SettingsDifferenceRow): boolean {
-  return !row.status.startsWith('same as owner');
-}
-
-function differencesOf(body: DifferencesBody): Difference[] {
-  const out: Difference[] = [];
-  for (const repo of body.repos) {
-    if (repo.error) continue;
-    repo.rows.filter(differs).forEach((row, i) => {
-      out.push({
-        key: `${repo.slug}:${row.layer ?? 'file'}:${i}`,
-        repo,
-        row,
-        kind: kindOf(row),
-        waits: row.status.startsWith('deviation (blocking)')
-      });
-    });
-    if (repo.rule_file?.state === 'repo_owned') {
-      out.push({
-        key: `${repo.slug}:${RULE_FILE}`,
-        repo,
-        row: {
-          layer: null,
-          owner: 'The file Vulcan writes',
-          repo: 'Its own file',
-          strictness: null,
-          reason: null,
-          status: 'repo_owned'
-        },
-        kind: 'information',
-        waits: false,
-        rule: repo.rule_file.path
-      });
-    }
-  }
-  // Blocking rows first, then Advisory, then Information, as drawn (vs-20);
-  // within a kind the server's order stays.
-  return out.sort((x, y) => KIND_ORDER[x.kind] - KIND_ORDER[y.kind]);
-}
-
-const KIND_ORDER: Record<Kind, number> = { blocking: 0, advisory: 1, information: 2 };
 
 /** What the layer filter and Layer column go by: the layer id, or the rule file row's. */
 function layerOf(d: Difference): string | null {

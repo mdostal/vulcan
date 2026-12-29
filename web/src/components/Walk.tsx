@@ -27,6 +27,7 @@ import { Band, Icon, plainError } from '../parts';
 import { choiceWords } from '../words';
 import { ChoiceText, LayerAbout } from './ChoiceText';
 import { ConfirmDialog } from './ConfirmDialog';
+import { LayerRack } from './LayerRack';
 import { StrictnessBadge, NotChosenPill } from './StrictnessBadge';
 import { StrictnessField } from './StrictnessField';
 import { setLabel } from './SetPicker';
@@ -117,7 +118,15 @@ interface Props {
   startOnReview?: boolean;
 }
 
-export function Walk({ set, options, fleet = null, path, onBack, onSave, startOnReview = false }: Props) {
+export function Walk({
+  set,
+  options,
+  fleet = null,
+  path,
+  onBack,
+  onSave,
+  startOnReview = false
+}: Props) {
   const steps = set.steps;
   const total = steps.length;
   const optionsOf = new Map(options.map((o) => [o.layer, o]));
@@ -331,6 +340,8 @@ export function Walk({ set, options, fleet = null, path, onBack, onSave, startOn
         <li
           key={s.layer}
           className={`layer${rec.not_chosen ? ' empty' : ''}`}
+          id={`r-${s.layer}`}
+          tabIndex={-1}
           data-testid="review-row"
         >
           <div className="ln">
@@ -378,6 +389,17 @@ export function Walk({ set, options, fleet = null, path, onBack, onSave, startOn
           </p>
         </Band>
         <div className="in body">
+          <LayerRack
+            idPrefix="r-"
+            cells={steps.map((s) => {
+              const rec = layers[s.layer];
+              return {
+                layer: s.layer,
+                title: s.title,
+                strictness: rec.not_chosen ? null : (rec.strictness ?? null)
+              };
+            })}
+          />
           <section className="review" aria-labelledby="rev-h">
             {open.length > 0 && (
               <>

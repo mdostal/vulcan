@@ -278,10 +278,8 @@ describe('SettingsDifferences', () => {
       ])
     );
     renderAt();
-    const rows = await screen.findAllByTestId('difference-row');
-    // vs-20 puts Blocking rows first, so find each row by its repo, not its place.
-    const rowOf = (slug: string) => rows.find((r) => r.textContent?.includes(slug))!;
-    const [orders, site, shop] = ['example/orders', 'example/site', 'example/shop'].map(rowOf);
+    // Blocking rows come first (vs-20, PANT-4054): orders and shop block, site is advice.
+    const [orders, shop, site] = await screen.findAllByTestId('difference-row');
     expect(within(orders).getByTestId('waiting')).toHaveTextContent('Waits for your yes.');
     expect(within(orders).queryByTestId('accepted-on')).toBeNull();
     expect(within(site).getByTestId('accepted-on')).toHaveTextContent('Accepted by you on 12 December.');

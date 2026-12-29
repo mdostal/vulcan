@@ -6,6 +6,14 @@ All notable changes to Vulcan are documented in this file.
 
 ### Added
 
+- **Settings summary (PANT-4054).** Settings and the setup review open with
+  a rack of 16 cells, one per layer the server sends, filled by strictness.
+  Settings then lists the repos that block and the layers not chosen (each
+  panel only when it has rows), says how many other repos differ by
+  Advisory and Information with a link to Repo differences, and marks each
+  row a repo differs on. Everything comes from `GET /settings` and
+  `GET /settings/differences`. See `docs/settings.md`.
+
 - **Plain labels for choices and a line for each layer (PANT-4053).** Every
   settings choice, source, detail and value now has a label, and each layer a
   one-line description. `GET /settings` sends them in `options`, and Settings,

@@ -235,6 +235,24 @@ describe('SettingsSetup: set picker', () => {
     expect(fold?.querySelectorAll('[data-testid="review-row"]')).toHaveLength(3);
   });
 
+  it('PANT-4054: the review opens with the rack, one cell per layer, jumping to its row', async () => {
+    const user = userEvent.setup();
+    route();
+    renderSetup();
+    await user.click(await screen.findByRole('radio', { name: /^plain/i }));
+    await user.click(screen.getByRole('button', { name: 'Review all 4 now' }));
+    const rack = screen.getByTestId('rack');
+    expect(rack.parentElement!.firstElementChild).toBe(rack);
+    const cells = rack.querySelectorAll('a.cell');
+    expect(cells).toHaveLength(4);
+    expect(rack.querySelector('[data-cell="tickets"]')).toHaveClass('s-not');
+    for (const c of Array.from(cells)) {
+      const id = c.getAttribute('href')!.slice(1);
+      expect(id).toMatch(/^r-/);
+      expect(document.getElementById(id)).toHaveAttribute('data-testid', 'review-row');
+    }
+  });
+
   it('an existing owner file shows a note with a link to Settings, not the picker', async () => {
     route(true);
     renderSetup();
