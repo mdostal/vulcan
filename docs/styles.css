@@ -1,16 +1,19 @@
 :root {
-    /* Vulcan brand system — see .pHive/brand/brand-system.yaml / branding/brand-guide.html */
-    --bg-color: #211d1b;       /* Anvil Charcoal, darkened for UI background */
-    --card-bg: #2f2925;
-    --text-main: #FAF7F2;      /* Ash Parchment (surface) used as on-dark text */
-    --text-muted: #b9ada2;
-    --accent: #C1440E;         /* Forge Ember (primary) */
-    --accent-hover: #a8390c;
-    --secondary: #3E6690;      /* Temper Steel (secondary) */
-    --border: #453e38;
+    /* Vulcan brand system: every colour comes from stylesheets/tokens.css, made from .pHive/brand/brand-system.yaml.
+       The landing page is drawn in the dark theme (data-theme="dark" on <html>). */
+    --bg-color: var(--v-page);
+    --card-bg: var(--v-lift);
+    --text-main: var(--v-ink);
+    --text-muted: var(--v-soft);
+    --accent: var(--v-action);         /* the one thing to do: Get Started */
+    --accent-hover: var(--v-action-hover);
+    --on-accent: var(--v-on-action);
+    --secondary: var(--v-link);
+    --border: var(--v-line);
+    --edge: var(--v-edge);
     --font-heading: "Space Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 * {
@@ -41,19 +44,27 @@ body {
 }
 
 .hero h1 {
-    margin: 0 0 0.5rem;
-    line-height: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 1.5rem;
+    margin: 0 0 1.5rem;
 }
 
 .hero h1 .brand-mark {
-    display: inline-block;
-    max-width: 100%;
-    height: auto;
+    height: 172px;
+    width: auto;
+}
+
+.hero h1 .brand-name {
+    font: 700 clamp(3.5rem, 12vw, 6rem) / 1 'Space Grotesk', sans-serif;
+    letter-spacing: -0.03em;
 }
 
 .tagline {
     font-size: 1.5rem;
-    color: var(--accent);
+    color: var(--text-main);
     margin-bottom: 1.5rem;
     font-weight: 500;
 }
@@ -79,12 +90,12 @@ body {
     border-radius: 6px;
     text-decoration: none;
     font-weight: 600;
-    transition: all 0.2s ease;
+    transition: background-color var(--v-duration-quick) var(--v-ease-settle), border-color var(--v-duration-quick) var(--v-ease-settle);
 }
 
 .btn.primary {
     background-color: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
 }
 
 .btn.primary:hover {
@@ -94,7 +105,7 @@ body {
 .btn.secondary {
     background-color: transparent;
     color: var(--text-main);
-    border: 1px solid var(--border);
+    border: 1px solid var(--edge);
 }
 
 .btn.secondary:hover {
@@ -132,7 +143,7 @@ h2 {
     font-weight: 700;
     font-size: 2rem;
     margin-bottom: 1.5rem;
-    color: #fff;
+    color: var(--text-main);
 }
 
 h3 {
@@ -140,7 +151,7 @@ h3 {
     font-weight: 600;
     font-size: 1.25rem;
     margin-bottom: 1rem;
-    color: #fff;
+    color: var(--text-main);
 }
 
 /* Grid & Cards */
@@ -212,7 +223,7 @@ footer {
 }
 
 footer a {
-    color: var(--accent);
+    color: var(--secondary);
     text-decoration: none;
 }
 footer a:hover {
