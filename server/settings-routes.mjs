@@ -6,7 +6,7 @@
 //   GET   /settings                 layers, options, counts, base, path, writable, ETag
 //   GET   /settings/layers/:layer   one layer row, ETag
 //   PATCH /settings/layers/:layer   merge one layer; If-Match + bearer token required
-//   GET   /settings/differences     the vs-08 report plus per-layer counts
+//   GET   /settings/differences     the vs-08 report plus per-layer counts and per-choice repo counts
 //   GET   /settings/sets            the two shipped sets: description, counts, walk steps (vs-14)
 //   POST  /settings/init            the web first-run walk's one write; bearer token required (vs-14)
 //   GET   /settings/app             the app's own preferences: {icon, icons} (vs-21)
@@ -156,6 +156,24 @@ export function setDescription(text) {
     if (t) lines.push(t);
   }
   return lines.join(' ');
+}
+
+/**
+ * The walk's fleet hint (PANT-4056): per layer, how many repos use each
+ * choice. A repo whose override couldn't be read has no `choices` and is
+ * left out, so it never counts toward any choice.
+ */
+export function choiceCounts(repos) {
+  const out = Object.fromEntries(LAYER_IDS.map((id) => [id, Object.create(null)]));
+  for (const repo of repos) {
+    if (!repo.choices) continue;
+    for (const id of LAYER_IDS) {
+      const value = repo.choices[id];
+      if (value == null) continue;
+      out[id][value] = (out[id][value] ?? 0) + 1;
+    }
+  }
+  return out;
 }
 
 const INIT_KEYS = ['set', 'layers'];
@@ -334,7 +352,7 @@ export function settingsRoutes(app, opts, done) {
       }
       for (const id of seen) if (id in counts) counts[id]++;
     }
-    return { ...report, counts };
+    return { ...report, counts, choice_counts: choiceCounts(report.repos) };
   });
 
   app.get('/settings/sets', async () => ({
