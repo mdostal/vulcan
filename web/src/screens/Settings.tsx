@@ -10,6 +10,7 @@
 // the new ETag header can't be read (a cross-origin Tauri fetch), the screen
 // reads the file again for it.
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   getSettings,
   patchSettingsLayer,
@@ -140,9 +141,15 @@ export function Settings() {
             <Icon name="question" />
             <div>
               <p>
-                <b>No settings file yet.</b> These are the shipped settings ({settings.source}). To change them, make your
-                own file first:
+                <b>No settings file yet.</b> These are the shipped settings ({settings.source}). To change them, set up
+                your own file first: pick a set and go through its layers.
               </p>
+              <div className="acts">
+                <Link className="btn go" to="/settings/setup">
+                  Set up settings
+                </Link>
+              </div>
+              <p className="hint">Or in a terminal:</p>
               <pre className="cmd">
                 <code>vulcan settings init</code>
               </pre>

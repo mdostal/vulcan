@@ -493,3 +493,61 @@ export async function patchSettingsLayer(
   const body = (await res.json()) as Omit<SettingsPatchResult, 'etag'>;
   return { ...body, etag: res.headers.get('ETag') };
 }
+
+// ---------------------------------------------------------------------
+// First-run setup (vs-14): the two shipped sets and the walk's one write.
+// ---------------------------------------------------------------------
+
+/** One layer record as a set (or the owner file) holds it. `{not_chosen: true}` is an open layer. */
+export interface SettingsRecord {
+  choice?: string;
+  source?: string;
+  refs?: string[];
+  strictness?: Strictness;
+  why?: string;
+  details?: Record<string, string | boolean>;
+  not_chosen?: true;
+}
+
+/** One walk step from GET /settings/sets: the set's record for the layer, in CLI order. */
+export interface SettingsSetStep {
+  layer: string;
+  title: string;
+  open: boolean;
+  record: SettingsRecord;
+}
+
+/** A shipped set: its description is the set file's own header, so the app keeps no copy. */
+export interface SettingsSet {
+  name: string;
+  description: string;
+  counts: { layers: number; chosen: number; open: number };
+  steps: SettingsSetStep[];
+}
+
+/** GET /settings/sets */
+export async function getSettingsSets(): Promise<SettingsSet[]> {
+  const res = await fetch(`${BASE_URL}/settings/sets`);
+  if (!res.ok) throw await settingsError(res);
+  return ((await res.json()) as { sets: SettingsSet[] }).sets;
+}
+
+export interface SettingsInitResult {
+  path: string;
+  base: string;
+  sha256: string;
+  layers: SettingsLayer[];
+}
+
+/** POST /settings/init with the bearer token (S-22): every layer's record, written once. */
+export async function postSettingsInit(set: string, layers: Record<string, SettingsRecord>): Promise<SettingsInitResult> {
+  const headers: Record<string, string> = { ...JSON_HEADERS };
+  if (settingsToken) headers.Authorization = `Bearer ${settingsToken}`;
+  const res = await fetch(`${BASE_URL}/settings/init`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ set, layers })
+  });
+  if (!res.ok) throw await settingsError(res);
+  return (await res.json()) as SettingsInitResult;
+}
