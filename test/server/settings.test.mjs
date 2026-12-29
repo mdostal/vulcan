@@ -445,8 +445,10 @@ test('an accepted PATCH writes 0600, returns the new ETag and appends one server
   assert.equal(lines.length, 1);
   assert.equal(lines[0].actor, 'server');
   assert.equal(lines[0].layer, 'tickets');
-  assert.equal(lines[0].field, 'choice,why');
-  assert.deepEqual(lines[0].after, { choice: 'linear', why: 'Moving to Linear.' });
+  // Inherited multica details (gate_mode) drop with the choice, as in the CLI.
+  assert.match(lines[0].field, /^choice,why\b/);
+  assert.equal(lines[0].after.choice, 'linear');
+  assert.equal(lines[0].after.why, 'Moving to Linear.');
   assert.equal(lines[0].weakened_required, false);
   assert.equal(lines[0].file_sha_before, shaBefore);
   assert.equal(lines[0].file_sha_after, sha256(text));
