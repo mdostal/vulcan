@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { checkDrift, maintain, formatMaintainReport } from '../lib/maintain.mjs';
+import { shippedSettings } from '../lib/settings.mjs';
 import {
   DESIRED_BRANCH_POLICY,
   checkGodsYamlRegistered,
@@ -1228,4 +1229,83 @@ test('PANT-3793 registered in Multica only: a distinct finding naming both regis
     pantheonHome: other.pantheonHome
   }).findings.find((f) => f.check === 'gate-steps');
   assert.equal(plain.actual, 'not in pantheon-v2 gods.yaml or client-repos.yaml');
+});
+
+// vs-03 (PANT-3948): the branch policy and the S-8 guards come from settings.
+const oursWith = (layers = {}, places = {}) => {
+  const s = structuredClone(shippedSettings('ours'));
+  Object.assign(s.merged.layers, layers);
+  Object.assign(s.merged.places, places);
+  return s;
+};
+
+test('vs-03 the policy maintain checks is places.branch_policy; ours equals DESIRED_BRANCH_POLICY', () => {
+  assert.deepEqual(shippedSettings('ours').merged.places.branch_policy, DESIRED_BRANCH_POLICY);
+  const settings = oursWith(
+    {},
+    { branch_policy: { ...DESIRED_BRANCH_POLICY, delete_branch_on_merge: true } }
+  );
+  const { run } = fakeRemote();
+  const { findings } = checkDrift(SLUG, { run, settings });
+  assert.deepEqual(checks(findings), ['branch-policy.delete_branch_on_merge']);
+  assert.equal(findings[0].expected, true);
+});
+
+test('vs-03 --fix writes places.branch_policy, not the old constant', async () => {
+  const policy = { ...DESIRED_BRANCH_POLICY, delete_branch_on_merge: true };
+  const { run, calls } = fakeRemote();
+  await maintain(SLUG, { run, fix: true, settings: oursWith({}, { branch_policy: policy }) });
+  const patch = calls.find((c) => c[0] === 'gh' && c.includes('PATCH'));
+  assert.ok(patch.includes('delete_branch_on_merge=true'), patch.join(' '));
+});
+
+test('vs-03 a git layer that is allowed or open checks no branch policy (§6.1, B5)', () => {
+  for (const git of [
+    { choice: 'dev-then-main-merge', strictness: 'allowed', why: 'w', details: {} },
+    { not_chosen: true }
+  ]) {
+    const { run, calls } = fakeRemote({
+      settings: { ...DESIRED_BRANCH_POLICY, allow_squash_merge: true }
+    });
+    const { findings } = checkDrift(SLUG, { run, settings: oursWith({ git }) });
+    assert.deepEqual(findings, []);
+    assert.equal(
+      calls.filter((c) => c[0] === 'gh' && c.includes('--jq') && c[2] === `repos/${SLUG}`).length,
+      0
+    );
+  }
+});
+
+test('vs-03 S-8: a registry working_branch main cannot lower the required git layer', async () => {
+  const { run, pantheonHome } = fakeRemote({ gods: godsYaml({ workingBranch: 'main' }) });
+  const rep = await maintain(SLUG, { run, pantheonHome });
+  assert.equal(rep.workingBranch, 'dev');
+  const f = rep.findings.find((x) => x.check === 'working-branch-registry');
+  assert.equal(f.advisory, true);
+  assert.match(f.detail, /required git layer/);
+});
+
+test('vs-03 S-8: gate_steps without a verify step cannot lower the required merge gate', () => {
+  const gods =
+    'gods:\n  - name: widget\n    repo: acme/widget\n    phase: building\n    working_branch: dev\n' +
+    '    gate_steps:\n      - step: lint\n        command: npm run lint\n';
+  const { run, pantheonHome } = fakeRemote({ gods });
+  const { findings } = checkDrift(SLUG, { run, pantheonHome });
+  const f = findings.find((x) => x.check === 'gate-steps');
+  assert.equal(f.actual, 'lowered');
+  assert.equal(f.advisory, undefined);
+  // A merge gate that is only preferred is not lowered by it.
+  const preferred = oursWith({
+    merge_gate: {
+      choice: 'verify-plus-pantheon-gate',
+      strictness: 'preferred',
+      why: 'w',
+      details: {}
+    }
+  });
+  const again = checkDrift(SLUG, { run, pantheonHome, settings: preferred });
+  assert.equal(
+    again.findings.find((x) => x.check === 'gate-steps'),
+    undefined
+  );
 });

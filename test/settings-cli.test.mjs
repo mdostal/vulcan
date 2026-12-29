@@ -71,7 +71,10 @@ const history = (sb) =>
     ? fs.readFileSync(sb.historyFile, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l))
     : [];
 const readOwner = (sb) => yaml.load(fs.readFileSync(sb.ownerFile, 'utf8'), { schema: yaml.CORE_SCHEMA });
-const libOpts = (sb, extra = {}) => ({ env: sb.env, home: sb.home, codeRoot: sb.codeRoot, ...extra });
+const libOpts = (sb, extra = {}) => {
+  const opts = { env: sb.env, home: sb.home, codeRoot: sb.codeRoot };
+  return { ...opts, readOwner: () => loadSettings({ ...opts, mutating: true }), ...extra };
+};
 
 // ---------------------------------------------------------------------------
 // AC1: set one detail
@@ -81,7 +84,8 @@ test('settings set git --detail branch_strategy=per-epic changes only that field
   const sb = sandbox();
   fs.chmodSync(sb.ownerFile, 0o644);
   const before = readOwner(sb);
-  const r = cli(sb, ['set', 'git', '--detail', 'branch_strategy=per-epic']);
+  const r = cli(sb, ['set', 'git', '--detail', 'branch_strategy=per-epic'], { VULCAN_SETTINGS_TRACE: '1' });
+  assert.equal(r.stderr.match(/vulcan: settings loaded/g)?.length, 1, r.stderr);
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /git\.details\.branch_strategy: per-story -> per-epic/);
   const after = readOwner(sb);
@@ -354,6 +358,7 @@ test('a change on disk between read and write is detected; nothing is lost (AC5)
 test('commitOwnerWrite refuses a stale sha and an invalid document', () => {
   const sb = sandbox();
   const doc = readOwner(sb);
+  assert.throws(() => commitOwnerWrite(sb.ownerFile, doc, undefined, libOpts(sb)), /sha required/);
   assert.throws(() => commitOwnerWrite(sb.ownerFile, doc, 'f'.repeat(64), libOpts(sb)), /changed on disk/);
   const sha = sha256(fs.readFileSync(sb.ownerFile, 'utf8'));
   const bad = { ...doc, layers: { ...doc.layers, tickets: { choice: 'nope', strictness: 'preferred', why: 'w' } } };
@@ -432,7 +437,8 @@ test('accept-deviation records {repo, layer, reason_sha256, accepted_at} from th
   const repo = repoWithOverride(sb, deviationOverride(reason));
   // a working-tree edit is never read (S-3)
   fs.writeFileSync(path.join(repo.checkout, '.vulcan', 'settings.yaml'), yaml.dump(deviationOverride('local edit')));
-  const r = cli(sb, ['accept-deviation', 'acme/widget', 'git']);
+  const r = cli(sb, ['accept-deviation', 'acme/widget', 'git'], { VULCAN_SETTINGS_TRACE: '1' });
+  assert.equal(r.stderr.match(/vulcan: settings loaded/g)?.length, 1, r.stderr);
   assert.equal(r.status, 0, r.stderr);
   const list = readOwner(sb).accepted_deviations;
   assert.equal(list.length, 1);

@@ -6,9 +6,13 @@ something different in its own **repo override**. Vulcan ships two complete
 sets to start from: **ours** and **plain**.
 
 `lib/settings.mjs` is the only code that parses, validates, merges, saves and
-traces settings. In this release the settings can be read with
-`vulcan settings show` and `vulcan settings get`. No other command reads them
-yet; later stories switch each command over.
+traces settings. `vulcan settings show` and `vulcan settings get` print them.
+`provision`, `import`, `kickoff`, `baseline`, `maintain`, `nurse` and `fleet`
+load them once per run (`bin/vulcan.mjs`) and pass the loaded settings down;
+`lib/layer-records.mjs` turns them into what a command writes or checks.
+With no owner file they use shipped ours and say
+`shipped:ours (no owner file)`. Under ours every command writes exactly what
+it wrote before settings existed.
 
 ## Where the owner file lives
 
@@ -124,6 +128,15 @@ sets, `when_python`, `programs_talk`, `ui_framework`, `local_store` and
 (`[{step, command}]`). They can be set only in the owner file or a shipped
 set, never in a repo override.
 
+Commands read `code_root` and `meta_repo` after `--code-root`/`--meta-repo`
+and their environment variables, and `reference_agent` after
+`--reference-agent`. `maintain` and `provision`'s configure-branch-policy step
+use `branch_policy`, but only when the `git` layer is required or preferred.
+A legacy `pantheon.gods.yaml` entry cannot lower a required layer (S-8):
+`working_branch: main` is ignored under a required `dev-then-main-merge`, and
+`gate_steps` with no verify step is a blocking `gate-steps` finding under a
+required `verify-plus-pantheon-gate`.
+
 ## How the effective settings are worked out
 
 From lowest to highest precedence:
@@ -163,7 +176,12 @@ is not stripped or rewritten; it stays exactly as it was.
 ## Provenance and history
 
 - `provenance(loaded)` returns `{source, sha256, base, schema_version,
-  overrides}`. Run results and the run log record it.
+  overrides}`. The result of every settings-reading command carries it as a
+top-level `settings` key (the text reports of `maintain`, `baseline` and
+`fleet` end with a `settings: <source>` line instead), and each command's
+`runs.jsonl` record carries it as `settings`.
+`VULCAN_SETTINGS_TRACE=1` prints `vulcan: settings loaded (<source>)` on
+stderr for each load.
 - Every accepted write appends
   `{ts, actor, layer, field, before, after, weakened_required, file_sha_before, file_sha_after}`
   to `$VULCAN_HOME/settings-history.jsonl` (mode `0600`).

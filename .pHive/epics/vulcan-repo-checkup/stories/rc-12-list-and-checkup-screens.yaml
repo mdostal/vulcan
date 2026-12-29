@@ -1,0 +1,111 @@
+id: rc-12-list-and-checkup-screens
+epic: vulcan-repo-checkup
+title: Repo list and check-up screens, offer in the row, tickets section, and the Tauri CSP
+status: planned
+complexity: high
+methodology: classic
+depends_on: [rc-11-server-routes, rc-10b-screen-drawings, vs-13-settings-screen-read-edit]
+owner_questions: [Q18, Q20, Q21, Q22, Q26]
+gated_on: [owner-plan-approval, Q18, Q20, Q21, Q22, Q26]
+notes: "Built from the rc-10b drawings in the vs-19 look (Q26 proposal: no plain first; if the owner says yes, the styling lands later). Q21 decides the one 'Use my defaults for every gap' button; Q22 how the replace-pick yes is given on screen (proposal: a ConfirmDialog with 'Keep my pick' focused; the CLI keeps --yes-replace-pick logo). Reuses vs-13's EditableField, ConfirmDialog, NotChosenPill, the StrictnessField layout, api.ts and the If-Match handling; no second dialog or badge family."
+
+description: |
+  Add two screens and their components (ui-notes §3-§6, design §3.12):
+  - /repos: RepoRow per repo with StatusCounts (unknown never added to missing), last check-up,
+    AddRepoForm, filters, "Check all" (one at a time, stoppable).
+  - /repos/:owner/:repo: one PieceRow per piece the server returns (no hard-coded list) with
+    PieceStatus (word plus mark, unknown with its why); OfferPanel opens inside the row with
+    ChoiceList (StrictnessField layout); TicketList section "Work asked for" from Vulcan's own
+    records; replace-pick through ConfirmDialog.
+  Nav becomes `Workspaces | Repos | Settings | Repo config`; routes added next to the ones in
+  web/src/App.tsx. States: settings changed since the check-up, server down ("start it with npm
+  run dev:server"), writable false (write buttons hidden, CLI line shown), 412 reload keeping
+  text, 422 field error, 401 token missing; footer "On the command line: ..." on each screen;
+  1200 and 390 layouts; 44 px targets. Sets the Tauri CSP in src-tauri/tauri.conf.json.
+
+acceptance_criteria:
+  - "Given a check-up response with a piece of status unknown, when the check-up screen renders, then that row never shows the word Missing nor the missing mark, and shows the why (ui-notes §10 test)"
+  - "Given repos with unknown pieces, when /repos renders, then StatusCounts never adds unknown to missing"
+  - "Given a piece whose settings layer is not_chosen, when its offer opens, then no 'Use my defaults' control is shown and the NotChosenPill is"
+  - "Given a picked logo, when the owner asks to rebuild it without completing the ConfirmDialog, then the request body sends no confirm_replace_pick; the dialog opens with 'Keep my pick' focused, and only after the owner confirms does it send confirm_replace_pick: 'logo' (Q22 proposal)"
+  - "Given a server response with 17 pieces, when the check-up screen renders, then 17 PieceRows render"
+  - "Given a why, a reason or a repo name holding '<script>alert(1)</script>' or '<img src=x onerror=alert(1)>', when rendered, then it appears as text, no element is created, and no component uses dangerouslySetInnerHTML, srcdoc or <object> (RC-S-50 render, checked by test and grep)"
+  - "Given a judge or brief text in any route body reaching these screens, when rendered, then it renders as React text only (RC-S-02 display)"
+  - "Given src-tauri/tauri.conf.json, when test/tauri-config.test.mjs runs, then app.security.csp is a string that contains default-src 'self', img-src 'self' data:, script-src 'self', object-src 'none' and frame-src 'none', and is not null (RC-S-51)"
+  - "Given GET returns writable false, when screens render, then every write button is hidden and the CLI line is shown"
+  - "Given the server is not reachable, when a screen loads, then it says 'start it with npm run dev:server'"
+  - "Given an answer POST answered 412, when handled, then the screen reloads and keeps the owner's typed text; given 422, then the field error shows; given 401, then it says the token is missing"
+  - "Given a 'not_needed' remembered on tests or checks, when /repos renders, then it is shown as its own count and is never hidden (RC-S-31)"
+  - "Given each screen, when rendered at 390 wide, then no horizontal scroll appears and every control target is at least 44 px (testing-library size check or visual-qa in rc-14)"
+  - "Given each screen, when rendered, then a footer 'On the command line: ...' shows the matching vulcan command (Q29)"
+  - "Given the nav, when rendered, then it reads Workspaces | Repos | Settings | Repo config and links to /repos"
+  - "Given `npm --prefix web test` and scripts/verify, when run, then they pass with the new screen and component tests"
+
+  - "Given Q21 is answered yes, when the check-up screen has gaps, then one 'Use my defaults for every gap' button runs the same call as `vulcan offer --all --defaults` and lists the tickets it filed; given Q21 is answered no, then the button is absent"
+steps:
+  - id: research
+    description: Read ui-notes §2-§10, design §3.12, the rc-10b drawings, vs-13's components and web/src/App.tsx
+    agent: researcher
+  - id: implement
+    description: Build the components and the two screens; add routes and nav; set the Tauri CSP
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: vitest + Testing Library tests named in ui-notes §10 and the state tests; tauri-config CSP test; grep for dangerouslySetInnerHTML/srcdoc/object; scripts/verify
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Review against RC-S-02, RC-S-31, RC-S-50, RC-S-51 and the drawings
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push to the epic branch
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - web/src/App.tsx
+  - web/src/api.ts
+  - web/src/screens/RepoList.tsx
+  - web/src/screens/RepoCheckup.tsx
+  - web/src/components/PieceStatus.tsx
+  - web/src/components/StatusCounts.tsx
+  - web/src/components/RepoRow.tsx
+  - web/src/components/AddRepoForm.tsx
+  - web/src/components/PieceRow.tsx
+  - web/src/components/OfferPanel.tsx
+  - web/src/components/ChoiceList.tsx
+  - web/src/components/TicketList.tsx
+  - web/src/screens/RepoList.test.tsx
+  - web/src/screens/RepoCheckup.test.tsx
+  - src-tauri/tauri.conf.json
+  - test/tauri-config.test.mjs
+
+cross_cutting:
+  - concern: secret-safety
+    action: CSP set; no raw HTML rendering; repo text as React text only.
+  - concern: api-contract-validation
+    action: Screens render whatever pieces the server returns and send If-Match on answers.
+  - concern: documentation
+    action: Footer CLI lines on each screen; docs/checkup.md links the screens.
+
+metric:
+  applies: false
+  justification: UI over existing lib; no new measure.
+
+references:
+  - path: web/src/App.tsx
+    lines: "24-33"
+    relevant_excerpt: "<nav> ... <Route path=\"/\" element={<WorkspaceList />} /> <Route path=\"/workspaces/:id\" ... /> <Route path=\"/workspaces/:id/map\" ... /> <Route path=\"/config\" element={<Config />} />"
+  - path: src-tauri/tauri.conf.json
+    lines: "30-32"
+    relevant_excerpt: "\"security\": { \"csp\": null }"
+  - path: package.json
+    lines: "20"
+    relevant_excerpt: "\"dev:server\": \"node server/index.mjs\""
+  - path: .pHive/epics/vulcan-repo-checkup/docs/ui-notes.md
+    lines: "478-496"
+    relevant_excerpt: "Screen tests worth naming: unknown never renders the word Missing or the missing mark; counts never add unknown to missing; a not_chosen layer shows no 'Use my defaults'; replace without the dialog sends no confirm_replace_pick; ... a 17-piece server response renders 17 rows"
+  - path: .pHive/epics/vulcan-repo-checkup/docs/security-review.md
+    lines: "104-105"
+    relevant_excerpt: "RC-S-50 (85) only PNGs and JSON-as-text reach the UI; RC-S-51 (70) the Tauri CSP is set before these screens ship"

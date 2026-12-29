@@ -115,8 +115,8 @@ movements:
     trigger: "A check finds a repo that differs from a layer"
     duration_ms: 200
     easing: settle
-    does: "the row's pale background (advisory_pale or blocking_pale) fades in; the word and mark are there from the start"
-    means: "This repo differs. Advisory has a reason, Blocking has none."
+    does: "the pale background of a blocking row (blocking_pale) fades in; the word and mark are there from the start"
+    means: "This repo differs, and it blocks. Advisory and Information have their word and mark, no pale row."
     reduced: "The background is there at once."
   page_change:
     trigger: "You go to another screen"

@@ -1,0 +1,85 @@
+id: rc-01-adr-and-checkup-doc
+epic: vulcan-repo-checkup
+title: ADR 0003 (Proposed) and docs/checkup.md, the rules a check-up follows
+status: planned
+complexity: low
+methodology: classic
+depends_on: []
+owner_questions: [Q4, Q15, Q18]
+gated_on: [owner-plan-approval, Q4]
+notes: "Can start as soon as the owner says yes to the plan. Q4 decides the docs, licence and self-update rules written here; the Proposal in design §6 is written as the default and marked as waiting for the owner until Q4 is answered. The ADR is written by another agent during planning; this story lands it in the repo as Proposed and links it from docs/checkup.md."
+
+description: |
+  Land docs/decisions/0003-repo-checkup-screens.md with status Proposed. It lifts ADR 0001 Q4
+  for /repos* only and points to ADR 0002's guards (design §5, §3.12). Write docs/checkup.md, the
+  one place that says what a check-up does: the five statuses and what each means, the
+  "there" rule for every piece (design §3.4.2, §3.4.3), the state map from the reused checks
+  (§3.3.2), the strictness rule for pieces without a layer (§3.5.1), the motion rule (§3.4.3),
+  the ticket order (§3.7.1), the three invariants (Vulcan draws nothing, a check-up writes
+  nothing to the target repo, everything works without Pantheon) and the list of local files
+  this epic writes in $VULCAN_HOME (§3.3.4). Add docs and licence to docs/product-standard.md
+  per the Q4 answer. No code.
+
+acceptance_criteria:
+  - "Given docs/decisions/0003-repo-checkup-screens.md, when read, then its status line says Proposed, it names /repos, /repos/:owner/:repo and /repos/:owner/:repo/panel/:run as the only screens it opens, it lifts ADR 0001 Q4 for /repos* only, and it says every new route sits behind ADR 0002's guards (vs-12)"
+  - "Given docs/checkup.md, when read, then it lists the 14 pieces in ticket order (kickoff, brand, logo, logo_files, motion, tokens, drawings, judgement, tests, checks, docs, licence, download, self_update) and for each one the files that make it there, old and missing, matching design §3.4.2 and §3.4.3"
+  - "Given docs/checkup.md, when read, then it defines the five statuses there, old, missing, not_needed and unknown, says unknown always has a why and is never counted as missing, and says computed not_needed comes only from kind library or tool with exempt_reason and never applies to tests (unit part), checks or licence (design §3.4.1, RC-S-04)"
+  - "Given docs/checkup.md, when read, then it holds the state map table of design §3.3.2 and the worst-part rule (missing, old, unknown, there; not_needed on a piece overrides its parts)"
+  - "Given docs/checkup.md, when read, then it states the strictness rule: pieces without a layer (docs, self_update, logo_files) use required when their chain's layer is required, else preferred; and a not_chosen layer gives an open row with no finding (design §3.5.1)"
+  - "Given docs/checkup.md, when read, then the motion rule says every entry in .pHive/brand/motion.yaml has trigger, duration, meaning and reduced_motion"
+  - "Given docs/checkup.md, when read, then it lists every local file the epic writes: $VULCAN_HOME/checkups/<owner>__<name>.json, repos.yaml, checkup-decisions.json, checkup-history.jsonl and cache/, each with its mode (0600 for files) and which command writes it"
+  - "Given docs/product-standard.md after the change, when read, then docs (README.md plus a docs/ folder) and licence (a LICENSE file matching the licence layer once answered) are listed, and self-update is named as not yet decided (Q4); if the owner answers Q4 differently the text follows the answer"
+  - "Given docs/index.md, when read, then it links docs/checkup.md"
+  - "Given scripts/verify, when run after the change, then it passes (docs-only change; no test count drops)"
+
+steps:
+  - id: research
+    description: Read design §3.3.2, §3.3.4, §3.4, §3.5.1, §3.7.1; ADR 0001 and ADR 0002 text; docs/product-standard.md; the ADR 0003 draft written during planning
+    agent: researcher
+  - id: implement
+    description: Add docs/decisions/0003-repo-checkup-screens.md (Proposed), docs/checkup.md, the docs/licence lines in docs/product-standard.md, a link in docs/index.md
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: Run scripts/verify; check every piece id in docs/checkup.md against design §3.4 by hand; check links resolve
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Review the rules against design §3.3-§3.5 and the security review (RC-S-04, RC-S-13); confirm the three invariants are stated
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push to the epic branch
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - docs/decisions/0003-repo-checkup-screens.md
+  - docs/checkup.md
+  - docs/product-standard.md
+  - docs/index.md
+
+cross_cutting:
+  - concern: documentation
+    action: docs/checkup.md is the single rules document every later story links to and keeps in step.
+
+metric:
+  applies: false
+  justification: Documentation only; nothing runs, so there is nothing to measure.
+
+references:
+  - path: .pHive/epics/vulcan-repo-checkup/docs/design-discussion.md
+    lines: "263-405"
+    relevant_excerpt: "§3.3.2 state map (met=there, planned=old, not-met=missing, exempt=not_needed, probe failed=unknown); §3.3.4 local writes: checkups/, repos.yaml, checkup-decisions.json, checkup-history.jsonl, cache/; §3.4 pieces in ticket order kickoff..self_update"
+  - path: .pHive/epics/vulcan-repo-checkup/docs/design-discussion.md
+    lines: "409-421"
+    relevant_excerpt: "§3.5.1: Pieces without a layer (docs, self_update, logo_files) use required when their chain's layer is required, else preferred. This rule is written in docs/checkup.md."
+  - path: docs/decisions/0002-vulcan-settings-ui.md
+    lines: "66-72"
+    relevant_excerpt: "A second epic, taking in a repo and offering what it is missing (triage t-002), needs screens of its own. Its plan brings its own ADR."
+  - path: lib/product-standard.mjs
+    lines: "25-37"
+    relevant_excerpt: "PRODUCT_STANDARD_ITEMS = ui, runs_alone, download, links_optional; EXEMPT_KINDS = ['library', 'tool']"
+  - path: .pHive/epics/vulcan-repo-checkup/docs/owner-questions.md
+    lines: "45-53"
+    relevant_excerpt: "Q4. What do docs, licence and self-update mean? Gates: rc-01 (rules doc), rc-04 (the docs, licence and self_update pieces)."
