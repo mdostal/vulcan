@@ -32,9 +32,10 @@
 // Look (vs-19): .pHive/design/app-look/7-config.html. The band names the
 // repo and the file's full path, both from GET /config/source (vs-22), so the
 // owner of many repos sees which one this is. Until that answers, or if it
-// fails, the band names the file alone. Settings has no route yet, so its
-// line is plain text.
+// fails, the band names the file alone. Its last line links to Settings
+// (vs-13).
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { EditableField as EditableTextField, EditableCheckboxField } from '../components/EditableField';
 import {
   getConfig,
@@ -143,7 +144,9 @@ export function Config() {
             </div>
           </dl>
         </div>
-        <p className="count">What holds for every repo is in Settings.</p>
+        <p className="count">
+          What holds for every repo is in <Link to="/settings">Settings</Link>.
+        </p>
       </Band>
       <div className="in body">
         {loadError && (
