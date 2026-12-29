@@ -345,3 +345,151 @@ export interface ProjectSummary {
 export async function getProjectSummary(workspaceId: string): Promise<ProjectSummary[]> {
   return request<ProjectSummary[]>(`/workspaces/${encodeURIComponent(workspaceId)}/projects/summary`);
 }
+
+// ---------------------------------------------------------------------
+// Settings (vs-13) — server/settings-routes.mjs (vs-12). The screen draws
+// every layer, label, choice list and strictness value from GET /settings;
+// nothing here keeps its own copy of the layers.
+// ---------------------------------------------------------------------
+
+export type Strictness = 'required' | 'preferred' | 'allowed' | 'off';
+
+/** lib/settings.mjs's layerRow(): one layer. `open` is "not chosen yet". */
+export interface SettingsLayer {
+  layer: string;
+  title: string;
+  open: boolean;
+  choice: string | null;
+  strictness: Strictness | null;
+  why: string | null;
+  details: Record<string, string | boolean> | null;
+  source: string;
+}
+
+export interface SettingsDetailSpec {
+  type: 'enum' | 'boolean';
+  values: string[] | null;
+  repo_may_override: boolean;
+}
+
+/** settings-routes.mjs's layerOptions(): what a layer may hold. */
+export interface SettingsLayerOptions {
+  layer: string;
+  title: string;
+  keyless: boolean;
+  choices: string[] | null;
+  sources: string[] | null;
+  strictness: Strictness[];
+  details: Record<string, SettingsDetailSpec> | null;
+}
+
+export interface SettingsCounts {
+  layers: number;
+  chosen: number;
+  open: number;
+  by_strictness: Record<Strictness, number>;
+}
+
+/** GET /settings's body, plus the ETag a PATCH must send back as If-Match. */
+export interface Settings {
+  path: string;
+  exists: boolean;
+  writable: boolean;
+  source: string;
+  base: string | null;
+  schema_version: number;
+  sha256: string | null;
+  layers: SettingsLayer[];
+  options: SettingsLayerOptions[];
+  counts: SettingsCounts;
+  etag: string | null;
+}
+
+/** One layer change: only the fields that changed. `not_chosen: true` clears the layer. */
+export interface SettingsLayerChange {
+  choice?: string;
+  strictness?: Strictness;
+  why?: string;
+  source?: string;
+  refs?: string[];
+  details?: Record<string, string | boolean>;
+  not_chosen?: true;
+  confirm_weaken?: string;
+}
+
+export interface SettingsPatchResult {
+  layer: string;
+  changed: boolean;
+  weakened_required?: boolean;
+  row: SettingsLayer;
+  etag: string | null;
+}
+
+/** A settings route's refusal: `{errors: [{path, rule, message}]}`, with the HTTP status kept. */
+export interface SettingsProblem {
+  path: string;
+  rule: string;
+  message: string;
+}
+
+export class SettingsError extends Error {
+  constructor(
+    readonly status: number,
+    readonly problems: SettingsProblem[]
+  ) {
+    super(problems.map((p) => p.message).join('; ') || `HTTP ${status}`);
+    this.name = 'SettingsError';
+  }
+}
+
+// S-22: writes carry the bearer token from $VULCAN_HOME/server-token. A web
+// page cannot read that file, so the owner pastes it once when the server
+// asks; it lives in this module's memory only, never in storage.
+let settingsToken: string | null = null;
+
+export function setSettingsToken(token: string | null): void {
+  settingsToken = token && token.trim() ? token.trim() : null;
+}
+
+export function hasSettingsToken(): boolean {
+  return settingsToken !== null;
+}
+
+async function settingsError(res: Response): Promise<SettingsError> {
+  let problems: SettingsProblem[] = [];
+  try {
+    const body = (await res.json()) as { errors?: SettingsProblem[]; error?: string };
+    if (Array.isArray(body?.errors)) problems = body.errors;
+    else if (typeof body?.error === 'string') problems = [{ path: '', rule: 'error', message: body.error }];
+  } catch {
+    /* no JSON body: the status alone */
+  }
+  return new SettingsError(res.status, problems);
+}
+
+/** GET /settings. The ETag header, or the body's sha256 when the header can't be read. */
+export async function getSettings(): Promise<Settings> {
+  const res = await fetch(`${BASE_URL}/settings`);
+  if (!res.ok) throw await settingsError(res);
+  const body = (await res.json()) as Omit<Settings, 'etag'>;
+  const etag = res.headers.get('ETag') ?? (body.sha256 ? `"${body.sha256}"` : null);
+  return { ...body, etag };
+}
+
+/** PATCH /settings/layers/:layer with If-Match (S-26) and the bearer token (S-22). */
+export async function patchSettingsLayer(
+  layer: string,
+  change: SettingsLayerChange,
+  ifMatch: string
+): Promise<SettingsPatchResult> {
+  const headers: Record<string, string> = { ...JSON_HEADERS, 'If-Match': ifMatch };
+  if (settingsToken) headers.Authorization = `Bearer ${settingsToken}`;
+  const res = await fetch(`${BASE_URL}/settings/layers/${encodeURIComponent(layer)}`, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify(change)
+  });
+  if (!res.ok) throw await settingsError(res);
+  const body = (await res.json()) as Omit<SettingsPatchResult, 'etag'>;
+  return { ...body, etag: res.headers.get('ETag') };
+}
