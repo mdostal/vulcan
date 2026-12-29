@@ -13,6 +13,7 @@
 //   vulcan workspace create|list|add-project|status   manage workspaces.yaml
 //   vulcan agents provision         create the agents pantheon.gods.yaml maps
 //   vulcan metrics                  summarize the local run log (TTR, success rate)
+//   vulcan settings show|get <layer> read the owner settings (read-only)
 //   vulcan reap                     report merged worktrees and stale scratch (report-only)
 //
 // Provisioning shells out to gh / git / multica; all of it is idempotent.
@@ -64,6 +65,7 @@ import { oneShotResult } from '../lib/one-shot.mjs';
 import { GOD_PHASES, GOD_SHAPES } from '../lib/gods-yaml.mjs';
 import { runAgentsProvision } from '../lib/agent-provision.mjs';
 import { planReap, formatReapReport, DEFAULTS as REAP_DEFAULTS } from '../lib/reap.mjs';
+import { loadSettings, LAYER_IDS, layerRow, formatSettingsShow, formatSettingsGet } from '../lib/settings.mjs';
 import readline from 'node:readline/promises';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -312,6 +314,13 @@ Usage:
                    summarize the local run log (\${VULCAN_HOME:-~/.vulcan}/runs.jsonl) that every
                    provision/import/verify/skill install run appends to: run count, success rate,
                    p50/p95 Time-To-Ready of successful provisions, per-step failure counts.
+  vulcan settings show [--json] [--code-root <dir>]
+  vulcan settings get <layer> [--json]
+                   read-only view of the owner settings: VULCAN_SETTINGS, else
+                   \${VULCAN_HOME:-~/.vulcan}/settings.yaml, else the shipped "ours" set.
+                   show prints all 16 layers with choice, strictness, why and source;
+                   open layers print "open (not chosen yet)". get prints one layer.
+                   See docs/settings.md.
 
 Provision makes a repo whose build stories LAND: repo exists, has a default
 branch, has a local checkout, is in the Multica registry, and is in the meta manifest.`);
@@ -867,6 +876,35 @@ async function main() {
       }
       if (flags.has('--json')) out(summary);
       else console.log(formatSummary(summary));
+      break;
+    }
+    case 'settings': {
+      // Read-only (vs-02): no command reads settings yet; nothing is written.
+      const sub = pos[0];
+      if (sub !== 'show' && sub !== 'get') die('usage: vulcan settings show [--json] | vulcan settings get <layer> [--json]');
+      let loaded;
+      try {
+        loaded = loadSettings({ codeRoot: flagVal('--code-root') || undefined });
+      } catch (e) {
+        die(e.message);
+        break;
+      }
+      if (sub === 'show') {
+        if (flags.has('--json')) {
+          out({
+            source: loaded.source,
+            base: loaded.base,
+            sha256: loaded.sha256,
+            schema_version: loaded.schema_version,
+            layers: LAYER_IDS.map((id) => layerRow(id, loaded.merged))
+          });
+        } else console.log(formatSettingsShow(loaded));
+        break;
+      }
+      const id = pos[1];
+      if (!LAYER_IDS.includes(id)) die(`unknown layer "${id ?? ''}" (one of: ${LAYER_IDS.join(', ')})`);
+      if (flags.has('--json')) out(layerRow(id, loaded.merged));
+      else console.log(formatSettingsGet(loaded, id));
       break;
     }
     case 'help':
