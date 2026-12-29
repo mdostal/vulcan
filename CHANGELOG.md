@@ -98,6 +98,16 @@ nurse` and `vulcan provision --kickoff` add `scripts/verify` (detected from
 
 ### Added
 
+- **Connect a product's GitHub issues to the Pantheon board (PANT-3790).**
+  With `--pantheon-home` and `PANTHEON_WEBHOOK_URL` set, `provision`/`import`
+  install one Pantheon webhook for `issues`, signed with the Portunus secret
+  `github-webhook` (piped to `gh` on stdin, never in argv). The first ping must
+  be answered `202`. Issues that were already open are then backfilled through
+  core-api's idempotent `issues/import-open` route. `vulcan maintain`
+  reports a missing or failing hook (`issues-webhook`) and open issues without
+  a ticket (`untracked-issues`); `--fix` repairs both. A healthy repo is left
+  untouched, so a second run changes nothing. `maintain()` is now async.
+  `run()` accepts `opts.input` for stdin.
 - **`vulcan agents provision` (PANT-3797, vulcan#16).** Creates the Multica
   agents a workspace is missing: one per god that `pantheon.gods.yaml` maps to
   a `multica_agent`, so a fresh workspace (runtimes online, zero agents) can

@@ -209,16 +209,21 @@ Usage:
                    merge-button policy, no .github/workflows (GitHub Actions is not used), an
                    executable scripts/verify and .githooks/pre-push on the working branch, branch
                    protection on main and the working branch, and, with --pantheon-home, the repo's Pantheon gate_steps in
-                   pantheon-v2 gods.yaml and its working branch -> main promotion (registered
+                   pantheon-v2 gods.yaml, its working branch -> main promotion (registered
                    working branch, promo/ PR coverage and staleness, superseded promote.yml PRs,
-                   main lag; defaults 50 commits / 14 days / 7 days; see docs/promotion.md).
-                   Report-only by default; exit 0 = no drift, 1 = drift. Protection the GitHub
-                   plan refuses (private repos) and promotion state (lag, stale or missing promo/
-                   PR, superseded PRs) are advisory findings, not drift. --fix reapplies only the
-                   drifted steps (seed-dev-branch, configure-branch-policy, protect-branches,
-                   register-gate-steps PR), then re-checks. Each workflow is classified (gate,
-                   promotion, deploy, release, other) and reported, never removed here;
-                   scripts/verify, the hook and workflow removal are nurse's PRs.
+                   main lag; defaults 50 commits / 14 days / 7 days; see docs/promotion.md), its
+                   Pantheon issues webhook (missing, or last delivery not answered 2xx) and open
+                   issues with no ticket. Report-only by default; exit 0 = no drift, 1 = drift.
+                   Protection the GitHub plan refuses (private repos) and promotion state (lag,
+                   stale or missing promo/ PR, superseded PRs) are advisory findings, not drift.
+                   --fix reapplies only the drifted steps (seed-dev-branch,
+                   configure-branch-policy, protect-branches, register-gate-steps PR,
+                   install-issues-webhook, import-open-issues), then re-checks. Each workflow is
+                   classified (gate, promotion, deploy, release, other) and reported, never
+                   removed here; scripts/verify, the hook and workflow removal are nurse's PRs.
+                   The webhook fix reads PANTHEON_WEBHOOK_URL and the Portunus secret reference
+                   github-webhook (PANTHEON_WEBHOOK_SECRET_REF); the import calls core-api
+                   (PANTHEON_API_URL + caller token).
   vulcan nurse     <owner/repo> [--json] [--dry] [--no-fix] [--pantheon-home <path>] [--base <branch>] [--kickoff] [--workspace <name>] [--profile <name>]
                    reconciles branch policy/protection/gate drift (via maintain --fix unless --no-fix)
                    and opens one idempotent PR on the working branch (or --base) wiring Pantheon
@@ -419,7 +424,7 @@ async function main() {
     }
     case 'maintain': {
       if (!pos[0]) die('maintain needs <owner/repo>');
-      const rep = maintain(pos[0], {
+      const rep = await maintain(pos[0], {
         fix: flags.has('--fix'),
         pantheonHome: pantheonHomeFlag(),
         gateSteps: gateStepFlags(),
@@ -435,7 +440,7 @@ async function main() {
       const { slug, repo } = parseSlug(pos[0]);
       const dry = flags.has('--dry');
       const runFix = !flags.has('--no-fix') && !dry;
-      const maintainRep = maintain(slug, {
+      const maintainRep = await maintain(slug, {
         fix: runFix,
         pantheonHome: pantheonHomeFlag(),
         gateSteps: gateStepFlags()
@@ -615,7 +620,7 @@ async function main() {
         die(e.message);
         break;
       }
-      const rep = runFleetCheck({
+      const rep = await runFleetCheck({
         repos,
         apply,
         pantheonHome: pantheonHomeFlag(),

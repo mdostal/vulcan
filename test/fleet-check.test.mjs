@@ -188,12 +188,12 @@ const REPOS = [
   { slug: 'o/ok', fleet: 'managed' }
 ];
 
-test('runFleetCheck: report-only never mutates; one row per repo; advisory findings do not count', () => {
+test('runFleetCheck: report-only never mutates; one row per repo; advisory findings do not count', async () => {
   const f = fakes({
     drift: { 'o/a': ['branch-policy'], 'o/b': ['verify-script'] },
     baselineMissing: { 'o/a': ['ways-of-working:drifted'] }
   });
-  const rep = runFleetCheck({ repos: REPOS, run: noRun, ...f });
+  const rep = await runFleetCheck({ repos: REPOS, run: noRun, ...f });
   assert.equal(rep.ok, false);
   assert.equal(rep.total, 4);
   assert.equal(rep.checked, 3);
@@ -209,12 +209,12 @@ test('runFleetCheck: report-only never mutates; one row per repo; advisory findi
   assert.equal(rep.results.find((r) => r.slug === 'o/ok').status, 'ok');
 });
 
-test('runFleetCheck: apply only touches managed repos and opens the nurse PR when needed', () => {
+test('runFleetCheck: apply only touches managed repos and opens the nurse PR when needed', async () => {
   const f = fakes({
     drift: { 'o/a': ['verify-script'], 'o/b': ['verify-script'] },
     baselineMissing: { 'o/b': ['ways-of-working:missing'] }
   });
-  const rep = runFleetCheck({ repos: REPOS, apply: true, run: noRun, ...f });
+  const rep = await runFleetCheck({ repos: REPOS, apply: true, run: noRun, ...f });
   assert.deepEqual(
     f.calls.maintain.map((c) => [c.slug, c.fix]),
     [
@@ -228,12 +228,12 @@ test('runFleetCheck: apply only touches managed repos and opens the nurse PR whe
   assert.match(formatFleetCheckReport(rep), /pr: https:\/\/github.com\/o\/a\/pull\/1/);
 });
 
-test('runFleetCheck: new vs resolved drift against the previous state; errors are rows', () => {
+test('runFleetCheck: new vs resolved drift against the previous state; errors are rows', async () => {
   const f = fakes({ drift: { 'o/a': ['branch-policy', 'workflows'] }, throwFor: ['o/ok'] });
   const previous = {
     'o/a': { findingKeys: ['maintain:branch-policy', 'baseline:hive-config:missing'] }
   };
-  const rep = runFleetCheck({ repos: REPOS, previous, run: noRun, ...f });
+  const rep = await runFleetCheck({ repos: REPOS, previous, run: noRun, ...f });
   const a = rep.results.find((r) => r.slug === 'o/a');
   assert.deepEqual(a.newDrift, ['maintain:workflows']);
   assert.deepEqual(a.resolved, ['baseline:hive-config:missing']);
@@ -245,8 +245,8 @@ test('runFleetCheck: new vs resolved drift against the previous state; errors ar
   assert.equal(rep.errors, 1);
 });
 
-test('runFleetCheck: checking nothing is not a pass', () => {
-  const rep = runFleetCheck({ repos: [{ slug: 'o/c', fleet: 'exclude' }], run: noRun });
+test('runFleetCheck: checking nothing is not a pass', async () => {
+  const rep = await runFleetCheck({ repos: [{ slug: 'o/c', fleet: 'exclude' }], run: noRun });
   assert.equal(rep.ok, false);
   assert.equal(rep.error, 'no repos checked');
   assert.equal(formatFleetCheckReport(rep), 'vulcan fleet: FAIL, no repos checked');
@@ -427,9 +427,9 @@ test('fileDriftTickets: a tag failure stops the run so a re-run cannot duplicate
   assert.equal(t.calls.filter((a) => a[1] === 'create').length, 1);
 });
 
-test('formatFleetCheckReport: one row per repo plus a tickets summary', () => {
+test('formatFleetCheckReport: one row per repo plus a tickets summary', async () => {
   const f = fakes({ drift: { 'o/a': ['workflows'] } });
-  const rep = runFleetCheck({ repos: REPOS, run: noRun, ...f });
+  const rep = await runFleetCheck({ repos: REPOS, run: noRun, ...f });
   rep.tickets = {
     created: [{ slug: 'o/a', identifier: 'T-1' }],
     commented: [],

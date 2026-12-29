@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { runHttp } from '../lib/exec.mjs';
+import { run, runHttp } from '../lib/exec.mjs';
 
 function fakeFetchResolving(status, bodyText, ok = status >= 200 && status < 300) {
   return async () => ({
@@ -86,4 +86,12 @@ test('runHttp: rejected/thrown fetch call resolves to code 1 with clear message'
   } finally {
     global.fetch = original;
   }
+});
+
+test('run: opts.input is written to stdin', () => {
+  const r = run(process.execPath, ['-e', 'process.stdin.pipe(process.stdout)'], {
+    input: 'from-stdin'
+  });
+  assert.equal(r.code, 0);
+  assert.equal(r.stdout, 'from-stdin');
 });

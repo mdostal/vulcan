@@ -22,6 +22,7 @@ import { fileStoryTickets } from '../lib/story-tickets.mjs';
 import { fileDriftTickets } from '../lib/fleet-check.mjs';
 import { parseHelpFlags, COMMANDS } from '../scripts/refresh-multica-flags.mjs';
 import { mkMulticaHome } from './helpers/multica-home.mjs';
+import { findUntrackedIssues } from '../lib/webhook.mjs';
 import { branchesReply } from './helpers/gh-branches.mjs';
 
 // The host may set VULCAN_MULTICA_PROFILE; these tests pin the profile themselves.
@@ -396,6 +397,22 @@ const SCENARIOS = [
         { method: 'syncProject', params: { ...params, repoSlug: 'mdostal/newrepo' } },
         rec
       );
+      return rec.multicaCalls();
+    }
+  },
+  {
+    name: 'findUntrackedIssues(): issue list --metadata (maintain / provision board check)',
+    requiresProfile: false,
+    async record() {
+      const rec = makeRecordingRun(emptyMulticaWorld());
+      const run = (cmd, args = []) => {
+        if (cmd === 'gh' && args[0] === 'api' && args[1] === '--paginate') {
+          rec.calls.push({ cmd, args: [...args] });
+          return { code: 0, stdout: 'https://github.com/mdostal/newrepo/issues/1\n', stderr: '' };
+        }
+        return rec.run(cmd, args);
+      };
+      findUntrackedIssues(run, 'mdostal/newrepo');
       return rec.multicaCalls();
     }
   }
