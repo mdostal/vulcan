@@ -1,0 +1,109 @@
+id: rc-04-checkup-core
+epic: vulcan-repo-checkup
+title: Check-up core - result, piece registry, reused pieces, state map, snapshot, vulcan checkup, argv test
+status: planned
+complexity: high
+methodology: classic
+depends_on: [rc-02-safe-repo-reader, rc-03-repo-list, vs-02-settings-model-and-show]
+owner_questions: [Q4, Q11, Q19]
+gated_on: [owner-plan-approval, Q4]
+notes: "Waits for vs-02 (PR #96) to merge: statuses read settings (licence, gate steps, strictness). Q4 decides docs, licence and self_update; until answered self_update is unknown 'no self-update standard yet (D1-D3 open)'. Look pieces are registered here with a placeholder check returning unknown 'look checks land in rc-05' so the registry holds all 14 from the start."
+
+description: |
+  Add lib/checkup.mjs (pure; input run, slug, loaded settings, now, optional pantheonHome) and
+  lib/checkup-pieces.mjs (one entry per piece in ticket order: {id, title, after, layer, skill,
+  check(ctx)}) per design §3.3 and §3.4. The result has schema_version 1, repo, ref, commit,
+  checked_at, settings (provenance: source, sha256, base), settings_label and pieces[]. The state
+  map of §3.3.2 maps readProductStandard, probeProductStandard, auditLocalVerify and gods.yaml
+  gate steps to piece parts; a piece's status is its worst part. Computed not_needed comes only
+  from kind library/tool with exempt_reason (§3.4.1). Strictness per piece from its layer
+  (§3.5.1). This story implements kickoff, checks, download, self_update, docs, licence and
+  tests (§3.4.2). All reads go through one rc-02 snapshot. `vulcan checkup <owner/repo>
+  [--json]` and `vulcan checkup --all` (one repo at a time, Ctrl-C stops after the current
+  repo) print the result and store it at $VULCAN_HOME/checkups/<owner>__<name>.json (0600,
+  atomic). With no owner file the result is labelled "shipped:ours (no owner file)". A
+  recording-run test proves the check-up never writes to the target repo.
+
+acceptance_criteria:
+  - "Given a fixture repo with a complete profile and hive.config.yaml but no .pHive/brand, when checkup runs, then kickoff is there and brand, logo, logo_files, motion, tokens, drawings and judgement are not there (missing once rc-05 lands; unknown with the rc-05 placeholder why until then), and the pieces array lists all 14 in ticket order (done-when 1, core part)"
+  - "Given each row of the design §3.3.2 state map, when run as a table-driven test, then readProductStandard met/planned/not-met/undeclared/exempt/library-without-reason give there/old/missing/missing/not_needed/old, probe 404 gives missing, probe failure gives unknown, auditLocalVerify ok/drifted/absent give there/old/missing, and gate steps listed/not listed/no pantheonHome give there/missing/unknown"
+  - "Given a piece with one unknown part and no missing part, when combined, then the piece is unknown, never there; given not_needed on a piece, then it overrides its parts"
+  - "Given a profile with kind: library and an exempt_reason, when checked, then drawings, judgement, download, self_update, the look pieces and the browser part of tests are not_needed with not_needed_by {key: kind, value: library, commit: <sha>}, while tests (unit part), checks and licence are still checked (RC-S-04)"
+  - "Given a profile with product_standard.ui: no, when checked, then the UI part is missing (a gap), never not_needed"
+  - "Given a stored check-up whose computed not_needed set differs from the new run, when the new result is built, then it carries a not_needed_changed warning"
+  - "Given every unknown in a result, when inspected, then it has a non-empty why from a fixed table and is never added to a missing count"
+  - "Given merge_gate verify-local, when checks runs, then the gate-steps part is not_needed 'settings: verify only'; given verify-plus-pantheon-gate and no pantheonHome, then it is unknown 'gate steps need Pantheon'"
+  - "Given a licence layer answered MIT and a repo LICENSE that is Apache-2.0, when checked, then licence is old; given the licence layer not_chosen, then the row is open with no finding (design §3.5.1)"
+  - "Given a layer at strictness off, when checked, then its piece is not_needed 'settings: off'; given not_chosen, then the row is open with offer kind open and no finding; the strictness word is on every row"
+  - "Given no owner settings file and no VULCAN_SETTINGS_SET, when checkup runs, then it runs on the shipped ours set and the result has settings_label 'shipped:ours (no owner file)'; with VULCAN_SETTINGS_SET=plain it runs on plain with the same kind of label"
+  - "Given a recording run, when `vulcan checkup owner/x` and `vulcan checkup --all` run, then the test fails on any gh call with -X/--method other than GET, -f, -F or --input, any git push, and any multica call that changes something; and it passes (done-when 6)"
+  - "Given a check-up, when it runs, then the working branch head sha is resolved once and every read uses it; result.commit equals that sha"
+  - "Given a check-up run, when it finishes, then $VULCAN_HOME/checkups/<owner>__<name>.json exists with mode 0600 and records settings.sha256; and no other file outside $VULCAN_HOME is written"
+  - "Given a second `vulcan checkup` for the same repo while one runs, when started, then it refuses with 'a check-up for owner/x is running' (RC-S-43)"
+  - "Given a piece registry entry added in a test (a 15th fake piece), when the result is built, then it appears in pieces[] with no other code change"
+  - "Given scripts/verify, when run, then it passes with test/checkup.test.mjs and test/checkup-readonly.test.mjs included"
+
+steps:
+  - id: research
+    description: Read design §3.3, §3.4.1, §3.4.2, §3.5.1, §3.5.2; vs-02's loadSettings and provenance exports after merge; lib/product-standard.mjs:73 and :122; lib/local-verify.mjs:129 and :393; lib/kickoff-setup.mjs:30 and :507; rc-02's reader
+    agent: researcher
+  - id: implement
+    description: Write lib/checkup.mjs and lib/checkup-pieces.mjs (registry of 14, reused pieces, state map, worst-part rule, strictness, computed not_needed), the stored result writer, and `vulcan checkup` / `--all` in bin/vulcan.mjs
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: test/checkup.test.mjs (state map table, worst part, exempt kinds, strictness, labels, unknown whys, registry growth); test/checkup-readonly.test.mjs (argv test); CLI tests; scripts/verify
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Review the read-only guarantee, RC-S-04, RC-S-13 use and the state map against design §3.3.2
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push to the epic branch
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - lib/checkup.mjs
+  - lib/checkup-pieces.mjs
+  - bin/vulcan.mjs
+  - test/checkup.test.mjs
+  - test/checkup-readonly.test.mjs
+  - test/fixtures/checkup/
+  - docs/commands/checkup.md
+  - docs/checkup.md
+
+cross_cutting:
+  - concern: idempotency
+    action: A check-up is a pure read of one pinned sha; running it twice at the same sha gives the same pieces.
+  - concern: api-contract-validation
+    action: The result has schema_version 1 and a fixed shape that rc-07, rc-11 and the screens read.
+  - concern: documentation
+    action: docs/commands/checkup.md; docs/checkup.md kept in step with the registry.
+
+metric:
+  applies: true
+  justification: Each check-up appends one runs.jsonl record (existing runlog) with repo, commit, counts per status and duration, so a false-missing trend or slow repos are visible.
+
+references:
+  - path: lib/product-standard.mjs
+    lines: "73-75"
+    relevant_excerpt: "export function readProductStandard(profile) { const p = ...; const kind = typeof p.kind === 'string' && p.kind.trim() ? p.kind.trim() : 'product';"
+  - path: lib/local-verify.mjs
+    lines: "129-132"
+    relevant_excerpt: "export function detectVerifyPlan({ paths, readFile }) { const set = new Set(paths); const candidates = []; if (set.has('package.json')) candidates.push(nodePlan(set, readFile));"
+  - path: lib/kickoff-setup.mjs
+    lines: "30"
+    relevant_excerpt: "export const NORTH_STAR_KEYS = ['goal', 'audience', 'expected_scale', 'pain_points'];"
+  - path: lib/kickoff-setup.mjs
+    lines: "506-510"
+    relevant_excerpt: "export function openQuestions(profile) { const ns = isMap(profile?.north_star) ? profile.north_star : {}; return NORTH_STAR_KEYS.filter((k) => isUnknown(ns[k])); }"
+  - path: .pHive/epics/vulcan-settings/stories/vs-02-settings-model-and-show.yaml
+    relevant_excerpt: "Given a loaded settings object, when provenance is requested, then it returns {source, sha256, base, schema_version, overrides: []}"
+  - path: .pHive/epics/vulcan-repo-checkup/docs/design-discussion.md
+    lines: "263-332"
+    relevant_excerpt: "§3.3.1 shape (schema_version 1, settings_label, pieces[]); §3.3.2 state map; §3.3.3 read-only by construction: a test fails on any gh call that is not a GET, any git push, any multica call that changes something"
+  - path: .pHive/epics/vulcan-repo-checkup/docs/security-review.md
+    lines: "61, 98"
+    relevant_excerpt: "RC-S-04 (60) computed not_needed never applies to tests, checks or licence; RC-S-43 (40) one check-up per repo at a time"

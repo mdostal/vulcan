@@ -1,0 +1,82 @@
+id: rc-06-settings-additions
+epic: vulcan-repo-checkup
+title: Settings additions - CHOICE_ABOUT, tests and look_and_motion details, set values
+status: planned
+complexity: low
+methodology: classic
+depends_on: [vs-02-settings-model-and-show]
+owner_questions: [Q9, Q12]
+gated_on: [owner-plan-approval, Q9]
+notes: "Extends vs-02's lib/settings.mjs after PR #96 merges (Q12 decided: after, not into). Q9 decides the tests default values written into settings/ours.yaml and settings/plain.yaml. If vs-16 is in flight, merge origin/dev first; the keys do not overlap. No validator change, no lists, no maps."
+
+description: |
+  Inside vs-02's details rule (design §3.5.3): add a frozen CHOICE_ABOUT map {layer: {choice:
+  "one line"}} beside LAYERS, used by the "choose" offer; add optional details keys
+  tests.details (unit, browser_when_ui, integration: bool; node_runner oneOf [node-test,
+  vitest]; python_runner oneOf [pytest]; go_runner oneOf [go-test]; rust_runner oneOf
+  [cargo-test]) and look_and_motion.details (dark_mode, motion: bool; panel oneOf
+  [thirty-judges, none]; image_provider oneOf [openai, gemini, gateway, xai]). All keys optional
+  so old files stay valid at schema_version 1. Add values under these keys only to
+  settings/ours.yaml and settings/plain.yaml per Q9. Update vs-01 goldens in the same PR if
+  their output changes. Judge count and finalists stay in the kit.
+
+acceptance_criteria:
+  - "Given LAYERS and CHOICE_ABOUT, when a test walks every layer and every choice, then each has a CHOICE_ABOUT line of 1 to 120 characters, and CHOICE_ABOUT is frozen (Object.isFrozen at every level)"
+  - "Given an owner file written before this change (no tests.details, no look_and_motion.details), when validated with schema_version 1, then it passes unchanged"
+  - "Given tests.details with node_runner: jest, or look_and_motion.details with image_provider: midjourney, when validated, then each is refused naming the path and the allowed choices"
+  - "Given tests.details with an unknown key (for example judges: 30), when validated, then it is refused (closed schema kept)"
+  - "Given settings/ours.yaml and settings/plain.yaml, when validated, then both pass and tests.details holds the Q9 values (proposal: unit true, browser_when_ui true, integration false, node-test, pytest, go-test, cargo-test)"
+  - "Given a details string value carrying a credential shape (sk-..., ghp_...), when validated, then vs-02's scanner refuses it with path and rule and no value in the error"
+  - "Given the vs-01 goldens, when regenerated, then they are byte-equal or updated in this PR with the diff limited to the new keys"
+  - "Given the plain set, when `vulcan settings show` runs, then the new details print and no plain-set text contains a vs-09 trace word"
+  - "Given scripts/verify, when run, then it passes"
+
+steps:
+  - id: research
+    description: Read design §3.5.3, vs-02's lib/settings.mjs (LAYERS, details rule, validateSettings) after merge, settings/ours.yaml and plain.yaml, vs-01 goldens
+    agent: researcher
+  - id: implement
+    description: Add CHOICE_ABOUT and the two details blocks in lib/settings.mjs; add values to settings/ours.yaml and settings/plain.yaml; docs/settings.md lines for the new keys
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: Extend test/settings.test.mjs (every choice has a line <=120, old files valid, enum refusals, unknown key refusal, scanner); goldens; scripts/verify
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Confirm no validator rule changed and both sets validate; check plain wording
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push to the epic branch
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - lib/settings.mjs
+  - settings/ours.yaml
+  - settings/plain.yaml
+  - test/settings.test.mjs
+  - docs/settings.md
+
+cross_cutting:
+  - concern: rollback-safety
+    action: All keys optional; reverting leaves every existing owner file valid.
+  - concern: secret-safety
+    action: New string leaves go through vs-02's scanner; no key or ref field is added.
+  - concern: documentation
+    action: docs/settings.md lists the new details keys and their choices.
+
+metric:
+  applies: false
+  justification: Static configuration keys; validated by tests.
+
+references:
+  - path: .pHive/epics/vulcan-repo-checkup/docs/design-discussion.md
+    lines: "438-453"
+    relevant_excerpt: "§3.5.3: CHOICE_ABOUT frozen map beside LAYERS, every choice a line of at most 120 characters; tests.details: unit, browser_when_ui, integration, node_runner oneOf([node-test, vitest]) ...; look_and_motion.details: dark_mode, motion, panel oneOf([thirty-judges, none]), image_provider oneOf([openai, gemini, gateway, xai])"
+  - path: .pHive/epics/vulcan-settings/stories/vs-02-settings-model-and-show.yaml
+    relevant_excerpt: "Given the 16 layer ids from design §4.1, when the schema is inspected, then every layer has an enumerated choice set and any choice outside it is rejected naming the path (S-5)"
+  - path: .pHive/epics/vulcan-repo-checkup/docs/owner-questions.md
+    lines: "90-98"
+    relevant_excerpt: "Q9. What are 'my defaults' for tests? Gates: rc-06 (the values in both shipped sets); done-when 2 in rc-07 and rc-08."

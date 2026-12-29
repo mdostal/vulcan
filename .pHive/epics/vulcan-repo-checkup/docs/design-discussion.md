@@ -743,7 +743,7 @@ before the screens ship.
   fallback) on the running app in light and dark, axe on every screen and state,
   `/plugin-hive:polish-audit`.
 
-CLI, lib and routes are not gated.
+CLI and lib are not gated by these. The routes (rc-11) live in `server/`, which ADR 0001 freezes, so rc-11 needs ADR 0003 accepted (Q18) and vs-12 merged, but not the drawings.
 
 #### 3.12.6 States adopted from the UI notes
 
