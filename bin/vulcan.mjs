@@ -16,6 +16,7 @@
 //   vulcan settings show|get <layer> read the owner settings (read-only)
 //   vulcan settings set <layer> ...  change one layer (validated, history, weaken confirm)
 //   vulcan settings accept-deviation <owner/repo> <layer>  accept a required-layer deviation
+//   vulcan settings init [--set ours|plain]  first-run walk over the 16 layers, one atomic write
 //   vulcan reap                     report merged worktrees and stale scratch (report-only)
 //
 // Provisioning shells out to gh / git / multica; all of it is idempotent.
@@ -75,6 +76,7 @@ import {
   lastHistoryEntry,
   formatHistoryEntry
 } from '../lib/settings-write.mjs';
+import { runSettingsInit, lineAsker } from '../lib/settings-walk.mjs';
 import {
   loadSettings,
   provenance,
@@ -398,6 +400,13 @@ Usage:
                    and one line goes to settings-history.jsonl. Lowering a required layer
                    asks for confirmation (or --yes). Refused inside the container
                    (VULCAN_CONTAINER=1) and on a read-only file.
+  vulcan settings init [--set ours|plain] [--yes] [--force]
+                   first-run walk: one step per layer with the set's choice, strictness and
+                   why filled in. Enter keeps it, typing changes it, s skips (records not
+                   chosen). A layer the set leaves open starts empty. Validated, then written
+                   once (0600) with base recorded; an interrupt writes nothing. --yes writes
+                   the set unchanged. Refuses an existing owner file (use settings set, or
+                   --force to replace it) and inside the container (VULCAN_CONTAINER=1).
   vulcan settings accept-deviation <owner/repo> <layer> [--branch <b>] [--code-root <dir>]
                    accept a repo's override of a required layer: records the hash of the
                    reason in its merged .vulcan/settings.yaml (origin/<working branch>).
@@ -1076,12 +1085,31 @@ async function main() {
         );
         break;
       }
+      if (sub === 'init') {
+        const yes = flags.has('--yes');
+        const asker = yes ? null : lineAsker({ input: process.stdin, output: process.stderr });
+        try {
+          emit(
+            await runSettingsInit({
+              set: flagVal('--set') || 'ours',
+              yes,
+              force: flags.has('--force'),
+              ask: asker ? asker.ask : undefined,
+              say: asker ? asker.say : undefined,
+              codeRoot: codeRootFlag
+            })
+          );
+        } finally {
+          if (asker) asker.close();
+        }
+        break;
+      }
       if (sub === 'accept-deviation') {
         emit(await runAcceptDeviation({ readOwner, repo: pos[1], layer: pos[2], branch: flagVal('--branch'), codeRoot: codeRootFlag }));
         break;
       }
       if (sub !== 'show' && sub !== 'get') {
-        die('usage: vulcan settings show|get|set|accept-deviation (see vulcan help)');
+        die('usage: vulcan settings show|get|set|init|accept-deviation (see vulcan help)');
       }
       let loaded;
       try {

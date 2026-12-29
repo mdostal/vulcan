@@ -42,14 +42,15 @@ import {
   type SyncResult,
   type Workspace
 } from '../api';
+import { Band, EmberScope, Icon, Mark, Waiting, useEmber, type IconName } from '../parts';
 
 function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
 /** Checklist status -> a short CSS class suffix, for at-a-glance visual
- *  distinction between done/missing/pending-decision (green/red/amber,
- *  via web/src/index.css or an inline style — see ChecklistItem below).
+ *  distinction between done/missing/pending-decision (app.css colours the
+ *  status word and its icon by this class — see ChecklistItem below).
  *  Kept as its own function so the mapping is asserted directly in tests
  *  without depending on literal color values. */
 function statusClass(status: ChecklistStatus): string {
@@ -83,10 +84,38 @@ const CHECKLIST_ITEMS: Array<{ key: keyof Checklist; label: string }> = [
   { key: 'has_adapters', label: 'Adapters' }
 ];
 
-function ChecklistItem({ label, status }: { label: string; status: ChecklistStatus }) {
+const STATUS_ICON: Record<ChecklistStatus, IconName> = {
+  done: 'tick',
+  'pending-decision': 'question',
+  missing: 'circle'
+};
+
+/** The first empty field behind a checklist item, so an item that is not
+ *  done can lead straight to it. The adapters item has no field here. */
+type EmptyField = { id: string; label: string };
+
+function ChecklistItem({ label, status, empty }: { label: string; status: ChecklistStatus; empty?: EmptyField }) {
   return (
     <li className={`checklist-status ${statusClass(status)}`} data-testid={`checklist-${label.toLowerCase()}`}>
-      <strong>{label}</strong>: <span data-testid={`checklist-status-${label.toLowerCase()}`}>{statusLabel(status)}</span>
+      <strong>{label}</strong>
+      <span data-testid={`checklist-status-${label.toLowerCase()}`}>
+        <Icon name={STATUS_ICON[status] ?? 'circle'} />
+        {statusLabel(status)}
+      </span>
+      {status !== 'done' && empty && (
+        <a
+          className="lk"
+          href={`#${empty.id}`}
+          onClick={(event) => {
+            const field = document.getElementById(empty.id);
+            if (!field) return;
+            event.preventDefault();
+            field.focus();
+          }}
+        >
+          {empty.label} is empty
+        </a>
+      )}
     </li>
   );
 }
@@ -99,17 +128,21 @@ function ChecklistItem({ label, status }: { label: string; status: ChecklistStat
 function EditableField({
   id,
   label,
+  hint,
   value,
   onSave
 }: {
   id: string;
   label: string;
+  hint?: string;
   value: string;
   onSave: (next: string) => Promise<void>;
 }) {
   const [draft, setDraft] = useState(value);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Only for the look: "Saved" stays under the field until it is changed again.
+  const [saved, setSaved] = useState(false);
 
   // Keep the draft in sync with the last-saved server value UNLESS the
   // operator currently has unsaved edits — otherwise a save on one field
@@ -126,6 +159,7 @@ function EditableField({
     setSaving(true);
     try {
       await onSave(draft);
+      setSaved(true);
     } catch (err) {
       // Preserve the operator's typed edit — do not revert `draft`.
       setError(errorText(err));
@@ -134,14 +168,45 @@ function EditableField({
     }
   }
 
+  const changed = draft !== value;
+  const { go, touch } = useEmber(id, changed);
+  const describedBy = [hint ? `${id}-h` : '', error ? `${id}-e` : ''].filter(Boolean).join(' ') || undefined;
   return (
-    <div className="editable-field">
-      <label htmlFor={id}>{label}</label>
-      <input id={id} value={draft} onChange={(event) => setDraft(event.target.value)} />
-      <button type="button" onClick={handleSave} disabled={saving || draft === value}>
-        {saving ? 'Saving…' : 'Save'}
-      </button>
-      {error && <p role="alert">{error}</p>}
+    <div className={`editable-field${changed ? ' changed' : ''}${error ? ' failed' : ''}`}>
+      <label className="fl" htmlFor={id}>
+        {label}
+      </label>
+      {hint && (
+        <p className="hint" id={`${id}-h`}>
+          {hint}
+        </p>
+      )}
+      <div className="fr">
+        <input
+          className={`field${error ? ' bad' : ''}`}
+          id={id}
+          value={draft}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy}
+          onChange={(event) => {
+            setDraft(event.target.value);
+            setSaved(false);
+            touch();
+          }}
+        />
+        <button className={`btn${go ? ' go' : ''}`} type="button" onClick={handleSave} disabled={saving || !changed}>
+          {saving ? 'Saving…' : 'Save'}
+          <span className="sr"> {label}</span>
+        </button>
+      </div>
+      {error ? (
+        <p className="err" role="alert" id={`${id}-e`}>
+          <Icon name="cross" />
+          <span>Not saved: {error}</span>
+        </p>
+      ) : (
+        <Mark state={changed ? 'changed' : saved ? 'saved' : 'idle'} />
+      )}
     </div>
   );
 }
@@ -205,66 +270,93 @@ function SyncSection({ workspaceId }: { workspaceId: string }) {
   }
 
   return (
-    <>
+    <section className="card">
       <h2>Adapter Sync</h2>
-      <div className="sync-controls">
-        <label htmlFor="sync-adapter">Adapter</label>
-        <select
-          id="sync-adapter"
-          data-testid="sync-adapter"
-          value={adapter}
-          onChange={(event) => setAdapter(event.target.value)}
-          disabled={syncing}
-        >
-          {ADAPTERS.map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-        </select>
-
-        <label htmlFor="sync-pantheon-home">Pantheon home</label>
+      <p className="hint lead2">Registers these projects in the tool that holds your tickets.</p>
+      <div className="f">
+        <label className="fl" htmlFor="sync-adapter">
+          Adapter
+        </label>
+        <span className="sel">
+          <select
+            className="field"
+            id="sync-adapter"
+            data-testid="sync-adapter"
+            value={adapter}
+            onChange={(event) => setAdapter(event.target.value)}
+            disabled={syncing}
+          >
+            {ADAPTERS.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </span>
+      </div>
+      <div className="f">
+        <label className="fl" htmlFor="sync-pantheon-home">
+          Pantheon home
+        </label>
         <input
+          className="field mono"
           id="sync-pantheon-home"
           data-testid="sync-pantheon-home"
           value={pantheonHome}
           onChange={(event) => setPantheonHome(event.target.value)}
           disabled={syncing}
         />
-
-        <label htmlFor="sync-workspace">Multica workspace</label>
+      </div>
+      <div className="f">
+        <label className="fl" htmlFor="sync-workspace">
+          Multica workspace
+        </label>
         <input
+          className="field mono"
           id="sync-workspace"
           data-testid="sync-workspace"
           value={workspaceParam}
           onChange={(event) => setWorkspaceParam(event.target.value)}
           disabled={syncing}
         />
-
-        <button type="button" onClick={handleSync} disabled={syncing} data-testid="sync-button">
+      </div>
+      <div className="acts">
+        <button className="btn" type="button" onClick={handleSync} disabled={syncing} data-testid="sync-button">
           {syncing ? 'Syncing…' : 'Sync'}
         </button>
-        {syncing && <span data-testid="sync-in-progress">Sync in progress…</span>}
+        {syncing && <Waiting testId="sync-in-progress">Sync in progress…</Waiting>}
       </div>
 
       {syncError && (
-        <p role="alert" data-testid="sync-error">
-          Sync failed: {syncError}
-        </p>
+        <div className="note n-error" role="alert" data-testid="sync-error">
+          <Icon name="cross" />
+          <div>
+            <p>
+              <b>Sync failed:</b> {syncError}
+            </p>
+          </div>
+        </div>
       )}
 
       {syncResults && (
-        <ul data-testid="sync-results">
+        <ul role="list" className="sync" data-testid="sync-results">
           {syncResults.map((result) => (
-            <li key={result.repoSlug} data-testid={`sync-result-${result.repoSlug}`}>
-              <strong>{result.repoSlug}</strong>:{' '}
-              <span data-testid={`sync-result-status-${result.repoSlug}`}>{result.ok ? 'OK' : 'Failed'}</span>
-              {!result.ok && result.error && <span> — {result.error}</span>}
+            <li
+              key={result.repoSlug}
+              className={result.ok ? 'ok' : 'bad'}
+              data-testid={`sync-result-${result.repoSlug}`}
+            >
+              <strong className="mono">{result.repoSlug}</strong>
+              <span className="w" data-testid={`sync-result-status-${result.repoSlug}`}>
+                <Icon name={result.ok ? 'tick' : 'cross'} />
+                {result.ok ? 'OK' : 'Failed'}
+              </span>
+              {!result.ok && result.error && <span className="msg">{result.error}</span>}
             </li>
           ))}
         </ul>
       )}
-    </>
+    </section>
   );
 }
 
@@ -320,103 +412,170 @@ export function WorkspaceDetail() {
     setWorkspace(updated);
   }
 
-  return (
-    <section>
-      {/* Small, screen-local stylesheet — this is the only place in the app
-          that needs checklist-status color-coding, and there's no shared
-          CSS infrastructure yet (see main.tsx), so it's scoped here rather
-          than standing up a design system for one screen. */}
-      <style>{`
-        .checklist-status--done { color: #1a7f37; }
-        .checklist-status--missing { color: #b42318; }
-        .checklist-status--pending { color: #b26b00; }
-      `}</style>
-      <p>
-        <Link to="/">&larr; Back to workspaces</Link>
-      </p>
+  const { metadata, branding, vision } = workspace ?? {};
+  const firstEmpty = (fields: Array<[string, string, string | null | undefined]>): EmptyField | undefined => {
+    const hit = fields.find(([, , value]) => !value?.trim());
+    return hit ? { id: hit[0], label: hit[1] } : undefined;
+  };
+  const emptyFields: Partial<Record<keyof Checklist, EmptyField>> = workspace
+    ? {
+        has_metadata: firstEmpty([['workspace-description', 'Description', metadata?.description]]),
+        has_branding: firstEmpty([
+          ['workspace-logo-ref', 'Logo ref', branding?.logo_ref],
+          ['workspace-primary-color', 'Primary color', branding?.primary_color]
+        ]),
+        has_vision: firstEmpty([
+          ['workspace-vision-goal', 'Goal', vision?.goal],
+          ['workspace-vision-audience', 'Audience', vision?.audience],
+          ['workspace-vision-expected-scale', 'Expected scale', vision?.expected_scale],
+          ['workspace-vision-pain-points', 'Pain points', vision?.pain_points]
+        ])
+      }
+    : {};
 
-      {loadError && <p role="alert">Failed to load workspace: {loadError}</p>}
-      {!loadError && workspace === null && <p>Loading workspace…</p>}
+  const back = (
+    <Link className="up" to="/">
+      <Icon name="left" />
+      Back to workspaces
+    </Link>
+  );
 
-      {!loadError && workspace !== null && (
-        <>
-          <h1>{workspace.name}</h1>
-          <p>ID: {workspace.id}</p>
-
-          <h2>Metadata</h2>
-          <EditableField
-            id="workspace-description"
-            label="Description"
-            value={workspace.metadata.description}
-            onSave={(next) => saveMetadata('description', next)}
-          />
-
-          <h2>Branding</h2>
-          <EditableField
-            id="workspace-logo-ref"
-            label="Logo ref"
-            value={workspace.branding.logo_ref ?? ''}
-            onSave={(next) => saveBranding('logo_ref', next)}
-          />
-          <EditableField
-            id="workspace-primary-color"
-            label="Primary color"
-            value={workspace.branding.primary_color ?? ''}
-            onSave={(next) => saveBranding('primary_color', next)}
-          />
-
-          <h2>Vision</h2>
-          <EditableField
-            id="workspace-vision-goal"
-            label="Goal"
-            value={workspace.vision.goal}
-            onSave={(next) => saveVision('goal', next)}
-          />
-          <EditableField
-            id="workspace-vision-audience"
-            label="Audience"
-            value={workspace.vision.audience}
-            onSave={(next) => saveVision('audience', next)}
-          />
-          <EditableField
-            id="workspace-vision-expected-scale"
-            label="Expected scale"
-            value={workspace.vision.expected_scale}
-            onSave={(next) => saveVision('expected_scale', next)}
-          />
-          <EditableField
-            id="workspace-vision-pain-points"
-            label="Pain points"
-            value={workspace.vision.pain_points}
-            onSave={(next) => saveVision('pain_points', next)}
-          />
-
-          <h2>Projects</h2>
-          <p>
-            <Link to={`/workspaces/${workspaceId}/map`}>View project map &rarr;</Link>
-          </p>
-          {workspace.projects.length === 0 ? (
-            <p>No projects yet</p>
+  if (loadError || workspace === null) {
+    return (
+      <>
+        <Band>
+          {back}
+          <h1>Workspace</h1>
+        </Band>
+        <div className="in body">
+          {loadError ? (
+            <div className="note n-error over" role="alert">
+              <Icon name="cross" />
+              <div>
+                <p>
+                  <b>Failed to load workspace:</b> {loadError}
+                </p>
+                <p>Reload the page; if it comes back, close Vulcan and open it again.</p>
+              </div>
+            </div>
           ) : (
-            <ul>
-              {workspace.projects.map((project) => (
-                <li key={project}>{project}</li>
-              ))}
-            </ul>
+            <div className="blank over">
+              <Waiting>Loading workspace…</Waiting>
+            </div>
           )}
+        </div>
+      </>
+    );
+  }
 
+  return (
+    <EmberScope>
+      <Band>
+        {back}
+        <h1>{workspace.name}</h1>
+        <p className="say mono">ID: {workspace.id}</p>
+      </Band>
+      <div className="in body">
+        <section className="card over check4">
           <h2>Checklist</h2>
           {checklist && (
-            <ul className="checklist">
+            <ul role="list" className="checklist">
               {CHECKLIST_ITEMS.map(({ key, label }) => (
-                <ChecklistItem key={key} label={label} status={checklist[key]} />
+                <ChecklistItem key={key} label={label} status={checklist[key]} empty={emptyFields[key]} />
               ))}
             </ul>
           )}
+        </section>
 
-          <SyncSection workspaceId={workspaceId} />
-        </>
-      )}
-    </section>
+        <div className="split">
+          <div className="stack">
+            <section className="card">
+              <h2>Vision</h2>
+              <EditableField
+                id="workspace-vision-goal"
+                label="Goal"
+                hint="What is true when this has worked."
+                value={workspace.vision.goal}
+                onSave={(next) => saveVision('goal', next)}
+              />
+              <EditableField
+                id="workspace-vision-audience"
+                label="Audience"
+                hint="Who uses it."
+                value={workspace.vision.audience}
+                onSave={(next) => saveVision('audience', next)}
+              />
+              <EditableField
+                id="workspace-vision-expected-scale"
+                label="Expected scale"
+                hint="How much use you expect: people, orders or files."
+                value={workspace.vision.expected_scale}
+                onSave={(next) => saveVision('expected_scale', next)}
+              />
+              <EditableField
+                id="workspace-vision-pain-points"
+                label="Pain points"
+                hint="What goes wrong today."
+                value={workspace.vision.pain_points}
+                onSave={(next) => saveVision('pain_points', next)}
+              />
+            </section>
+
+            <section className="card">
+              <h2>Branding</h2>
+              <EditableField
+                id="workspace-logo-ref"
+                label="Logo ref"
+                hint="Where the logo is: a path in a repo, or a link."
+                value={workspace.branding.logo_ref ?? ''}
+                onSave={(next) => saveBranding('logo_ref', next)}
+              />
+              <EditableField
+                id="workspace-primary-color"
+                label="Primary color"
+                hint="One colour code."
+                value={workspace.branding.primary_color ?? ''}
+                onSave={(next) => saveBranding('primary_color', next)}
+              />
+            </section>
+
+            <section className="card">
+              <h2>Metadata</h2>
+              <EditableField
+                id="workspace-description"
+                label="Description"
+                value={workspace.metadata.description}
+                onSave={(next) => saveMetadata('description', next)}
+              />
+            </section>
+          </div>
+
+          <div className="stack side">
+            <section className="card">
+              <h2>Projects</h2>
+              {workspace.projects.length === 0 ? (
+                <p>No projects yet</p>
+              ) : (
+                <ul role="list" className="repos">
+                  {workspace.projects.map((project) => (
+                    <li key={project} className="mono">
+                      {project}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p>
+                <Link className="lk" to={`/workspaces/${workspaceId}/map`}>
+                  View project map
+                  <Icon name="right" />
+                </Link>
+              </p>
+            </section>
+
+            <SyncSection workspaceId={workspaceId} />
+          </div>
+        </div>
+      </div>
+    </EmberScope>
   );
 }
