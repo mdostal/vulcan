@@ -96,6 +96,7 @@ function deferred<T>() {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  mockedApi.getProjectSummary.mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -132,8 +133,8 @@ describe('ProjectMap', () => {
     fireEvent.click(node);
 
     expect(mockedApi.getProjectStatus).toHaveBeenCalledWith('acme', 'acme', 'repo1');
-    expect(await screen.findByTestId('project-status-repoExists')).toHaveTextContent('true');
-    expect(screen.getByTestId('project-status-hasBranchPolicy')).toHaveTextContent('false');
+    expect(await screen.findByTestId('project-status-repoExists')).toHaveTextContent('In place');
+    expect(screen.getByTestId('project-status-hasBranchPolicy')).toHaveTextContent('Missing');
   });
 
   it('shows a loading indicator while the clicked node status fetch is in flight', async () => {
@@ -178,8 +179,8 @@ describe('ProjectMap', () => {
 
     // The panel must reflect node B's data — never node A's stale result.
     const panel = screen.getByTestId('project-map-panel');
-    expect(await within(panel).findByTestId('project-status-repoExists')).toHaveTextContent('false');
-    expect(within(panel).getByTestId('project-status-hasDevBranch')).toHaveTextContent('true');
+    expect(await within(panel).findByTestId('project-status-repoExists')).toHaveTextContent('Missing');
+    expect(within(panel).getByTestId('project-status-hasDevBranch')).toHaveTextContent('In place');
     expect(within(panel).getByText('acme/repo2')).toBeInTheDocument();
   });
 
@@ -203,11 +204,90 @@ describe('ProjectMap', () => {
     // B's fetch resolves first (the currently-selected node) ...
     const panel = screen.getByTestId('project-map-panel');
     repo2Fetch.resolve(makeStatus({ slug: 'acme/repo2', repoExists: false }));
-    expect(await within(panel).findByTestId('project-status-repoExists')).toHaveTextContent('false');
+    expect(await within(panel).findByTestId('project-status-repoExists')).toHaveTextContent('Missing');
 
     // ... then A's stale fetch resolves after — must NOT overwrite B's data.
     repo1Fetch.resolve(makeStatus({ slug: 'acme/repo1', repoExists: true }));
-    expect(within(panel).getByTestId('project-status-repoExists')).toHaveTextContent('false');
+    expect(within(panel).getByTestId('project-status-repoExists')).toHaveTextContent('Missing');
     expect(within(panel).getByText('acme/repo2')).toBeInTheDocument();
+  });
+
+  it('reads each point as In place or Missing, never true or false, and the conflict as No link conflict', async () => {
+    mockedApi.getWorkspace.mockResolvedValue(makeWorkspace());
+    mockedApi.getProjectStatus.mockResolvedValue(
+      makeStatus({ inMeta: true, hasGodsYamlEntry: false, hasPantheonLinkConflict: false })
+    );
+
+    renderMap();
+    fireEvent.click(await screen.findByTestId('rf__node-acme/repo1'));
+
+    const panel = screen.getByTestId('project-map-panel');
+    const conflict = await within(panel).findByTestId('project-status-hasPantheonLinkConflict');
+    expect(conflict).toHaveTextContent('No link conflict');
+    expect(within(panel).getByTestId('project-status-inMeta')).toHaveTextContent(/listed in vulcan’s list of repos\s*in place/i);
+    expect(within(panel).getByTestId('project-status-hasGodsYamlEntry')).toHaveTextContent(/listed in the product registry\s*missing/i);
+    expect(panel).not.toHaveTextContent(/\b(true|false)\b/);
+    expect(panel).not.toHaveTextContent(/in meta|gods\.yaml/i);
+  });
+
+  it('reads a link conflict as Link conflict, and counts it as not in place', async () => {
+    mockedApi.getWorkspace.mockResolvedValue(makeWorkspace());
+    mockedApi.getProjectStatus.mockResolvedValue(makeStatus({ hasPantheonLinkConflict: true }));
+
+    renderMap();
+    fireEvent.click(await screen.findByTestId('rf__node-acme/repo1'));
+
+    const conflict = await screen.findByTestId('project-status-hasPantheonLinkConflict');
+    expect(conflict).toHaveTextContent(/^Pantheon link conflict\s*Link conflict$/);
+    expect(conflict).toHaveClass('open');
+  });
+
+  it('shows on every node how many points are in place, without picking it first', async () => {
+    mockedApi.getWorkspace.mockResolvedValue(makeWorkspace());
+    mockedApi.getProjectSummary.mockResolvedValue([
+      { slug: 'acme/repo1', inPlace: 12, total: 15 },
+      { slug: 'acme/repo2', inPlace: 3, total: 15 }
+    ]);
+
+    renderMap();
+
+    expect(await screen.findByTestId('project-count-acme/repo1')).toHaveTextContent('12 of 15 in place');
+    expect(screen.getByTestId('rf__node-acme/repo2')).toHaveTextContent('3 of 15 in place');
+    expect(mockedApi.getProjectSummary).toHaveBeenCalledWith('acme');
+    expect(mockedApi.getProjectStatus).not.toHaveBeenCalled();
+  });
+
+  it('still shows the nodes, without counts, when the counts cannot be loaded', async () => {
+    mockedApi.getWorkspace.mockResolvedValue(makeWorkspace());
+    mockedApi.getProjectSummary.mockResolvedValue([{ slug: 'acme/repo1', error: 'no such repo' }]);
+
+    renderMap();
+
+    expect(await screen.findByTestId('rf__node-acme/repo1')).toHaveTextContent('acme/repo1');
+    expect(screen.queryByTestId('project-count-acme/repo1')).not.toBeInTheDocument();
+  });
+
+  it('says what did not work and what to do when a repo cannot be loaded', async () => {
+    mockedApi.getWorkspace.mockResolvedValue(makeWorkspace());
+    mockedApi.getProjectStatus.mockRejectedValue(new Error('internal error'));
+
+    renderMap();
+    fireEvent.click(await screen.findByTestId('rf__node-acme/repo1'));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/could not load what is in place for this repo/i);
+    expect(alert).toHaveTextContent(/try again/i);
+    expect(alert).not.toHaveTextContent(/internal error|network error/i);
+  });
+
+  it('says the server is not answering when the workspace cannot be loaded', async () => {
+    mockedApi.getWorkspace.mockRejectedValue(new TypeError('Failed to fetch'));
+
+    renderMap();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/could not load the workspace/i);
+    expect(alert).toHaveTextContent(/vulcan’s server is not answering/i);
+    expect(alert).not.toHaveTextContent(/failed to fetch|network error/i);
   });
 });
