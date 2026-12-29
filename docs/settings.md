@@ -1,0 +1,192 @@
+# Settings
+
+Vulcan's choices about how a repo is built (way of working, tickets, language,
+merge gate and so on) live in one **owner settings file**. A repo can ask for
+something different in its own **repo override**. Vulcan ships two complete
+sets to start from: **ours** and **plain**.
+
+`lib/settings.mjs` is the only code that parses, validates, merges, saves and
+traces settings. In this release the settings can be read with
+`vulcan settings show` and `vulcan settings get`. No other command reads them
+yet; later stories switch each command over.
+
+## Where the owner file lives
+
+Vulcan looks in this order and uses the first file it finds:
+
+1. `VULCAN_SETTINGS` (a path).
+2. `$VULCAN_HOME/settings.yaml`, which is `~/.vulcan/settings.yaml` by default.
+3. No file: the shipped **ours** set, shown as `shipped:ours (no owner file)`.
+
+The owner file must sit outside your checkouts. A path that resolves under the
+code root (`VULCAN_CODE_ROOT`, default `~/Documents/work/dostal/code`) is
+refused, symlinks included. When Vulcan saves the file, it writes it once,
+atomically, with mode `0600`.
+
+A command that changes things refuses to run in two cases:
+
+- There is no owner file at all. Set `VULCAN_SETTINGS_SET=ours` or
+  `VULCAN_SETTINGS_SET=plain` to run on a shipped set on purpose.
+- The owner file has no `base:`.
+
+A read-only command such as `settings show` treats a file with no `base:` as
+based on ours and says so.
+
+## File shape
+
+YAML, with at most 64 KiB per file. Anchors and aliases (`&x`, `*x`) are
+refused, and files are parsed with js-yaml's core schema.
+
+```yaml
+schema_version: 1
+base: ours            # or plain: where missing layers come from
+layers:
+  tickets:
+    choice: github-issues
+    strictness: preferred
+    why: This team already lives in GitHub issues.
+    details:
+      gate_mode: warning
+  models_keys:
+    source: env
+    refs: [OPENAI_API_KEY]
+    strictness: preferred
+    why: Keys come from the environment.
+  licence:
+    not_chosen: true
+places:
+  code_root: ~/code
+  reference_agent: my-build-agent
+```
+
+Each layer is either a choice or explicitly open:
+
+- **A choice**: `{choice, strictness, why, details?}`. `choice` must come from
+  the layer's list below. `why` is one line of at most 500 characters, and a
+  chosen layer must have one.
+- **Open**: exactly `{not_chosen: true}`. Vulcan shows it as **open (not chosen
+  yet)**, never as "off" or "none".
+
+`models_keys` is different. It holds only `{source, refs}`, plus `strictness`
+and `why`:
+
+- `source` is `portunus`, `env` or `none`.
+- `refs` are reference names that match `^[A-Za-z0-9_.\-/]{1,128}$`.
+
+The plain set never names `portunus`.
+
+Every key is checked against a closed schema. An unknown key at any depth is
+refused, and so are `__proto__`, `constructor` and `prototype`. A refused
+document is never merged.
+
+### Strictness
+
+| Value | Meaning |
+|---|---|
+| `required` | A repo override cannot change the choice. It is reported as a deviation instead. |
+| `preferred` | This is the default. A repo may choose differently and give a reason. |
+| `allowed` | This is acceptable but not the default. |
+| `off` | The rule is chosen not to apply. This is different from open. |
+
+## Layers and choices
+
+| Layer | Choices | Details |
+|---|---|---|
+| `way_of_working` | `hive`, `own-process` | `pr_style`\*, `commit_granularity`\*, `review_depth`\*, `collaborative_review`\*, `metrics`\*, `github_forwarding`, `state_dir`, `escalation` |
+| `tickets` | `multica`, `github-issues`, `linear`, `jira` | `gate_mode`\* (`off`, `warning`, `strict`) |
+| `main_language` | `node`, `python`, `go`, `rust`, `java` | |
+| `when_python` | `library-or-existing`, `any-fit`, `never` | |
+| `programs_talk` | `http-mcp-events`, `http-only`, `mcp-only` | |
+| `interface` | `product-standard` | |
+| `ui_framework` | `react-vite-tauri`, `react-vite-next-tauri`, `nextjs`, `svelte` | |
+| `local_store` | `sqlite`, `postgres`, `files` | |
+| `tests` | `detect-from-epics`, `tdd`, `classic` | |
+| `merge_gate` | `verify-plus-pantheon-gate`, `verify-local` | `no_github_actions` |
+| `git` | `dev-then-main-merge`, `trunk` | `default_pr_base`\* (`dev`, `development`, `develop`, `main`), `branch_strategy` |
+| `look_and_motion` | `brand-first-ariadne`, `brand-first` | |
+| `models_keys` | source: `portunus`, `env`, `none` | `refs` (names only) |
+| `memory` | `mnemosyne`, `repo-notes` | |
+| `updates` | `self-update-standard`, `manual` | |
+| `licence` | `mit`, `apache-2.0`, `bsd-3-clause`, `mpl-2.0`, `gpl-3.0`, `agpl-3.0`, `proprietary` | |
+
+\* A repo override may set this detail. The other details can be set only in
+the owner file.
+
+`settings/ours.yaml` and `settings/plain.yaml` list every layer. In both
+sets, `when_python`, `programs_talk`, `ui_framework`, `local_store` and
+`licence` are open.
+
+## Places
+
+`places` holds values that are not layers: `code_root`, `meta_repo`,
+`reference_agent`, `promotion` (`lag_commits`, `lag_days`, `stale_days`),
+`branch_policy` (the four merge-button booleans) and `gate_steps`
+(`[{step, command}]`). They can be set only in the owner file or a shipped
+set, never in a repo override.
+
+## How the effective settings are worked out
+
+From lowest to highest precedence:
+
+1. **Base set**: the shipped set named by the owner file's `base:`.
+2. **Owner file**: a layer listed here replaces the base layer. If the choice
+   stays the same, the details merge.
+3. **Repo override**: the repo's `.vulcan/settings.yaml`, shaped as
+   `{schema_version: 1, overrides: [{layer, choice?, details?, reason}]}`.
+   - On a `required` layer the owner's choice stands. The override comes back
+     as a deviation, which is marked accepted when the owner file's
+     `accepted_deviations` lists the same repo, layer and `reason_sha256`.
+     Details a repo may set still apply.
+   - On any other layer the override applies. On an open layer it becomes
+     `preferred`.
+4. **Environment** and **flags**, applied last.
+
+A layer missing from the owner file comes from the recorded base only. With
+`base: plain`, a missing layer is never filled in from ours.
+
+## Secrets never go in settings
+
+Every key and string value is scanned before the schema check. Vulcan refuses
+the whole file and names the path and the rule:
+
+- credential shapes: GitHub tokens (`ghp_`, `gho_`, `ghs_`, `github_pat_`),
+  `sk-` and `sk-ant-` keys, Slack `xox?-` tokens, `AKIA` AWS key ids, `AIza`
+  Google keys, `PRIVATE KEY` blocks, JWTs and URLs with a user name and
+  password;
+- secret-like key names (`token`, `secret`, `password`, `api_key`,
+  `private_key`, `credential` and similar);
+- a high-entropy random-looking string used as a `choice` or a `ref`.
+
+Errors, stderr and the history never contain the refused value. A refused file
+is not stripped or rewritten; it stays exactly as it was.
+
+## Provenance and history
+
+- `provenance(loaded)` returns `{source, sha256, base, schema_version,
+  overrides}`. Run results and the run log record it.
+- Every accepted write appends
+  `{ts, actor, layer, field, before, after, weakened_required, file_sha_before, file_sha_after}`
+  to `$VULCAN_HOME/settings-history.jsonl` (mode `0600`).
+- A rejection appends only `{ts, actor, path, rule}`.
+
+## Commands
+
+```sh
+vulcan settings show [--json]      # all 16 layers: choice, strictness, why, source
+vulcan settings get <layer> [--json]
+```
+
+Both commands only read. Example output with no owner file:
+
+```text
+settings: shipped:ours (no owner file)
+base: ours
+sha256: …
+
+tickets: multica, preferred
+  why: Work is tracked on Multica tickets; the ticket gate warns rather than blocks.
+  details: gate_mode warning
+  source: shipped:ours (no owner file)
+when_python: open (not chosen yet)
+  source: shipped:ours (no owner file)
+```

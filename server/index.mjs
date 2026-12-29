@@ -20,6 +20,7 @@ import {
   patchWorkspace
 } from '../lib/workspace.mjs';
 import { syncWorkspaceProjects } from '../lib/workspace-sync.mjs';
+import { atomicWriteFileSync } from '../lib/settings.mjs';
 import { probeState, localPathFor, resolvePaths, VISION_SCAFFOLD_RELPATH } from '../lib/provision.mjs';
 
 // hive.config.yaml lives at this project's own repo root — there's no
@@ -31,28 +32,9 @@ import { probeState, localPathFor, resolvePaths, VISION_SCAFFOLD_RELPATH } from 
 // tests exactly like `opts.workspacesFile` already does for workspaces.yaml.
 const DEFAULT_HIVE_CONFIG_PATH = path.join(process.cwd(), 'hive.config.yaml');
 
-/**
- * Atomically overwrite `filePath` with `text`: write to a sibling temp file
- * in the SAME directory (so the rename below is same-filesystem and
- * therefore atomic), then rename it over the real path. A failure partway
- * through the write leaves the temp file orphaned but the real file
- * untouched — never half-written. Used by the /config and
- * /projects/:owner/:repo/profile PATCH routes below; no existing
- * atomic-write helper was found elsewhere in lib/*.mjs (grep for
- * "renameSync"/tmp-file patterns turned up none — every existing writer in
- * this codebase, including this file's own writeWorkspacesFile, uses a
- * plain writeFileSync), so this is a new, small, local helper rather than a
- * reused one.
- */
-function atomicWriteFileSync(filePath, text) {
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  const tmpPath = path.join(
-    path.dirname(filePath),
-    `.${path.basename(filePath)}.${process.pid}.${Date.now()}.tmp`
-  );
-  fs.writeFileSync(tmpPath, text);
-  fs.renameSync(tmpPath, filePath);
-}
+// atomicWriteFileSync() moved to lib/settings.mjs (PANT-3947): the settings
+// model saves the owner file with it, and the /config and profile PATCH routes
+// below keep using the same helper.
 
 /**
  * Builds (but does not start) a Fastify app instance exposing
