@@ -263,7 +263,7 @@ lines all end up empty is dropped, and the sections after it renumber.
 | --- | --- |
 | Title, preamble | `merge_gate` (Pantheon gate), `way_of_working` |
 | §1 The full Hive loop | `way_of_working`, `tickets` (Multica tickets), `memory` (Mnemosyne), `merge_gate` |
-| §2 Local testing before every PR | `merge_gate` |
+| §2 Testing: three tiers, only the release runs the full suite | `merge_gate` |
 | §3 Merge gate | `merge_gate` |
 | §4 GitHub Actions is not used | `merge_gate` (`no_github_actions: true`) |
 | §5 Git flow & PR hygiene | `git` |
