@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { runScenario, SCENARIOS } from './helpers/golden-scenarios.mjs';
+import { runScenario, runScenarioWithSettings, SCENARIOS } from './helpers/golden-scenarios.mjs';
 import { validateReleaseManifest } from '../lib/release-manifest.mjs';
 import { addGateStepsText, readGodsYaml } from '../lib/gods-yaml.mjs';
 import { guardStep, scaffoldUpdateContract, updateFiles } from '../lib/update-contract.mjs';
@@ -112,6 +112,29 @@ test('import leaves the update contract off by default', async () => {
   assert.equal(result.exit, 0);
   assert.ok(!result.stdout.plan.some((p) => p.step === 'scaffold-update-contract'));
   assert.doesNotMatch(JSON.stringify(result.calls), /release-guard|scaffold-update-contract/);
+});
+
+test('import opt-in adds the guard beside the existing verify step', async () => {
+  const { golden } = await runScenarioWithSettings(
+    SCENARIOS.find((s) => s.name === 'import'),
+    {
+      extraArgs: ['--update-contract']
+    }
+  );
+  assert.equal(golden.exit, 0);
+  assert.deepEqual(
+    golden.prs.map((pr) => pr.head),
+    ['vulcan/scaffold-update-contract', 'vulcan/gate-steps-node-app']
+  );
+  const files = golden.pushes.flatMap((p) => p.refs).flatMap((r) => r.commits[0].files);
+  const registry = readGodsYaml(files.find((f) => f.path === 'pantheon.gods.yaml').content);
+  assert.deepEqual(registry.gods.find((g) => g.name === 'node-app').gate_steps, [
+    guardStep,
+    { step: 'verify', command: 'scripts/verify' }
+  ]);
+  const pkg = JSON.parse(files.find((f) => f.path === 'package.json').content);
+  assert.equal(pkg.version, '1.0.0');
+  assert.ok(pkg.scripts.test);
 });
 
 test('adopt an open PR before cloning, including on development', () => {
