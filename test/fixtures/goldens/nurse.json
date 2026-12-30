@@ -239,6 +239,76 @@
           }
         ]
       },
+      "update": {
+        "state": "fail",
+        "checks": [
+          {
+            "check": "update.manifest",
+            "state": "fail",
+            "expected": "valid",
+            "actual": "missing or unreadable",
+            "fixable": true,
+            "step": "scaffold-update-contract"
+          },
+          {
+            "check": "update.config",
+            "state": "fail",
+            "expected": "valid",
+            "actual": "missing or unreadable",
+            "fixable": true,
+            "step": "scaffold-update-contract"
+          },
+          {
+            "check": "update.key",
+            "state": "fail",
+            "expected": "present",
+            "actual": "missing or unreadable",
+            "fixable": false
+          },
+          {
+            "check": "update.release-guard",
+            "state": "unknown",
+            "expected": "registered",
+            "actual": "not checked",
+            "fixable": false
+          },
+          {
+            "check": "update.restore-test",
+            "state": "fail",
+            "expected": "present",
+            "actual": "missing or unreadable",
+            "fixable": false
+          },
+          {
+            "check": "update.address",
+            "state": "fail",
+            "expected": "readable",
+            "actual": "missing or invalid address",
+            "fixable": false
+          },
+          {
+            "check": "update.signed",
+            "state": "unknown",
+            "expected": "verified",
+            "actual": "not checked",
+            "fixable": false
+          },
+          {
+            "check": "update.release-lag",
+            "state": "unknown",
+            "expected": 0,
+            "actual": "not checked",
+            "fixable": false
+          },
+          {
+            "check": "update.lag",
+            "state": "unknown",
+            "expected": "current",
+            "actual": "not checked",
+            "fixable": false
+          }
+        ]
+      },
       "fixes": [
         {
           "step": "configure-branch-policy",
@@ -733,6 +803,26 @@
         ".content"
       ],
       "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/update.config.json?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/release.json?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
     },
     {
       "bin": "gh",

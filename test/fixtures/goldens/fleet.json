@@ -26,6 +26,77 @@
     "results": [
       {
         "slug": "mdostal/pantheon-v2",
+        "update": {
+          "state": "fail",
+          "checks": [
+            {
+              "check": "update.manifest",
+              "state": "fail",
+              "expected": "valid",
+              "actual": "missing or unreadable",
+              "fixable": true,
+              "step": "scaffold-update-contract"
+            },
+            {
+              "check": "update.config",
+              "state": "fail",
+              "expected": "valid",
+              "actual": "missing or unreadable",
+              "fixable": true,
+              "step": "scaffold-update-contract"
+            },
+            {
+              "check": "update.key",
+              "state": "fail",
+              "expected": "present",
+              "actual": "missing or unreadable",
+              "fixable": false
+            },
+            {
+              "check": "update.release-guard",
+              "state": "fail",
+              "expected": "registered",
+              "actual": "missing",
+              "fixable": true,
+              "step": "register-gate-steps"
+            },
+            {
+              "check": "update.restore-test",
+              "state": "fail",
+              "expected": "present",
+              "actual": "missing or unreadable",
+              "fixable": false
+            },
+            {
+              "check": "update.address",
+              "state": "fail",
+              "expected": "readable",
+              "actual": "missing or invalid address",
+              "fixable": false
+            },
+            {
+              "check": "update.signed",
+              "state": "unknown",
+              "expected": "verified",
+              "actual": "not checked",
+              "fixable": false
+            },
+            {
+              "check": "update.release-lag",
+              "state": "unknown",
+              "expected": 0,
+              "actual": "not checked",
+              "fixable": false
+            },
+            {
+              "check": "update.lag",
+              "state": "unknown",
+              "expected": "current",
+              "actual": "not checked",
+              "fixable": false
+            }
+          ]
+        },
         "source": "host",
         "mode": "managed",
         "workingBranch": "dev",
@@ -150,6 +221,77 @@
       },
       {
         "slug": "mdostal/node-app",
+        "update": {
+          "state": "fail",
+          "checks": [
+            {
+              "check": "update.manifest",
+              "state": "fail",
+              "expected": "valid",
+              "actual": "missing or unreadable",
+              "fixable": true,
+              "step": "scaffold-update-contract"
+            },
+            {
+              "check": "update.config",
+              "state": "fail",
+              "expected": "valid",
+              "actual": "missing or unreadable",
+              "fixable": true,
+              "step": "scaffold-update-contract"
+            },
+            {
+              "check": "update.key",
+              "state": "fail",
+              "expected": "present",
+              "actual": "missing or unreadable",
+              "fixable": false
+            },
+            {
+              "check": "update.release-guard",
+              "state": "fail",
+              "expected": "registered",
+              "actual": "missing",
+              "fixable": true,
+              "step": "register-gate-steps"
+            },
+            {
+              "check": "update.restore-test",
+              "state": "fail",
+              "expected": "present",
+              "actual": "missing or unreadable",
+              "fixable": false
+            },
+            {
+              "check": "update.address",
+              "state": "fail",
+              "expected": "readable",
+              "actual": "missing or invalid address",
+              "fixable": false
+            },
+            {
+              "check": "update.signed",
+              "state": "unknown",
+              "expected": "verified",
+              "actual": "not checked",
+              "fixable": false
+            },
+            {
+              "check": "update.release-lag",
+              "state": "unknown",
+              "expected": 0,
+              "actual": "not checked",
+              "fixable": false
+            },
+            {
+              "check": "update.lag",
+              "state": "unknown",
+              "expected": "current",
+              "actual": "not checked",
+              "fixable": false
+            }
+          ]
+        },
         "source": "god:node-app",
         "mode": "managed",
         "workingBranch": "dev",
@@ -276,6 +418,10 @@
       },
       {
         "slug": "mdostal/bare-app",
+        "update": {
+          "state": "unknown",
+          "checks": []
+        },
         "source": "god:bare-app",
         "mode": "managed",
         "workingBranch": "main",
@@ -701,6 +847,26 @@
       "bin": "gh",
       "argv": [
         "api",
+        "repos/mdostal/pantheon-v2/contents/update.config.json?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/pantheon-v2/contents/release.json?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
         "repos/mdostal/pantheon-v2/commits/dev",
         "--jq",
         ".sha"
@@ -1036,6 +1202,26 @@
         ".[] | select(.pull_request == null) | .html_url"
       ],
       "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/update.config.json?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/release.json?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
     },
     {
       "bin": "gh",
