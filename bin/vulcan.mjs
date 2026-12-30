@@ -37,6 +37,7 @@ import { parseArgs, ArgsError } from '../lib/cli-args.mjs';
 import { installSkill, listSkills, addMcp } from '../lib/capabilities.mjs';
 import { checkProvisionDrift, verifyProvisionBindings } from '../lib/bindings.mjs';
 import { runKickoff } from '../lib/kickoff.mjs';
+import { checkDecisions } from '../lib/decisions.mjs';
 import { releaseGuard } from '../lib/release-guard.mjs';
 import { maintain, formatMaintainReport } from '../lib/maintain.mjs';
 import { resolveWorkingBranch, wireWaysOfWorking } from '../lib/ways-of-working.mjs';
@@ -326,7 +327,7 @@ Usage:
                        JSON report file (default vulcan-import-report-<repo>-<timestamp>.json in the cwd,
                        or --report-path <path>) WITHOUT executing a single step -- zero mutation.
   vulcan status    <owner/repo>
-  vulcan maintain  <owner/repo> [--json] [--fix] [--pantheon-home <path>] [--gate-step <step>=<command>]
+  vulcan maintain  <owner/repo> [--decision-input <stories-or-tickets>] [--json] [--fix] [--pantheon-home <path>] [--gate-step <step>=<command>]
                    [--main-lag-commits <n>] [--main-lag-days <n>] [--promo-stale-days <n>]
                    one-shot drift check against what provisioning applies: the working branch
                    (registry working_branch, else dev / development / develop, probed by name), the
@@ -376,6 +377,7 @@ Usage:
                    report only: classifies every .github/workflows file on each repo's working
                    branch (or default branch) and says what happens to it (remove, blocked,
                    excepted, manual). With no repos, audits the same fleet as baseline.
+  vulcan check-decisions <story-dir|story.yaml|tickets.json|-> ...   report UAT approval waits and blocked tickets without a decision kind
   vulcan baseline  [--apply] [--json] [--gods-yaml <path>] [--pantheon-home <path>] [--repos <a/b,c/d>] [--no-multica]
                    audits every active Pantheon/product repo against the full Hive loop baseline
                    (the rule file rendered from the owner settings, .claude/rules/pantheon-ways-of-working.md
@@ -603,6 +605,8 @@ async function main() {
     }
     case 'maintain': {
       if (!pos[0]) die('maintain needs <owner/repo>');
+      const inputs = flagVals('--decision-input');
+      const decisions = inputs.length ? checkDecisions(inputs) : null;
       const fix = flags.has('--fix');
       const settings = runSettings();
       const rep = await withRunLog(
@@ -625,6 +629,10 @@ async function main() {
         }),
         { settings: provenance(settings) }
       );
+      if (decisions) {
+        rep.decisions = decisions;
+        if (!flags.has('--json')) out(decisions);
+      }
       if (flags.has('--json'))
         out({ ...rep, settings: provenance(settings, { overrides: repoOverrides(rep) }) });
       else console.log(`${formatMaintainReport(rep)}\n${settingsLine(settings)}`);
@@ -730,6 +738,10 @@ async function main() {
       );
       out(combined);
       if (!combined.ok) process.exitCode = 1;
+      break;
+    }
+    case 'check-decisions': {
+      out(checkDecisions(pos));
       break;
     }
     case 'release-guard': {

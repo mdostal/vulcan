@@ -1,25 +1,25 @@
 id: su-08-private-release-place
 epic: vulcan-self-update
-title: Release place for private products (owner decision D7)
+title: Publish signed releases in each product’s public GitHub repository
 status: planned
 complexity: medium
 methodology: classic
 target_repo: mdostal/vulcan + mdostal/updater
 depends_on:
 - su-02-updater-core
-description: 'Private repos'' GitHub release files can''t be read without signing in (Sosia: 404; 60 of
-  100 mdostal repos are private). Options: (1) a release place on the owner''s own network, nothing public,
-  off-network installs get no updates; (2) a public release-only repository holding only signed files,
-  which makes each product''s built program public; (3) a read token in every install, rejected (plain-text
-  secret). Needs the owner''s choice because option 2 makes something public. Then implement the chosen
-  place: a release --publish target in the updater and its address in update.config.json.'
+description: |
+  On 2026-12-30 the owner chose MIT source and signed GitHub Releases in the same
+  public product repository so installs need no credentials. Installed data stays
+  private. Each private repository needs a disclosure review and separate owner
+  approval before it goes public. Never change visibility from the updater.
 acceptance_criteria:
-- Given the owner's recorded choice, when read, then this story names the place and the reason
-- Given a private fixture product, when it publishes a release to the chosen place, then an installed
-  copy with no credentials finds and verifies it
+- Given D7, the story names the destination and reason
+- Given a private fixture, publishing stops and an anonymous install finds no release
+- Given the same fixture after approval and public visibility, an anonymous install finds and verifies the signed release
 - Given scripts/verify in each touched repo, when run, then it passes
 files_to_modify:
-- (updater) src/release/publish-*.ts
+- (updater) src/release/cli.ts
+- (updater) test/release.test.ts
 - docs/self-update.md
 steps:
 - id: implement

@@ -37,8 +37,12 @@ The PR supplies unsigned `release.json` metadata for 0.1.0, `update.config.json`
 a tagged `@mdostal/updater` dependency in `package.json`, and executable
 `scripts/release-surface` and `scripts/release-guard`. Before merging, confirm the
 tag is available, refresh the product lockfile, configure the service hooks and
-restore test, and generate the product key. Private products need a readable
-release address. Vulcan leaves it empty pending the distribution decision.
+restore test, and generate the product key. Vulcan leaves `release.address` empty for
+private repositories. Updates remain unavailable until the repository passes
+[the disclosure review](../self-update.md#release-visibility-d7) and the owner
+approves and makes it public. Then set `release.address` in `update.config.json`
+to `https://github.com/<owner>/<repo>/releases/latest/download/`, the same
+address Vulcan supplies for a new public product.
 
 With `--pantheon-home`, review the registry PR alongside the product PR. Land the
 product script first. The [guard](release-guard.md) needs a trusted prior manifest
