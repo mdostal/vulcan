@@ -89,3 +89,27 @@ places:
     allow_squash_merge: false
     allow_merge_commit: true
     delete_branch_on_merge: false
+  # The tiered test policy (sentence map §2, PANT-4224). Fleet defaults here,
+  # one entry per repo in the owner file, and a repo's own suite map in its
+  # .vulcan/settings.yaml test_policy. `vulcan maintain` reports drift as
+  # advisory until enforce is blocking, so gate_steps keep working until a
+  # repo is migrated.
+  test_policy:
+    enforce: advisory
+    defaults:
+      max_workers: 2
+      release_branch: main
+      release_timezone: America/Chicago
+      release_windows: ['07:41', '19:41']
+      force_all:
+        - package-lock.json
+        - pnpm-lock.yaml
+        - yarn.lock
+        - poetry.lock
+        - uv.lock
+        - requirements*.txt
+        - pyproject.toml
+        - package.json
+        - tsconfig*.json
+        - '**/schema.*'
+        - '**/migrations/**'
