@@ -64,13 +64,10 @@ const checks = (r) => r.findings.map((f) => f.check);
 test('fixed default port: a PORT || 3000 default and a vite --port are reported, tests are not read', () => {
   const r = checkFixture('fixed-port');
   const ports = r.findings.filter((f) => f.check === 'fixed-default-port');
-  assert.deepEqual(
-    ports.map((f) => [f.file, f.actual]).sort(),
-    [
-      ['package.json', 5173],
-      ['server/index.mjs', 3000]
-    ]
-  );
+  assert.deepEqual(ports.map((f) => [f.file, f.actual]).sort(), [
+    ['package.json', 5173],
+    ['server/index.mjs', 3000]
+  ]);
   assert.match(ports.find((f) => f.actual === 3000).detail, /server\/index\.mjs:6 /);
   assert.ok(!r.findings.some((f) => f.file?.startsWith('test/')), 'test files are not read');
   assert.ok(!checks(r).includes('no-name'), 'it declares and registers widget');
@@ -104,7 +101,10 @@ test('a product that listens on port 0 and registers its name has no findings', 
   assert.deepEqual(r.findings, []);
   assert.equal(r.name, 'widget');
   assert.deepEqual(localNamesPiece(r), { status: 'there', why: 'opens as widget.localhost' });
-  assert.match(formatLocalNames(r)[0], /^local names: no findings \(read 1 of 1 source files; on the list: not checked/);
+  assert.match(
+    formatLocalNames(r)[0],
+    /^local names: no findings \(read 1 of 1 source files; on the list: not checked/
+  );
 });
 
 test('an exempt library is not reported, even with a fixed port and no name', () => {
@@ -201,7 +201,10 @@ test('listDir: LOCAL_NAMES_DIR, macOS and Linux XDG paths', () => {
     listDir({ HOME: '/Users/a' }, 'darwin'),
     '/Users/a/Library/Application Support/local-names'
   );
-  assert.equal(listDir({ HOME: '/h', XDG_RUNTIME_DIR: '/run/user/9' }, 'linux'), '/run/user/9/local-names');
+  assert.equal(
+    listDir({ HOME: '/h', XDG_RUNTIME_DIR: '/run/user/9' }, 'linux'),
+    '/run/user/9/local-names'
+  );
 });
 
 // Not on the list: a fake process table and a temp list folder.
@@ -240,7 +243,10 @@ test('not on the list: a running install with no entry is reported (local check)
   const r = checkFixture('named', { local: true, run: fakeProcs(), dir, alive });
   assert.deepEqual(checks(r), ['not-on-the-list']);
   assert.deepEqual(r.findings[0].actual, [4101]);
-  assert.match(r.findings[0].detail, /pid 4101 \(node \/home\/me\/code\/widget\/server\/index\.mjs\)/);
+  assert.match(
+    r.findings[0].detail,
+    /pid 4101 \(node \/home\/me\/code\/widget\/server\/index\.mjs\)/
+  );
   assert.equal(r.onList, 'not-listed');
 });
 
@@ -311,5 +317,8 @@ test('commandIsProduct and nameOfProduct', () => {
   assert.ok(nameOfProduct('widget-12', 'widget'));
   assert.ok(!nameOfProduct('widget-1', 'widget'));
   assert.ok(!nameOfProduct('widgetx', 'widget'));
-  assert.equal(checkOnList({ base: 'widget' }, { run: fakeProcs([]), dir: listFolder([]) }).state, 'not-running');
+  assert.equal(
+    checkOnList({ base: 'widget' }, { run: fakeProcs([]), dir: listFolder([]) }).state,
+    'not-running'
+  );
 });
