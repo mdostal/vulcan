@@ -196,6 +196,7 @@
         "unit": {
           "command": "npm test",
           "paths": [
+            "server/**",
             "src/**",
             "test/**"
           ]
