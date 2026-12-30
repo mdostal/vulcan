@@ -5,6 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { checkDrift, maintain, formatMaintainReport } from '../lib/maintain.mjs';
 import { shippedSettings } from '../lib/settings.mjs';
+import { renderRules, rulePaths } from '../lib/rule-file.mjs';
+import { UAT_CHECKLIST_PATH } from '../lib/uat-checklist.mjs';
+import { sha256 } from '../lib/known-outputs.mjs';
 import {
   DESIRED_BRANCH_POLICY,
   checkGodsYamlRegistered,
@@ -13,6 +16,7 @@ import {
 } from '../lib/provision.mjs';
 
 const SLUG = 'acme/widget';
+const RULE_PATH = rulePaths().rulePath;
 const HOOK_URL = 'https://pantheon.example.com/api/github/webhook';
 // The webhook check compares against PANTHEON_WEBHOOK_URL when set; keep the
 // shell's value out of these tests.
@@ -70,6 +74,9 @@ function fakeRemote(overrides = {}) {
     heads: {},
     ...overrides
   };
+  // PANT-4474: a healthy repo has today's rule file and a UAT checklist.
+  remote.fileText = { [RULE_PATH]: renderRules(), ...remote.fileText };
+  remote.tree = { [UAT_CHECKLIST_PATH]: '100644', ...remote.tree };
   let pantheonHome;
   if (remote.gods !== undefined) {
     pantheonHome = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-maintain-ph-'));
@@ -192,7 +199,9 @@ function fakeRemote(overrides = {}) {
       return remote.branches.includes(b) ? ok(`${'c'.repeat(40)}\n`) : notFound;
     }
     if (cmd === 'gh' && args[1]?.startsWith(`repos/${SLUG}/contents/.vulcan/settings.yaml?`)) {
-      return remote.override === undefined ? notFound : ok(Buffer.from(remote.override).toString('base64'));
+      return remote.override === undefined
+        ? notFound
+        : ok(Buffer.from(remote.override).toString('base64'));
     }
     if (
       cmd === 'gh' &&
@@ -201,7 +210,7 @@ function fakeRemote(overrides = {}) {
     ) {
       const rel = args[1].slice(`repos/${SLUG}/contents/`.length).split('?')[0];
       if (rel in remote.fileText) return ok(Buffer.from(remote.fileText[rel]).toString('base64'));
-      if (rel === '.pHive/project-profile.yaml') return notFound;
+      if (rel === '.pHive/project-profile.yaml' || rel === RULE_PATH) return notFound;
     }
     if (cmd === 'gh' && args[1] === `repos/${SLUG}/contents/scripts/verify?ref=dev`) {
       return remote.hasVerifyScript ? ok('scripts/verify\n') : notFound;
@@ -1273,10 +1282,12 @@ test('vs-03 a git layer that is allowed or open checks no branch policy (§6.1, 
     { choice: 'dev-then-main-merge', strictness: 'allowed', why: 'w', details: {} },
     { not_chosen: true }
   ]) {
+    const settings = oursWith({ git });
     const { run, calls } = fakeRemote({
-      settings: { ...DESIRED_BRANCH_POLICY, allow_squash_merge: true }
+      settings: { ...DESIRED_BRANCH_POLICY, allow_squash_merge: true },
+      fileText: { [RULE_PATH]: renderRules(settings) }
     });
-    const { findings } = checkDrift(SLUG, { run, settings: oursWith({ git }) });
+    const { findings } = checkDrift(SLUG, { run, settings });
     assert.deepEqual(findings, []);
     assert.equal(
       calls.filter((c) => c[0] === 'gh' && c.includes('--jq') && c[2] === `repos/${SLUG}`).length,
@@ -1349,4 +1360,62 @@ test('test policy: suite map proposed, full-suite gate step reported, findings s
     /test policy \(advisory\): suites none; smoke none; workers 2; release main at 07:41, 19:41/
   );
   assert.match(text, /advisory test-policy\.gate-full-suite: verify: scripts\/verify/);
+});
+
+// PANT-4474: words never stop work. maintain reports a rule file older than
+// today's text and a repo without a UAT checklist.
+test('PANT-4474 a rule file Vulcan wrote earlier is reported as older than the current rules', () => {
+  const old = '# Pantheon Ways of Working\n\nan earlier render\n';
+  const { run } = fakeRemote({ fileText: { [RULE_PATH]: old } });
+  const known = new Set([sha256(old)]);
+  const { findings } = checkDrift(SLUG, { run, known });
+  assert.deepEqual(
+    findings.filter((f) => f.check === 'ways-of-working'),
+    [
+      {
+        check: 'ways-of-working',
+        expected: 'current',
+        actual: 'older than the current rules',
+        fixable: false,
+        detail: `${RULE_PATH}: run \`vulcan baseline --apply\` (or \`vulcan nurse\`) to open the PR`
+      }
+    ]
+  );
+});
+
+test("PANT-4474 a missing rule file is drift; the repo's own rule file is only an advisory", () => {
+  const missing = fakeRemote();
+  delete missing.remote.fileText[RULE_PATH];
+  const f1 = checkDrift(SLUG, { run: missing.run, known: new Set() }).findings;
+  assert.equal(f1.find((f) => f.check === 'ways-of-working').actual, 'missing');
+
+  const own = fakeRemote({ fileText: { [RULE_PATH]: '# Our own rules\n' } });
+  const f2 = checkDrift(SLUG, { run: own.run, known: new Set() }).findings;
+  const w = f2.find((f) => f.check === 'ways-of-working');
+  assert.equal(w.actual, 'repo_owned');
+  assert.equal(w.advisory, true);
+});
+
+test('PANT-4474 a repo without docs/uat-checklist.md is reported; one with it is not', () => {
+  const tree = { 'scripts/verify': '100755', '.githooks/pre-push': '100755' };
+  const without = fakeRemote({ tree });
+  delete without.remote.tree[UAT_CHECKLIST_PATH];
+  const f1 = checkDrift(SLUG, { run: without.run }).findings;
+  assert.deepEqual(
+    f1.filter((f) => f.check === 'uat-checklist'),
+    [
+      {
+        check: 'uat-checklist',
+        expected: 'present',
+        actual: 'missing',
+        fixable: false,
+        detail: `${UAT_CHECKLIST_PATH}: run \`vulcan baseline --apply\` (or \`vulcan nurse\`) to open the PR`
+      }
+    ]
+  );
+  const withIt = fakeRemote();
+  assert.deepEqual(
+    checkDrift(SLUG, { run: withIt.run }).findings.filter((f) => f.check === 'uat-checklist'),
+    []
+  );
 });
