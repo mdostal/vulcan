@@ -284,6 +284,7 @@ function usage() {
   console.log(`vulcan — Pantheon Builder god
 
 Usage:
+  vulcan local-names list [--json] [--health] | front-door start|stop|status
   vulcan provision [<owner/repo>] [--name <owner/repo>] [--public] [--no-seed] [--kickoff] [--no-brand] [--description "..."] [--pantheon-home <path>] [--phase <phase>] [--shape <shape>] [--gate-step <step>=<command>] [--workspace <name>] [--runtime-id <id>] [--reference-agent <name-or-id>] [--dry]
                    (with neither <owner/repo> nor --name, dispatches a naming decision instead of provisioning)
                    (--pantheon-home <path>, or VULCAN_PANTHEON_HOME, opts into the Pantheon-integration
@@ -482,6 +483,10 @@ branch, has a local checkout, is in the Multica registry, and is in the meta man
 
 async function main() {
   switch (cmd) {
+    case 'local-names': {
+      const { localNames } = await import('./local-names.mjs');
+      return localNames(rest);
+    }
     case 'provision': {
       // <owner/repo> is now optional: with neither a positional slug nor
       // --name, Vulcan dispatches a naming decision instead of requiring one

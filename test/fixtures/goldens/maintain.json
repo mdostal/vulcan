@@ -70,6 +70,20 @@
         "actual": "unprotected",
         "fixable": true,
         "step": "protect-branches"
+      },
+      {
+        "check": "ways-of-working",
+        "expected": "current",
+        "actual": "missing",
+        "fixable": false,
+        "detail": ".claude/rules/pantheon-ways-of-working.md: run `vulcan baseline --apply` (or `vulcan nurse`) to open the PR"
+      },
+      {
+        "check": "uat-checklist",
+        "expected": "present",
+        "actual": "missing",
+        "fixable": false,
+        "detail": "docs/uat-checklist.md: run `vulcan baseline --apply` (or `vulcan nurse`) to open the PR"
       }
     ],
     "workingBranch": "dev",
@@ -257,6 +271,14 @@
       {
         "check": "branch-protection.dev",
         "status": "blocking"
+      },
+      {
+        "check": "ways-of-working",
+        "status": "blocking"
+      },
+      {
+        "check": "uat-checklist",
+        "status": "blocking"
       }
     ]
   },
@@ -387,6 +409,16 @@
         "repos/mdostal/node-app/branches/dev/protection",
         "--jq",
         ".url"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/.claude/rules/pantheon-ways-of-working.md?ref=dev",
+        "--jq",
+        ".content"
       ],
       "code": 1
     },
