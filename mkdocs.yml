@@ -94,4 +94,5 @@ nav:
   - Plans:
       - 'Safe self-update (PANT-3798)': plans/self-update.md
       - 'Settings for every layer (PANT-3887)': plans/layer-settings.md
+      - 'Installed: fleet table (PANT-4427)': plans/installed-fleet.md
   - Contributing: contributing.md
