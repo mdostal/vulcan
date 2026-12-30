@@ -10,6 +10,12 @@ Every product Vulcan provisions or maintains is held to five rules (vulcan#71, P
 
 Libraries and one-off tools can be exempt, but only with a written reason.
 
+**Download** means more than a file to download: [Installed means installed](installed.md)
+says what an installed product does (a real app that stays, no fixed port, updates itself,
+finds the others, keeps its data apart, says what it is), and it is checked by evidence (a
+release with packages and a dated [install test](install-test.md) record), not by what the
+profile declares. `vulcan installed` reports it.
+
 ## Local names, no fixed ports
 
 Every product also follows [Local names](local-names.md) (vulcan#134, PANT-4428). It listens on
@@ -57,6 +63,8 @@ Each item is read as:
 | a string starting with `planned` (`"planned: PANT-123"`, quoted) | planned    |
 | `no`, `false`, `none`                                            | not met    |
 | missing, empty, `unknown`                                        | undeclared |
+
+The scaffold also carries an `installed:` block with the seven points of [Installed](installed.md), each `unknown`; that block is a declaration only, and `vulcan installed` checks it against evidence.
 
 A repo with `kind: library` or `kind: tool` **and** a non-empty `exempt_reason` is exempt. A library or tool without a reason is not exempt: its items are read like a product's and the report says the reason is missing. A repo with no `kind` is a product.
 

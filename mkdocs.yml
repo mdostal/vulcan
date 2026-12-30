@@ -84,6 +84,8 @@ nav:
   - Architecture: architecture.md
   - Workspace Adapters: adapters.md
   - Product Standard: product-standard.md
+  - Installed: installed.md
+  - Install Test: install-test.md
   - Self-update: self-update.md
   - Local Names: local-names.md
   - Repo Check-up: checkup.md
@@ -97,4 +99,5 @@ nav:
   - Plans:
       - 'Safe self-update (PANT-3798)': plans/self-update.md
       - 'Settings for every layer (PANT-3887)': plans/layer-settings.md
+      - 'Installed: fleet table (PANT-4427)': plans/installed-fleet.md
   - Contributing: contributing.md
