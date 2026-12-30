@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mdostal/vulcan/schemas/update-status.v1.json",
+  "title": "pantheon.update-status/v1",
+  "description": "What an installed copy says about its updates: GET /.well-known/pantheon-update for services and containers, update-status.json in the data dir for desktop and CLI installs. The standard is docs/self-update.md; lib/release-manifest.mjs validateUpdateStatus() checks the same rules plus restore_point.expires_at not before taken_at.",
+  "type": "object",
+  "required": [
+    "schema",
+    "updates",
+    "installed",
+    "latest",
+    "last_result",
+    "notice",
+    "restore_point"
+  ],
+  "properties": {
+    "schema": { "const": "pantheon.update-status/v1" },
+    "updates": { "enum": ["on", "off"] },
+    "installed": { "$ref": "#/$defs/version" },
+    "latest": {
+      "oneOf": [{ "$ref": "#/$defs/version" }, { "type": "null" }],
+      "description": "null when it never looked (off, no key, no release yet)"
+    },
+    "latest_kind": { "enum": ["easy", "breaking", null] },
+    "merged": { "type": ["string", "null"], "pattern": "\\S" },
+    "last_result": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["at", "from", "to", "outcome", "how"],
+          "properties": {
+            "at": { "type": "string", "format": "date-time" },
+            "from": { "$ref": "#/$defs/version" },
+            "to": { "$ref": "#/$defs/version" },
+            "outcome": { "enum": ["ok", "rolled_back", "failed"] },
+            "how": { "enum": ["auto", "confirmed"] },
+            "why": { "type": ["string", "null"] }
+          }
+        }
+      ]
+    },
+    "notice": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["version", "summary", "shown"],
+          "properties": {
+            "version": { "$ref": "#/$defs/version" },
+            "summary": { "type": "string" },
+            "shown": { "type": "boolean" }
+          }
+        }
+      ]
+    },
+    "restore_point": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["version", "taken_at", "expires_at"],
+          "properties": {
+            "version": { "$ref": "#/$defs/version" },
+            "taken_at": { "type": "string", "format": "date-time" },
+            "expires_at": { "type": "string", "format": "date-time" }
+          }
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" }
+  }
+}
