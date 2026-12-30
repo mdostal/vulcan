@@ -195,6 +195,16 @@
       "bin": "gh",
       "argv": [
         "api",
+        "repos/mdostal/owned-app/contents/package.json?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
         "repos/mdostal/owned-app/commits/dev",
         "--jq",
         ".sha"

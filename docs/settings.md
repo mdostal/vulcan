@@ -167,9 +167,10 @@ sets, `when_python`, `programs_talk`, `ui_framework`, `local_store` and
 
 `places` holds values that are not layers: `code_root`, `meta_repo`,
 `reference_agent`, `promotion` (`lag_commits`, `lag_days`, `stale_days`),
-`branch_policy` (the four merge-button booleans) and `gate_steps`
-(`[{step, command}]`). They can be set only in the owner file or a shipped
-set, never in a repo override.
+`branch_policy` (the four merge-button booleans), `gate_steps`
+(`[{step, command}]`) and `test_policy` (below). They can be set only in the
+owner file or a shipped set, never in a repo override. The one exception is
+the part of `test_policy` a repo describes about itself.
 
 Commands read `code_root` and `meta_repo` after `--code-root`/`--meta-repo`
 and their environment variables, and `reference_agent` after
@@ -179,6 +180,94 @@ A legacy `pantheon.gods.yaml` entry cannot lower a required layer (S-8):
 `working_branch: main` is ignored under a required `dev-then-main-merge`, and
 `gate_steps` with no verify step is a blocking `gate-steps` finding under a
 required `verify-plus-pantheon-gate`.
+
+### The test policy
+
+`places.test_policy` holds the settings behind the tiered test policy. Before
+a PR and at the dev gate, only the impacted tests run. The full suite runs
+only on a release candidate.
+
+```yaml
+places:
+  test_policy:
+    enforce: advisory # or blocking
+    defaults: # every repo
+      max_workers: 2
+      release_branch: main
+      release_timezone: America/Chicago
+      release_windows: ['07:41', '19:41']
+      force_all: [package-lock.json, pyproject.toml, '**/migrations/**']
+    repos:
+      acme/widget: # one repo; keys replace the defaults
+        suites:
+          unit: { command: npm run test:unit, paths: [src/**, test/unit/**] }
+          integration: { command: npm run test:integration, paths: [src/**] }
+          e2e: { command: npm run test:e2e, release_only: true }
+          build: { command: npm run build }
+        smoke: unit
+        full_suite_machines: [dragon]
+```
+
+- `suites`: named suites. Each has a `command` (one line, no pipes, at most
+  512 characters), the `paths` (globs) whose changes impact it, and
+  `release_only` when it runs only on a release candidate.
+- `force_all`: paths whose change runs every suite, such as lockfiles, shared
+  config and schemas.
+- `smoke`: the suite an impacted run falls back to when it can't work out its
+  impact, and says so. Without one, the smoke suite is `smoke`, then `unit`,
+  then the first suite that is not release-only.
+- `max_workers`: the most workers one agent test run uses.
+- `release_branch`, `release_timezone` and `release_windows` (`HH:MM`): when
+  the full suite runs on a release candidate.
+- `full_suite_machines`: the machines that may run this repo's full suite.
+
+Shipped ours sets the defaults above with `enforce: advisory`. Plain sets
+none.
+
+A repo may describe its own suites in `.vulcan/settings.yaml`. It may set
+`suites`, `force_all`, `smoke` and `reason`, and lower `max_workers` but not
+raise it. A higher value keeps the owner's cap and is reported:
+
+```yaml
+schema_version: 1
+test_policy:
+  suites:
+    unit: { command: python -m pytest tests/unit, paths: [tests/unit/**, widget/**] }
+  smoke: unit
+  max_workers: 1
+```
+
+Later sources win: the defaults, then the owner's `repos` entry, then the
+repo's file. Release windows and machines stay the owner's.
+
+- `vulcan provision` puts a `suiteMap` in its result, proposed from the local
+  clone. `vulcan baseline` shows one per repo, proposed from the working
+  branch. The proposal reads:
+  - package scripts (`test`, `test:unit`, `test:integration`, `test:e2e`,
+    `test:smoke`, `build`)
+  - npm, pnpm or yarn workspaces
+  - a vitest config
+  - pytest config (`pytest.ini`, `[tool.pytest]` in `pyproject.toml`,
+    `setup.cfg`, `tox.ini`, `conftest.py`) and `tests/unit`, `tests/integration`
+  - `go test`, `cargo test`, `make test`
+  - `scripts/verify`, which becomes a release-only `verify` suite
+- A repo with nothing that runs tests is proposed as `no-tests` and reported
+  (`test-policy:no-tests` in baseline, `test-policy.no-tests` in maintain). A
+  build script or `scripts/verify` alone is not a test suite.
+- `vulcan maintain` reports a `test policy` section with these findings:
+  - `test-policy.suite-map`: no suite map, with the proposal attached
+  - `test-policy.gate-full-suite`: a gate step that runs the full suite on
+    the working branch. The default `verify -> scripts/verify` is one. A
+    command with an impacted marker (`--impacted`, `--changed`, `--since`, ...)
+    is not.
+  - `test-policy.worker-limit`
+  - `test-policy.release-window`
+  - `test-policy.smoke`
+  - `test-policy.full-suite-machine`
+
+  They stay advisory, outside the drift count, until the owner sets
+  `enforce: blocking`. Until then a repo's existing `gate_steps` keep
+  passing.
 
 ## How the effective settings are worked out
 
@@ -210,8 +299,8 @@ only on a PR branch, in a local working tree or in a throwaway clone is
 ignored. The applied override is recorded as `{repo, ref, commit_sha, sha256}`
 in the result's `override` key and in `settings.overrides` (provenance).
 
-- The top level holds only `schema_version` (the file format, `1`) and
-  `overrides`. An entry holds only `layer`, `choice`, `details` and `reason`.
+- The top level holds only `schema_version` (the file format, `1`),
+  `overrides` and `test_policy` (see the test policy above). An entry holds only `layer`, `choice`, `details` and `reason`.
   `places`, `base`, `accepted_deviations`, an unknown key at the top level, or
   `schema_version`, `base` or `places` inside an entry rejects the whole file.
   The `settings-override` finding names the path and says no entry applied.

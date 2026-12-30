@@ -45,6 +45,92 @@
           }
         ],
         "meets": false
+      },
+      "testPolicy": {
+        "state": "checked",
+        "enforce": "advisory",
+        "policy": {
+          "repo": "mdostal/owned-app",
+          "enforce": "advisory",
+          "suites": null,
+          "force_all": [
+            "package-lock.json",
+            "pnpm-lock.yaml",
+            "yarn.lock",
+            "poetry.lock",
+            "uv.lock",
+            "requirements*.txt",
+            "pyproject.toml",
+            "package.json",
+            "tsconfig*.json",
+            "**/schema.*",
+            "**/migrations/**"
+          ],
+          "smoke": null,
+          "max_workers": 2,
+          "release_branch": "main",
+          "release_timezone": "America/Chicago",
+          "release_windows": [
+            "07:41",
+            "19:41"
+          ],
+          "full_suite_machines": null,
+          "source": {
+            "force_all": "defaults",
+            "max_workers": "defaults",
+            "release_branch": "defaults",
+            "release_timezone": "defaults",
+            "release_windows": "defaults"
+          },
+          "notes": []
+        },
+        "proposal": {
+          "status": "proposed",
+          "stacks": [
+            "node"
+          ],
+          "suites": {
+            "unit": {
+              "command": "npm test",
+              "paths": [
+                "src/**",
+                "test/**"
+              ]
+            },
+            "verify": {
+              "command": "scripts/verify",
+              "paths": [
+                "**"
+              ],
+              "release_only": true
+            }
+          },
+          "force_all": [
+            "package.json"
+          ],
+          "smoke": "unit",
+          "notes": [
+            "scripts/verify runs everything: a release-only suite"
+          ]
+        },
+        "findings": [
+          {
+            "fixable": false,
+            "advisory": true,
+            "check": "test-policy.suite-map",
+            "expected": "a suite map",
+            "actual": "none",
+            "detail": "set suites under places.test_policy.repos.mdostal/owned-app in the owner file, or test_policy in the repo's .vulcan/settings.yaml; proposed from the repo: unit (npm test); verify (scripts/verify, release only)"
+          },
+          {
+            "fixable": false,
+            "advisory": true,
+            "check": "test-policy.gate-full-suite",
+            "expected": "impacted suites on dev; the full suite only on main",
+            "actual": "verify: scripts/verify",
+            "detail": "this gate step runs the full suite on every PR; it keeps working until the repo is migrated to the impacted gate (PANT-4225)"
+          }
+        ]
       }
     },
     "waysOfWorking": {
@@ -189,6 +275,16 @@
         ".content"
       ],
       "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/owned-app/contents/package.json?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 0
     },
     {
       "bin": "gh",
