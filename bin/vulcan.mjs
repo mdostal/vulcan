@@ -19,6 +19,7 @@
 //   vulcan settings init [--set ours|plain]  first-run walk over the 16 layers, one atomic write
 //   vulcan settings differences [owner/repo ...]  each repo's merged override vs the owner settings
 //   vulcan reap                     report merged worktrees and stale scratch (report-only)
+//   vulcan installed [owner/repo..] each product against the seven "installed" points, by evidence
 //
 // Provisioning shells out to gh / git / multica; all of it is idempotent.
 import {
@@ -69,6 +70,7 @@ import { oneShotResult } from '../lib/one-shot.mjs';
 import { GOD_PHASES, GOD_SHAPES } from '../lib/gods-yaml.mjs';
 import { runAgentsProvision } from '../lib/agent-provision.mjs';
 import { planReap, formatReapReport, DEFAULTS as REAP_DEFAULTS } from '../lib/reap.mjs';
+import { runInstalledCheck, formatInstalled, formatInstalledTable } from '../lib/installed.mjs';
 import {
   runSettingsSet,
   runAcceptDeviation,
@@ -400,6 +402,11 @@ Usage:
                    --provider / VULCAN_AGENT_PROVIDER (default claude), else any online runtime.
                    Existing agents are reported, never changed. --dry creates nothing. Exit 1 unless
                    every mapped agent exists afterwards.
+  vulcan installed [<owner/repo> ...] [--repos a/b,c/d] [--gods-yaml <path>] [--pantheon-home <path>] [--json | --table]
+                   report-only: each repo against the seven points of docs/installed.md, by evidence
+                   (latest release packages, .pHive/install-tests/ records on the working branch).
+                   Each point is proven, declared (not checked), missing, exempt or unknown.
+                   With no repos named, the fleet (same list as baseline). --table prints markdown.
   vulcan reap      [--code-root <dir>] [--scratch-root <dir>] [--json] [--grace-days N] [--scratch-days N] [--cache-days N]
                    REPORT-ONLY: lists the linked worktrees under <code-root> whose PR is merged (or
                    closed for --grace-days, default 7), that have nothing unpushed (HEAD is the PR's
@@ -776,6 +783,37 @@ async function main() {
         out({ ...rep, settings: provenance(settings, { overrides: repoOverrides(rep) }) });
       else console.log(`${formatFleetReport(rep)}\n${settingsLine(settings)}`);
       if (!rep.ok) process.exitCode = 1;
+      break;
+    }
+    case 'installed': {
+      // PANT-4427 (vulcan#136): report-only, by evidence. No repos named: the fleet.
+      let repos;
+      try {
+        repos = pos.length
+          ? pos.map((slug) => ({ slug: parseSlug(slug).slug, workingBranch: null }))
+          : resolveBaselineRepos({
+              repos: flagVal('--repos'),
+              godsYaml: flagVal('--gods-yaml'),
+              pantheonHome: pantheonHomeFlag() || null,
+              codeRoot: paths().codeRoot,
+              includeMultica: multicaOn(),
+              multicaProfile: multicaProfile(),
+              run: defaultRun
+            });
+      } catch (e) {
+        die(e.message);
+        break;
+      }
+      const rep = runInstalledCheck({
+        repos,
+        run: defaultRun,
+        resolveBranch: resolveWorkingBranch
+      });
+      if (flags.has('--json')) out(rep);
+      else if (flags.has('--table')) console.log(formatInstalledTable(rep.rows));
+      else
+        for (const r of rep.rows)
+          console.log(`${r.slug} (${r.ref}): ${formatInstalled(r.installed)}`);
       break;
     }
     case 'reap': {
