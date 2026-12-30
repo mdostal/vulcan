@@ -28,6 +28,10 @@
         "why": "no local checkout at code root"
       },
       {
+        "step": "scaffold-update-contract",
+        "why": "propose self-update files on the working branch"
+      },
+      {
         "step": "configure-branch-policy",
         "why": "merge-button settings not yet enforced (dev/main convention)"
       },
@@ -98,6 +102,10 @@
       {
         "step": "clone-local",
         "why": "no local checkout at code root"
+      },
+      {
+        "step": "scaffold-update-contract",
+        "why": "propose self-update files on the working branch"
       },
       {
         "step": "configure-branch-policy",
@@ -208,6 +216,10 @@
       {
         "step": "fetch-local",
         "why": "refresh existing local checkout"
+      },
+      {
+        "step": "scaffold-update-contract",
+        "why": "propose self-update files on the working branch"
       },
       {
         "step": "configure-branch-policy",
@@ -473,6 +485,10 @@
         "why": "no local checkout at code root"
       },
       {
+        "step": "scaffold-update-contract",
+        "why": "propose self-update files on the working branch"
+      },
+      {
         "step": "configure-branch-policy",
         "why": "merge-button settings not yet enforced (dev/main convention)"
       },
@@ -527,6 +543,10 @@
         "why": "no local checkout at code root"
       },
       {
+        "step": "scaffold-update-contract",
+        "why": "propose self-update files on the working branch"
+      },
+      {
         "step": "configure-branch-policy",
         "why": "merge-button settings not yet enforced (dev/main convention)"
       },
@@ -575,6 +595,10 @@
       {
         "step": "clone-local",
         "why": "no local checkout at code root"
+      },
+      {
+        "step": "scaffold-update-contract",
+        "why": "propose self-update files on the working branch"
       },
       {
         "step": "configure-branch-policy",
@@ -1232,6 +1256,10 @@
       {
         "step": "clone-local",
         "why": "no local checkout at code root"
+      },
+      {
+        "step": "scaffold-update-contract",
+        "why": "propose self-update files on the working branch"
       },
       {
         "step": "configure-branch-policy",

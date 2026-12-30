@@ -20,12 +20,83 @@
     "drifted": 3,
     "errors": 0,
     "skipped": 0,
-    "newDrift": 32,
+    "newDrift": 39,
     "overrideChanges": 0,
     "gateCheck": "checked",
     "results": [
       {
         "slug": "mdostal/pantheon-v2",
+        "update": {
+          "state": "fail",
+          "checks": [
+            {
+              "check": "update.manifest",
+              "state": "fail",
+              "expected": "valid",
+              "actual": "missing or unreadable",
+              "fixable": true,
+              "step": "scaffold-update-contract"
+            },
+            {
+              "check": "update.config",
+              "state": "fail",
+              "expected": "valid",
+              "actual": "missing or unreadable",
+              "fixable": true,
+              "step": "scaffold-update-contract"
+            },
+            {
+              "check": "update.key",
+              "state": "fail",
+              "expected": "present",
+              "actual": "missing or unreadable",
+              "fixable": false
+            },
+            {
+              "check": "update.release-guard",
+              "state": "fail",
+              "expected": "registered",
+              "actual": "missing",
+              "fixable": true,
+              "step": "register-gate-steps"
+            },
+            {
+              "check": "update.restore-test",
+              "state": "fail",
+              "expected": "present",
+              "actual": "missing or unreadable",
+              "fixable": false
+            },
+            {
+              "check": "update.address",
+              "state": "fail",
+              "expected": "readable",
+              "actual": "missing or invalid address",
+              "fixable": false
+            },
+            {
+              "check": "update.signed",
+              "state": "unknown",
+              "expected": "verified",
+              "actual": "not checked",
+              "fixable": false
+            },
+            {
+              "check": "update.release-lag",
+              "state": "unknown",
+              "expected": 0,
+              "actual": "not checked",
+              "fixable": false
+            },
+            {
+              "check": "update.lag",
+              "state": "unknown",
+              "expected": "current",
+              "actual": "not checked",
+              "fixable": false
+            }
+          ]
+        },
         "source": "host",
         "mode": "managed",
         "workingBranch": "dev",
@@ -65,6 +136,20 @@
               "fixable": true
             },
             {
+              "check": "ways-of-working",
+              "expected": "current",
+              "actual": "missing",
+              "fixable": false,
+              "detail": ".claude/rules/pantheon-ways-of-working.md: run `vulcan baseline --apply` (or `vulcan nurse`) to open the PR"
+            },
+            {
+              "check": "uat-checklist",
+              "expected": "present",
+              "actual": "missing",
+              "fixable": false,
+              "detail": "docs/uat-checklist.md: run `vulcan baseline --apply` (or `vulcan nurse`) to open the PR"
+            },
+            {
               "check": "gate-steps",
               "expected": "registered",
               "actual": "missing",
@@ -96,18 +181,22 @@
           "claudePointer": "no-claude-md",
           "missingItems": [
             "ways-of-working:missing",
-            "hive-config:missing"
+            "hive-config:missing",
+            "uat-checklist:missing"
           ]
         },
         "status": "drift",
         "findingKeys": [
           "baseline:ways-of-working:missing",
           "baseline:hive-config:missing",
+          "baseline:uat-checklist:missing",
           "maintain:branch-policy.allow_rebase_merge",
           "maintain:branch-policy.allow_squash_merge",
           "maintain:verify-script",
           "maintain:pre-push-hook",
           "maintain:branch-protection.dev",
+          "maintain:ways-of-working",
+          "maintain:uat-checklist",
           "maintain:gate-steps",
           "maintain:release-branch",
           "maintain:issues-webhook"
@@ -115,11 +204,14 @@
         "newDrift": [
           "baseline:ways-of-working:missing",
           "baseline:hive-config:missing",
+          "baseline:uat-checklist:missing",
           "maintain:branch-policy.allow_rebase_merge",
           "maintain:branch-policy.allow_squash_merge",
           "maintain:verify-script",
           "maintain:pre-push-hook",
           "maintain:branch-protection.dev",
+          "maintain:ways-of-working",
+          "maintain:uat-checklist",
           "maintain:gate-steps",
           "maintain:release-branch",
           "maintain:issues-webhook"
@@ -129,6 +221,77 @@
       },
       {
         "slug": "mdostal/node-app",
+        "update": {
+          "state": "fail",
+          "checks": [
+            {
+              "check": "update.manifest",
+              "state": "fail",
+              "expected": "valid",
+              "actual": "missing or unreadable",
+              "fixable": true,
+              "step": "scaffold-update-contract"
+            },
+            {
+              "check": "update.config",
+              "state": "fail",
+              "expected": "valid",
+              "actual": "missing or unreadable",
+              "fixable": true,
+              "step": "scaffold-update-contract"
+            },
+            {
+              "check": "update.key",
+              "state": "fail",
+              "expected": "present",
+              "actual": "missing or unreadable",
+              "fixable": false
+            },
+            {
+              "check": "update.release-guard",
+              "state": "fail",
+              "expected": "registered",
+              "actual": "missing",
+              "fixable": true,
+              "step": "register-gate-steps"
+            },
+            {
+              "check": "update.restore-test",
+              "state": "fail",
+              "expected": "present",
+              "actual": "missing or unreadable",
+              "fixable": false
+            },
+            {
+              "check": "update.address",
+              "state": "fail",
+              "expected": "readable",
+              "actual": "missing or invalid address",
+              "fixable": false
+            },
+            {
+              "check": "update.signed",
+              "state": "unknown",
+              "expected": "verified",
+              "actual": "not checked",
+              "fixable": false
+            },
+            {
+              "check": "update.release-lag",
+              "state": "unknown",
+              "expected": 0,
+              "actual": "not checked",
+              "fixable": false
+            },
+            {
+              "check": "update.lag",
+              "state": "unknown",
+              "expected": "current",
+              "actual": "not checked",
+              "fixable": false
+            }
+          ]
+        },
         "source": "god:node-app",
         "mode": "managed",
         "workingBranch": "dev",
@@ -181,6 +344,20 @@
               "fixable": true
             },
             {
+              "check": "ways-of-working",
+              "expected": "current",
+              "actual": "missing",
+              "fixable": false,
+              "detail": ".claude/rules/pantheon-ways-of-working.md: run `vulcan baseline --apply` (or `vulcan nurse`) to open the PR"
+            },
+            {
+              "check": "uat-checklist",
+              "expected": "present",
+              "actual": "missing",
+              "fixable": false,
+              "detail": "docs/uat-checklist.md: run `vulcan baseline --apply` (or `vulcan nurse`) to open the PR"
+            },
+            {
               "check": "issues-webhook",
               "expected": "one Pantheon issues webhook, last delivery answered 2xx",
               "actual": "missing",
@@ -199,7 +376,8 @@
           "missingItems": [
             "ways-of-working:missing",
             "hive-config:missing",
-            "claude-md:missing-pointer"
+            "claude-md:missing-pointer",
+            "uat-checklist:missing"
           ]
         },
         "status": "drift",
@@ -207,6 +385,7 @@
           "baseline:ways-of-working:missing",
           "baseline:hive-config:missing",
           "baseline:claude-md:missing-pointer",
+          "baseline:uat-checklist:missing",
           "maintain:branch-policy.allow_rebase_merge",
           "maintain:branch-policy.allow_squash_merge",
           "maintain:github-workflows.ci.yml",
@@ -214,12 +393,15 @@
           "maintain:pre-push-hook",
           "maintain:branch-protection.main",
           "maintain:branch-protection.dev",
+          "maintain:ways-of-working",
+          "maintain:uat-checklist",
           "maintain:issues-webhook"
         ],
         "newDrift": [
           "baseline:ways-of-working:missing",
           "baseline:hive-config:missing",
           "baseline:claude-md:missing-pointer",
+          "baseline:uat-checklist:missing",
           "maintain:branch-policy.allow_rebase_merge",
           "maintain:branch-policy.allow_squash_merge",
           "maintain:github-workflows.ci.yml",
@@ -227,6 +409,8 @@
           "maintain:pre-push-hook",
           "maintain:branch-protection.main",
           "maintain:branch-protection.dev",
+          "maintain:ways-of-working",
+          "maintain:uat-checklist",
           "maintain:issues-webhook"
         ],
         "resolved": [],
@@ -234,6 +418,10 @@
       },
       {
         "slug": "mdostal/bare-app",
+        "update": {
+          "state": "unknown",
+          "checks": []
+        },
         "source": "god:bare-app",
         "mode": "managed",
         "workingBranch": "main",
@@ -309,13 +497,15 @@
           "claudePointer": "no-claude-md",
           "missingItems": [
             "ways-of-working:missing",
-            "hive-config:missing"
+            "hive-config:missing",
+            "uat-checklist:missing"
           ]
         },
         "status": "drift",
         "findingKeys": [
           "baseline:ways-of-working:missing",
           "baseline:hive-config:missing",
+          "baseline:uat-checklist:missing",
           "maintain:working-branch-remote",
           "maintain:branch-policy.allow_rebase_merge",
           "maintain:branch-policy.allow_squash_merge",
@@ -329,6 +519,7 @@
         "newDrift": [
           "baseline:ways-of-working:missing",
           "baseline:hive-config:missing",
+          "baseline:uat-checklist:missing",
           "maintain:working-branch-remote",
           "maintain:branch-policy.allow_rebase_merge",
           "maintain:branch-policy.allow_squash_merge",
@@ -354,11 +545,14 @@
       "blocking": [
         "baseline:ways-of-working:missing",
         "baseline:hive-config:missing",
+        "baseline:uat-checklist:missing",
         "maintain:branch-policy.allow_rebase_merge",
         "maintain:branch-policy.allow_squash_merge",
         "maintain:verify-script",
         "maintain:pre-push-hook",
         "maintain:branch-protection.dev",
+        "maintain:ways-of-working",
+        "maintain:uat-checklist",
         "maintain:gate-steps",
         "maintain:release-branch",
         "maintain:issues-webhook"
@@ -373,6 +567,7 @@
         "baseline:ways-of-working:missing",
         "baseline:hive-config:missing",
         "baseline:claude-md:missing-pointer",
+        "baseline:uat-checklist:missing",
         "maintain:branch-policy.allow_rebase_merge",
         "maintain:branch-policy.allow_squash_merge",
         "maintain:github-workflows.ci.yml",
@@ -380,6 +575,8 @@
         "maintain:pre-push-hook",
         "maintain:branch-protection.main",
         "maintain:branch-protection.dev",
+        "maintain:ways-of-working",
+        "maintain:uat-checklist",
         "maintain:issues-webhook"
       ],
       "advisoryCount": 2
@@ -391,6 +588,7 @@
       "blocking": [
         "baseline:ways-of-working:missing",
         "baseline:hive-config:missing",
+        "baseline:uat-checklist:missing",
         "maintain:working-branch-remote",
         "maintain:branch-policy.allow_rebase_merge",
         "maintain:branch-policy.allow_squash_merge",
@@ -560,6 +758,26 @@
       "bin": "gh",
       "argv": [
         "api",
+        "repos/mdostal/pantheon-v2/contents/.claude/rules/pantheon-ways-of-working.md?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/pantheon-v2/contents/.pHive/project-profile.yaml?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
         "repos/mdostal/pantheon-v2/contents/.pHive/project-profile.yaml?ref=dev",
         "--jq",
         ".content"
@@ -629,6 +847,26 @@
       "bin": "gh",
       "argv": [
         "api",
+        "repos/mdostal/pantheon-v2/contents/update.config.json?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/pantheon-v2/contents/release.json?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
         "repos/mdostal/pantheon-v2/commits/dev",
         "--jq",
         ".sha"
@@ -670,6 +908,16 @@
       "argv": [
         "api",
         "repos/mdostal/pantheon-v2/contents/CLAUDE.md?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/pantheon-v2/contents/docs/uat-checklist.md?ref=dev",
         "--jq",
         ".content"
       ],
@@ -860,11 +1108,41 @@
       "bin": "gh",
       "argv": [
         "api",
+        "repos/mdostal/node-app/contents/.claude/rules/pantheon-ways-of-working.md?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
         "repos/mdostal/node-app/contents/.pHive/project-profile.yaml?ref=dev",
         "--jq",
         ".content"
       ],
       "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/.pHive/project-profile.yaml?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/src/index.js?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 0
     },
     {
       "bin": "gh",
@@ -929,6 +1207,26 @@
       "bin": "gh",
       "argv": [
         "api",
+        "repos/mdostal/node-app/contents/update.config.json?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/release.json?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
         "repos/mdostal/node-app/commits/dev",
         "--jq",
         ".sha"
@@ -974,6 +1272,16 @@
         ".content"
       ],
       "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/docs/uat-checklist.md?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
     },
     {
       "bin": "gh",
@@ -1140,6 +1448,16 @@
       "bin": "gh",
       "argv": [
         "api",
+        "repos/mdostal/bare-app/contents/.pHive/project-profile.yaml?ref=main",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
         "repos/mdostal/bare-app",
         "--jq",
         ".default_branch"
@@ -1264,6 +1582,16 @@
         ".content"
       ],
       "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/bare-app/contents/docs/uat-checklist.md?ref=main",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
     }
   ],
   "pushes": [],
@@ -1305,11 +1633,14 @@
         "findingKeys": [
           "baseline:ways-of-working:missing",
           "baseline:hive-config:missing",
+          "baseline:uat-checklist:missing",
           "maintain:branch-policy.allow_rebase_merge",
           "maintain:branch-policy.allow_squash_merge",
           "maintain:verify-script",
           "maintain:pre-push-hook",
           "maintain:branch-protection.dev",
+          "maintain:ways-of-working",
+          "maintain:uat-checklist",
           "maintain:gate-steps",
           "maintain:release-branch",
           "maintain:issues-webhook"
@@ -1324,6 +1655,7 @@
           "baseline:ways-of-working:missing",
           "baseline:hive-config:missing",
           "baseline:claude-md:missing-pointer",
+          "baseline:uat-checklist:missing",
           "maintain:branch-policy.allow_rebase_merge",
           "maintain:branch-policy.allow_squash_merge",
           "maintain:github-workflows.ci.yml",
@@ -1331,6 +1663,8 @@
           "maintain:pre-push-hook",
           "maintain:branch-protection.main",
           "maintain:branch-protection.dev",
+          "maintain:ways-of-working",
+          "maintain:uat-checklist",
           "maintain:issues-webhook"
         ],
         "checkedAt": "<TIME>"
@@ -1342,6 +1676,7 @@
         "findingKeys": [
           "baseline:ways-of-working:missing",
           "baseline:hive-config:missing",
+          "baseline:uat-checklist:missing",
           "maintain:working-branch-remote",
           "maintain:branch-policy.allow_rebase_merge",
           "maintain:branch-policy.allow_squash_merge",

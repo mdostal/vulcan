@@ -39,6 +39,11 @@
         "planned": true
       },
       {
+        "step": "scaffold-update-contract",
+        "why": "propose self-update files on the working branch",
+        "planned": true
+      },
+      {
         "step": "configure-branch-policy",
         "why": "merge-button settings not yet enforced (dev/main convention)",
         "planned": true
@@ -105,6 +110,7 @@
       "seed-default-branch",
       "seed-dev-branch",
       "clone-local",
+      "scaffold-update-contract",
       "configure-branch-policy",
       "register-multica",
       "record-meta",

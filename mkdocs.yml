@@ -69,6 +69,8 @@ nav:
       - provision: commands/provision.md
       - status: commands/status.md
       - verify: commands/verify.md
+      - release-guard: commands/release-guard.md
+      - check-decisions: commands/decisions.md
       - maintain: commands/maintain.md
       - fleet: commands/fleet.md
       - agents: commands/agents.md
@@ -84,6 +86,8 @@ nav:
   - Product Standard: product-standard.md
   - Installed: installed.md
   - Install Test: install-test.md
+  - Self-update: self-update.md
+  - Local Names: local-names.md
   - Repo Check-up: checkup.md
   - Vision: vision.md
   - North Star: north-star.md
@@ -91,6 +95,7 @@ nav:
       - '0001: Runtime, UI frozen except settings (ADR 0002), maintain() (PANT-899)': decisions/0001-pant-899-runtime-ui-maintain.md
       - '0002: Settings screens and the look of the app': decisions/0002-vulcan-settings-ui.md
       - '0002 (superseded): Settings screen (PANT-3887)': decisions/0002-pant-3887-settings-screen.md
+      - '0004: Local names front door (PANT-4425)': decisions/0004-local-names-front-door.md
   - Plans:
       - 'Safe self-update (PANT-3798)': plans/self-update.md
       - 'Settings for every layer (PANT-3887)': plans/layer-settings.md

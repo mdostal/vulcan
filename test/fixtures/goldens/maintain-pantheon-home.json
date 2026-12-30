@@ -75,6 +75,20 @@
         "step": "protect-branches"
       },
       {
+        "check": "ways-of-working",
+        "expected": "current",
+        "actual": "missing",
+        "fixable": false,
+        "detail": ".claude/rules/pantheon-ways-of-working.md: run `vulcan baseline --apply` (or `vulcan nurse`) to open the PR"
+      },
+      {
+        "check": "uat-checklist",
+        "expected": "present",
+        "actual": "missing",
+        "fixable": false,
+        "detail": "docs/uat-checklist.md: run `vulcan baseline --apply` (or `vulcan nurse`) to open the PR"
+      },
+      {
         "fixable": false,
         "advisory": true,
         "check": "promotion-pr",
@@ -143,9 +157,32 @@
           "key": "links_optional",
           "label": "links optional",
           "status": "undeclared"
+        },
+        {
+          "key": "connections",
+          "label": "connections",
+          "status": "undeclared"
         }
       ],
       "meets": false
+    },
+    "localNames": {
+      "exempt": false,
+      "name": "node-app",
+      "nameSource": "repo name",
+      "findings": [
+        {
+          "check": "no-name",
+          "actual": "no local_names block",
+          "detail": ".pHive/project-profile.yaml has no `local_names: { name }`"
+        }
+      ],
+      "scanned": {
+        "files": 2,
+        "total": 2
+      },
+      "onList": "not-running",
+      "unknown": []
     },
     "testPolicy": {
       "state": "checked",
@@ -252,6 +289,77 @@
       "known": true,
       "registered": true,
       "workingBranch": "dev"
+    },
+    "update": {
+      "state": "fail",
+      "checks": [
+        {
+          "check": "update.manifest",
+          "state": "fail",
+          "expected": "valid",
+          "actual": "missing or unreadable",
+          "fixable": true,
+          "step": "scaffold-update-contract"
+        },
+        {
+          "check": "update.config",
+          "state": "fail",
+          "expected": "valid",
+          "actual": "missing or unreadable",
+          "fixable": true,
+          "step": "scaffold-update-contract"
+        },
+        {
+          "check": "update.key",
+          "state": "fail",
+          "expected": "present",
+          "actual": "missing or unreadable",
+          "fixable": false
+        },
+        {
+          "check": "update.release-guard",
+          "state": "fail",
+          "expected": "registered",
+          "actual": "missing",
+          "fixable": true,
+          "step": "register-gate-steps"
+        },
+        {
+          "check": "update.restore-test",
+          "state": "fail",
+          "expected": "present",
+          "actual": "missing or unreadable",
+          "fixable": false
+        },
+        {
+          "check": "update.address",
+          "state": "fail",
+          "expected": "readable",
+          "actual": "missing or invalid address",
+          "fixable": false
+        },
+        {
+          "check": "update.signed",
+          "state": "unknown",
+          "expected": "verified",
+          "actual": "not checked",
+          "fixable": false
+        },
+        {
+          "check": "update.release-lag",
+          "state": "unknown",
+          "expected": 0,
+          "actual": "not checked",
+          "fixable": false
+        },
+        {
+          "check": "update.lag",
+          "state": "unknown",
+          "expected": "current",
+          "actual": "not checked",
+          "fixable": false
+        }
+      ]
     }
   },
   "stderr": "",
@@ -287,6 +395,14 @@
       },
       {
         "check": "branch-protection.dev",
+        "status": "blocking"
+      },
+      {
+        "check": "ways-of-working",
+        "status": "blocking"
+      },
+      {
+        "check": "uat-checklist",
         "status": "blocking"
       },
       {
@@ -485,11 +601,41 @@
       "bin": "gh",
       "argv": [
         "api",
+        "repos/mdostal/node-app/contents/.claude/rules/pantheon-ways-of-working.md?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
         "repos/mdostal/node-app/contents/.pHive/project-profile.yaml?ref=dev",
         "--jq",
         ".content"
       ],
       "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/.pHive/project-profile.yaml?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/src/index.js?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 0
     },
     {
       "bin": "gh",
@@ -549,6 +695,26 @@
         ".[] | select(.pull_request == null) | .html_url"
       ],
       "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/update.config.json?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/release.json?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
     }
   ],
   "pushes": [],

@@ -1,0 +1,15 @@
+id: ln-02-shared-piece
+epic: vulcan-local-names
+title: Shared piece - lib/local-names (list, front door, app helper) with tests for every Done-when box it can prove on one machine
+status: in_progress
+ticket: PANT-4425 (branch pant-4425-local-names; pantheon-build-hive)
+depends_on: [ln-01-contract]
+acceptance_criteria:
+  - "Code follows docs/local-names.md v1, including G2 (/run/user/<uid> fallback) and G3 (alive pid + old + failed health twice = stale)"
+  - "Test: two app servers plus an unrelated server on 127.0.0.1:3000 run at once; both answer by name through the front door and the port-3000 server is untouched"
+  - "Test: two installs of one product get <base> and <base>-2"
+  - "Test: a crashed app's entry (dead pid, and a pid reused by an unrelated process) does not block the name"
+  - "Test: a WebSocket echo and a chunked/SSE stream pass through, first chunk arrives before the last is written"
+  - "Test: foreign Host -> 421 at the front door and at the app; another uid -> 403 (Linux, sudo -u nobody, skipped with a reason when no sudo); the front door and apps listen on loopback only (a non-loopback address of the box gets connection refused)"
+  - "Test: with the front door stopped each app answers at its direct address"
+  - "Zero runtime dependencies; scripts/verify passes"

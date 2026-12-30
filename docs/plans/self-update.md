@@ -1,28 +1,29 @@
-# Plan: safe self-update for every product (PANT-3798, #64)
+# Plan: safe self-update for every product (#64)
 
-- **Status:** Proposed. Nothing here is built yet.
-- **Ticket:** PANT-3798 / [mdostal/vulcan#64](https://github.com/mdostal/vulcan/issues/64)
+- **Status:** Planned. The epic is `.pHive/epics/vulcan-self-update/`, and each story has a build ticket. Nothing is built yet.
+- **Tickets:** PANT-3798 (first plan), PANT-4429 (grill, update, tickets) / [mdostal/vulcan#64](https://github.com/mdostal/vulcan/issues/64)
+- **Grill record:** `.pHive/epics/vulcan-self-update/docs/grill-record.md` (G1 to G14). It was grilled against the owner's decision of 2026-12-30 (newest comment on #64).
 - **First adopter:** [mdostal/gigradar#667](https://github.com/mdostal/gigradar/issues/667)
-- **Related:** #61 (dev to main promotion), #62 (fleet-wide baseline check)
+- **Related:** #61 (dev to main promotion), #62 (fleet-wide check, now `vulcan fleet`), #134 (local names), #135 (connections), #136 (installed means installed)
 
-This is the plan the ticket asks for before anybody builds it. It covers the standard, the manifest format, how the work splits into stories, and the decisions the operator has to make first. The standard and manifest sections are written so they can become `docs/self-update.md` once the decisions are made.
+The owner decided on 2026-12-30: every product updates itself, so new releases reach installed copies without anybody doing it by hand. This plan covers the standard, the manifest and status formats, how the work splits into stories, and the decisions taken. The standard and manifest sections become `docs/self-update.md` in story su-01.
 
 ## What exists today
 
-Checked on `dev` at `c222cfe`:
+Checked on `dev` at `f41bc57`:
 
 - `vulcan provision` (`lib/provision.mjs`) creates the repo, `dev`, branch policy, the Multica registration and the Pantheon gate entry. It writes no release or update files into the product.
-- `vulcan maintain` (`lib/maintain.mjs`) checks one repo for branch policy, `.github/workflows` and `gate_steps`. It reads live state through `gh api` and the pantheon-v2 checkout. It has no update checks.
-- `vulcan baseline` (`lib/fleet-baseline.mjs`) walks the fleet from `pantheon.gods.yaml` plus `multica repo list`, but checks only the ways-of-working files.
-- GitHub Actions is not used (PANT-2260). The merge gate is Pantheon's `gate_steps`, run locally. So nothing in this plan may rely on Actions, and that rules out GitHub artifact attestations, which need an Actions OIDC token.
-- ADR 0001 keeps Vulcan a one-shot runner and freezes `web/`, `server/` and `src-tauri/`. Vulcan provisions and audits. It should not become the runtime that lives inside every product.
-- gigradar already has a desktop updater (`src-tauri/src/updater.rs`, per #667) and an install that ran 665 commits behind `dev`. That is the gap this fixes.
+- `vulcan maintain` (`lib/maintain.mjs`) checks one repo. `vulcan fleet` (`lib/fleet-check.mjs`) runs baseline and maintain over every repo. Neither has update checks.
+- GitHub Actions is not used (PANT-2260). The merge gate is Pantheon's `gate_steps`, run locally. Nothing here may rely on Actions.
+- ADR 0001 keeps Vulcan a one-shot runner. Vulcan provisions and audits. It does not become the runtime inside every product.
+- **Sosia already does most of this** (`mdostal/sosia` `src/app/update.ts`, `CONTRIBUTING.md` "Making a release"): a `pantheon.release/v1` manifest signed with Ed25519, `files[]` with hashes, `breaking_versions`, `min_from`, an off switch, and a release script run on the owner's machine. The shared core is extracted from it rather than written again.
+- gigradar ships Tauri updater releases (`latest.json`, `*.app.tar.gz.sig`) on GitHub Releases. It is public, so they download without signing in.
 
 ## The standard
 
 ### Release manifest
 
-Every release ships one file, `release.json`, attached to the release and also committed at the release tag. Draft schema `pantheon.release/v1`:
+Every release carries `release.json` and `release.json.sig` beside the files it ships. Schema `pantheon.release/v1`, with the fields Sosia already writes as the core:
 
 ```json
 {
@@ -42,70 +43,83 @@ Every release ships one file, `release.json`, attached to the release and also c
   ],
   "min_from": "1.5.0",
   "data_reversible": false,
+  "checks": { "gate": "passed", "steps": ["verify", "release-guard"] },
+  "breaking_versions": ["1.2.0", "1.8.0"],
+  "files": [{ "name": "gigradar-1.8.0.tgz", "sha256": "…64 hex…", "size": 1234567 }],
   "migrations": ["0012_inbox"],
-  "checks": {
-    "gate": "passed",
-    "gate_run": "pantheon gate run id",
-    "steps": ["test", "typecheck", "evals"]
-  },
   "surface": "surface.json"
 }
 ```
 
 Rules:
 
+- **Required:** everything above except `migrations`, `surface` and `checks.gate_run`, which are optional. A Sosia manifest is valid v1 as it is (grill G3).
 - `kind` is `easy` or `breaking`. Anything else, a missing manifest, a bad signature or a schema error means **breaking**.
 - `breaks` must be non-empty when `kind` is `breaking`, and each entry needs a `plain` sentence. That sentence is what the person sees.
-- `min_from` is the oldest version that can update straight to this one. Older installs must step through an intermediate release.
-- `data_reversible: false` means a rollback needs the snapshot, not just the previous binary.
+- `min_from` is the oldest version that can update straight to this one. Older installs take an intermediate release first.
+- `data_reversible: false` means a rollback needs the snapshot, not just the previous program.
 - `checks.gate` must be `passed`. The updater never offers a release without it.
-- `surface` points to the release surface file the release guard compares (see below).
+- `breaking_versions` lists every breaking release so far, this one included if it is breaking. The release script copies it forward from the previous release and refuses to release when it can't read it. The release guard fails when it shrinks (G4).
+- `files` names every file the release ships, with `sha256` and `size`. The updater refuses a file that doesn't match.
+
+### Signing (D1)
+
+- One Ed25519 key per product. The release script signs the exact bytes of `release.json` into `release.json.sig` (base64).
+- The public half ships in the product (path declared in `update.config.json`, e.g. `src/app/update-key.pem`). Until it is there, the product doesn't look for releases.
+- The private half lives in Portunus and is read at release time. It is never written into a repo or printed.
+- **Rotation:** a release signed by the old key ships the new public key. Losing a key strands every installed copy, so `keygen` refuses to overwrite and the rotation path is tested (G13).
+
+Installed copies need no git, no tags and no extra tool. Node's `crypto` verifies Ed25519.
 
 ### Finding a release
 
-- The channel is the product's GitHub Releases on tags cut from `main` (depends on #61). A `prerelease` flag makes a beta channel later if it is wanted.
-- The product checks the channel on start and on a timer, and says so in its own UI. It never downloads code it has not verified.
-- Verified means: the tag is signed by a key in the product's `allowed_signers`, and `release.json` matches the tag's commit. The signing mechanism is decision D1.
+- Releases come from `main` (D3). Promotion to `main` is a human merge (#61 option A), and making the release stays a hand step after it (`scripts/release --publish`), as in Sosia. `maintain` reports a `main` that is ahead of the newest release (G12).
+- The release address is configuration (`update.config.json` `release.address`). Public repos use `https://github.com/<owner>/<repo>/releases/latest/download/`.
+- **Private repositories** get no updates and report `update.address`. Each requires a disclosure review and separate owner approval before going public. See [D7](../self-update.md#release-visibility-d7).
+- The product looks on start and on a timer, when the off switch is on. It fetches `release.json` and its `.sig` (two requests) and verifies them before reading anything else.
 
 ### Classifying a jump
 
-The updater reads every manifest between the installed version and the target:
+From the newest manifest alone:
 
-- One `breaking` in the range makes the whole update breaking. The person sees every `breaks` entry in the range.
-- If the installed version is older than the target's `min_from`, the updater stops at the newest release that accepts it, then continues from there.
-- A gap in the chain (a release with no manifest) is breaking.
+- The update is breaking when the target is breaking, or any version in `breaking_versions` is above the installed version and at or below the target. The person sees the target's `breaks`, plus one line per skipped breaking version.
+- If the installed version is older than the target's `min_from`, the updater tells the person to take an intermediate release first, and does so by itself for easy steps.
+- An installed version that is newer than the target, or a manifest for another product, is refused.
 
-### The two flows
+### The two flows (D4)
 
-|            | Easy                                                        | Breaking                                                            |
-| ---------- | ----------------------------------------------------------- | ------------------------------------------------------------------- |
-| UI         | Update button                                               | "This will break X" in plain words, then Confirm                    |
-| Before     | Keep the previous version on disk                           | Wait until idle, take and verify a snapshot (data, config, version) |
-| Steps      | Fetch, verify, build beside the running copy, swap, restart | Stop, fetch, verify, build, migrate, start                          |
-| After      | Health check                                                | Health check                                                        |
-| On failure | Swap back to the previous version                           | Restore the snapshot and the previous version                       |
+|            | Easy                                                                         | Breaking                                                         |
+| ---------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Who starts | **The updater, by itself, when the product is idle**                         | The person, after "This will break X" in plain words and Confirm |
+| Before     | Keep the previous version on disk                                            | Wait until idle, take and verify a snapshot (data, config, version) |
+| Steps      | Fetch, verify, build beside the running copy, swap, restart                   | Stop, fetch, verify, build, migrate, start                       |
+| After      | Health check, then a one-time notice: "Updated to 1.7.3: <summary>"           | Health check, then the same notice                               |
+| On failure | Swap back to the previous version and say so                                 | Restore the snapshot and the previous version, and say so        |
 
-Shared rules:
-
-- **Idle first.** The product reports busy work (running jobs, unsaved input, recordings). The updater waits, or asks, and never restarts mid-work.
-- **Health decides.** After restart the product's health check runs within a time limit. Failure rolls back on its own and records why.
-- **Status is separate from merged code.** Every product exposes: installed version, newest verified version, newest merged commit on the working branch, last update result and time, and whether a restore point exists.
-- **Snapshots** are kept for a configured time (default proposed: 14 days, at least the last one). Secrets stay as references or stay encrypted as they already are. Nothing is written in plain text. Restoring is part of the test suite.
+- **Auto-install needs the guard.** An easy release installs by itself only when its `checks.steps` contains `release-guard`. Otherwise it is offered with a button (no snapshot needed) (G6).
+- **Off switch.** Per install (`settings.json` `updates: false`, Sosia's meaning): no looking, no download, no install. It never deletes a restore point (G7).
+- **Idle first.** The product's `busy()` hook reports running jobs, unsaved input and recordings. The updater waits and never restarts mid-work. A breaking update the person confirmed while busy waits for idle too.
+- **Health decides.** After restart the product's health check runs within a time limit. Failure rolls back by itself and records why.
+- **Snapshots** are kept 14 days and always at least the newest (D5), configurable per product. Secrets stay as references or stay encrypted as they already are. Restoring is part of the test suite.
+- **Hosted products** (D6): there's no per-person button. Easy releases apply for everybody when idle. Breaking ones are announced to tenants in advance and confirmed by the operator, with one snapshot per tenant and a restore per tenant on failure.
 
 ### Update status contract
 
-Each product exposes the same status, so `maintain` and the board can read it:
+Each product exposes the same status (`schemas/update-status.v1.json`), so `maintain`, the board and #136's installed check read one format (G9):
 
-- Services and containers: `GET /.well-known/pantheon-update` returning JSON.
-- Desktop and CLI-only installs: the same JSON in a file under the product's data dir (`update-status.json`).
+- Services and containers: `GET /.well-known/pantheon-update`, returning JSON.
+- Desktop and CLI-only installs: the same JSON in `update-status.json` under the product's data dir.
 
 ```json
 {
+  "schema": "pantheon.update-status/v1",
+  "updates": "on",
   "installed": "1.7.2",
   "latest": "1.8.0",
   "latest_kind": "breaking",
   "merged": "dev@4b1d0aa",
-  "last_result": { "at": "2026-12-28T10:00:00Z", "from": "1.7.1", "to": "1.7.2", "outcome": "ok" },
+  "last_result": { "at": "2026-12-28T10:00:00Z", "from": "1.7.1", "to": "1.7.2", "outcome": "ok", "how": "auto" },
+  "notice": { "version": "1.7.2", "summary": "Faster scans.", "shown": false },
   "restore_point": {
     "version": "1.7.1",
     "taken_at": "2026-12-28T09:59:12Z",
@@ -114,94 +128,108 @@ Each product exposes the same status, so `maintain` and the board can read it:
 }
 ```
 
-## What Vulcan builds
+`outcome` is `ok`, `rolled_back` or `failed`. `how` is `auto` or `confirmed`. The product shows `notice` once, then sets `shown: true` (G8).
 
-### 1. Template, through `provision`
+## What gets built
 
-A new provisioning step, `scaffold-update-contract`, opens a PR on the product's working branch with:
+### 1. Standard and schemas (Vulcan)
 
-- `release.json` (starting at `0.1.0`, `easy`) and a `scripts/release` that writes the manifest and the surface file, signs the tag and creates the release.
-- `scripts/release-surface` stub that prints the product's surface (see the guard).
-- `update.config.json` declaring the product's shape (service, container, desktop, hosted), its health check, its busy check, and its snapshot and restore commands.
-- A `release-guard` gate step added to `gate_steps` through the existing `register-gate-steps` path.
+`docs/self-update.md`, `schemas/release.v1.json`, `schemas/update-status.v1.json`, and `lib/release-manifest.mjs` with `validateReleaseManifest()` and `validateUpdateStatus()`. Vulcan's own audit and guard use them.
 
-It follows the existing step style: probe first, idempotent, a PR rather than a push. `vulcan import` gets it too, off by default like the other seeding steps.
+### 2. Shared updater (D2)
 
-### 2. Shared updater
+A new private repo (working name `mdostal/updater`), provisioned through `vulcan provision`, so it is outside each product and outside Vulcan's run (ADR 0001). Products depend on it as a git dependency pinned to a release tag. A public npm package would make it public, so that waits for the owner.
 
-One updater that products adopt instead of writing their own. It has one core and thin adapters per shape:
+- **Core**, extracted from Sosia's `update.ts`: verify, judge, `checkFile`, look (with an injected `get`), the off switch, the release command (`keygen`, `keygen --rotate`, `release`, `release --publish`), and the flow orchestration (idle, snapshot, swap, health, rollback, retention, status contract, notice).
+- **Service adapter** (one machine): builds beside the running copy, swaps a `current` symlink, restarts through the product's supervisor, and moves every process on the same data together.
+- **Later, when a product of that shape adopts** (su-10): a container adapter, a desktop adapter (Tauri keeps its own bundle signature, and the core's verdict decides first, G11) and a hosted adapter.
 
-- **Core** (manifest fetch, signature check, range classification, snapshot and restore orchestration, health and rollback, status contract). Node, since most products are Node.
-- **Service on one machine:** builds the new version beside the running one, swaps a `current` symlink, restarts through the product's supervisor (launchd or systemd), and moves every process on the same data together (gigradar's dashboard, scheduler and MCP server).
-- **Container:** pulls the new image by digest, snapshots the volume, starts the new container, health check, then removes the old one or brings it back.
-- **Desktop app (Tauri):** keeps Tauri's updater for the binary download and swap, but takes the verdict (easy or breaking, allowed or not) and the snapshot from the core, through a small sidecar or a Rust port of the classifier. gigradar's `updater.rs` moves onto this.
-- **Hosted web app:** no button. The operator runs the update for everybody. The core takes a snapshot per tenant, shows tenants a notice for breaking releases in advance, and restores per tenant on failure.
+Products supply hooks: `busy()`, `snapshot()`, `restore()`, `migrate(from, to)`, `health()`.
 
-Products supply only hooks: `busy()`, `snapshot()`, `restore()`, `migrate(from, to)`, `health()`. Where the updater lives is decision D2.
+### 3. Release guard (Vulcan)
 
-### 3. Release guard
+`vulcan release-guard` (a CLI command and a gate step) compares the previous release's surface with the candidate's:
 
-`vulcan release-guard` (a CLI command, runnable as a gate step) compares the surface of the previous release with the candidate:
+- **Config keys:** from the config schema, or the keys `scripts/release-surface` prints.
+- **API routes:** method and path.
+- **MCP tools:** names and required input fields.
+- **Stored data:** a schema version, plus one real test where the previous release opens data the candidate wrote.
+- **`breaking_versions`:** never shrinks.
 
-- **Config keys:** from the product's config schema, or the keys `scripts/release-surface` prints.
-- **API routes:** method and path, from an OpenAPI file or the surface script.
-- **MCP tools:** names and required input fields, from `tools/list`.
-- **Stored data:** a schema version, plus one real test: the previous release opens a database written by the candidate (and the candidate opens the previous one). gigradar's `schema.ts` has no schema version yet, so gigradar adds one first.
+It fails when anything was removed or renamed, or a required field was added, and the manifest says `easy`. An empty surface also fails. A release marked `breaking` passes only if `breaks` names what changed.
 
-It fails when anything was removed or renamed, or a required field was added, and the manifest says `easy`. Additions are fine. A release marked `breaking` passes, but only if `breaks` names what changed.
+### 4. Template through `provision`
 
-### 4. Audit, through `maintain`
+The `scaffold-update-contract` step opens a PR on the product's working branch with:
 
-New `maintain` checks, one finding each, same shape as today's:
+- `release.json` starting at `0.1.0`, `easy`
+- `update.config.json`: shape, release address, public key path, health, busy, snapshot and restore
+- the updater dependency
+- a `scripts/release-surface` stub
+- a `release-guard` gate step, through `register-gate-steps`
 
-| Check                  | Expected                                                                                                      | Fixable                            |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| `update.manifest`      | `release.json` on the working branch, valid against the schema                                                | yes: `scaffold-update-contract` PR |
-| `update.config`        | `update.config.json` with shape, health, busy, snapshot and restore                                           | yes: same PR                       |
-| `update.release-guard` | `release-guard` in `gate_steps`                                                                               | yes: `register-gate-steps`         |
-| `update.restore-test`  | a test that restores a snapshot, named in `update.config.json`                                                | no                                 |
-| `update.signed`        | the newest release tag is signed by an allowed key                                                            | no                                 |
-| `update.lag`           | installed version (status contract, when reachable) is not behind the newest release by more than a threshold | no                                 |
+It probes first, is idempotent, and opens a PR rather than pushing. `vulcan import` gets it too, off by default.
 
-Exempt products (libraries, one-off tools) declare `"exempt": "<reason>"` in `update.config.json` or in their `pantheon.gods.yaml` entry. `maintain` reports them as exempt with the reason. The fleet-wide listing rides on #62's fleet command rather than a second walker.
+### 5. Audit through `maintain` and `fleet`
 
-## Stories, in order
+| Check                  | Expected                                                                       | Fixable                            |
+| ---------------------- | ------------------------------------------------------------------------------ | ---------------------------------- |
+| `update.manifest`      | `release.json` on the working branch, valid v1                                 | yes: `scaffold-update-contract` PR |
+| `update.config`        | `update.config.json` with shape, address, key, health, busy, snapshot, restore | yes: same PR                       |
+| `update.key`           | the public key file named in the config exists                                 | no                                 |
+| `update.address`       | the release address answers without signing in                                 | no                                 |
+| `update.release-guard` | `release-guard` in `gate_steps`                                                | yes: `register-gate-steps`         |
+| `update.restore-test`  | a restore test named in `update.config.json` exists                            | no                                 |
+| `update.signed`        | the newest release's `release.json.sig` verifies against the shipped key       | no                                 |
+| `update.release-lag`   | `main` has no commits after the newest release's `commit`                       | no                                 |
+| `update.lag`           | a reachable installed copy is not behind the newest release by more than a threshold | no                         |
 
-Each is one small PR. Later ones depend on earlier ones.
+Exempt products (libraries, one-off tools) declare `"exempt": "<reason>"` in `update.config.json` or their `pantheon.gods.yaml` entry. `vulcan fleet` lists the update state of every product from the same checks.
 
-1. **Standard and schema** (Vulcan): `docs/self-update.md`, `schemas/release.v1.json`, `schemas/update-status.v1.json`, and a `validateReleaseManifest()` in `lib/`. Needs D1 to D3 answered.
-2. **Classifier** (shared updater core): range classification, `min_from` stepping, "missing means breaking". Pure functions, fully unit tested.
-3. **Release guard** (Vulcan): `vulcan release-guard`, surface diff, with tests for a renamed config key, a removed route, a removed MCP tool and an unreadable schema, each labelled easy.
-4. **Updater core and service adapter**: fetch, verify, snapshot, swap, health, rollback, status contract. Test with a fixture product in a temp dir: an easy update, a breaking update, and a deliberately broken release that rolls back with its data intact.
-5. **Provision template** (Vulcan): `scaffold-update-contract` step and the `release-guard` gate step. Test: a freshly provisioned fixture product runs story 4's easy and breaking tests.
-6. **maintain checks** (Vulcan): the table above, plus exemptions.
-7. **gigradar adoption** (gigradar#667): schema version, hooks, service adapter, desktop updater moved onto the core, dashboard status and Restore button.
-8. **Container, desktop and hosted adapters**: one story each, picked up when a product of that shape adopts.
-9. **Fleet rollout**: run the audit over the fleet (through #62) and open one issue in each product that lacks the contract, unless it is exempt.
+## Stories and tickets
 
-## Done when (from the ticket), mapped to stories
+The epic lists them in `.pHive/epics/vulcan-self-update/epic.yaml`. Each story is one PR with its own build ticket, and later ones are blocked by earlier ones.
+
+| Story | What                                                                                         | Blocked by          |
+| ----- | -------------------------------------------------------------------------------------------- | ------------------- |
+| su-01 | Standard, schemas and validators (Vulcan)                                                    | none                |
+| su-02 | Updater repo and core: verify, judge, look, off switch (extracted from Sosia)                | su-01               |
+| su-03 | Release guard (Vulcan)                                                                       | su-01               |
+| su-04 | Release command: keygen, rotation, sign, `breaking_versions` carried forward, `checks.steps` | su-02               |
+| su-05 | Flows and the service adapter: auto easy, confirmed breaking, snapshot, health, rollback, status, notice | su-02       |
+| su-06 | Provision template (`scaffold-update-contract`) and the guard gate step; a provisioned fixture does both updates | su-03, su-04, su-05 |
+| su-07 | `maintain` and `fleet` update checks                                                         | su-01, su-06        |
+| su-08 | Publish signed releases in each product’s public GitHub repository                                   | su-02               |
+| su-09 | Fleet rollout: one issue in each product missing the contract                                | su-07               |
+| su-10 | Container, desktop and hosted adapters (backlog until a product of that shape adopts)        | su-05               |
+
+## Done when (from #64), mapped to stories
 
 | Criterion                                                                 | Story       |
 | ------------------------------------------------------------------------- | ----------- |
-| Standard and manifest format in `docs/`                                   | 1           |
-| A newly provisioned product does an easy and a breaking update, in a test | 4, 5        |
-| A broken release rolls back by itself with data intact                    | 4           |
-| The release guard catches a breaking change labelled easy                 | 3           |
-| `vulcan maintain` lists the update state of every product                 | 6, with #62 |
-| An issue exists in each product that is missing it                        | 9           |
+| Standard and manifest format in `docs/`                                   | su-01       |
+| A newly provisioned product does an easy and a breaking update, in a test | su-05, su-06 |
+| A broken release rolls back by itself with data intact                    | su-05       |
+| The release guard catches a breaking change labelled easy                 | su-03       |
+| `vulcan maintain` lists the update state of every product                 | su-07       |
+| An issue exists in each product that is missing it                        | su-09       |
 
-## Decisions needed before building
+## Decisions
 
-- **D1. Signing.** Proposed: SSH-signed git tags (`git tag -s` with `gpg.format=ssh`), verified against an `allowed_signers` file shipped in the product, with `release.json` hashed into the tag message. No new tooling and no Actions. Alternatives: minisign over `release.json`, or Sigstore keyless (needs an OIDC identity outside Actions). Also: which key signs (the operator's, or a release key held on dragon where the gate runs)?
-- **D2. Where the updater lives.** Proposed: a new repo (working name `mdostal/updater`, or a god if the operator wants one) holding the core and adapters, published as an npm package and a Rust crate. Keeping it out of Vulcan respects ADR 0001: Vulcan provisions and audits, it does not run inside products. Alternative: a `packages/updater` folder in Vulcan.
-- **D3. Release channel.** Proposed: GitHub Releases on tags cut from `main`. That ties this to #61: if promotions to `main` stay human-merged (#61 option A), every release is human-approved too. Is that intended, or should releases come from `dev`?
-- **D4. Do easy updates ever apply on their own?** The ticket says an Update button. Proposed: always a click for now, with an opt-in "apply easy updates when idle" setting later.
-- **D5. Snapshot retention default.** Proposed: 14 days and at least the newest snapshot, configurable per product.
-- **D6. Hosted products.** Which products count as hosted web apps (for the per-tenant flow), and who confirms a breaking update for them: the operator, or each tenant admin?
+| #   | Decision                                                                                                                                      | From                      |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| D1  | Ed25519 over the bytes of `release.json`, file hashes in the manifest, public key in the product, one key per product, private half in Portunus | #64 newest comment, G2, G13 |
+| D2  | One shared updater in its own private repo, outside products and outside Vulcan's run, core extracted from Sosia                               | #64 newest comment        |
+| D3  | Releases from `main`; making the release stays a hand step after the promotion merge                                                          | #64 newest comment, G12   |
+| D4  | Easy updates install by themselves when idle and say so afterwards; breaking ones ask; off switch stays                                        | owner, 2026-12-30         |
+| D5  | Snapshots 14 days, always at least the newest                                                                                                  | #64 newest comment        |
+| D6  | Hosted: easy ones apply when idle; breaking ones are announced to tenants and confirmed by the operator                                        | plan proposal             |
+| D7  | MIT source and signed releases share the product’s public GitHub repository. Private repositories get no updates.                              | su-08, G5                 |
 
 ## Risks
 
-- **Surface extraction is per product.** The guard is only as good as `scripts/release-surface`. Mitigation: start with config, routes and MCP tools, which most products can list from code, and make an empty surface fail the guard.
-- **Data back-compat is the hard part.** Products without a schema version (gigradar today) can't pass the stored-data check until they add one. That is intended: until then their releases count as breaking.
-- **Long-running work.** Busy checks are product code. A product that reports idle wrongly can still restart mid-work. Story 4's tests include a busy fixture to keep the contract honest.
-- **Hive constraints.** None of this needs heavy builds on hive; the fixture-product tests are small temp-dir runs.
+- **Surface extraction is per product.** The guard is only as good as `scripts/release-surface`. Mitigation: start with config, routes and MCP tools, and fail an empty surface.
+- **Data back-compat is the hard part.** Products without a schema version can't pass the stored-data check until they add one. Until then their releases count as breaking, and nothing installs by itself.
+- **A wrong idle report** still restarts mid-work. su-05's tests include a busy fixture.
+- **Key loss is permanent** for installed copies. Mitigation: Portunus, refuse-to-overwrite, tested rotation.
+- **Hive constraints.** The fixture-product tests are small temp-dir runs with no heavy builds.
