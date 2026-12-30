@@ -16,7 +16,7 @@ Claims below were checked against the live resources named in each finding, not 
 | G2  | Decision replaced  | D1: the plan proposes SSH-signed tags; the comment proposes Ed25519 over `release.json`, as Sosia does it | Adopted: Sosia's scheme             |
 | G3  | Hidden assumption  | `pantheon.release/v1` is already in use: Sosia defines it in code         | The v1 schema must accept Sosia's manifest as it is |
 | G4  | Hidden assumption  | Reading "every manifest in the range" costs one request per release       | Adopted Sosia's cumulative `breaking_versions` |
-| G5  | Gap                | Private repos: an installed copy can't fetch their releases               | Release address is configuration. **Owner question** (making something public) |
+| G5  | Gap                | Private repos: an installed copy can't fetch their releases               | D7 requires a public product repository |
 | G6  | Tension            | Auto-installing easy updates makes a wrongly labelled "easy" more dangerous | Auto-install only when the release guard ran on it |
 | G7  | Vocabulary         | "Off switch": stops looking, or only stops installing?                    | Sosia's meaning: off stops looking and installing |
 | G8  | Gap                | "Says so afterwards" has no place in the status contract                  | Added `notice` to the status contract |
@@ -60,21 +60,15 @@ If Vulcan's JSON schema made those required, the first product built to the stan
 
 The plan reads every manifest between the installed and the target version. Sosia's manifest carries `breaking_versions`, every breaking release so far, so `judge` (`update.ts:116-123`) sees a skipped breaking release from the newest manifest alone. Adopted. One rule is added: the release script copies the previous release's `breaking_versions` forward and refuses to release when it can't read them. The release guard fails when the list shrinks.
 
-### G5 — Private repos (owner question)
+### G5 — Release visibility (resolved 2026-12-30)
 
-The comment: *"a product whose repository is private ... an installed copy finds no update there."* Checked on 2026-12-30:
-
-- `mdostal/gigradar` is public. `https://github.com/mdostal/gigradar/releases/latest/download/latest.json` answers 200 with no sign-in.
-- `mdostal/sosia` is private. Its `releases/latest/download/release.json` answers 404 with no sign-in. (Sosia has no releases yet either, so the 404 doesn't prove which cause wins.)
-- `gh repo list mdostal`: 60 private and 40 public repos.
-
-Options:
-
-1. **A release place on the owner's own network** (served from the gate host, reachable over the private network). Nothing becomes public. Installed copies off that network get no updates.
-2. **A public release-only repository** (per product, or one shared repository) that holds only the signed files. This makes each product's built program public, which for a JS product is close to its source.
-3. **A read token shipped in each installed copy.** That is a secret in plain text on every install, which the standard forbids. Rejected.
-
-Resolution: the core takes the release address from `update.config.json` (`release.address`), as Sosia's `look` already takes `address`. Public repos use GitHub Releases. Which place private products use is **for the owner to decide**, because option 2 makes something public. Story su-08 holds that decision and blocks no other story. Until it is answered, a private product's audit reports `update.address`: no readable release place.
+A private repository can accept an authenticated upload that an installed copy
+cannot read. A missing release also returns 404, so the publisher checks
+repository visibility directly. A private host would limit reach, a separate
+release repository would split distribution, and an installed token would
+expose a secret. The owner chose the product’s own public MIT repository.
+Sosia is public. Each other private repository needs its own review and owner
+approval. Until then, report `update.address` and leave updates unavailable.
 
 ### G6 — Auto-install raises the cost of a wrong "easy"
 
@@ -122,4 +116,4 @@ Done-when needs: the standard, a provisioned product doing easy and breaking upd
 | D4  | Easy updates install by themselves when idle and say so afterwards; breaking ones ask; off switch stays | owner decision 2026-12-30 |
 | D5  | Snapshots kept 14 days, always at least the newest                                                     | #64 newest comment |
 | D6  | Hosted: the operator runs the update; easy ones apply when idle, breaking ones are announced to tenants and confirmed by the operator | proposal, taken from the plan |
-| D7  | **Open, owner:** where private products put their releases (G5)                                        | su-08 |
+| D7  | MIT source and signed releases share the product’s public GitHub repository. Private repositories get no updates. | su-08 |
