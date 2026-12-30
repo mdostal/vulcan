@@ -61,7 +61,9 @@ resolve it the same way:
 1. `$LOCAL_NAMES_DIR`, when set (tests and packaging only);
 2. **Linux:** `$XDG_RUNTIME_DIR/local-names` when `XDG_RUNTIME_DIR` is set (it is cleared at
    logout, so leftovers from a crash do not outlive the session); otherwise
-   `${XDG_STATE_HOME:-$HOME/.local/state}/local-names`;
+   `/run/user/<uid>/local-names` when `/run/user/<uid>` exists and belongs to the user (so an app
+   started without `XDG_RUNTIME_DIR`, from cron or a bare launcher, still finds the same list);
+   otherwise `${XDG_STATE_HOME:-$HOME/.local/state}/local-names`;
 3. **macOS:** `$HOME/Library/Application Support/local-names`;
 4. **Windows:** `%LOCALAPPDATA%\local-names`.
 
@@ -110,6 +112,10 @@ Readers **must** ignore unknown fields, so later versions can add some without a
   over. It tells the person, picks the next name (section 2) or runs at its direct address.
 - If the file exists and its `pid` is gone, the entry is stale. The app removes it and claims the
   name.
+- If the `pid` is alive but belongs to a different program (the system gave a crashed app's
+  number to something else), the entry is stale too. A claimer treats an entry as stale when its
+  `started_at` is more than 30 seconds old **and** its `health` check fails twice, one second
+  apart. The age rule protects an app that is still starting.
 - An app that restarts its own server inside the same process (same `pid` and `id`) may rewrite
   its entry.
 

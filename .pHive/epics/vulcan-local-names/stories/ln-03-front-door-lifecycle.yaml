@@ -1,0 +1,10 @@
+id: ln-03-front-door-lifecycle
+epic: vulcan-local-names
+title: Front door lifecycle - starts with the first app, `vulcan local-names` command, port 80 with one yes at install
+status: planned
+depends_on: [ln-02-shared-piece]
+acceptance_criteria:
+  - "startLocalApp({frontDoor: 'auto'}) starts the per-user front door as a detached process when none runs; a second app reuses it (one lock, one process)"
+  - "`vulcan local-names list` shows running entries with their address; `vulcan local-names front-door start|stop|status` works"
+  - "Linux: an opt-in install step grants cap_net_bind_service to the packaged front-door executable only (never node); without it the shared port 47080 is used and shown in the address (grill G7)"
+  - "A program already on port 80 is left alone and the front door uses the shared port (test)"

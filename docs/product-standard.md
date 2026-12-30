@@ -9,6 +9,14 @@ Every product Vulcan provisions or maintains is held to four rules (vulcan#71, P
 
 Libraries and one-off tools can be exempt, but only with a written reason.
 
+## Local names, no fixed ports
+
+Every product also follows [Local names](local-names.md) (vulcan#134, PANT-4428). It listens on
+loopback at a port the system picks, never on a default such as `3000`. It opens as
+`http://<name>.localhost` through the shared front door, writes its entry in the per-user list
+of running apps, and accepts only its own `Host`. It still works fully at its direct address
+when the front door is not running.
+
 ## Docs, licence and self-update
 
 The owner's answer to Q4 (2026-12-29, epic `vulcan-repo-checkup`) adds two more things every
