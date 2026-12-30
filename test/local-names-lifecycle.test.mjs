@@ -62,3 +62,17 @@ test(
     assert.notEqual(restarted.pid, process.pid);
   }
 );
+
+test('an unusable control path still leaves the direct address available', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'x'.repeat(110)));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const server = http.createServer((req, res) => res.end('direct'));
+  t.after(() => server.close());
+  const app = await startLocalApp(server, { name: 'sample', dir, frontDoor: 'auto' });
+  try {
+    assert.equal(app.address.named, false);
+    assert.equal(await (await fetch(app.address.url)).text(), 'direct');
+  } finally {
+    await app.stop();
+  }
+});
