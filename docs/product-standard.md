@@ -9,6 +9,12 @@ Every product Vulcan provisions or maintains is held to four rules (vulcan#71, P
 
 Libraries and one-off tools can be exempt, but only with a written reason.
 
+**Download** means more than a file to download: [Installed means installed](installed.md)
+says what an installed product does (a real app that stays, no fixed port, updates itself,
+finds the others, keeps its data apart, says what it is), and it is checked by evidence (a
+release with packages and a dated [install test](install-test.md) record), not by what the
+profile declares. `vulcan installed` reports it.
+
 ## Docs, licence and self-update
 
 The owner's answer to Q4 (2026-12-29, epic `vulcan-repo-checkup`) adds two more things every
