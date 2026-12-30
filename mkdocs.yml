@@ -85,6 +85,7 @@ nav:
   - Installed: installed.md
   - Install Test: install-test.md
   - A Product On This Computer: app.md
+  - Self-update: self-update.md
   - Local Names: local-names.md
   - Repo Check-up: checkup.md
   - Vision: vision.md
