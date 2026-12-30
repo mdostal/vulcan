@@ -4,6 +4,8 @@ import {
   INSTALLED_POINTS,
   INSTALL_TESTS_DIR,
   INSTALL_TEST_STEPS,
+  GAP_ISSUE_PREFIX,
+  fileInstalledGapIssues,
   formatInstalled,
   formatInstalledTable,
   installedGapIssue,
@@ -302,4 +304,43 @@ test('installedGapIssue names each missing or unproven piece; none for proven or
     { release: okRelease, records: records(record(), record({ platform: 'macos' })) }
   );
   assert.equal(installedGapIssue('a/b', proven), null);
+});
+
+test('fileInstalledGapIssues files once, skips repos with an open one, and refuses on unknown', () => {
+  const gap = readInstalled({}, { release: { state: 'missing' }, records: { state: 'missing' } });
+  const unk = readInstalled(
+    {},
+    { release: { state: 'unknown', why: 'x' }, records: { state: 'unknown', why: 'x' } }
+  );
+  const ex = readInstalled({ kind: 'tool', product_standard: { exempt_reason: 'cli' } });
+  const calls = [];
+  const run = (cmd, args) => {
+    calls.push(args.slice(0, 4).join(' '));
+    if (args[0] === 'issue' && args[1] === 'list') {
+      return args[3] === 'acme/old'
+        ? {
+            code: 0,
+            stdout: JSON.stringify([{ title: 'Installed means installed: stays', url: 'u1' }])
+          }
+        : { code: 0, stdout: '[]' };
+    }
+    return { code: 0, stdout: 'https://github.com/acme/new/issues/9\n' };
+  };
+  const rows = [
+    { slug: 'acme/new', installed: gap },
+    { slug: 'acme/old', installed: gap },
+    { slug: 'acme/unk', installed: unk },
+    { slug: 'acme/tool', installed: ex }
+  ];
+  const dry = fileInstalledGapIssues(rows, { run, dry: true });
+  assert.deepEqual(
+    dry.map((d) => d.action),
+    ['would file', 'exists', 'failed', 'none']
+  );
+  assert.ok(!calls.some((c) => c.startsWith('issue create')));
+  const res = fileInstalledGapIssues(rows, { run });
+  assert.equal(res[0].action, 'filed');
+  assert.equal(res[0].url, 'https://github.com/acme/new/issues/9');
+  assert.equal(calls.filter((c) => c.startsWith('issue create')).length, 1);
+  assert.ok(installedGapIssue('acme/new', gap).title.startsWith(GAP_ISSUE_PREFIX));
 });

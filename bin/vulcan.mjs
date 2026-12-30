@@ -70,7 +70,12 @@ import { oneShotResult } from '../lib/one-shot.mjs';
 import { GOD_PHASES, GOD_SHAPES } from '../lib/gods-yaml.mjs';
 import { runAgentsProvision } from '../lib/agent-provision.mjs';
 import { planReap, formatReapReport, DEFAULTS as REAP_DEFAULTS } from '../lib/reap.mjs';
-import { runInstalledCheck, formatInstalled, formatInstalledTable } from '../lib/installed.mjs';
+import {
+  runInstalledCheck,
+  formatInstalled,
+  formatInstalledTable,
+  fileInstalledGapIssues
+} from '../lib/installed.mjs';
 import {
   runSettingsSet,
   runAcceptDeviation,
@@ -407,6 +412,8 @@ Usage:
                    (latest release packages, .pHive/install-tests/ records on the working branch).
                    Each point is proven, declared (not checked), missing, exempt or unknown.
                    With no repos named, the fleet (same list as baseline). --table prints markdown.
+                   --issues-dry lists the gap issue each product would get; --file-issues files them
+                   on GitHub, one per repo, skipping a repo with an open "Installed means installed:" issue.
   vulcan reap      [--code-root <dir>] [--scratch-root <dir>] [--json] [--grace-days N] [--scratch-days N] [--cache-days N]
                    REPORT-ONLY: lists the linked worktrees under <code-root> whose PR is merged (or
                    closed for --grace-days, default 7), that have nothing unpushed (HEAD is the PR's
@@ -809,6 +816,21 @@ async function main() {
         run: defaultRun,
         resolveBranch: resolveWorkingBranch
       });
+      if (flags.has('--file-issues') || flags.has('--issues-dry')) {
+        // One GitHub issue per product with a gap, never twice (open title match).
+        const filed = fileInstalledGapIssues(rep.rows, {
+          run: defaultRun,
+          dry: !flags.has('--file-issues')
+        });
+        if (flags.has('--json')) out({ ...rep, issues: filed });
+        else
+          for (const f of filed)
+            console.log(
+              `${f.slug}: ${f.action}${f.url ? ` ${f.url}` : ''}${f.title ? ` (${f.title})` : ''}${f.detail ? ` (${f.detail})` : ''}`
+            );
+        if (filed.some((f) => f.action === 'failed')) process.exitCode = 1;
+        break;
+      }
       if (flags.has('--json')) out(rep);
       else if (flags.has('--table')) console.log(formatInstalledTable(rep.rows));
       else

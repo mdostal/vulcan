@@ -88,6 +88,8 @@ fleet (the same list as `vulcan baseline`). `--table` prints one markdown row pe
 A record that is not valid evidence (no date, a platform Vulcan does not know, `clean_system`
 not `true`, no version) is listed under `badRecords` and not counted.
 
-`lib/installed.mjs` also builds the one gap issue a product gets (`installedGapIssue`): it names
+`--issues-dry` lists the gap issue each product would get; `--file-issues` files them on GitHub,
+one per repo, and skips a repo that already has an open issue titled `Installed means installed: ...`.
+A repo with an `unknown` point is not filed (check again first). The issue (`installedGapIssue`) names
 each point that is `missing` or only `declared`, and nothing for `unknown` (that is checked
 again) or `exempt`.
