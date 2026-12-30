@@ -186,6 +186,26 @@
       "committed": true,
       "sha": "f257526",
       "detail": "repos.yaml committed as f257526 in <ROOT>/code/Dostal-Pantheon-Hive-v1 (local commit, not pushed)"
+    },
+    "suiteMap": {
+      "status": "proposed",
+      "stacks": [
+        "node"
+      ],
+      "suites": {
+        "unit": {
+          "command": "npm test",
+          "paths": [
+            "src/**",
+            "test/**"
+          ]
+        }
+      },
+      "force_all": [
+        "package.json"
+      ],
+      "smoke": "unit",
+      "notes": []
     }
   },
   "stderr": "",

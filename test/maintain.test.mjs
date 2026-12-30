@@ -1321,7 +1321,7 @@ test('vs-03 S-8: gate_steps without a verify step cannot lower the required merg
 // PANT-4224: the test policy is reported in its own section, advisory, so a
 // repo's existing gate_steps keep passing until it is migrated.
 test('test policy: suite map proposed, full-suite gate step reported, findings stay advisory', async () => {
-  const { run, pantheonHome } = fakeRemote({
+  const { run, calls, pantheonHome } = fakeRemote({
     gods: godsYaml(),
     tree: {
       'scripts/verify': '100755',
@@ -1332,6 +1332,8 @@ test('test policy: suite map proposed, full-suite gate step reported, findings s
     fileText: { 'package.json': JSON.stringify({ scripts: { test: 'node --test' } }) }
   });
   const rep = await maintain(SLUG, { run, pantheonHome });
+  assert.equal(calls.filter((c) => c[2]?.includes('/git/trees/dev?')).length, 1);
+  assert.equal(calls.filter((c) => c[2]?.includes('/contents/package.json?')).length, 1);
   assert.equal(rep.ok, true);
   assert.deepEqual(rep.findings, []);
   assert.equal(rep.testPolicy.state, 'checked');

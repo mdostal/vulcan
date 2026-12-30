@@ -32,6 +32,84 @@
           "ways-of-working:missing",
           "hive-config:missing"
         ],
+        "advisories": [
+          "test-policy:no-tests"
+        ],
+        "testPolicy": {
+          "state": "checked",
+          "enforce": "advisory",
+          "policy": {
+            "repo": "mdostal/pantheon-v2",
+            "enforce": "advisory",
+            "suites": null,
+            "force_all": [
+              "package-lock.json",
+              "pnpm-lock.yaml",
+              "yarn.lock",
+              "poetry.lock",
+              "uv.lock",
+              "requirements*.txt",
+              "pyproject.toml",
+              "package.json",
+              "tsconfig*.json",
+              "**/schema.*",
+              "**/migrations/**"
+            ],
+            "smoke": null,
+            "max_workers": 2,
+            "release_branch": "main",
+            "release_timezone": "America/Chicago",
+            "release_windows": [
+              "07:41",
+              "19:41"
+            ],
+            "full_suite_machines": null,
+            "source": {
+              "force_all": "defaults",
+              "max_workers": "defaults",
+              "release_branch": "defaults",
+              "release_timezone": "defaults",
+              "release_windows": "defaults"
+            },
+            "notes": []
+          },
+          "proposal": {
+            "status": "no-tests",
+            "stacks": [],
+            "suites": {},
+            "force_all": [],
+            "smoke": null,
+            "notes": [
+              "no tests found: nothing to put in an impacted or smoke run"
+            ]
+          },
+          "findings": [
+            {
+              "fixable": false,
+              "advisory": true,
+              "check": "test-policy.no-tests",
+              "expected": "tests the gate can run",
+              "actual": "none found",
+              "detail": "no test suite found (no recognized stack); add tests, then a suite map"
+            },
+            {
+              "fixable": false,
+              "advisory": true,
+              "check": "test-policy.suite-map",
+              "expected": "a suite map",
+              "actual": "none",
+              "detail": "set suites under places.test_policy.repos.mdostal/pantheon-v2 in the owner file, or test_policy in the repo's .vulcan/settings.yaml"
+            },
+            {
+              "fixable": false,
+              "advisory": true,
+              "check": "test-policy.gate-full-suite",
+              "expected": "impacted suites on dev; the full suite only on main",
+              "actual": "verify: scripts/verify",
+              "detail": "this gate step runs the full suite on every PR; it keeps working until the repo is migrated to the impacted gate (PANT-4225)"
+            }
+          ]
+        },
         "action": {
           "ok": true,
           "wired": true,
@@ -58,6 +136,86 @@
           "hive-config:missing",
           "claude-md:missing-pointer"
         ],
+        "advisories": [
+          "test-policy:no-suite-map"
+        ],
+        "testPolicy": {
+          "state": "checked",
+          "enforce": "advisory",
+          "policy": {
+            "repo": "mdostal/node-app",
+            "enforce": "advisory",
+            "suites": null,
+            "force_all": [
+              "package-lock.json",
+              "pnpm-lock.yaml",
+              "yarn.lock",
+              "poetry.lock",
+              "uv.lock",
+              "requirements*.txt",
+              "pyproject.toml",
+              "package.json",
+              "tsconfig*.json",
+              "**/schema.*",
+              "**/migrations/**"
+            ],
+            "smoke": null,
+            "max_workers": 2,
+            "release_branch": "main",
+            "release_timezone": "America/Chicago",
+            "release_windows": [
+              "07:41",
+              "19:41"
+            ],
+            "full_suite_machines": null,
+            "source": {
+              "force_all": "defaults",
+              "max_workers": "defaults",
+              "release_branch": "defaults",
+              "release_timezone": "defaults",
+              "release_windows": "defaults"
+            },
+            "notes": []
+          },
+          "proposal": {
+            "status": "proposed",
+            "stacks": [
+              "node"
+            ],
+            "suites": {
+              "unit": {
+                "command": "npm test",
+                "paths": [
+                  "src/**",
+                  "test/**"
+                ]
+              }
+            },
+            "force_all": [
+              "package.json"
+            ],
+            "smoke": "unit",
+            "notes": []
+          },
+          "findings": [
+            {
+              "fixable": false,
+              "advisory": true,
+              "check": "test-policy.suite-map",
+              "expected": "a suite map",
+              "actual": "none",
+              "detail": "set suites under places.test_policy.repos.mdostal/node-app in the owner file, or test_policy in the repo's .vulcan/settings.yaml; proposed from the repo: unit (npm test)"
+            },
+            {
+              "fixable": false,
+              "advisory": true,
+              "check": "test-policy.gate-full-suite",
+              "expected": "impacted suites on dev; the full suite only on main",
+              "actual": "verify: scripts/verify",
+              "detail": "this gate step runs the full suite on every PR; it keeps working until the repo is migrated to the impacted gate (PANT-4225)"
+            }
+          ]
+        },
         "action": {
           "ok": true,
           "wired": true,
@@ -84,6 +242,84 @@
           "ways-of-working:missing",
           "hive-config:missing"
         ],
+        "advisories": [
+          "test-policy:no-tests"
+        ],
+        "testPolicy": {
+          "state": "checked",
+          "enforce": "advisory",
+          "policy": {
+            "repo": "mdostal/bare-app",
+            "enforce": "advisory",
+            "suites": null,
+            "force_all": [
+              "package-lock.json",
+              "pnpm-lock.yaml",
+              "yarn.lock",
+              "poetry.lock",
+              "uv.lock",
+              "requirements*.txt",
+              "pyproject.toml",
+              "package.json",
+              "tsconfig*.json",
+              "**/schema.*",
+              "**/migrations/**"
+            ],
+            "smoke": null,
+            "max_workers": 2,
+            "release_branch": "main",
+            "release_timezone": "America/Chicago",
+            "release_windows": [
+              "07:41",
+              "19:41"
+            ],
+            "full_suite_machines": null,
+            "source": {
+              "force_all": "defaults",
+              "max_workers": "defaults",
+              "release_branch": "defaults",
+              "release_timezone": "defaults",
+              "release_windows": "defaults"
+            },
+            "notes": []
+          },
+          "proposal": {
+            "status": "no-tests",
+            "stacks": [],
+            "suites": {},
+            "force_all": [],
+            "smoke": null,
+            "notes": [
+              "no tests found: nothing to put in an impacted or smoke run"
+            ]
+          },
+          "findings": [
+            {
+              "fixable": false,
+              "advisory": true,
+              "check": "test-policy.no-tests",
+              "expected": "tests the gate can run",
+              "actual": "none found",
+              "detail": "no test suite found (no recognized stack); add tests, then a suite map"
+            },
+            {
+              "fixable": false,
+              "advisory": true,
+              "check": "test-policy.suite-map",
+              "expected": "a suite map",
+              "actual": "none",
+              "detail": "set suites under places.test_policy.repos.mdostal/bare-app in the owner file, or test_policy in the repo's .vulcan/settings.yaml"
+            },
+            {
+              "fixable": false,
+              "advisory": true,
+              "check": "test-policy.gate-full-suite",
+              "expected": "impacted suites on main; the full suite only on main",
+              "actual": "verify: scripts/verify",
+              "detail": "this gate step runs the full suite on every PR; it keeps working until the repo is migrated to the impacted gate (PANT-4225)"
+            }
+          ]
+        },
         "action": {
           "ok": true,
           "wired": true,
@@ -149,6 +385,16 @@
         ".content"
       ],
       "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/pantheon-v2/git/trees/dev?recursive=1",
+        "--jq",
+        ".tree[] | select(.type == \"blob\") | \"\\(.mode) \\(.path)\""
+      ],
+      "code": 0
     },
     {
       "bin": "gh",
@@ -324,6 +570,26 @@
       "argv": [
         "api",
         "repos/mdostal/node-app/contents/CLAUDE.md?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/git/trees/dev?recursive=1",
+        "--jq",
+        ".tree[] | select(.type == \"blob\") | \"\\(.mode) \\(.path)\""
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/package.json?ref=dev",
         "--jq",
         ".content"
       ],
@@ -548,6 +814,16 @@
         ".content"
       ],
       "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/bare-app/git/trees/main?recursive=1",
+        "--jq",
+        ".tree[] | select(.type == \"blob\") | \"\\(.mode) \\(.path)\""
+      ],
+      "code": 0
     },
     {
       "bin": "gh",

@@ -226,6 +226,16 @@
       "committed": true,
       "sha": "c4d5718",
       "detail": "repos.yaml committed as c4d5718 in <ROOT>/code/Dostal-Pantheon-Hive-v1 (local commit, not pushed)"
+    },
+    "suiteMap": {
+      "status": "no-tests",
+      "stacks": [],
+      "suites": {},
+      "force_all": [],
+      "smoke": null,
+      "notes": [
+        "no tests found: nothing to put in an impacted or smoke run"
+      ]
     }
   },
   "stderr": "",
