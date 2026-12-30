@@ -8,10 +8,12 @@ import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { execFile, spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   NameTakenError,
+  STALE_AGE_MS,
+  isStale,
   addressFor,
   checkName,
   hostAllowed,
@@ -124,7 +126,41 @@ test('registryDir: env override, per-platform defaults', () => {
     registryDir({ HOME: '/h', XDG_RUNTIME_DIR: '/run/user/1' }, 'linux'),
     '/run/user/1/local-names'
   );
-  assert.equal(registryDir({ HOME: '/h' }, 'linux'), '/h/.local/state/local-names');
+  const noRun = () => {
+    throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+  };
+  assert.equal(
+    registryDir({ HOME: '/h' }, 'linux', { uid: 1000, stat: noRun }),
+    '/h/.local/state/local-names'
+  );
+  assert.equal(
+    registryDir({ HOME: '/h', XDG_STATE_HOME: '/s' }, 'linux', { uid: 1000, stat: noRun }),
+    '/s/local-names'
+  );
+});
+
+test('registryDir (G2): without XDG_RUNTIME_DIR, /run/user/<uid> when it is ours', () => {
+  const dirOwnedBy = (uid) => (p) => {
+    assert.equal(p, '/run/user/1000');
+    return { isDirectory: () => true, uid };
+  };
+  assert.equal(
+    registryDir({ HOME: '/h' }, 'linux', { uid: 1000, stat: dirOwnedBy(1000) }),
+    '/run/user/1000/local-names'
+  );
+  // Someone else's folder (or none) is never used: back to the state folder.
+  assert.equal(
+    registryDir({ HOME: '/h' }, 'linux', { uid: 1000, stat: dirOwnedBy(0) }),
+    '/h/.local/state/local-names'
+  );
+  // XDG_RUNTIME_DIR still comes first.
+  assert.equal(
+    registryDir({ HOME: '/h', XDG_RUNTIME_DIR: '/x' }, 'linux', {
+      uid: 1000,
+      stat: dirOwnedBy(1000)
+    }),
+    '/x/local-names'
+  );
 });
 
 test('names: one lowercase DNS label, reserved names refused', () => {
@@ -140,7 +176,7 @@ test(
   { skip: !isPosix },
   async () => {
     const dir = path.join(tmpDir(), 'reg');
-    const e = register(
+    const e = await register(
       'sosia',
       { url: 'http://127.0.0.1:4321', version: '1.0.0', connect: '/connect' },
       { dir }
@@ -170,50 +206,125 @@ test(
   }
 );
 
-test('the list: a folder open to others is tightened before use', { skip: !isPosix }, () => {
+test('the list: a folder open to others is tightened before use', { skip: !isPosix }, async () => {
   const dir = tmpDir();
   fs.chmodSync(dir, 0o755);
-  register('a', { url: 'http://127.0.0.1:1' }, { dir });
+  await register('a', { url: 'http://127.0.0.1:1' }, { dir });
   assert.equal(fs.statSync(dir).mode & 0o777, 0o700);
 });
 
-test('the list: only loopback http addresses can be listed', () => {
+test('the list: only loopback http addresses can be listed', async () => {
   assert.equal(isLoopbackUrl('http://127.0.0.1:80'), true);
   assert.equal(isLoopbackUrl('http://[::1]:8080'), true);
   assert.equal(isLoopbackUrl('http://192.168.1.5:80'), false);
   assert.equal(isLoopbackUrl('https://127.0.0.1:80'), false);
   assert.equal(isLoopbackUrl('http://localhost:5000'), true);
   assert.equal(isLoopbackUrl('http://127.0.0.2.example:80'), false);
-  assert.throws(() => register('x', { url: 'http://10.0.0.1:80' }, { dir: tmpDir() }));
+  assert.equal(isLoopbackUrl('http://127.0.0.1'), false, 'the port must be explicit');
+  await assert.rejects(() => register('x', { url: 'http://10.0.0.1:80' }, { dir: tmpDir() }));
 });
 
-test('a second app claiming a taken name is refused, and told why', () => {
+test('a second app claiming a taken name is refused, and told why', async () => {
   const dir = tmpDir();
-  register('sosia', { url: 'http://127.0.0.1:1' }, { dir });
-  assert.throws(
+  await register('sosia', { url: 'http://127.0.0.1:1' }, { dir });
+  await assert.rejects(
     () => register('sosia', { url: 'http://127.0.0.1:2', pid: process.ppid }, { dir }),
     (e) => e instanceof NameTakenError && /already used by a running app/.test(e.message)
   );
 });
 
-test('two installs of the same product get two names', () => {
+test('two installs of the same product get two names', async () => {
   const dir = tmpDir();
-  const first = pickName('sosia', { dir });
-  register(first, { url: 'http://127.0.0.1:1' }, { dir });
-  const second = pickName('sosia', { dir });
+  const first = await pickName('sosia', { dir });
+  await register(first, { url: 'http://127.0.0.1:1' }, { dir });
+  const second = await pickName('sosia', { dir });
   assert.deepEqual([first, second], ['sosia', 'sosia-2']);
 });
 
 test('after a crash a stale entry is ignored and its name can be taken again', async () => {
   const dir = tmpDir();
   const pid = await deadPid();
-  register('sosia', { url: 'http://127.0.0.1:1', pid }, { dir });
+  await register('sosia', { url: 'http://127.0.0.1:1', pid }, { dir });
   assert.deepEqual(await listLive({ dir }), []);
-  assert.equal(pickName('sosia', { dir }), 'sosia');
-  const again = register('sosia', { url: 'http://127.0.0.1:2' }, { dir });
+  assert.equal(await pickName('sosia', { dir }), 'sosia');
+  const again = await register('sosia', { url: 'http://127.0.0.1:2' }, { dir });
   assert.equal(again.pid, process.pid);
-  register('old', { url: 'http://127.0.0.1:3', pid }, { dir });
+  await register('old', { url: 'http://127.0.0.1:3', pid }, { dir });
   assert.deepEqual(prune({ dir }), ['old']);
+});
+
+/** A loopback port nothing listens on. */
+async function closedPort() {
+  const s = net.createServer();
+  await new Promise((r) => s.listen(0, '127.0.0.1', r));
+  const port = s.address().port;
+  await new Promise((r) => s.close(r));
+  return port;
+}
+
+/** Make an entry look older than the start-up grace period. */
+function ageEntry(dir, name, ms = STALE_AGE_MS + 5000) {
+  const file = path.join(dir, `${name}.json`);
+  const e = JSON.parse(fs.readFileSync(file, 'utf8'));
+  e.started_at = new Date(Date.now() - ms).toISOString();
+  fs.writeFileSync(file, JSON.stringify(e));
+}
+
+test('after a crash a reused pid does not block the name (G3)', async () => {
+  const dir = tmpDir();
+  // The crashed app's pid now belongs to an unrelated, alive process (our parent),
+  // and nothing answers at its old address.
+  const url = `http://127.0.0.1:${await closedPort()}`;
+  await register('sosia', { url, pid: process.ppid }, { dir });
+  const fast = { gapMs: 20 };
+  // While young it is still starting: the name stays taken.
+  await assert.rejects(
+    () => register('sosia', { url: 'http://127.0.0.1:2' }, { dir, stale: fast }),
+    NameTakenError
+  );
+  assert.equal(await pickName('sosia', { dir, stale: fast }), 'sosia-2');
+  // Older than 30 s and failing its health check twice: stale.
+  ageEntry(dir, 'sosia');
+  assert.equal(await pickName('sosia', { dir, stale: fast }), 'sosia');
+  const mine = await register('sosia', { url: 'http://127.0.0.1:2' }, { dir, stale: fast });
+  assert.equal(mine.pid, process.pid);
+});
+
+test('G3: an old entry counts as stale only after two failed health checks, 1 s apart', async () => {
+  const entry = {
+    pid: process.pid,
+    started_at: new Date(Date.now() - STALE_AGE_MS - 1).toISOString()
+  };
+  const calls = [];
+  const seq =
+    (...answers) =>
+    async () => {
+      calls.push(Date.now());
+      return answers.shift();
+    };
+  assert.equal(await isStale(entry, { health: seq(true) }), false);
+  calls.length = 0;
+  assert.equal(
+    await isStale(entry, { health: seq(false, true), gapMs: 30 }),
+    false,
+    'one blip is not stale'
+  );
+  assert.equal(calls.length, 2);
+  assert.ok(calls[1] - calls[0] >= 25, 'the second check waits');
+  assert.equal(await isStale(entry, { health: seq(false, false), gapMs: 1 }), true);
+  const young = { ...entry, started_at: new Date().toISOString() };
+  assert.equal(await isStale(young, { health: seq(false, false), gapMs: 1 }), false);
+  assert.equal(await isStale({ ...entry, pid: await deadPid() }), true);
+});
+
+test('the front door routes only to healthy entries', async () => {
+  await withSetup(async ({ dir, cleanups }) => {
+    await register('ghost', { url: `http://127.0.0.1:${await closedPort()}` }, { dir });
+    const fd = await startDoor(dir, cleanups);
+    const r = await get(fd.port, { host: 'ghost.localhost' });
+    assert.equal(r.status, 502);
+    assert.match(r.body, /health/);
+  });
 });
 
 test('the list with health: an entry whose health check fails is ignored', async () => {
@@ -223,7 +334,7 @@ test('the list with health: an entry whose health check fails is ignored', async
   await new Promise((r) => s.listen(0, '127.0.0.1', r));
   const port = s.address().port;
   await new Promise((r) => s.close(r));
-  register('ghost', { url: `http://127.0.0.1:${port}` }, { dir });
+  await register('ghost', { url: `http://127.0.0.1:${port}` }, { dir });
   assert.equal((await listLive({ dir })).length, 1);
   assert.equal((await listLive({ dir, health: true })).length, 0);
 });
@@ -416,6 +527,52 @@ test('refused: another user of the computer (front door peer check)', async () =
   });
 });
 
+// A real second user: a client run as `nobody` through passwordless sudo.
+// Skipped, with the reason, where that is not possible (no sudo rights, no curl).
+function sudoNobodyReason() {
+  if (!['linux', 'darwin'].includes(process.platform)) return 'Linux and macOS only';
+  const r = spawnSync('sudo', ['-n', '-u', 'nobody', 'curl', '--version'], { stdio: 'ignore' });
+  return r.status === 0 ? false : 'needs passwordless `sudo -u nobody` and curl';
+}
+
+test(
+  'refused, real: another user of the computer gets 403',
+  { skip: sudoNobodyReason() },
+  async () => {
+    await withSetup(async ({ dir, cleanups }) => {
+      await startApp(dir, cleanups, 'sosia');
+      const fd = await startFrontDoor({ dir, ports: [0] });
+      cleanups.push(() => fd.close());
+      const r = await new Promise((resolve) => {
+        execFile(
+          'sudo',
+          [
+            '-n',
+            '-u',
+            'nobody',
+            'curl',
+            '-s',
+            '-o',
+            '/dev/null',
+            '-w',
+            '%{http_code}',
+            '-H',
+            'Host: sosia.localhost',
+            `http://127.0.0.1:${fd.port}/`
+          ],
+          (err, out) => resolve(String(out).trim())
+        );
+      });
+      assert.equal(r, '403');
+      assert.equal(
+        (await get(fd.port, { host: 'sosia.localhost' })).status,
+        200,
+        'we still get in'
+      );
+    });
+  }
+);
+
 test('peer check: the client uid is read from /proc/net/tcp on Linux', () => {
   const proc = {
     '/proc/net/tcp':
@@ -510,7 +667,7 @@ test('front door: one per user, a held port is skipped and left alone', async ()
 
 test('a refused name leaves the app running at its direct address', async () => {
   await withSetup(async ({ dir, cleanups }) => {
-    register('sosia', { url: 'http://127.0.0.1:1', pid: process.ppid }, { dir });
+    await register('sosia', { url: 'http://127.0.0.1:1', pid: process.ppid }, { dir });
     const server = echoApp('second');
     const app = await startLocalApp(server, {
       name: 'sosia',
