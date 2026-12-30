@@ -189,3 +189,35 @@ them. An unreadable or invalid decisions file means "no decisions" plus a warnin
 everything is asked again; it never means "not needed" for everything. When the stored
 settings hash differs from the current one, the screens say "settings changed since this
 check-up; check again" and do not re-label the stored statuses.
+
+## Self-update audit in maintain and fleet
+
+Run `vulcan maintain owner/repo --pantheon-home <path> --json` for one product or
+`vulcan fleet --pantheon-home <path> --json` for the fleet. Read `update.state` and
+`update.checks` on the maintain report or on each fleet result. These checks report
+product readiness separately from process drift. They do not change the process exit
+code or run repairs during `--fix` or `--apply`.
+
+- A non-empty `exempt` string in `update.config.json` or the product's registry entry
+  gives state `exempt` with that reason. Excluded fleet rows say `skipped`.
+- On the working branch, `update.manifest` checks the product's v1 `release.json`.
+  `update.config` checks shape, address, key path and the health, busy, snapshot and
+  restore hooks. Both point to `scaffold-update-contract` for missing files. Correct
+  invalid existing files by hand because provisioning preserves them.
+  `update.key` and `update.restore-test` read the files named by `key` and `restore_test`.
+  `update.release-guard` looks for a registered command in `gate_steps` and points to
+  `register-gate-steps` when absent.
+- `update.address` fetches `release.json` anonymously from the product's own GitHub
+  Releases latest download address. A private repository can return HTTP 404.
+  `update.signed` verifies the detached base64 Ed25519 signature over the exact bytes
+  with the shipped key and validates the signed manifest for this product.
+- Only a verified release supplies the commit for `update.release-lag` (commits on
+  main beyond that commit) and the version for `update.lag`. The default tolerance
+  is zero, so any older installed version is flagged. To check a running service,
+  set `update_status_url` on the operator's registry entry to its full
+  `/.well-known/pantheon-update` endpoint. Library callers can pass the parsed
+  `update-status.json` as `updateStatus` to `maintain`. See [the status format](self-update.md#update-status).
+
+A failed check gives state `fail`. Without failures, unavailable evidence (for example,
+no registry or unreachable install) gives `unknown`, marked with a question mark in
+text output. Only nine passing checks give `pass`.

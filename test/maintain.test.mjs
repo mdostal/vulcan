@@ -210,6 +210,7 @@ function fakeRemote(overrides = {}) {
     ) {
       const rel = args[1].slice(`repos/${SLUG}/contents/`.length).split('?')[0];
       if (rel in remote.fileText) return ok(Buffer.from(remote.fileText[rel]).toString('base64'));
+      if (rel === 'release.json' || rel === 'update.config.json') return notFound;
       if (rel === '.pHive/project-profile.yaml' || rel === RULE_PATH) return notFound;
     }
     if (cmd === 'gh' && args[1] === `repos/${SLUG}/contents/scripts/verify?ref=dev`) {
