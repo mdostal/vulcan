@@ -1,0 +1,51 @@
+id: su-05-flows-service-adapter
+epic: vulcan-self-update
+title: 'Update flows and service adapter: easy installs itself when idle, breaking asks, rollback'
+status: planned
+complexity: high
+methodology: classic
+target_repo: mdostal/updater
+depends_on:
+- su-02-updater-core
+description: 'Build the flow orchestration and the one-machine service adapter. Easy: when busy() says
+  idle and checks.steps has release-guard, fetch, verify, build beside, swap a current symlink, restart,
+  health; on failure swap back. Without release-guard in checks.steps, offer a button instead. Breaking:
+  show breaks, wait for confirm, wait for idle, snapshot (data, config, version), stop, migrate, start,
+  health; on failure restore snapshot and previous version. Write the status contract (schemas/update-status.v1.json)
+  including notice and last_result.how. Keep snapshots 14 days and at least the newest. Off switch never
+  deletes a restore point. Tests use a fixture product in a temp dir.'
+acceptance_criteria:
+- Given an idle fixture and an easy release with release-guard in checks.steps, when the updater ticks,
+  then it installs with no prompt, health passes, and status shows last_result.how 'auto' and notice.shown
+  false
+- Given the same while busy() reports a running job, when it ticks, then nothing restarts until busy()
+  reports idle
+- Given an easy release without release-guard in checks.steps, when it ticks, then it is offered, not
+  installed
+- Given a breaking release, when it ticks, then nothing changes until confirmed; after confirm a verified
+  snapshot exists before the stop
+- Given a deliberately broken release (health fails), when installed, then it rolls back by itself, the
+  fixture's data is byte-identical to before, and status shows outcome rolled_back with the reason
+- Given snapshots older than 14 days and one newest, when retention runs, then the old ones go and the
+  newest stays
+- Given scripts/verify, when run, then it passes
+files_to_modify:
+- (updater) src/flows/*.ts
+- (updater) src/adapters/service.ts
+- (updater) test/fixtures/product/
+- (updater) test/flows.test.ts
+steps:
+- id: implement
+  agent: developer
+- id: test
+  agent: tester
+  depends_on:
+  - implement
+- id: review
+  agent: reviewer (not the author)
+  depends_on:
+  - test
+references:
+- path: docs/plans/self-update.md
+- path: .pHive/epics/vulcan-self-update/docs/grill-record.md
+- path: https://github.com/mdostal/vulcan/issues/64

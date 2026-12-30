@@ -1,0 +1,37 @@
+id: su-10-more-adapters
+epic: vulcan-self-update
+title: Container, desktop (Tauri) and hosted adapters
+status: planned
+complexity: high
+methodology: classic
+target_repo: mdostal/updater
+depends_on:
+- su-05-flows-service-adapter
+description: 'Deferred until a product of that shape adopts. Container: pull by digest, snapshot the volume,
+  start new, health, remove old or bring it back. Desktop: keep Tauri''s bundle signature and require
+  release.json + .sig and the core''s verdict first (grill G11); gigradar''s updater.rs moves onto it.
+  Hosted: easy applies for everybody when idle; breaking announced to tenants and confirmed by the operator;
+  snapshot and restore per tenant.'
+acceptance_criteria:
+- Given each adapter, when its fixture runs an easy update, a breaking update and a broken release, then
+  the results match su-05's acceptance for the service adapter
+- Given scripts/verify, when run, then it passes
+files_to_modify:
+- (updater) src/adapters/container.ts
+- (updater) src/adapters/tauri/
+- (updater) src/adapters/hosted.ts
+steps:
+- id: implement
+  agent: developer
+- id: test
+  agent: tester
+  depends_on:
+  - implement
+- id: review
+  agent: reviewer (not the author)
+  depends_on:
+  - test
+references:
+- path: docs/plans/self-update.md
+- path: .pHive/epics/vulcan-self-update/docs/grill-record.md
+- path: https://github.com/mdostal/vulcan/issues/64

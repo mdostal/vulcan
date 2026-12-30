@@ -1,0 +1,91 @@
+name: vulcan-self-update
+title: Self-update standard - products update themselves (easy installs when idle, breaking asks, signed, rolled back on failure)
+target_codebase: vulcan
+methodology: classic
+version_bump: minor
+sidecar_retention: committed
+
+git_flow:
+  base_branch: dev
+  branch_strategy: per-story
+
+source:
+  github_issue: mdostal/vulcan#64
+  multica_ticket: PANT-4429
+  earlier_plan_ticket: PANT-3798
+  owner_decision: "2026-12-30, newest comment on #64"
+
+status: planned
+
+# D7 (release place for private products) makes something public under one option,
+# so the owner decides it. It blocks su-08 only.
+blocked_on_owner: [su-08-private-release-place]
+
+decisions:
+  D1: Ed25519 over the bytes of release.json, file hashes in the manifest, public key in the product, one key per product, private half in Portunus
+  D2: one shared updater in its own private repo (working name mdostal/updater), outside products and Vulcan's run, core extracted from Sosia src/app/update.ts
+  D3: releases from main; making the release stays a hand step after the promotion merge
+  D4: easy updates install by themselves when idle and say so afterwards; breaking ones ask; off switch stays
+  D5: snapshots kept 14 days, always at least the newest
+  D6: hosted - easy apply when idle, breaking announced to tenants and confirmed by the operator
+  D7: open, owner - where private products publish releases installed copies can read
+
+docs:
+  plan: docs/plans/self-update.md
+  grill_record: .pHive/epics/vulcan-self-update/docs/grill-record.md
+
+done_when:
+  - criterion: The standard and manifest format are written down in docs/
+    stories: [su-01-standard-and-schemas]
+  - criterion: A newly provisioned product can do an easy update and a breaking update, both shown in a test
+    stories: [su-05-flows-service-adapter, su-06-provision-template]
+  - criterion: A deliberately broken release rolls back by itself, with the data intact
+    stories: [su-05-flows-service-adapter]
+  - criterion: The release guard catches a breaking change labelled easy
+    stories: [su-03-release-guard]
+  - criterion: vulcan maintain lists the update state of every product
+    stories: [su-07-maintain-fleet-checks]
+  - criterion: An issue exists in each product that is missing it
+    stories: [su-09-fleet-rollout]
+
+stories:
+  - id: su-01-standard-and-schemas
+    title: "Self-update standard, release and status schemas, validators"
+    target_repo: "mdostal/vulcan"
+    depends_on: []
+  - id: su-02-updater-core
+    title: "Shared updater repo and core: verify, judge, look, off switch (extracted from Sosia)"
+    target_repo: "mdostal/updater (new, private; created with vulcan provision)"
+    depends_on: ["su-01-standard-and-schemas"]
+  - id: su-03-release-guard
+    title: "vulcan release-guard: fail a breaking change labelled easy"
+    target_repo: "mdostal/vulcan"
+    depends_on: ["su-01-standard-and-schemas"]
+  - id: su-04-release-command
+    title: "Release command: keygen, key rotation, signed release.json, breaking_versions carried forward"
+    target_repo: "mdostal/updater"
+    depends_on: ["su-02-updater-core"]
+  - id: su-05-flows-service-adapter
+    title: "Update flows and service adapter: easy installs itself when idle, breaking asks, rollback"
+    target_repo: "mdostal/updater"
+    depends_on: ["su-02-updater-core"]
+  - id: su-06-provision-template
+    title: "provision: scaffold-update-contract step and release-guard gate step"
+    target_repo: "mdostal/vulcan"
+    depends_on: ["su-03-release-guard", "su-04-release-command", "su-05-flows-service-adapter"]
+  - id: su-07-maintain-fleet-checks
+    title: "maintain and fleet: update checks for every product"
+    target_repo: "mdostal/vulcan"
+    depends_on: ["su-01-standard-and-schemas", "su-06-provision-template"]
+  - id: su-08-private-release-place
+    title: "Release place for private products (owner decision D7)"
+    target_repo: "mdostal/vulcan + mdostal/updater"
+    depends_on: ["su-02-updater-core"]
+  - id: su-09-fleet-rollout
+    title: "Fleet rollout: an issue in each product missing the update contract"
+    target_repo: "mdostal/vulcan"
+    depends_on: ["su-07-maintain-fleet-checks"]
+  - id: su-10-more-adapters
+    title: "Container, desktop (Tauri) and hosted adapters"
+    target_repo: "mdostal/updater"
+    depends_on: ["su-05-flows-service-adapter"]
