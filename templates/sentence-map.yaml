@@ -135,7 +135,20 @@ rules:
         - parts:
             - { text: '- **When to escalate', owners: [way_of_working], plain: '' }
             - { text: ' (Consus)', owners: [way_of_working.escalation=consus], plain: '' }
-            - { text: ' vs. decide:** Only escalate genuine human decisions (live money/billing switches, brand/product direction, irreversible external actions). Do **not** stop to ask basic process, git-flow, CI, or tooling questions answered here.', owners: [way_of_working], plain: '' }
+            - { text: ' vs. decide:** Escalate only a decision from the "May stop work" column of "What may stop work" below, and go on with everything that does not wait for it. Do **not** stop to ask process, git-flow, CI, or tooling questions answered here.', owners: [way_of_working], plain: '' }
+
+  - heading: { text: '## {n}. What may stop work', owners: [way_of_working], plain: '' }
+    blocks:
+      - - { text: 'Words never stop work; only real decisions may. A word change goes on the repo''s UAT checklist, `docs/uat-checklist.md`, one line each: what to look at, where, what was decided, which PR, and open, approved or change wanted. The owner goes through it at UAT.', owners: [way_of_working], plain: '' }
+      - - { text: '|                      | Never stops work                                                                                                                                   | May stop work                                                                                                                                                                                        |', owners: [way_of_working], plain: '' }
+        - { text: '| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |', owners: [way_of_working], plain: '' }
+        - { text: '| What                 | Words, labels, copy, colours, spacing, icons, order of items, names of settings, content that can be corrected, defaults that can be changed later | A user flow that changes how the product is used; architecture and data that is hard to take back; a change of the long-term direction; live money; anything public, sent to others, or irreversible |', owners: [way_of_working], plain: '' }
+        - { text: '| What the agent does  | Decides, builds, ships to the working branch, adds one line to the repo''s UAT checklist                                                            | Asks one plain question with a recommendation, and goes on with all work that does not depend on it                                                                                                  |', owners: [way_of_working], plain: '' }
+        - { text: '| When the owner looks | At UAT, whenever it suits; a change is a normal small ticket                                                                                       | Before the dependent work starts                                                                                                                                                                     |', owners: [way_of_working], plain: '' }
+      - - { text: '- **Unsure which side?** If it can be undone with one small pull request, it does not stop work.', owners: [way_of_working], plain: '' }
+        - { text: '- **A stop names the decision, the recommendation and exactly which tickets wait.** "Needs review" alone is not a reason.', owners: [way_of_working], plain: '' }
+        - { text: '- **Approving words is never an acceptance criterion and never a blocker.** The criterion is "added to the UAT checklist".', owners: [way_of_working], plain: '' }
+        - { text: '- Security and test gates are not touched by this.', owners: [way_of_working], plain: '' }
 
   - heading: { text: '## {n}. Product standard: full UI, runs on its own, ends as a download', owners: [interface], plain: '' }
     blocks:
