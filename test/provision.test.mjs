@@ -1530,6 +1530,7 @@ test('provision(): setup-vision writes the exact expected YAML shape into the ta
         runs_alone: 'unknown',
         download: 'unknown',
         links_optional: 'unknown',
+        connections: 'unknown',
         exempt_reason: ''
       },
       installed: {

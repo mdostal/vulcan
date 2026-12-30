@@ -56,7 +56,7 @@ Computed `not_needed` comes **only** from `kind: library` or `kind: tool` **with
 `exempt_reason` in `.pHive/project-profile.yaml` (the [product standard](product-standard.md)'s
 exemption). There is no `has_ui` key.
 
-- For such a repo, `drawings`, `judgement`, `download`, `self_update`, the browser-test part of
+- For such a repo, `drawings`, `judgement`, `download`, `self_update`, `connections`, the browser-test part of
   `tests` and the look pieces `brand`, `logo`, `logo_files`, `motion` and `tokens` are
   `not_needed`.
 - Computed `not_needed` **never** applies to `tests` (the unit part), `checks` or `licence`.
@@ -92,7 +92,7 @@ The check-up reuses Vulcan's existing checks and maps their values to part statu
 `unknown`, `there`. A piece with any `unknown` part and no `missing` part is `unknown`, not
 `there`. `not_needed` on a piece overrides its parts.
 
-## The 14 pieces, in ticket order
+## The 15 pieces, in ticket order
 
 The piece registry (`lib/checkup-pieces.mjs`, rc-04) holds the pieces in this order. Tickets are
 filed in the same order (§3.7.1): each look ticket (brand to judgement) is blocked by the one
@@ -115,6 +115,7 @@ sends and hard-code none of it.
 | 12 | `licence`    | a `LICENSE` file matching the `licence` layer; with the layer `not_chosen`, see [strictness](#strictness)                                                                           | a `LICENSE` for a different licence than the layer names                                                     | no `LICENSE`                                    |
 | 13 | `download`   | the seven points of [Installed](installed.md) are `proven` (a release with Linux and macOS packages, and a passing [install test](install-test.md) record per platform); a point only declared in the profile reads "declared, not checked" (`lib/installed.mjs`) | `planned`, a point only declared ("declared, not checked"), or a library/tool without `exempt_reason` | not met or undeclared                           |
 | 14 | `self_update`| not decided yet (Q4): the product's own update channel (`docs/plans/self-update.md`, D1-D3 open). It is not the settings `updates` layer, which is about taking Vulcan's baseline   | —                                                                                                            | —; the piece reads `unknown` "no self-update standard yet (D1-D3 open)" for a product, `not_needed` for an exempt kind |
+| 15 | `connections`| the profile's `product_standard.connections` is met (the [Connections](connections.md) screen and endpoint); reads "declared in profile, not checked"                       | `planned`, or a library/tool without `exempt_reason`                                                         | not met or undeclared                           |
 
 The "there" and most "old" cells come straight from design §3.4.2 and §3.4.3. Where the design
 names no older shape (some `old` cells for kickoff, logo_files, docs and tests), the cell is the
@@ -127,6 +128,9 @@ Notes on the pieces:
   `branding/` folder alone counts as `old`, with an offer to rebuild it into `.pHive/brand/`.
 - **logo:** either layout counts. The owner's pick is guarded: a logo counts as picked when
   `selected.yaml` exists **or** Vulcan's decisions file has a pick for the repo (§3.8.2).
+- **connections** (vulcan#135) is read from the profile only, like `download`. The live
+  check, that the app is on the list of running apps and answers on its connect path, needs the
+  app running and belongs to its own install test (vulcan#136), not to a check-up, which reads.
 - `kickoff` does not check the ways-of-working rule file or the CLAUDE.md pointer; those stay
   `vulcan maintain`'s job. `checks` does not reuse `checkDrift`.
 

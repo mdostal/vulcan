@@ -996,12 +996,13 @@ test('product standard: reported for every repo, never drift', async () => {
       ['ui', 'undeclared'],
       ['runs_alone', 'undeclared'],
       ['download', 'undeclared'],
-      ['links_optional', 'undeclared']
+      ['links_optional', 'undeclared'],
+      ['connections', 'undeclared']
     ]
   );
   assert.match(
     formatMaintainReport(rep),
-    /product standard \(product\): UI undeclared; runs alone undeclared; download undeclared; links optional undeclared \[\.pHive\/project-profile\.yaml missing\]/
+    /product standard \(product\): UI undeclared; runs alone undeclared; download undeclared; links optional undeclared; connections undeclared \[\.pHive\/project-profile\.yaml missing\]/
   );
 });
 
@@ -1010,19 +1011,19 @@ test('product standard: each declared item is said, read from dev', async () => 
     fileText: {
       [PROFILE]:
         'kind: product\nproduct_standard:\n  ui: web/ dashboard\n  runs_alone: true\n' +
-        '  download: "planned: PANT-1"\n  links_optional: no\n'
+        '  download: "planned: PANT-1"\n  links_optional: no\n  connections: "planned: PANT-2"\n'
     }
   });
   const rep = await maintain(SLUG, { run });
   assert.deepEqual(
     rep.productStandard.items.map((i) => i.status),
-    ['met', 'met', 'planned', 'not-met']
+    ['met', 'met', 'planned', 'not-met', 'planned']
   );
   assert.equal(rep.productStandard.meets, false);
   assert.ok(calls.some((c) => c[2] === `repos/${SLUG}/contents/${PROFILE}?ref=dev`));
   assert.match(
     formatMaintainReport(rep),
-    /UI yes \(web\/ dashboard\); runs alone yes; download planned \(planned: PANT-1\); links optional no$/m
+    /UI yes \(web\/ dashboard\); runs alone yes; download planned \(planned: PANT-1\); links optional no; connections planned \(planned: PANT-2\)$/m
   );
 });
 
