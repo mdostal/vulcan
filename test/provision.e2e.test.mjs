@@ -40,10 +40,11 @@ function makeFakeRun(world) {
         ? { code: 0, stdout: '{"name":"throwaway"}', stderr: '' }
         : { code: 1, stdout: '', stderr: 'HTTP 404: Not Found' };
     }
-    if (cmd === 'gh' && args[1] === `repos/${world.slug}/contents/scripts/release-guard?ref=dev`) {
-      return world.contract
-        ? { code: 0, stdout: 'scripts/release-guard', stderr: '' }
-        : { code: 1, stdout: '', stderr: 'HTTP 404' };
+    if (cmd === 'gh' && args[1]?.startsWith(`repos/${world.slug}/contents/`)) {
+      if (!world.contract) return { code: 1, stdout: '', stderr: 'HTTP 404' };
+      const name = args[1].split('/contents/')[1].split('?')[0];
+      const pkg = Buffer.from('{"dependencies":{"@mdostal/updater":"fixture"}}').toString('base64');
+      return { code: 0, stdout: name === 'package.json' ? pkg : name, stderr: '' };
     }
     if (cmd === 'gh' && args[0] === 'api' && String(args[1]).includes('/branches')) {
       const branches = [];
