@@ -1047,6 +1047,48 @@ test('product standard: a library is exempt only with a reason', async () => {
   assert.match(rep2.productStandard.problem, /exempt only with product_standard.exempt_reason/);
 });
 
+// PANT-4449 (ln-05): local names, read off the working branch; advisory.
+test('local names: fixed default port and no name are reported, never drift', async () => {
+  const { run } = fakeRemote({
+    tree: {
+      'scripts/verify': '100755',
+      '.githooks/pre-push': '100755',
+      'server/index.mjs': '100644',
+      'test/server.test.mjs': '100644'
+    },
+    fileText: {
+      'server/index.mjs': "server.listen(process.env.PORT || 3000, '127.0.0.1');\n",
+      'test/server.test.mjs': 'server.listen(9999);\n'
+    }
+  });
+  const rep = await maintain(SLUG, { run });
+  assert.equal(rep.ok, true, 'local-names findings do not fail maintain');
+  assert.deepEqual(
+    rep.localNames.findings.map((f) => [f.check, f.actual]),
+    [
+      ['fixed-default-port', 3000],
+      ['no-name', 'no local_names block']
+    ]
+  );
+  const text = formatMaintainReport(rep);
+  assert.match(text, /^local names: 2 finding\(s\) \[advisory\] \(read 1 of 1 source files; on the list: not checked \(local only\)\)$/m);
+  assert.match(text, /^ {2}- fixed-default-port: server\/index\.mjs:1 /m);
+});
+
+test('local names: an exempt library is not reported', async () => {
+  const { run } = fakeRemote({
+    tree: { 'scripts/verify': '100755', '.githooks/pre-push': '100755', 'src/demo.mjs': '100644' },
+    fileText: {
+      [PROFILE]: 'kind: library\nproduct_standard:\n  exempt_reason: shared SDK, no users\n',
+      'src/demo.mjs': 'server.listen(8080);\n'
+    }
+  });
+  const rep = await maintain(SLUG, { run });
+  assert.equal(rep.localNames.exempt, true);
+  assert.deepEqual(rep.localNames.findings, []);
+  assert.match(formatMaintainReport(rep), /^local names: exempt \(library: shared SDK, no users\)$/m);
+});
+
 // PANT-3792 x PANT-3794 / PANT-3801: local verification, protection and the
 // promotion audit use the resolved working branch, not a hard-coded dev.
 test('PANT-3792 a repo on development: verify files and protection are read on development', async () => {
