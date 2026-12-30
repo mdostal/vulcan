@@ -28,7 +28,6 @@
         "hiveConfig": "missing",
         "claudePointer": "missing",
         "missingItems": [
-          "uat:missing",
           "ways-of-working:missing",
           "hive-config:missing",
           "claude-md:missing-pointer"
@@ -178,16 +177,6 @@
         ".content"
       ],
       "code": 0
-    },
-    {
-      "bin": "gh",
-      "argv": [
-        "api",
-        "repos/mdostal/node-app/contents/UAT.md?ref=dev",
-        "--jq",
-        ".content"
-      ],
-      "code": 1
     },
     {
       "bin": "gh",

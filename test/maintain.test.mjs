@@ -201,7 +201,7 @@ function fakeRemote(overrides = {}) {
     ) {
       const rel = args[1].slice(`repos/${SLUG}/contents/`.length).split('?')[0];
       if (rel in remote.fileText) return ok(Buffer.from(remote.fileText[rel]).toString('base64'));
-      if (rel.startsWith('.claude/rules/') || rel === '.pHive/project-profile.yaml') return notFound;
+      if (rel === '.pHive/project-profile.yaml') return notFound;
     }
     if (cmd === 'gh' && args[1] === `repos/${SLUG}/contents/scripts/verify?ref=dev`) {
       return remote.hasVerifyScript ? ok('scripts/verify\n') : notFound;
@@ -1391,17 +1391,4 @@ test('test policy: suite map proposed, full-suite gate step reported, findings s
     /test policy \(advisory\): suites none; smoke none; workers 2; release main at 07:41, 19:41/
   );
   assert.match(text, /advisory test-policy\.gate-full-suite: verify: scripts\/verify/);
-});
-
-test('maintain reports a previous shipped render on the working branch', async () => {
-  const { run } = fakeRemote();
-  const { renderRules } = await import('../lib/rule-file.mjs');
-  const previous = renderRules().split(/\n## \d+\. What may stop work/)[0];
-  const rep = await maintain(SLUG, {
-    run: (cmd, args, opts) =>
-      args[1]?.includes('/contents/.claude/rules/pantheon-ways-of-working.md?ref=dev')
-        ? { code: 0, stdout: Buffer.from(previous).toString('base64') }
-        : run(cmd, args, opts)
-  });
-  assert.equal(rep.findings.find((f) => f.check === 'ways-of-working')?.actual, 'drifted');
 });

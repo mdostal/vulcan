@@ -177,7 +177,6 @@ function ownedApp(f) {
           Object.entries(fixtureTree('node-app')).filter(([rel]) => !rel.startsWith('.github/'))
         ),
         '.claude/rules/pantheon-ways-of-working.md': OWNED_RULES,
-        'UAT.md': '# UAT',
         'hive.config.yaml':
           'schema_version: "1.2"\ntask_tracking:\n  adapter: multica\n  gate_mode: strict\n',
         'CLAUDE.md':

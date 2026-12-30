@@ -53,7 +53,7 @@ test('allow architecture decisions and publishing decisions, and waived approval
   );
   assert.deepEqual(
     auditDecision({
-      acceptance_criteria: ['No approval needed for copy', 'Label added to UAT.md']
+      acceptance_criteria: ['No approval needed for copy', 'Label added to docs/uat-checklist.md']
     }),
     []
   );
