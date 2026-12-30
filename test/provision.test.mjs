@@ -1524,6 +1524,9 @@ test('provision(): setup-vision writes the exact expected YAML shape into the ta
         links_optional: 'unknown',
         connections: 'unknown',
         exempt_reason: ''
+      },
+      local_names: {
+        name: 'newrepo'
       }
     });
   } finally {
