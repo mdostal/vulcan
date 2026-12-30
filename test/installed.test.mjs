@@ -133,7 +133,7 @@ test('a failed step on one platform leaves only its points unproven', () => {
   assert.equal(res.proven, false);
 });
 
-test('real app also needs the packages, not only the records', () => {
+test('every point requires both packages alongside the records', () => {
   const macOnly = { state: 'ok', tag: 'v1', packages: packagesFor(['a.dmg']) };
   const res = readInstalled(
     {},
@@ -141,7 +141,7 @@ test('real app also needs the packages, not only the records', () => {
   );
   assert.equal(status(res, 'real_app'), 'missing');
   assert.match(res.points[0].detail, /release v1 has no package for linux/);
-  assert.equal(status(res, 'stays'), 'proven');
+  assert.ok(res.points.every((p) => p.status === 'missing'));
   const none = readInstalled({}, { release: { state: 'missing' }, records: { state: 'missing' } });
   assert.match(none.points[0].detail, /no release; no install test on linux, macos/);
 });
@@ -190,6 +190,7 @@ function fakeGh({ profile = null, files = {}, assets = null, fail = null } = {})
     calls.push(args.join(' '));
     const target = args[1];
     if (fail && fail.test(target)) return { code: 1, stderr: 'HTTP 403: forbidden' };
+    if (target.includes('/commits/')) return { code: 0, stdout: sha };
     if (target.endsWith('/releases/latest')) {
       if (!assets) return { code: 1, stderr: 'HTTP 404: Not Found' };
       return { code: 0, stdout: ['v1.4.0', ...assets].join('\n') };
@@ -343,4 +344,25 @@ test('fileInstalledGapIssues files once, skips repos with an open one, and refus
   assert.equal(res[0].url, 'https://github.com/acme/new/issues/9');
   assert.equal(calls.filter((c) => c.startsWith('issue create')).length, 1);
   assert.ok(installedGapIssue('acme/new', gap).title.startsWith(GAP_ISSUE_PREFIX));
+});
+
+test('invalid dates and reinstalling the same version cannot prove an upgrade', () => {
+  assert.equal(readInstallRecord(record({ date: '2026-02-30' })).ok, false);
+  assert.equal(readInstallRecord(record({ from_version: 'v1.4.0' })).steps.update, 'fail');
+});
+
+test('inaccessible branches, broken profiles and partial reads cannot trigger issues', () => {
+  for (const opts of [
+    { fail: /commits/ },
+    { profile: ': : :' },
+    { profile: 'kind: product', files: { 'a.yaml': recYaml('linux') }, fail: /a\.yaml/ }
+  ]) {
+    const installed = probeInstalled(fakeGh(opts).run, { slug: 'acme/widget' });
+    assert.ok(installed.points.every((p) => p.status === 'unknown'));
+    assert.equal(
+      fileInstalledGapIssues([{ slug: 'acme/widget', installed }], { run: () => assert.fail() })[0]
+        .action,
+      'failed'
+    );
+  }
 });

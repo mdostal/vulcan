@@ -168,6 +168,7 @@ test('planProvision: greenfield empty repo gets full plan incl seed', () => {
     'seed-default-branch',
     'seed-dev-branch',
     'clone-local',
+    'scaffold-update-contract',
     'configure-branch-policy',
     'register-multica',
     'record-meta',
@@ -207,6 +208,7 @@ test('planProvision: existing empty repo (money-lab case) seeds branch + registe
     'seed-default-branch',
     'seed-dev-branch',
     'clone-local',
+    'scaffold-update-contract',
     'configure-branch-policy',
     'register-multica',
     'record-meta',
@@ -1541,6 +1543,9 @@ test('provision(): setup-vision writes the exact expected YAML shape into the ta
         finds_others: 'unknown',
         data_separate: 'unknown',
         says_what_it_is: 'unknown'
+      },
+      local_names: {
+        name: 'newrepo'
       }
     });
   } finally {

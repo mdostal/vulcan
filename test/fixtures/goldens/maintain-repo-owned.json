@@ -6,11 +6,27 @@
     "mdostal/owned-app",
     "--json"
   ],
-  "exit": 0,
+  "exit": 1,
   "stdout": {
-    "ok": true,
+    "ok": false,
     "slug": "mdostal/owned-app",
-    "findings": [],
+    "findings": [
+      {
+        "check": "ways-of-working",
+        "expected": "current",
+        "actual": "repo_owned",
+        "fixable": false,
+        "advisory": true,
+        "detail": ".claude/rules/pantheon-ways-of-working.md is the repo's own text; it is kept and never overwritten"
+      },
+      {
+        "check": "uat-checklist",
+        "expected": "present",
+        "actual": "missing",
+        "fixable": false,
+        "detail": "docs/uat-checklist.md: run `vulcan baseline --apply` (or `vulcan nurse`) to open the PR"
+      }
+    ],
     "workingBranch": "dev",
     "gateCheck": "skipped: pass --pantheon-home (or set VULCAN_PANTHEON_HOME) to check gate_steps",
     "promotionCheck": "skipped: the promotion policy is read from pantheon.gods.yaml; pass --pantheon-home",
@@ -150,11 +166,90 @@
           "detail": "this gate step runs the full suite on every PR; it keeps working until the repo is migrated to the impacted gate (PANT-4225)"
         }
       ]
+    },
+    "update": {
+      "state": "fail",
+      "checks": [
+        {
+          "check": "update.manifest",
+          "state": "fail",
+          "expected": "valid",
+          "actual": "missing or unreadable",
+          "fixable": true,
+          "step": "scaffold-update-contract"
+        },
+        {
+          "check": "update.config",
+          "state": "fail",
+          "expected": "valid",
+          "actual": "missing or unreadable",
+          "fixable": true,
+          "step": "scaffold-update-contract"
+        },
+        {
+          "check": "update.key",
+          "state": "fail",
+          "expected": "present",
+          "actual": "missing or unreadable",
+          "fixable": false
+        },
+        {
+          "check": "update.release-guard",
+          "state": "unknown",
+          "expected": "registered",
+          "actual": "not checked",
+          "fixable": false
+        },
+        {
+          "check": "update.restore-test",
+          "state": "fail",
+          "expected": "present",
+          "actual": "missing or unreadable",
+          "fixable": false
+        },
+        {
+          "check": "update.address",
+          "state": "fail",
+          "expected": "readable",
+          "actual": "missing or invalid address",
+          "fixable": false
+        },
+        {
+          "check": "update.signed",
+          "state": "unknown",
+          "expected": "verified",
+          "actual": "not checked",
+          "fixable": false
+        },
+        {
+          "check": "update.release-lag",
+          "state": "unknown",
+          "expected": 0,
+          "actual": "not checked",
+          "fixable": false
+        },
+        {
+          "check": "update.lag",
+          "state": "unknown",
+          "expected": "current",
+          "actual": "not checked",
+          "fixable": false
+        }
+      ]
     }
   },
   "stderr": "",
   "findingStatus": {
-    "findings": []
+    "findings": [
+      {
+        "check": "ways-of-working",
+        "status": "advisory"
+      },
+      {
+        "check": "uat-checklist",
+        "status": "blocking"
+      }
+    ]
   },
   "calls": [
     {
@@ -270,6 +365,16 @@
       "bin": "gh",
       "argv": [
         "api",
+        "repos/mdostal/owned-app/contents/.claude/rules/pantheon-ways-of-working.md?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
         "repos/mdostal/owned-app/contents/.pHive/project-profile.yaml?ref=dev",
         "--jq",
         ".content"
@@ -305,6 +410,26 @@
         ".content"
       ],
       "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/owned-app/contents/update.config.json?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/owned-app/contents/release.json?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
     }
   ],
   "pushes": [],

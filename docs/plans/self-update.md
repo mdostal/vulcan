@@ -75,7 +75,7 @@ Installed copies need no git, no tags and no extra tool. Node's `crypto` verifie
 
 - Releases come from `main` (D3). Promotion to `main` is a human merge (#61 option A), and making the release stays a hand step after it (`scripts/release --publish`), as in Sosia. `maintain` reports a `main` that is ahead of the newest release (G12).
 - The release address is configuration (`update.config.json` `release.address`). Public repos use `https://github.com/<owner>/<repo>/releases/latest/download/`.
-- **Private repos can't be read without signing in** (Sosia answers 404, and 60 of the owner's 100 repos are private). Where their releases go is the owner's decision D7 (story su-08). Until then, `maintain` reports `update.address` for them (G5).
+- **Private repositories** get no updates and report `update.address`. Each requires a disclosure review and separate owner approval before going public. See [D7](../self-update.md#release-visibility-d7).
 - The product looks on start and on a timer, when the off switch is on. It fetches `release.json` and its `.sig` (two requests) and verifies them before reading anything else.
 
 ### Classifying a jump
@@ -199,7 +199,7 @@ The epic lists them in `.pHive/epics/vulcan-self-update/epic.yaml`. Each story i
 | su-05 | Flows and the service adapter: auto easy, confirmed breaking, snapshot, health, rollback, status, notice | su-02       |
 | su-06 | Provision template (`scaffold-update-contract`) and the guard gate step; a provisioned fixture does both updates | su-03, su-04, su-05 |
 | su-07 | `maintain` and `fleet` update checks                                                         | su-01, su-06        |
-| su-08 | Release place for private products (**owner decision D7**)                                   | su-02               |
+| su-08 | Publish signed releases in each product’s public GitHub repository                                   | su-02               |
 | su-09 | Fleet rollout: one issue in each product missing the contract                                | su-07               |
 | su-10 | Container, desktop and hosted adapters (backlog until a product of that shape adopts)        | su-05               |
 
@@ -224,7 +224,7 @@ The epic lists them in `.pHive/epics/vulcan-self-update/epic.yaml`. Each story i
 | D4  | Easy updates install by themselves when idle and say so afterwards; breaking ones ask; off switch stays                                        | owner, 2026-12-30         |
 | D5  | Snapshots 14 days, always at least the newest                                                                                                  | #64 newest comment        |
 | D6  | Hosted: easy ones apply when idle; breaking ones are announced to tenants and confirmed by the operator                                        | plan proposal             |
-| D7  | **Open, for the owner:** where private products publish releases that installed copies can read                                                | su-08, G5                 |
+| D7  | MIT source and signed releases share the product’s public GitHub repository. Private repositories get no updates.                              | su-08, G5                 |
 
 ## Risks
 
