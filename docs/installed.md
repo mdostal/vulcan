@@ -30,17 +30,17 @@ A point is **proven** only by evidence:
 
 - **a release with packages.** The latest GitHub release carries a package for Linux
   (`.AppImage`, `.deb`, `.rpm`, flatpak or snap) and for macOS (`.dmg`, `.pkg`,
-  `.app.tar.gz`). Point 1 needs this;
+  `.app.tar.gz`). every point needs both packages.
 - **a dated install-test record per platform.** `.pHive/install-tests/*.yaml` on the working
   branch holds one record per [install test](install-test.md). For each of Linux and macOS,
   the newest valid record must pass the steps that prove the point.
 
 | Point           | Install-test steps that prove it            |
 | --------------- | ------------------------------------------- |
-| real app        | `install`, `first_start` (and the packages) |
+| real app        | `install`, `first_start` |
 | stays           | `login_start`, `single_instance`            |
 | no fixed port   | `no_fixed_port`, `local_name`               |
-| updates itself  | `update` (with a `from_version`)            |
+| updates itself  | `update` (with a distinct `from_version`)            |
 | finds others    | `finds_others`                              |
 | data separate   | `update`, `uninstall`, `data_unchanged`     |
 | says what it is | `version_shown`                             |

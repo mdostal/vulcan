@@ -11,13 +11,21 @@ On a **clean system**: no toolchain (no Node, Rust, Python or Xcode installed fo
 earlier copy of the product, no data from a dev setup. A fresh VM or a new user account is
 enough. Run it once on Linux and once on macOS; Windows comes later.
 
+## Linux package checks
+
+Build on the oldest supported Linux base. Start with an empty bundle directory and
+freshly staged resources so files from older builds cannot ship. Give bundled runtimes
+product-specific executable names. Inspect the package file list for collisions such as
+`/usr/bin/node` and repeat the install on a separate machine with Node already installed.
+
 ## Steps
 
 Use the package from the product's own GitHub release, never a local build.
 
 1. **install:** install the release package for this platform.
 2. **first_start:** start it from the app menu icon. It opens in its own window. No terminal
-   opens, and nothing asks for a toolchain.
+   opens, and nothing asks for a toolchain. Wait for startup helpers to exit, then interact
+   with the page in the real window. A blank page or a stopped local server fails this step.
 3. **login_start:** turn on "start at login", log out and back in. It is running in the
    background.
 4. **single_instance:** open it a second time. The first window comes forward and no second
@@ -49,7 +57,7 @@ Copy `templates/install-test/record.yaml` (in vulcan) to
 it to the working branch. Each step is `pass` or `fail`; leave a step out only when it did not
 run. Vulcan counts a record only when `date` (`YYYY-MM-DD`), `platform` (`linux`, `macos` or
 `windows`), `clean_system: true` and `version` are set, and reads only the newest record per
-platform. An `update: pass` without a `from_version` counts as a fail.
+platform. An update needs a distinct `from_version` to pass.
 
 ```yaml
 date: '2026-12-30'
