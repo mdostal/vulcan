@@ -1317,3 +1317,33 @@ test('vs-03 S-8: gate_steps without a verify step cannot lower the required merg
     undefined
   );
 });
+
+// PANT-4224: the test policy is reported in its own section, advisory, so a
+// repo's existing gate_steps keep passing until it is migrated.
+test('test policy: suite map proposed, full-suite gate step reported, findings stay advisory', async () => {
+  const { run, pantheonHome } = fakeRemote({
+    gods: godsYaml(),
+    tree: {
+      'scripts/verify': '100755',
+      '.githooks/pre-push': '100755',
+      'package.json': '100644',
+      'test/a.test.mjs': '100644'
+    },
+    fileText: { 'package.json': JSON.stringify({ scripts: { test: 'node --test' } }) }
+  });
+  const rep = await maintain(SLUG, { run, pantheonHome });
+  assert.equal(rep.ok, true);
+  assert.deepEqual(rep.findings, []);
+  assert.equal(rep.testPolicy.state, 'checked');
+  assert.equal(rep.testPolicy.proposal.suites.unit.command, 'npm test');
+  assert.deepEqual(checks(rep.testPolicy.findings), [
+    'test-policy.suite-map',
+    'test-policy.gate-full-suite'
+  ]);
+  const text = formatMaintainReport(rep);
+  assert.match(
+    text,
+    /test policy \(advisory\): suites none; smoke none; workers 2; release main at 07:41, 19:41/
+  );
+  assert.match(text, /advisory test-policy\.gate-full-suite: verify: scripts\/verify/);
+});
