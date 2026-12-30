@@ -24,7 +24,7 @@ import {
   registryDir,
   unregister
 } from '../lib/local-names/registry.mjs';
-import { startLocalApp } from '../lib/local-names/app.mjs';
+import { ensureFrontDoor, startLocalApp } from '../lib/local-names/app.mjs';
 import { darwinPeerIsUs, linuxPeerUid, startFrontDoor } from '../lib/local-names/front-door.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -104,7 +104,7 @@ async function withSetup(fn) {
 
 async function startApp(dir, cleanups, label, opts = {}) {
   const server = echoApp(label);
-  const app = await startLocalApp(server, { name: label, dir, ...opts });
+  const app = await startLocalApp(server, { name: label, dir, frontDoor: false, ...opts });
   cleanups.push(() => app.stop());
   return { app, server };
 }
@@ -512,10 +512,35 @@ test('a refused name leaves the app running at its direct address', async () => 
   await withSetup(async ({ dir, cleanups }) => {
     register('sosia', { url: 'http://127.0.0.1:1', pid: process.ppid }, { dir });
     const server = echoApp('second');
-    const app = await startLocalApp(server, { name: 'sosia', exactName: true, dir });
+    const app = await startLocalApp(server, {
+      name: 'sosia',
+      exactName: true,
+      dir,
+      frontDoor: false
+    });
     cleanups.push(() => app.stop());
     assert.equal(app.name, null);
     assert.ok(app.error instanceof NameTakenError);
     assert.equal(JSON.parse((await get(app.port)).body).app, 'second');
+  });
+});
+
+test('the front door starts with the first app that needs it, as its own process', async () => {
+  await withSetup(async ({ dir, cleanups }) => {
+    const state = await ensureFrontDoor({ dir });
+    assert.ok(state?.port, 'front door came up');
+    assert.notEqual(state.pid, process.pid);
+    cleanups.push(() => {
+      try {
+        process.kill(state.pid, 'SIGKILL');
+      } catch {
+        /* already gone */
+      }
+    });
+    const again = await ensureFrontDoor({ dir });
+    assert.equal(again.pid, state.pid, 'one per user: a second app reuses it');
+    await startApp(dir, cleanups, 'sosia');
+    // The real same-user check runs in the spawned front door.
+    assert.equal((await get(state.port, { host: 'sosia.localhost' })).status, 200);
   });
 });
