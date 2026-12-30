@@ -6,7 +6,8 @@ of the same product. Keep the previous release and its surface in a trusted loca
 
 ```yaml
 gate_steps:
-  release-guard: vulcan release-guard previous/release.json candidate/release.json
+  - step: release-guard
+    command: vulcan release-guard previous/release.json candidate/release.json
 ```
 
 Each manifest's `surface` names a sibling file (default `surface.json`).
