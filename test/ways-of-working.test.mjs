@@ -14,6 +14,7 @@ import {
 } from '../lib/ways-of-working.mjs';
 import { run as realRun } from '../lib/exec.mjs';
 import { renderRules } from '../lib/rule-file.mjs';
+import { UAT_CHECKLIST_PATH, uatChecklistScaffold } from '../lib/uat-checklist.mjs';
 import { shippedSettings } from '../lib/settings.mjs';
 import { readRenderLog, sha256 } from '../lib/known-outputs.mjs';
 
@@ -128,7 +129,12 @@ test('wireWaysOfWorking wires rule doc, hive.config.yaml, and CLAUDE.md on a thr
     assert.equal(res.ok, true, res.detail);
     assert.equal(res.wired, true);
     assert.equal(res.prUrl, 'https://github.com/acme/demo/pull/12');
-    assert.deepEqual(res.files, [WAYS_OF_WORKING_REL_PATH, 'hive.config.yaml', 'CLAUDE.md']);
+    assert.deepEqual(res.files, [
+      WAYS_OF_WORKING_REL_PATH,
+      UAT_CHECKLIST_PATH,
+      'hive.config.yaml',
+      'CLAUDE.md'
+    ]);
 
     // Verify pushed branch contents on the bare remote.
     const rule = execFileSync(
@@ -314,6 +320,7 @@ test('wireWaysOfWorking keeps a hand-edited rule file (repo_owned): nothing push
   const own = '# Our ways of working\n\nWe wrote these ourselves.\n';
   const { tmp, bare, run, calls } = seededRemote({
     [WAYS_OF_WORKING_REL_PATH]: own,
+    [UAT_CHECKLIST_PATH]: '# Our UAT list\n',
     'hive.config.yaml': OWNED_HIVE,
     'CLAUDE.md': OWNED_CLAUDE
   });
@@ -367,7 +374,7 @@ test('wireWaysOfWorking updates a known past Vulcan output and logs the render o
     });
     assert.equal(res.ok, true, res.detail);
     assert.equal(res.wired, true);
-    assert.deepEqual(res.files, [WAYS_OF_WORKING_REL_PATH]);
+    assert.deepEqual(res.files, [WAYS_OF_WORKING_REL_PATH, UAT_CHECKLIST_PATH]);
     assert.equal(res.prUrl, 'https://github.com/acme/owned/pull/3');
     assert.equal(calls.push, 1);
     const pushed = execFileSync(
@@ -381,6 +388,66 @@ test('wireWaysOfWorking updates a known past Vulcan output and logs the render o
       rows.map((r) => [r.kind, r.sha256]),
       [['rule_file', sha256(renderRules())]]
     );
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('wireWaysOfWorking never overwrites an existing UAT checklist (PANT-4474)', () => {
+  const past = '# Pantheon Ways of Working\n\nAn earlier Vulcan render.\n';
+  const ours =
+    '# UAT checklist\n\n| What | Where |\n| ---- | ----- |\n| Button label | /settings |\n';
+  const { tmp, bare, run } = seededRemote({
+    [WAYS_OF_WORKING_REL_PATH]: past,
+    [UAT_CHECKLIST_PATH]: ours,
+    'hive.config.yaml': OWNED_HIVE,
+    'CLAUDE.md': OWNED_CLAUDE
+  });
+  try {
+    const res = wireWaysOfWorking(run, {
+      slug: 'acme/owned',
+      url: bare,
+      repo: 'owned',
+      baseBranch: 'dev',
+      known: new Set([sha256(past)]),
+      renderLog: path.join(tmp, 'rendered.jsonl')
+    });
+    assert.equal(res.ok, true, res.detail);
+    assert.deepEqual(res.files, [WAYS_OF_WORKING_REL_PATH]);
+    const onBranch = execFileSync(
+      'git',
+      ['--git-dir', bare, 'show', `${WAYS_OF_WORKING_BRANCH}:${UAT_CHECKLIST_PATH}`],
+      { encoding: 'utf8' }
+    );
+    assert.equal(onBranch, ours);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('wireWaysOfWorking scaffolds the UAT checklist when it is missing (PANT-4474)', () => {
+  const past = '# Pantheon Ways of Working\n\nAn earlier Vulcan render.\n';
+  const { tmp, bare, run } = seededRemote({
+    [WAYS_OF_WORKING_REL_PATH]: past,
+    'hive.config.yaml': OWNED_HIVE,
+    'CLAUDE.md': OWNED_CLAUDE
+  });
+  try {
+    const res = wireWaysOfWorking(run, {
+      slug: 'acme/owned',
+      url: bare,
+      repo: 'owned',
+      baseBranch: 'dev',
+      known: new Set([sha256(past)]),
+      renderLog: path.join(tmp, 'rendered.jsonl')
+    });
+    assert.equal(res.ok, true, res.detail);
+    const onBranch = execFileSync(
+      'git',
+      ['--git-dir', bare, 'show', `${WAYS_OF_WORKING_BRANCH}:${UAT_CHECKLIST_PATH}`],
+      { encoding: 'utf8' }
+    );
+    assert.equal(onBranch, uatChecklistScaffold());
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
