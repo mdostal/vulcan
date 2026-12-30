@@ -65,6 +65,13 @@ export function makeRecordingFakes({ rules = [] } = {}) {
     );
     fs.chmodSync(p, 0o755);
   }
+  // lsof and ps (maintain's local-names "not on the list" check, ln-05) see
+  // an empty process table, so the host's running apps never reach a golden.
+  for (const name of ['lsof', 'ps']) {
+    const p = path.join(binDir, name);
+    fs.writeFileSync(p, '#!/bin/sh\nexit 0\n');
+    fs.chmodSync(p, 0o755);
+  }
   const gitconfig = path.join(state, 'gitconfig');
   fs.writeFileSync(
     gitconfig,

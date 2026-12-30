@@ -99,9 +99,32 @@
           "key": "links_optional",
           "label": "links optional",
           "status": "undeclared"
+        },
+        {
+          "key": "connections",
+          "label": "connections",
+          "status": "undeclared"
         }
       ],
       "meets": false
+    },
+    "localNames": {
+      "exempt": false,
+      "name": "node-app",
+      "nameSource": "repo name",
+      "findings": [
+        {
+          "check": "no-name",
+          "actual": "no local_names block",
+          "detail": ".pHive/project-profile.yaml has no `local_names: { name }`"
+        }
+      ],
+      "scanned": {
+        "files": 2,
+        "total": 2
+      },
+      "onList": "not-running",
+      "unknown": []
     },
     "testPolicy": {
       "state": "checked",
@@ -376,6 +399,26 @@
         ".content"
       ],
       "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/.pHive/project-profile.yaml?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/src/index.js?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 0
     }
   ],
   "pushes": [],

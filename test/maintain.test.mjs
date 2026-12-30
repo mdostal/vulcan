@@ -996,12 +996,13 @@ test('product standard: reported for every repo, never drift', async () => {
       ['ui', 'undeclared'],
       ['runs_alone', 'undeclared'],
       ['download', 'undeclared'],
-      ['links_optional', 'undeclared']
+      ['links_optional', 'undeclared'],
+      ['connections', 'undeclared']
     ]
   );
   assert.match(
     formatMaintainReport(rep),
-    /product standard \(product\): UI undeclared; runs alone undeclared; download undeclared; links optional undeclared \[\.pHive\/project-profile\.yaml missing\]/
+    /product standard \(product\): UI undeclared; runs alone undeclared; download undeclared; links optional undeclared; connections undeclared \[\.pHive\/project-profile\.yaml missing\]/
   );
 });
 
@@ -1010,19 +1011,19 @@ test('product standard: each declared item is said, read from dev', async () => 
     fileText: {
       [PROFILE]:
         'kind: product\nproduct_standard:\n  ui: web/ dashboard\n  runs_alone: true\n' +
-        '  download: "planned: PANT-1"\n  links_optional: no\n'
+        '  download: "planned: PANT-1"\n  links_optional: no\n  connections: "planned: PANT-2"\n'
     }
   });
   const rep = await maintain(SLUG, { run });
   assert.deepEqual(
     rep.productStandard.items.map((i) => i.status),
-    ['met', 'met', 'planned', 'not-met']
+    ['met', 'met', 'planned', 'not-met', 'planned']
   );
   assert.equal(rep.productStandard.meets, false);
   assert.ok(calls.some((c) => c[2] === `repos/${SLUG}/contents/${PROFILE}?ref=dev`));
   assert.match(
     formatMaintainReport(rep),
-    /UI yes \(web\/ dashboard\); runs alone yes; download planned \(planned: PANT-1\); links optional no$/m
+    /UI yes \(web\/ dashboard\); runs alone yes; download planned \(planned: PANT-1\); links optional no; connections planned \(planned: PANT-2\)$/m
   );
 });
 
@@ -1044,6 +1045,48 @@ test('product standard: a library is exempt only with a reason', async () => {
   const rep2 = await maintain(SLUG, { run: noReason.run });
   assert.equal(rep2.productStandard.exempt, false);
   assert.match(rep2.productStandard.problem, /exempt only with product_standard.exempt_reason/);
+});
+
+// PANT-4449 (ln-05): local names, read off the working branch; advisory.
+test('local names: fixed default port and no name are reported, never drift', async () => {
+  const { run } = fakeRemote({
+    tree: {
+      'scripts/verify': '100755',
+      '.githooks/pre-push': '100755',
+      'server/index.mjs': '100644',
+      'test/server.test.mjs': '100644'
+    },
+    fileText: {
+      'server/index.mjs': "server.listen(process.env.PORT || 3000, '127.0.0.1');\n",
+      'test/server.test.mjs': 'server.listen(9999);\n'
+    }
+  });
+  const rep = await maintain(SLUG, { run });
+  assert.equal(rep.ok, true, 'local-names findings do not fail maintain');
+  assert.deepEqual(
+    rep.localNames.findings.map((f) => [f.check, f.actual]),
+    [
+      ['fixed-default-port', 3000],
+      ['no-name', 'no local_names block']
+    ]
+  );
+  const text = formatMaintainReport(rep);
+  assert.match(text, /^local names: 2 finding\(s\) \[advisory\] \(read 1 of 1 source files; on the list: not checked \(local only\)\)$/m);
+  assert.match(text, /^ {2}- fixed-default-port: server\/index\.mjs:1 /m);
+});
+
+test('local names: an exempt library is not reported', async () => {
+  const { run } = fakeRemote({
+    tree: { 'scripts/verify': '100755', '.githooks/pre-push': '100755', 'src/demo.mjs': '100644' },
+    fileText: {
+      [PROFILE]: 'kind: library\nproduct_standard:\n  exempt_reason: shared SDK, no users\n',
+      'src/demo.mjs': 'server.listen(8080);\n'
+    }
+  });
+  const rep = await maintain(SLUG, { run });
+  assert.equal(rep.localNames.exempt, true);
+  assert.deepEqual(rep.localNames.findings, []);
+  assert.match(formatMaintainReport(rep), /^local names: exempt \(library: shared SDK, no users\)$/m);
 });
 
 // PANT-3792 x PANT-3794 / PANT-3801: local verification, protection and the

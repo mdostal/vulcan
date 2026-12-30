@@ -1,0 +1,3 @@
+kind: library
+product_standard:
+  exempt_reason: shared SDK with a demo server, no users
