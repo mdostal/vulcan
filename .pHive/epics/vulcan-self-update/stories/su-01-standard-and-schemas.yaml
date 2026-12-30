@@ -13,7 +13,7 @@ description: Write docs/self-update.md from the plan's standard sections (manife
 acceptance_criteria:
 - Given docs/self-update.md, when read, then it states the manifest fields, the Ed25519 signing rule,
   the classification rule using breaking_versions, both flows with auto-install of easy updates when idle,
-  the off switch, the status contract with notice, 14-day retention, and the open decision D7
+  the off switch, the status contract with notice, 14-day retention, and decision D7
 - Given a manifest of Sosia's shape (src/app/update.ts Manifest, no surface/migrations/gate_run), when
   validateReleaseManifest runs, then it is valid
 - Given a manifest with kind 'breaking' and empty breaks, or a bad kind, or a file entry without a 64-hex

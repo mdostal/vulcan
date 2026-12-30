@@ -17,9 +17,7 @@ source:
 
 status: planned
 
-# D7 (release place for private products) makes something public under one option,
-# so the owner decides it. It blocks su-08 only.
-blocked_on_owner: [su-08-private-release-place]
+blocked_on_owner: []
 
 decisions:
   D1: Ed25519 over the bytes of release.json, file hashes in the manifest, public key in the product, one key per product, private half in Portunus
@@ -28,7 +26,7 @@ decisions:
   D4: easy updates install by themselves when idle and say so afterwards; breaking ones ask; off switch stays
   D5: snapshots kept 14 days, always at least the newest
   D6: hosted - easy apply when idle, breaking announced to tenants and confirmed by the operator
-  D7: open, owner - where private products publish releases installed copies can read
+  D7: MIT source and signed releases share the product’s public GitHub repository. Private repositories get no updates.
 
 docs:
   plan: docs/plans/self-update.md
@@ -86,7 +84,7 @@ stories:
     depends_on: ["su-01-standard-and-schemas", "su-06-provision-template"]
   - id: su-08-private-release-place
     ticket: PANT-4443
-    title: "Release place for private products (owner decision D7)"
+    title: "Publish signed releases in each product’s public GitHub repository"
     target_repo: "mdostal/vulcan + mdostal/updater"
     depends_on: ["su-02-updater-core"]
   - id: su-09-fleet-rollout
