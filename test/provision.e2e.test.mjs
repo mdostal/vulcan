@@ -111,7 +111,11 @@ function makeFakeRun(world) {
       // A real `git clone` would populate the destination; fake it by creating
       // just enough on disk (a .git dir) for the real fs.existsSync checks
       // downstream (hasLocalCheckout / verify's tmp checkout) to see a repo.
+      // Relative clones must retain the executor's disposable cwd through
+      // every wrapper. Never let this fake mutate Vulcan's own checkout.
+      if (args[args.length - 1] === '.') assert.ok(opts.cwd, 'clone lost its cwd');
       const dest = path.resolve(opts.cwd || process.cwd(), args[args.length - 1]);
+      assert.notEqual(dest, process.cwd(), 'fake clone must not write into Vulcan');
       fs.mkdirSync(path.join(dest, '.git'), { recursive: true });
       return { code: 0, stdout: `Cloning into '${dest}'...\n`, stderr: '' };
     }
@@ -210,7 +214,15 @@ test('provision(): greenfield repo runs create -> seed -> clone -> register -> r
   };
   const sequence = calls.map(kind).filter(Boolean);
   assert.deepEqual(sequence, [
-    'create', 'seed-push', 'clone', 'dev-push', 'clone', 'clone', 'other-push', 'pr', 'register'
+    'create',
+    'seed-push',
+    'clone',
+    'dev-push',
+    'clone',
+    'clone',
+    'other-push',
+    'pr',
+    'register'
   ]);
 
   fs.rmSync(codeRoot, { recursive: true, force: true });
@@ -335,12 +347,12 @@ test('provision(): p-09 records done/pending-decision status for every executed 
   };
   const { run: baseRun } = makeFakeRun(world);
   const issueCalls = [];
-  const run = (cmd, args = []) => {
+  const run = (cmd, args = [], opts = {}) => {
     if (cmd === 'multica' && args[0] === 'issue' && args[1] === 'create') {
       issueCalls.push(args);
       return { code: 0, stdout: JSON.stringify({ id: `task-${issueCalls.length}` }), stderr: '' };
     }
-    return baseRun(cmd, args);
+    return baseRun(cmd, args, opts);
   };
   const runHttp = async () => ({
     code: 201,
@@ -391,11 +403,11 @@ test('provision(): a second run treats already-recorded items as done via the me
     multicaRepos: []
   };
   const { run: baseRun } = makeFakeRun(world);
-  const run = (cmd, args = []) => {
+  const run = (cmd, args = [], opts = {}) => {
     if (cmd === 'multica' && args[0] === 'issue' && args[1] === 'create') {
       return { code: 0, stdout: JSON.stringify({ id: 'task-1' }), stderr: '' };
     }
-    return baseRun(cmd, args);
+    return baseRun(cmd, args, opts);
   };
   const runHttp = async () => ({
     code: 201,
@@ -421,14 +433,14 @@ test('provision(): a second run treats already-recorded items as done via the me
   // meta-manifest fallback in probeState() were dead code rather than a real
   // fallback, these would read as false and provision() would replan (and
   // re-seed-dev-branch / re-configure-branch-policy) them.
-  const crippledRun = (cmd, args = []) => {
+  const crippledRun = (cmd, args = [], opts = {}) => {
     if (cmd === 'gh' && args[0] === 'api' && String(args[1]).includes('/branches')) {
       return { code: 1, stdout: '', stderr: 'simulated API outage' };
     }
     if (cmd === 'gh' && args[0] === 'api' && args[1] === `repos/${slug}` && !args.includes('-X')) {
       return { code: 1, stdout: '', stderr: 'simulated API outage' };
     }
-    return run(cmd, args);
+    return run(cmd, args, opts);
   };
 
   const state2 = await probeState(slug, {
@@ -581,7 +593,10 @@ function makeMutationGuardRun(world) {
       String(args[1] || '').includes('/branches') &&
       !args.includes('-X')
     ) {
-      return branchesReply(args, (world.branches || []).map((b) => b.name ?? b));
+      return branchesReply(
+        args,
+        (world.branches || []).map((b) => b.name ?? b)
+      );
     }
     if (
       cmd === 'gh' &&
