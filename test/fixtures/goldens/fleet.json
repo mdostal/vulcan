@@ -20,7 +20,7 @@
     "drifted": 3,
     "errors": 0,
     "skipped": 0,
-    "newDrift": 32,
+    "newDrift": 35,
     "overrideChanges": 0,
     "gateCheck": "checked",
     "results": [
@@ -95,12 +95,14 @@
           "hiveConfig": "missing",
           "claudePointer": "no-claude-md",
           "missingItems": [
+            "uat:missing",
             "ways-of-working:missing",
             "hive-config:missing"
           ]
         },
         "status": "drift",
         "findingKeys": [
+          "baseline:uat:missing",
           "baseline:ways-of-working:missing",
           "baseline:hive-config:missing",
           "maintain:branch-policy.allow_rebase_merge",
@@ -113,6 +115,7 @@
           "maintain:issues-webhook"
         ],
         "newDrift": [
+          "baseline:uat:missing",
           "baseline:ways-of-working:missing",
           "baseline:hive-config:missing",
           "maintain:branch-policy.allow_rebase_merge",
@@ -197,6 +200,7 @@
           "hiveConfig": "missing",
           "claudePointer": "missing",
           "missingItems": [
+            "uat:missing",
             "ways-of-working:missing",
             "hive-config:missing",
             "claude-md:missing-pointer"
@@ -204,6 +208,7 @@
         },
         "status": "drift",
         "findingKeys": [
+          "baseline:uat:missing",
           "baseline:ways-of-working:missing",
           "baseline:hive-config:missing",
           "baseline:claude-md:missing-pointer",
@@ -217,6 +222,7 @@
           "maintain:issues-webhook"
         ],
         "newDrift": [
+          "baseline:uat:missing",
           "baseline:ways-of-working:missing",
           "baseline:hive-config:missing",
           "baseline:claude-md:missing-pointer",
@@ -308,12 +314,14 @@
           "hiveConfig": "missing",
           "claudePointer": "no-claude-md",
           "missingItems": [
+            "uat:missing",
             "ways-of-working:missing",
             "hive-config:missing"
           ]
         },
         "status": "drift",
         "findingKeys": [
+          "baseline:uat:missing",
           "baseline:ways-of-working:missing",
           "baseline:hive-config:missing",
           "maintain:working-branch-remote",
@@ -327,6 +335,7 @@
           "maintain:issues-webhook"
         ],
         "newDrift": [
+          "baseline:uat:missing",
           "baseline:ways-of-working:missing",
           "baseline:hive-config:missing",
           "maintain:working-branch-remote",
@@ -352,6 +361,7 @@
       "mode": "managed",
       "status": "drift",
       "blocking": [
+        "baseline:uat:missing",
         "baseline:ways-of-working:missing",
         "baseline:hive-config:missing",
         "maintain:branch-policy.allow_rebase_merge",
@@ -370,6 +380,7 @@
       "mode": "managed",
       "status": "drift",
       "blocking": [
+        "baseline:uat:missing",
         "baseline:ways-of-working:missing",
         "baseline:hive-config:missing",
         "baseline:claude-md:missing-pointer",
@@ -389,6 +400,7 @@
       "mode": "managed",
       "status": "drift",
       "blocking": [
+        "baseline:uat:missing",
         "baseline:ways-of-working:missing",
         "baseline:hive-config:missing",
         "maintain:working-branch-remote",
@@ -501,6 +513,16 @@
       "argv": [
         "api",
         "repos/mdostal/pantheon-v2/contents/.vulcan/settings.yaml?ref=0c40228a6b45fec728217723dd535570c7800c26",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/pantheon-v2/contents/.claude/rules/pantheon-ways-of-working.md?ref=dev",
         "--jq",
         ".content"
       ],
@@ -688,6 +710,16 @@
     {
       "bin": "gh",
       "argv": [
+        "api",
+        "repos/mdostal/pantheon-v2/contents/UAT.md?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
         "repo",
         "view",
         "mdostal/node-app",
@@ -781,6 +813,16 @@
       "argv": [
         "api",
         "repos/mdostal/node-app/contents/.vulcan/settings.yaml?ref=f665d7aa9126f6c737dc512b0981398e9e2459c6",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/.claude/rules/pantheon-ways-of-working.md?ref=dev",
         "--jq",
         ".content"
       ],
@@ -1004,6 +1046,16 @@
         ".content"
       ],
       "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/UAT.md?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
     },
     {
       "bin": "gh",
@@ -1304,6 +1356,16 @@
         ".content"
       ],
       "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/bare-app/contents/UAT.md?ref=main",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
     }
   ],
   "pushes": [],
@@ -1343,6 +1405,7 @@
         "mode": "managed",
         "workingBranch": "dev",
         "findingKeys": [
+          "baseline:uat:missing",
           "baseline:ways-of-working:missing",
           "baseline:hive-config:missing",
           "maintain:branch-policy.allow_rebase_merge",
@@ -1361,6 +1424,7 @@
         "mode": "managed",
         "workingBranch": "dev",
         "findingKeys": [
+          "baseline:uat:missing",
           "baseline:ways-of-working:missing",
           "baseline:hive-config:missing",
           "baseline:claude-md:missing-pointer",
@@ -1380,6 +1444,7 @@
         "mode": "managed",
         "workingBranch": "main",
         "findingKeys": [
+          "baseline:uat:missing",
           "baseline:ways-of-working:missing",
           "baseline:hive-config:missing",
           "maintain:working-branch-remote",

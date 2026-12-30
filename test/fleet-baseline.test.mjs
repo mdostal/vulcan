@@ -52,6 +52,7 @@ test('auditWaysOfWorking distinguishes compliant, drifted, and missing repos', (
     if (args[1] === `repos/org/good/contents/${WAYS_OF_WORKING_REL_PATH}?ref=dev`) {
       return { code: 0, stdout: b64(tpl), stderr: '' };
     }
+    if (args[1]?.includes('/contents/UAT.md')) return { code: 0, stdout: b64('# UAT') };
     if (args[1] === 'repos/org/good/contents/hive.config.yaml?ref=dev') {
       return { code: 0, stdout: b64('task_tracking:\n  adapter: multica\n'), stderr: '' };
     }
@@ -84,6 +85,7 @@ test('auditWaysOfWorking distinguishes compliant, drifted, and missing repos', (
   assert.equal(old.hiveConfig, 'unconfigured');
   assert.equal(old.claudePointer, 'missing');
   assert.deepEqual(old.missingItems, [
+    'uat:missing',
     'ways-of-working:drifted',
     'hive-config:unconfigured',
     'claude-md:missing-pointer'
@@ -97,7 +99,7 @@ test('auditWaysOfWorking distinguishes compliant, drifted, and missing repos', (
   });
   assert.equal(owned.waysOfWorking, 'repo_owned');
   assert.deepEqual(owned.advisories, ['ways-of-working:repo_owned']);
-  assert.deepEqual(owned.missingItems, ['hive-config:unconfigured', 'claude-md:missing-pointer']);
+  assert.deepEqual(owned.missingItems, ['uat:missing', 'hive-config:unconfigured', 'claude-md:missing-pointer']);
 });
 
 test('collectFleetRepos merges gods.yaml + multica, skips deferred gods and deduplicates', () => {
@@ -155,6 +157,7 @@ test('runFleetBaseline and formatFleetReport summarize compliant vs drifted repo
     if (p === `repos/org/ok/contents/${WAYS_OF_WORKING_REL_PATH}?ref=dev`) {
       return { code: 0, stdout: b64(tpl), stderr: '' };
     }
+    if (p === 'repos/org/ok/contents/UAT.md?ref=dev') return { code: 0, stdout: b64('# UAT') };
     if (p === 'repos/org/ok/contents/hive.config.yaml?ref=dev') {
       return { code: 0, stdout: b64('task_tracking:\n  adapter: multica\n'), stderr: '' };
     }

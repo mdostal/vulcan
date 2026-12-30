@@ -52,3 +52,13 @@ Every piece of work across every Pantheon and product repo runs the complete Hiv
 - **Links to other products go through adapters and are optional.** The product still works when none of them is there.
 - Declare where the repo stands in `.pHive/project-profile.yaml` (`kind`, and `product_standard`: `ui`, `runs_alone`, `download`, `links_optional`). Libraries and one-off tools set `kind: library` / `kind: tool` and are exempt only with a written `exempt_reason`. `vulcan maintain` reports each item for every repo.
 - **A new product without a UI plan gets a planning ticket, never generated code.** Plan the UI (entities, actions, screens, local store, download target, optional links) first; build tickets come from that plan. See Vulcan's `docs/product-standard.md`.
+
+## 8. What may stop work
+
+Decide reversible details yourself. Words, labels, copy, colours, spacing, icons, item order, setting names, correctable content and adjustable defaults never wait for approval. When unsure, keep going if one small PR can undo the change.
+
+Build and ship to the working branch. The acceptance criterion is adding one line to `UAT.md` with what to check, where, your choice, the PR and status `open`. Word approval is never a criterion or blocker. The owner can mark it `approved` or `change wanted` at UAT whenever convenient. Track changes as small tickets.
+
+Pause only dependent work for decisions about a change in how people use the product (`user-flow`), hard-to-reverse architecture or data (`architecture` or `data`), long-term direction (`direction`), live money (`live-money`), publishing (`public`), sending to others (`external-send`) or irreversible actions (`irreversible`). Editing wording is separate from sending or publishing it.
+
+Before starting dependent work, record `decision_kind`, ask one plain question, recommend an answer and list the exact tickets waiting. “Needs review” alone is insufficient. Continue independent work. All security and test gates still apply.

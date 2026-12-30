@@ -128,7 +128,7 @@ test('wireWaysOfWorking wires rule doc, hive.config.yaml, and CLAUDE.md on a thr
     assert.equal(res.ok, true, res.detail);
     assert.equal(res.wired, true);
     assert.equal(res.prUrl, 'https://github.com/acme/demo/pull/12');
-    assert.deepEqual(res.files, [WAYS_OF_WORKING_REL_PATH, 'hive.config.yaml', 'CLAUDE.md']);
+    assert.deepEqual(res.files, [WAYS_OF_WORKING_REL_PATH, 'UAT.md', 'hive.config.yaml', 'CLAUDE.md']);
 
     // Verify pushed branch contents on the bare remote.
     const rule = execFileSync(
@@ -314,6 +314,7 @@ test('wireWaysOfWorking keeps a hand-edited rule file (repo_owned): nothing push
   const own = '# Our ways of working\n\nWe wrote these ourselves.\n';
   const { tmp, bare, run, calls } = seededRemote({
     [WAYS_OF_WORKING_REL_PATH]: own,
+    'UAT.md': '| Save | Editor | Save now | #3 | open |',
     'hive.config.yaml': OWNED_HIVE,
     'CLAUDE.md': OWNED_CLAUDE
   });
@@ -367,7 +368,7 @@ test('wireWaysOfWorking updates a known past Vulcan output and logs the render o
     });
     assert.equal(res.ok, true, res.detail);
     assert.equal(res.wired, true);
-    assert.deepEqual(res.files, [WAYS_OF_WORKING_REL_PATH]);
+    assert.deepEqual(res.files, [WAYS_OF_WORKING_REL_PATH, 'UAT.md']);
     assert.equal(res.prUrl, 'https://github.com/acme/owned/pull/3');
     assert.equal(calls.push, 1);
     const pushed = execFileSync(

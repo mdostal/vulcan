@@ -11,17 +11,17 @@
     "<ROOT>/owned-gods.yaml",
     "--no-state"
   ],
-  "exit": 0,
+  "exit": 1,
   "stdout": {
-    "ok": true,
+    "ok": false,
     "apply": false,
     "total": 1,
     "checked": 1,
-    "clean": 1,
-    "drifted": 0,
+    "clean": 0,
+    "drifted": 1,
     "errors": 0,
     "skipped": 0,
-    "newDrift": 0,
+    "newDrift": 1,
     "overrideChanges": 0,
     "gateCheck": "skipped: pass --pantheon-home (or set VULCAN_PANTHEON_HOME) to check gate_steps and promotion",
     "results": [
@@ -37,25 +37,37 @@
           "gateCheck": "skipped: pass --pantheon-home (or set VULCAN_PANTHEON_HOME) to check gate_steps"
         },
         "baseline": {
-          "ok": true,
+          "ok": false,
           "waysOfWorking": "repo_owned",
           "hiveConfig": "configured",
           "claudePointer": "linked",
-          "missingItems": [],
+          "missingItems": [
+            "uat:missing"
+          ],
           "advisories": [
             "ways-of-working:repo_owned"
           ]
         },
-        "status": "ok",
-        "findingKeys": [],
-        "newDrift": [],
+        "status": "drift",
+        "findingKeys": [
+          "baseline:uat:missing"
+        ],
+        "newDrift": [
+          "baseline:uat:missing"
+        ],
         "resolved": [],
         "firstSeen": true
       }
     ],
     "tickets": {
       "ok": true,
-      "created": [],
+      "created": [
+        {
+          "slug": "mdostal/owned-app",
+          "id": "00000000-0000-4000-8000-000000000001",
+          "identifier": "GOLD-1"
+        }
+      ],
       "commented": [],
       "existing": [],
       "errors": []
@@ -66,8 +78,10 @@
     {
       "slug": "mdostal/owned-app",
       "mode": "managed",
-      "status": "ok",
-      "blocking": [],
+      "status": "drift",
+      "blocking": [
+        "baseline:uat:missing"
+      ],
       "advisoryCount": 0
     }
   ],
@@ -120,6 +134,16 @@
         ".content"
       ],
       "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/owned-app/contents/.claude/rules/pantheon-ways-of-working.md?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 0
     },
     {
       "bin": "gh",
@@ -270,11 +294,85 @@
         ".content"
       ],
       "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/owned-app/contents/UAT.md?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "multica",
+      "argv": [
+        "issue",
+        "list",
+        "--metadata",
+        "vulcan_fleet_drift=mdostal/owned-app",
+        "--limit",
+        "20",
+        "--output",
+        "json",
+        "--fields",
+        "id,identifier,status,status_category,metadata"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "multica",
+      "argv": [
+        "issue",
+        "create",
+        "--title",
+        "Fleet drift: mdostal/owned-app is off the process baseline",
+        "--description",
+        "target_repo: mdostal/owned-app\nbase_branch: dev\n\n## Drift\n\n- baseline `uat:missing`\n\n## Fix\n\nRun `vulcan fleet --repos mdostal/owned-app --pantheon-home <path>` to see the current state, then `vulcan fleet --repos mdostal/owned-app --apply --pantheon-home <path>` (or `vulcan nurse mdostal/owned-app`). Items that are not fixable need the change named in their detail.\n\nFiled by `vulcan fleet --file-tickets`. A later run adds new drift here as a comment while this ticket is open.",
+        "--status",
+        "backlog",
+        "--output",
+        "json"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "multica",
+      "argv": [
+        "issue",
+        "metadata",
+        "set",
+        "00000000-0000-4000-8000-000000000001",
+        "--key",
+        "vulcan_fleet_drift",
+        "--value",
+        "mdostal/owned-app",
+        "--type",
+        "string"
+      ],
+      "code": 0
     }
   ],
   "pushes": [],
   "prs": [],
-  "issues": [],
+  "issues": [
+    {
+      "title": "Fleet drift: mdostal/owned-app is off the process baseline",
+      "argv": [
+        "issue",
+        "create",
+        "--title",
+        "Fleet drift: mdostal/owned-app is off the process baseline",
+        "--description",
+        "target_repo: mdostal/owned-app\nbase_branch: dev\n\n## Drift\n\n- baseline `uat:missing`\n\n## Fix\n\nRun `vulcan fleet --repos mdostal/owned-app --pantheon-home <path>` to see the current state, then `vulcan fleet --repos mdostal/owned-app --apply --pantheon-home <path>` (or `vulcan nurse mdostal/owned-app`). Items that are not fixable need the change named in their detail.\n\nFiled by `vulcan fleet --file-tickets`. A later run adds new drift here as a comment while this ticket is open.",
+        "--status",
+        "backlog",
+        "--output",
+        "json"
+      ]
+    }
+  ],
   "multica": {
     "agent": [
       {
@@ -298,7 +396,24 @@
         "provider": "claude",
         "status": "online"
       }
+    ],
+    "issue": [
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "identifier": "GOLD-1",
+        "title": "Fleet drift: mdostal/owned-app is off the process baseline",
+        "description": "target_repo: mdostal/owned-app\nbase_branch: dev\n\n## Drift\n\n- baseline `uat:missing`\n\n## Fix\n\nRun `vulcan fleet --repos mdostal/owned-app --pantheon-home <path>` to see the current state, then `vulcan fleet --repos mdostal/owned-app --apply --pantheon-home <path>` (or `vulcan nurse mdostal/owned-app`). Items that are not fixable need the change named in their detail.\n\nFiled by `vulcan fleet --file-tickets`. A later run adds new drift here as a comment while this ticket is open.",
+        "status": "backlog"
+      }
     ]
   },
-  "multicaIssues": []
+  "multicaIssues": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "identifier": "GOLD-1",
+      "title": "Fleet drift: mdostal/owned-app is off the process baseline",
+      "description": "target_repo: mdostal/owned-app\nbase_branch: dev\n\n## Drift\n\n- baseline `uat:missing`\n\n## Fix\n\nRun `vulcan fleet --repos mdostal/owned-app --pantheon-home <path>` to see the current state, then `vulcan fleet --repos mdostal/owned-app --apply --pantheon-home <path>` (or `vulcan nurse mdostal/owned-app`). Items that are not fixable need the change named in their detail.\n\nFiled by `vulcan fleet --file-tickets`. A later run adds new drift here as a comment while this ticket is open.",
+      "status": "backlog"
+    }
+  ]
 }

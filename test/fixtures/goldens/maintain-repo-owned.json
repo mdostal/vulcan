@@ -210,6 +210,16 @@
       "bin": "gh",
       "argv": [
         "api",
+        "repos/mdostal/owned-app/contents/.claude/rules/pantheon-ways-of-working.md?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
         "repos/mdostal/owned-app",
         "--jq",
         "{allow_rebase_merge,allow_squash_merge,allow_merge_commit,delete_branch_on_merge}"
