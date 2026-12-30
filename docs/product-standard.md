@@ -74,3 +74,20 @@ When `vulcan provision` sets up a new product (a repo it creates, or one that ge
 - build tickets for the UI, filed from the plan.
 
 No product code is generated for it: the plan comes first. The step runs once per repo (it is recorded in the meta manifest), and re-reads the profile before filing, so a profile that declares the UI by then files nothing.
+
+## Local names
+
+A product that serves anything on the computer (a UI, an API) follows [Local names](local-names.md)
+(vulcan#134, PANT-4425):
+
+- **No fixed port.** It listens on loopback at a port the system picks; a fixed port is only a
+  setting.
+- **Opens by name.** It adds itself to the per-user list of running apps and opens at
+  `http://<app>.localhost` through the shared front door, with its direct address as the fallback.
+  It works fully with the front door stopped.
+- **Safe by default.** Loopback only; it accepts only its own name and its loopback address as
+  Host; a taken name is refused and the person told.
+
+Not built yet: `vulcan provision` does not scaffold this yet, and neither `vulcan maintain` nor
+the check-up reports a fixed default port, a missing name or a missing list entry yet. Both are
+follow-ups of PANT-4425.

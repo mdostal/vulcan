@@ -82,6 +82,7 @@ nav:
   - Architecture: architecture.md
   - Workspace Adapters: adapters.md
   - Product Standard: product-standard.md
+  - Local names: local-names.md
   - Repo Check-up: checkup.md
   - Vision: vision.md
   - North Star: north-star.md
@@ -89,6 +90,7 @@ nav:
       - '0001: Runtime, UI frozen except settings (ADR 0002), maintain() (PANT-899)': decisions/0001-pant-899-runtime-ui-maintain.md
       - '0002: Settings screens and the look of the app': decisions/0002-vulcan-settings-ui.md
       - '0002 (superseded): Settings screen (PANT-3887)': decisions/0002-pant-3887-settings-screen.md
+      - '0004: Local names front door (PANT-4425)': decisions/0004-local-names-front-door.md
   - Plans:
       - 'Safe self-update (PANT-3798)': plans/self-update.md
       - 'Settings for every layer (PANT-3887)': plans/layer-settings.md
