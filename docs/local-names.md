@@ -156,10 +156,11 @@ An app **must not** treat these as proof of anything. They are information only.
 One small reverse proxy per user, shared by every app. Vulcan ships it (`lib/local-names/`). No
 product writes its own.
 
-- **One per user.** It holds the lock `front-door.state.json` (created exclusively; contents
+- **One per user.** It holds the private control socket `.fd` as a lock and publishes
+  `front-door.state.json` atomically (contents
   `{ "pid", "port", "ipv6", "started_at" }`) in the user's folder. It starts with the first app
   that wants it. A second start sees the live lock and does nothing.
-- **Ports.** It tries port `80` first, then the shared port `47080` (or `$LOCAL_NAMES_PORT`) and
+- **Ports.** It tries port `80` first (Linux requires the opt-in below), then the shared port `47080` (or `$LOCAL_NAMES_PORT`) and
   the nine after it, all on loopback. A port that is taken or needs an administrator is skipped
   and **left alone**: the front door never stops or takes over another program. Port 80 without
   a port in the address needs the one yes at install (story ln-03).
@@ -172,6 +173,37 @@ product writes its own.
   only the user's own sockets). Another device cannot reach it at all: it listens on loopback
   only.
 - **Optional.** With the front door stopped, every app still opens at its direct address.
+
+### Operating the front door
+
+`startLocalApp(server, { name, frontDoor: 'auto' })` starts a detached front door. Omit
+`frontDoor` for the same behavior or set it to `false` to skip startup. To inspect or
+control it from a terminal, run:
+
+```sh
+vulcan local-names list --health
+vulcan local-names front-door status
+vulcan local-names front-door stop
+vulcan local-names front-door start
+```
+
+Add `--json` for machine-readable output. Stop closes the proxy for all your apps. A later
+app can start it again. The standalone `local-names front-door` runs in the foreground.
+
+### Linux installation
+
+By default the shared address includes `:47080` when free, even on Linux systems that
+allow unprivileged low ports. For port-free URLs, run
+`scripts/install-front-door --enable-port-80` from a trusted checkout with a C compiler,
+sudo and libcap tools installed. Approve the system-wide installation once. Restart the
+front door to use it. The installer gives `cap_net_bind_service=ep` only to
+`/usr/local/libexec/vulcan-front-door`. This launcher binds loopback port 80 and drops
+capabilities before executing Node with the listening sockets. If disabled or busy, the
+daemon uses the shared port. To disable, run
+`sudo setcap -r /usr/local/libexec/vulcan-front-door` and restart the front door.
+
+Run `scripts/test-front-door-linux` for the isolated port checks. This requires user and
+network namespaces, util-linux, Python 3, a C compiler and libcap tools.
 
 ## 6. Being listed grants nothing
 

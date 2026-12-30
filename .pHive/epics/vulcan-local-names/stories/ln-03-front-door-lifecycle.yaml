@@ -1,7 +1,8 @@
 id: ln-03-front-door-lifecycle
 epic: vulcan-local-names
 title: Front door lifecycle - starts with the first app, `vulcan local-names` command, port 80 with one yes at install
-status: planned
+status: in_progress
+ticket: PANT-4447
 depends_on: [ln-02-shared-piece]
 acceptance_criteria:
   - "startLocalApp({frontDoor: 'auto'}) starts the per-user front door as a detached process when none runs; a second app reuses it (one lock, one process)"
