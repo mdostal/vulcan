@@ -16,13 +16,25 @@ It builds on two other standards:
 
 ## What products do today
 
-Before this contract, products reached their neighbours by hand: a URL in an environment
-variable or a config file, usually with a fixed port, and a token copied from somewhere else
-(for example the core-api caller token in [core-api-token.md](core-api-token.md)). Nothing
-asked the other side's owner, nothing showed what a token may do, and changing a port broke the
-link. This contract keeps what worked (a bearer key per caller, checked on every call, an
-adapter per product) and replaces the rest: the list instead of a typed address, a yes instead
-of a copied token, an app id instead of a port.
+Read from the products' working branches on 2026-12-30 (code and docs only, nothing run). No
+product finds its neighbours at run time. Each reaches them through a URL in an environment
+variable or config file with a fixed loopback default (Mnemosyne `MNEMOSYNE_URL` :8477, Rolodex
+`ROLODEX_URL` :4180, Cardea :8752, Anonymizer :7803, core-api :3012; the defaults already
+disagree between repos), or by starting the neighbour as a stdio child (Portunus, GigRadar's
+MCP). Callers prove themselves with a bearer token read from an environment variable or a file.
+
+What this contract keeps from them:
+
+| From             | What                                                                                                   |
+| ---------------- | ------------------------------------------------------------------------------------------------------ |
+| Sosia            | the owner adds a neighbour in the UI, the token is shown once and stored as a SHA-256 hash, an on/off switch, remove (`src/neighbours.ts`) |
+| pantheon-v2      | per-caller scopes (`config/pantheon-callers.yaml`) and a token delivered once (`core/api/caller-token-delivery.ts`) |
+| flayr            | keys with scopes that can be revoked and rotated (`apiKeys.ts`)                                        |
+| Portunus, Rolodex| a human grants or denies an access request; caller writes wait for the owner                         |
+| GigRadar         | a list of neighbours with a health path each (`plugins.manifest.json`)                                |
+
+What it replaces: the list of running apps instead of a typed address and a fixed port, the
+other owner's yes instead of a copied token, the app id instead of a port.
 
 ## Words
 
@@ -139,10 +151,11 @@ ask.
 - **Pause** (either side's screen): the grant stays, but every call is refused with
   `403 paused` until the owner switches it back on. The holder learns it from its next call or
   from `GET <connect>/check`.
-- **Disconnect** on the asked side deletes the grant. The key is refused at once (`401`).
-- **Disconnect** on the holder's side deletes the held key and calls `POST <connect>/end` so the
-  other side deletes the grant too. If the other app is not running, the holder still forgets
-  the key, and the other side shows the grant as "not used since …" until its owner removes it.
+- **Disconnect** ends the pair, both directions, as the Connected row shows them together. The
+  app deletes the grant it gave (that key is refused at once, `401`) and forgets the key it
+  holds, then calls `POST <connect>/end` on the other app so that key is refused there too. If
+  the other app is not running, this side still forgets its key, and the other side shows the
+  grant as "not used since …" until its owner removes it.
 
 ## 6. Stored by id, never by port
 
