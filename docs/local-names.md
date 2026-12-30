@@ -42,11 +42,11 @@ settings and ask for that name again at its next start, so its address stays the
 
 The address a person sees is:
 
-| Front door | Address |
-| --- | --- |
-| Running on port 80 (after the one yes at install) | `http://<name>.localhost` |
-| Running on its shared port (no administrator) | `http://<name>.localhost:<port>` |
-| Not running | the direct address, `http://127.0.0.1:<port>` |
+| Front door                                        | Address                                       |
+| ------------------------------------------------- | --------------------------------------------- |
+| Running on port 80 (after the one yes at install) | `http://<name>.localhost`                     |
+| Running on its shared port (no administrator)     | `http://<name>.localhost:<port>`              |
+| Not running                                       | the direct address, `http://127.0.0.1:<port>` |
 
 Where a browser or system does not resolve `<name>.localhost`, the app says so and offers its
 direct address.
@@ -90,17 +90,17 @@ holds **no keys, no tokens and nothing about the owner**:
 }
 ```
 
-| Field | Rule |
-| --- | --- |
-| `schema` | The integer `1`. Any other value: the entry is ignored. |
-| `id` | A fresh random UUID for this run. Used so an app only ever removes its own entry. |
-| `name` | The name from section 2. **Must** equal the file name without `.json`. |
-| `version` | The product's version, or `null`. |
-| `url` | `http://` + `127.0.0.1`, `[::1]` or `localhost` + an explicit port. Nothing else is accepted, so the front door never forwards off the computer. |
-| `pid` | The process that serves `url`. |
-| `health` | A path that answers 2xx when the app is ready. Default `/healthz`. |
-| `connect` | Where to ask for a connection (see #135), or `null`. Being listed grants nothing. |
-| `started_at` | ISO 8601 time the entry was written. |
+| Field        | Rule                                                                                                                                             |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `schema`     | The integer `1`. Any other value: the entry is ignored.                                                                                          |
+| `id`         | A fresh random UUID for this run. Used so an app only ever removes its own entry.                                                                |
+| `name`       | The name from section 2. **Must** equal the file name without `.json`.                                                                           |
+| `version`    | The product's version, or `null`.                                                                                                                |
+| `url`        | `http://` + `127.0.0.1`, `[::1]` or `localhost` + an explicit port. Nothing else is accepted, so the front door never forwards off the computer. |
+| `pid`        | The process that serves `url`.                                                                                                                   |
+| `health`     | A path that answers 2xx when the app is ready. Default `/healthz`.                                                                               |
+| `connect`    | Where to ask for a connection (see #135), or `null`. Being listed grants nothing.                                                                |
+| `started_at` | ISO 8601 time the entry was written.                                                                                                             |
 
 Readers **must** ignore unknown fields, so later versions can add some without a new `schema`.
 
