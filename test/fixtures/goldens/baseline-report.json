@@ -27,10 +27,12 @@
         "waysOfWorking": "missing",
         "hiveConfig": "missing",
         "claudePointer": "missing",
+        "uatChecklist": "missing",
         "missingItems": [
           "ways-of-working:missing",
           "hive-config:missing",
-          "claude-md:missing-pointer"
+          "claude-md:missing-pointer",
+          "uat-checklist:missing"
         ],
         "advisories": [
           "test-policy:no-suite-map"
@@ -177,6 +179,16 @@
         ".content"
       ],
       "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/docs/uat-checklist.md?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
     },
     {
       "bin": "gh",

@@ -12,9 +12,25 @@
     "ok": true,
     "dry": false,
     "maintain": {
-      "ok": true,
+      "ok": false,
       "slug": "mdostal/owned-app",
-      "findings": [],
+      "findings": [
+        {
+          "check": "ways-of-working",
+          "expected": "current",
+          "actual": "repo_owned",
+          "fixable": false,
+          "advisory": true,
+          "detail": ".claude/rules/pantheon-ways-of-working.md is the repo's own text; it is kept and never overwritten"
+        },
+        {
+          "check": "uat-checklist",
+          "expected": "present",
+          "actual": "missing",
+          "fixable": false,
+          "detail": "docs/uat-checklist.md: run `vulcan baseline --apply` (or `vulcan nurse`) to open the PR"
+        }
+      ],
       "workingBranch": "dev",
       "gateCheck": "skipped: pass --pantheon-home (or set VULCAN_PANTHEON_HOME) to check gate_steps",
       "promotionCheck": "skipped: the promotion policy is read from pantheon.gods.yaml; pass --pantheon-home",
@@ -153,12 +169,33 @@
             "detail": "this gate step runs the full suite on every PR; it keeps working until the repo is migrated to the impacted gate (PANT-4225)"
           }
         ]
-      }
+      },
+      "fixes": [],
+      "remaining": [
+        {
+          "check": "ways-of-working",
+          "expected": "current",
+          "actual": "repo_owned",
+          "fixable": false,
+          "advisory": true,
+          "detail": ".claude/rules/pantheon-ways-of-working.md is the repo's own text; it is kept and never overwritten"
+        },
+        {
+          "check": "uat-checklist",
+          "expected": "present",
+          "actual": "missing",
+          "fixable": false,
+          "detail": "docs/uat-checklist.md: run `vulcan baseline --apply` (or `vulcan nurse`) to open the PR"
+        }
+      ]
     },
     "waysOfWorking": {
       "ok": true,
-      "wired": false,
-      "files": [],
+      "wired": true,
+      "prUrl": "https://github.com/mdostal/owned-app/pull/1",
+      "files": [
+        "docs/uat-checklist.md"
+      ],
       "baseBranch": "dev",
       "localVerify": {
         "created": [],
@@ -169,7 +206,7 @@
       "repoOwned": [
         ".claude/rules/pantheon-ways-of-working.md"
       ],
-      "detail": "nothing to change on dev; kept the repo's own .claude/rules/pantheon-ways-of-working.md (repo_owned)"
+      "detail": "opened ways-of-working PR (docs/uat-checklist.md): https://github.com/mdostal/owned-app/pull/1; kept the repo's own .claude/rules/pantheon-ways-of-working.md (repo_owned)"
     },
     "workflows": {
       "ok": true,
@@ -292,6 +329,175 @@
       "bin": "gh",
       "argv": [
         "api",
+        "repos/mdostal/owned-app/contents/.claude/rules/pantheon-ways-of-working.md?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/owned-app/contents/.pHive/project-profile.yaml?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/owned-app/contents/.pHive/project-profile.yaml?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/owned-app/contents/package.json?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/owned-app/contents/src/index.js?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "repo",
+        "view",
+        "mdostal/owned-app",
+        "--json",
+        "name"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/owned-app/branches"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/owned-app/branches/dev",
+        "--jq",
+        ".name"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/owned-app/commits/dev",
+        "--jq",
+        ".sha"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/owned-app/contents/.vulcan/settings.yaml?ref=f870f5f0f57567e746c40eee5823a2c014d38842",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/owned-app",
+        "--jq",
+        "{allow_rebase_merge,allow_squash_merge,allow_merge_commit,delete_branch_on_merge}"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/owned-app/contents/.github/workflows?ref=dev",
+        "--jq",
+        ".[].name"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/owned-app/git/trees/dev?recursive=1",
+        "--jq",
+        ".tree[] | select(.type == \"blob\") | \"\\(.mode) \\(.path)\""
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/owned-app/contents/scripts/gate-summary?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/owned-app/branches/main/protection",
+        "--jq",
+        ".url"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/owned-app/branches/dev/protection",
+        "--jq",
+        ".url"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/owned-app/contents/.claude/rules/pantheon-ways-of-working.md?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
         "repos/mdostal/owned-app/contents/.pHive/project-profile.yaml?ref=dev",
         "--jq",
         ".content"
@@ -377,10 +583,119 @@
         "<TMP>/vulcan-wow-owned-app-XXXXXX"
       ],
       "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<TMP>/vulcan-wow-owned-app-XXXXXX",
+        "ls-remote",
+        "--exit-code",
+        "--heads",
+        "origin",
+        "vulcan/pantheon-ways-of-working"
+      ],
+      "code": 2
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<TMP>/vulcan-wow-owned-app-XXXXXX",
+        "checkout",
+        "--quiet",
+        "-b",
+        "vulcan/pantheon-ways-of-working"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<TMP>/vulcan-wow-owned-app-XXXXXX",
+        "add",
+        "docs/uat-checklist.md"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<TMP>/vulcan-wow-owned-app-XXXXXX",
+        "commit",
+        "--quiet",
+        "-m",
+        "chore: wire Pantheon ways of working, local verification and Multica hive config (Vulcan)"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "-C",
+        "<TMP>/vulcan-wow-owned-app-XXXXXX",
+        "push",
+        "--quiet",
+        "-u",
+        "origin",
+        "vulcan/pantheon-ways-of-working"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "pr",
+        "create",
+        "--repo",
+        "mdostal/owned-app",
+        "--base",
+        "dev",
+        "--head",
+        "vulcan/pantheon-ways-of-working",
+        "--title",
+        "chore: wire Pantheon ways of working, local verification and Multica hive config (Vulcan)",
+        "--body",
+        "Wires Pantheon ways of working (docs/uat-checklist.md):\n- Mandates the full Hive loop (plan → grill → execute → test → verify → ship + Pantheon feedback)\n- Sets three test tiers: lint, typecheck and impacted tests before every PR and at the Pantheon dev merge gate; the full suite only on a release candidate\n- States the merge gate is the Pantheon gate steps; GitHub Actions is not used\n- Configures `hive.config.yaml` with `task_tracking.adapter: multica`\n- Adds `docs/uat-checklist.md`: word changes go here for UAT instead of stopping work\n"
+      ],
+      "code": 0
     }
   ],
-  "pushes": [],
-  "prs": [],
+  "pushes": [
+    {
+      "repo": "mdostal/owned-app",
+      "refs": [
+        {
+          "branch": "vulcan/pantheon-ways-of-working",
+          "created": true,
+          "commits": [
+            {
+              "message": "chore: wire Pantheon ways of working, local verification and Multica hive config (Vulcan)",
+              "files": [
+                {
+                  "path": "docs/uat-checklist.md",
+                  "mode": "100644",
+                  "status": "A",
+                  "content": "# UAT checklist\n\nThings that never stop work (words, labels, copy, colours, spacing, icons, order of items, names of settings, defaults) land here instead of blocking a ticket, one line each. The owner goes through the open lines at UAT; a change wanted becomes a normal small ticket. See \"What may stop work\" in `.claude/rules/pantheon-ways-of-working.md`.\n\nState is one of `open`, `approved`, `change wanted`. Add new lines at the bottom.\n\n| What to look at | Where | What was decided | PR  | State |\n| --------------- | ----- | ---------------- | --- | ----- |\n"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "prs": [
+    {
+      "repo": "mdostal/owned-app",
+      "base": "dev",
+      "head": "vulcan/pantheon-ways-of-working",
+      "title": "chore: wire Pantheon ways of working, local verification and Multica hive config (Vulcan)",
+      "body": "Wires Pantheon ways of working (docs/uat-checklist.md):\n- Mandates the full Hive loop (plan → grill → execute → test → verify → ship + Pantheon feedback)\n- Sets three test tiers: lint, typecheck and impacted tests before every PR and at the Pantheon dev merge gate; the full suite only on a release candidate\n- States the merge gate is the Pantheon gate steps; GitHub Actions is not used\n- Configures `hive.config.yaml` with `task_tracking.adapter: multica`\n- Adds `docs/uat-checklist.md`: word changes go here for UAT instead of stopping work\n"
+    }
+  ],
   "issues": [],
   "multica": {
     "agent": [
