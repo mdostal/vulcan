@@ -1,0 +1,48 @@
+id: su-07-maintain-fleet-checks
+epic: vulcan-self-update
+title: 'maintain and fleet: update checks for every product'
+status: planned
+complexity: medium
+methodology: classic
+target_repo: mdostal/vulcan
+depends_on:
+- su-01-standard-and-schemas
+- su-06-provision-template
+description: Add the update.* checks to vulcan maintain (manifest, config, key, address, release-guard,
+  restore-test, signed, release-lag, lag) with exemptions from update.config.json or pantheon.gods.yaml,
+  and show them in vulcan fleet's rows. Fixable ones point at scaffold-update-contract or register-gate-steps.
+  update.address probes the release address without credentials.
+acceptance_criteria:
+- Given a fixture repo with no release.json, when maintain runs, then update.manifest is reported fixable
+  via scaffold-update-contract
+- Given a release whose .sig does not verify against the shipped key, when maintain runs, then update.signed
+  fails
+- Given main with commits after the newest release's commit, when maintain runs, then update.release-lag
+  is reported
+- Given a private repo's release address answering 404 without sign-in, when maintain runs, then update.address
+  is reported
+- Given an exempt product, when maintain runs, then it is listed as exempt with its reason
+- Given vulcan fleet over fixtures, when run, then every product row shows its update state
+- Given scripts/verify, when run, then it passes
+files_to_modify:
+- lib/update-checks.mjs
+- lib/maintain.mjs
+- lib/fleet-check.mjs
+- test/update-checks.test.mjs
+- docs/checkup.md
+steps:
+- id: implement
+  agent: developer
+- id: test
+  agent: tester
+  depends_on:
+  - implement
+- id: review
+  agent: reviewer (not the author)
+  depends_on:
+  - test
+references:
+- path: docs/plans/self-update.md
+- path: .pHive/epics/vulcan-self-update/docs/grill-record.md
+- path: https://github.com/mdostal/vulcan/issues/64
+ticket: PANT-4442

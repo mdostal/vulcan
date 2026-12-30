@@ -1,0 +1,39 @@
+id: su-08-private-release-place
+epic: vulcan-self-update
+title: Release place for private products (owner decision D7)
+status: planned
+complexity: medium
+methodology: classic
+target_repo: mdostal/vulcan + mdostal/updater
+depends_on:
+- su-02-updater-core
+description: 'Private repos'' GitHub release files can''t be read without signing in (Sosia: 404; 60 of
+  100 mdostal repos are private). Options: (1) a release place on the owner''s own network, nothing public,
+  off-network installs get no updates; (2) a public release-only repository holding only signed files,
+  which makes each product''s built program public; (3) a read token in every install, rejected (plain-text
+  secret). Needs the owner''s choice because option 2 makes something public. Then implement the chosen
+  place: a release --publish target in the updater and its address in update.config.json.'
+acceptance_criteria:
+- Given the owner's recorded choice, when read, then this story names the place and the reason
+- Given a private fixture product, when it publishes a release to the chosen place, then an installed
+  copy with no credentials finds and verifies it
+- Given scripts/verify in each touched repo, when run, then it passes
+files_to_modify:
+- (updater) src/release/publish-*.ts
+- docs/self-update.md
+steps:
+- id: implement
+  agent: developer
+- id: test
+  agent: tester
+  depends_on:
+  - implement
+- id: review
+  agent: reviewer (not the author)
+  depends_on:
+  - test
+references:
+- path: docs/plans/self-update.md
+- path: .pHive/epics/vulcan-self-update/docs/grill-record.md
+- path: https://github.com/mdostal/vulcan/issues/64
+ticket: PANT-4443
