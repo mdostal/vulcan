@@ -33,6 +33,10 @@
         "why": "no local checkout at code root"
       },
       {
+        "step": "scaffold-update-contract",
+        "why": "propose self-update files on the working branch"
+      },
+      {
         "step": "configure-branch-policy",
         "why": "merge-button settings not yet enforced (dev/main convention)"
       },
@@ -111,6 +115,12 @@
         "duration_ms": 0
       },
       {
+        "step": "scaffold-update-contract",
+        "ok": true,
+        "detail": "https://github.com/mdostal/newrepo/pull/1",
+        "duration_ms": 0
+      },
+      {
         "step": "configure-branch-policy",
         "ok": true,
         "detail": "settings updated",
@@ -173,13 +183,13 @@
       {
         "step": "register-gods-yaml",
         "ok": true,
-        "detail": "opened PR https://github.com/mdostal/pantheon-v2/pull/1; no gate_steps (no scripts/verify on dev and no --gate-step declared); role left as \"TODO: one-line responsibility (registered by Vulcan; fill in before merge)\" (no --description given)",
+        "detail": "opened PR https://github.com/mdostal/pantheon-v2/pull/1; gate_steps: release-guard; role left as \"TODO: one-line responsibility (registered by Vulcan; fill in before merge)\" (no --description given)",
         "duration_ms": 0
       },
       {
         "step": "hive-wiring",
         "ok": true,
-        "detail": "opened ways-of-working PR (.claude/rules/pantheon-ways-of-working.md, docs/uat-checklist.md, .githooks/pre-push, hive.config.yaml, .pHive/project-profile.yaml, .pHive/CONTEXT.md, .pHive/cross-cutting-concerns.yaml, .pHive/teams/newrepo-team.yaml): https://github.com/mdostal/newrepo/pull/1; unknown: no recognized stack (package.json, pyproject.toml, go.mod, Cargo.toml, Makefile). Add tests and a test command first; Vulcan does not scaffold a scripts/verify that passes trivially",
+        "detail": "opened ways-of-working PR (.claude/rules/pantheon-ways-of-working.md, docs/uat-checklist.md, .githooks/pre-push, hive.config.yaml, .pHive/project-profile.yaml, .pHive/CONTEXT.md, .pHive/cross-cutting-concerns.yaml, .pHive/teams/newrepo-team.yaml): https://github.com/mdostal/newrepo/pull/2; unknown: no recognized stack (package.json, pyproject.toml, go.mod, Cargo.toml, Makefile). Add tests and a test command first; Vulcan does not scaffold a scripts/verify that passes trivially",
         "duration_ms": 0
       },
       {
@@ -482,6 +492,115 @@
         "clone",
         "git@github.com:mdostal/newrepo.git",
         "<ROOT>/code/newrepo"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "pr",
+        "list",
+        "--repo",
+        "mdostal/newrepo",
+        "--head",
+        "vulcan/scaffold-update-contract",
+        "--base",
+        "dev",
+        "--state",
+        "open",
+        "--json",
+        "url"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "repo",
+        "view",
+        "mdostal/newrepo",
+        "--json",
+        "visibility",
+        "--jq",
+        ".visibility"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "clone",
+        "--single-branch",
+        "--branch",
+        "dev",
+        "git@github.com:mdostal/newrepo.git",
+        "."
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "rev-parse",
+        "HEAD"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "checkout",
+        "-b",
+        "vulcan/scaffold-update-contract"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "add",
+        "--",
+        "release.json",
+        "update.config.json",
+        "package.json",
+        "scripts/release-surface",
+        "scripts/release-guard"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "commit",
+        "-m",
+        "Scaffold the self-update contract"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "push",
+        "origin",
+        "vulcan/scaffold-update-contract"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "pr",
+        "create",
+        "--repo",
+        "mdostal/newrepo",
+        "--base",
+        "dev",
+        "--head",
+        "vulcan/scaffold-update-contract",
+        "--title",
+        "Scaffold the self-update contract",
+        "--body",
+        "Unsigned starter only. Verify the updater tag and refresh the lockfile. Configure the release address, public key, service hooks and restore test. Extend scripts/release-surface and stage the previous manifest and surface before enabling the guard."
       ],
       "code": 0
     },
@@ -1086,6 +1205,52 @@
       ]
     },
     {
+      "repo": "mdostal/newrepo",
+      "refs": [
+        {
+          "branch": "vulcan/scaffold-update-contract",
+          "created": true,
+          "commits": [
+            {
+              "message": "Scaffold the self-update contract",
+              "files": [
+                {
+                  "path": "package.json",
+                  "mode": "100644",
+                  "status": "A",
+                  "content": "{\n  \"name\": \"newrepo\",\n  \"private\": true,\n  \"version\": \"0.1.0\",\n  \"dependencies\": {\n    \"@mdostal/updater\": \"git+ssh://git@github.com/mdostal/updater.git#v0.1.0\"\n  }\n}\n"
+                },
+                {
+                  "path": "release.json",
+                  "mode": "100644",
+                  "status": "A",
+                  "content": "{\n  \"schema\": \"pantheon.release/v1\",\n  \"product\": \"mdostal/newrepo\",\n  \"version\": \"0.1.0\",\n  \"kind\": \"easy\",\n  \"commit\": \"8840c6551c8885675ca66edf46fd42109c3cf9bc\",\n  \"summary\": \"Initial update contract\",\n  \"changes\": [],\n  \"breaks\": [],\n  \"min_from\": \"0.1.0\",\n  \"data_reversible\": true,\n  \"checks\": {\n    \"gate\": \"passed\",\n    \"steps\": []\n  },\n  \"breaking_versions\": [],\n  \"files\": [\n    {\n      \"name\": \"update.config.json\",\n      \"size\": 287,\n      \"sha256\": \"bfb7f579c22a482e9415a673f0b10bda0d7752203895071e07dcba5d28c5aa2e\"\n    }\n  ]\n}\n"
+                },
+                {
+                  "path": "scripts/release-guard",
+                  "mode": "100755",
+                  "status": "A",
+                  "content": "#!/bin/sh\nset -eu\n# Stage the trusted prior release and its surface before running the gate.\nexec vulcan release-guard previous/release.json \"${1:-release.json}\" --extract\n"
+                },
+                {
+                  "path": "scripts/release-surface",
+                  "mode": "100755",
+                  "status": "A",
+                  "content": "#!/usr/bin/env node\n// Extend this with the product's own keys, routes, tools and schema version.\nimport('node:fs').then(({ readFileSync }) => {\n  const settings = JSON.parse(readFileSync('update.config.json', 'utf8'));\n  const config = Object.keys(settings).map((key) => 'update.' + key);\n  if (settings.release?.address) config.push('update.release.address');\n  console.log(JSON.stringify({ config }));\n});\n"
+                },
+                {
+                  "path": "update.config.json",
+                  "mode": "100644",
+                  "status": "A",
+                  "content": "{\n  \"product\": \"mdostal/newrepo\",\n  \"shape\": \"service\",\n  \"release\": {\n    \"address\": \"\"\n  },\n  \"key\": \"update-key.pem\",\n  \"health\": \"scripts/health\",\n  \"busy\": \"scripts/busy\",\n  \"snapshot\": \"scripts/snapshot\",\n  \"restore\": \"scripts/restore\",\n  \"restore_test\": \"test/restore.test.mjs\"\n}\n"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
       "repo": "mdostal/pantheon-v2",
       "refs": [
         {
@@ -1099,7 +1264,7 @@
                   "path": "pantheon.gods.yaml",
                   "mode": "100644",
                   "status": "M",
-                  "content": "# pantheon.gods.yaml — golden fixture (PANT-3946). The registry the parity\n# goldens run against: the host, one managed product with registered gate\n# steps and a deploy-workflow exception, one bare product and a deferred god.\nversion: 1\nupdated: 2026-01-01\n\nhost:\n  name: pantheon\n  repo: mdostal/pantheon-v2\n  phase: building\n  working_branch: dev\n\ngods:\n  - name: node-app\n    repo: mdostal/node-app\n    phase: building\n    shape: service\n    working_branch: dev\n    gate_steps:\n      - step: verify\n        command: scripts/verify\n    workflow_exceptions:\n      - file: deploy.yml\n        reason: production deploy has no local replacement yet\n        replacement: Pantheon deploy lane (planned)\n  - name: bare-app\n    repo: mdostal/bare-app\n    phase: spec\n    shape: service\n  - name: sleeper\n    repo: mdostal/sleeper\n    phase: deferred\n  - name: newrepo\n    repo: mdostal/newrepo\n    human_merge: false\n    local: newrepo\n    role: \"TODO: one-line responsibility (registered by Vulcan; fill in before merge)\"\n    phase: building\n    shape: service\n    working_branch: dev\n    multica_agent: newrepo-build\n    multica_project: \"00000000-0000-4000-8000-000000000001\"\n"
+                  "content": "# pantheon.gods.yaml — golden fixture (PANT-3946). The registry the parity\n# goldens run against: the host, one managed product with registered gate\n# steps and a deploy-workflow exception, one bare product and a deferred god.\nversion: 1\nupdated: 2026-01-01\n\nhost:\n  name: pantheon\n  repo: mdostal/pantheon-v2\n  phase: building\n  working_branch: dev\n\ngods:\n  - name: node-app\n    repo: mdostal/node-app\n    phase: building\n    shape: service\n    working_branch: dev\n    gate_steps:\n      - step: verify\n        command: scripts/verify\n    workflow_exceptions:\n      - file: deploy.yml\n        reason: production deploy has no local replacement yet\n        replacement: Pantheon deploy lane (planned)\n  - name: bare-app\n    repo: mdostal/bare-app\n    phase: spec\n    shape: service\n  - name: sleeper\n    repo: mdostal/sleeper\n    phase: deferred\n  - name: newrepo\n    repo: mdostal/newrepo\n    human_merge: false\n    local: newrepo\n    role: \"TODO: one-line responsibility (registered by Vulcan; fill in before merge)\"\n    phase: building\n    shape: service\n    working_branch: dev\n    multica_agent: newrepo-build\n    multica_project: \"00000000-0000-4000-8000-000000000001\"\n    gate_steps:\n      - step: release-guard\n        command: scripts/release-guard\n"
                 }
               ]
             }
@@ -1173,6 +1338,13 @@
     }
   ],
   "prs": [
+    {
+      "repo": "mdostal/newrepo",
+      "base": "dev",
+      "head": "vulcan/scaffold-update-contract",
+      "title": "Scaffold the self-update contract",
+      "body": "Unsigned starter only. Verify the updater tag and refresh the lockfile. Configure the release address, public key, service hooks and restore test. Extend scripts/release-surface and stage the previous manifest and surface before enabling the guard."
+    },
     {
       "repo": "mdostal/pantheon-v2",
       "base": "dev",

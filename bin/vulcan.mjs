@@ -317,8 +317,9 @@ Usage:
                    --meta-repo <dir>  (or VULCAN_META_REPO) meta manifest repo; default <code-root>/Dostal-Pantheon-Hive-v1
   vulcan import    <owner/repo> [--seed] [--seed-dev] [--verify-only] [--report-path <path>] [...same flags as provision]
                    brings an ALREADY-EXISTING repo up to the same end state as provision, reusing
-                   the identical gap-detection (probeState/planProvision) -- with two import-only
+                   the identical gap-detection (probeState/planProvision) -- with these import-only
                    safety defaults:
+                     * --update-contract opts into the self-update PR and release guard (off by default).
                      * seeding is OFF by default (--no-seed/--no-seed-dev, opt back in via --seed/--seed-dev)
                        since a real, already-existing repo already has real branches/history.
                      * --verify-only computes the plan (what's missing/misconfigured) and writes it to a
@@ -556,6 +557,7 @@ async function main() {
             // opt-in) — an already-existing repo has real branches/history, so
             // seeding it is actively wrong unless the operator explicitly opts
             // back in via --seed/--seed-dev.
+            updateContract: flags.has('--update-contract'),
             noSeed: !flags.has('--seed'),
             noSeedDev: !flags.has('--seed-dev'),
             kickoff: flags.has('--kickoff'),
