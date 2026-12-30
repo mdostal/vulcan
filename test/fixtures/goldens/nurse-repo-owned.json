@@ -67,6 +67,23 @@
         ],
         "meets": false
       },
+      "localNames": {
+        "exempt": false,
+        "name": "owned-app",
+        "nameSource": "repo name",
+        "findings": [
+          {
+            "check": "no-name",
+            "actual": "no local_names block",
+            "detail": ".pHive/project-profile.yaml has no `local_names: { name }`"
+          }
+        ],
+        "scanned": {
+          "files": 2,
+          "total": 2
+        },
+        "unknown": []
+      },
       "testPolicy": {
         "state": "checked",
         "enforce": "advisory",
@@ -471,7 +488,27 @@
       "bin": "gh",
       "argv": [
         "api",
+        "repos/mdostal/owned-app/contents/.pHive/project-profile.yaml?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
         "repos/mdostal/owned-app/contents/package.json?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/owned-app/contents/src/index.js?ref=dev",
         "--jq",
         ".content"
       ],

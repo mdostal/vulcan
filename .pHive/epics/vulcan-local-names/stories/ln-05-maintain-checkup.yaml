@@ -1,7 +1,7 @@
 id: ln-05-maintain-checkup
 epic: vulcan-local-names
 title: maintain and the check-up (#93) report fixed default port, no name, not on the list
-status: planned
+status: in_review
 depends_on: [ln-01-contract]
 acceptance_criteria:
   - "`vulcan maintain` and `vulcan checkup` report per product: fixed default port (a listen/PORT default that is a literal number), no name (no local_names block / no registration), not on the list (a running install with no live entry, local check only)"

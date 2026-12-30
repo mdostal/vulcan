@@ -632,6 +632,16 @@
       "bin": "gh",
       "argv": [
         "api",
+        "repos/mdostal/pantheon-v2/contents/.pHive/project-profile.yaml?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
         "repos/mdostal/pantheon-v2",
         "--jq",
         ".default_branch"
@@ -952,6 +962,26 @@
       "bin": "gh",
       "argv": [
         "api",
+        "repos/mdostal/node-app/contents/.pHive/project-profile.yaml?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/node-app/contents/src/index.js?ref=dev",
+        "--jq",
+        ".content"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
         "repos/mdostal/node-app",
         "--jq",
         ".default_branch"
@@ -1223,6 +1253,16 @@
       "argv": [
         "api",
         "repos/mdostal/bare-app/contents/.pHive/project-profile.yaml",
+        "--jq",
+        ".content"
+      ],
+      "code": 1
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/bare-app/contents/.pHive/project-profile.yaml?ref=main",
         "--jq",
         ".content"
       ],
