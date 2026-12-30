@@ -77,6 +77,12 @@ test('scaffoldUatChecklist writes only a missing file and never overwrites one',
     fs.writeFileSync(file, '');
     assert.deepEqual(scaffoldUatChecklist(dir), { created: [] }, 'an empty file is still theirs');
     assert.equal(fs.readFileSync(file, 'utf8'), '');
+
+    fs.unlinkSync(file);
+    const target = path.join(dir, 'missing');
+    fs.symlinkSync(target, file);
+    assert.deepEqual(scaffoldUatChecklist(dir), { created: [] });
+    assert.equal(fs.existsSync(target), false);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
