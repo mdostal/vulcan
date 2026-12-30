@@ -20,6 +20,7 @@
 //   vulcan settings differences [owner/repo ...]  each repo's merged override vs the owner settings
 //   vulcan reap                     report merged worktrees and stale scratch (report-only)
 //   vulcan installed [owner/repo..] each product against the seven "installed" points, by evidence
+//   vulcan app install|start|stop|update|record <product>  a product on this computer, from its releases
 //
 // Provisioning shells out to gh / git / multica; all of it is idempotent.
 import {
@@ -76,6 +77,7 @@ import {
   formatInstalledTable,
   fileInstalledGapIssues
 } from '../lib/installed.mjs';
+import { runApp, formatAppResult } from '../lib/app.mjs';
 import {
   runSettingsSet,
   runAcceptDeviation,
@@ -414,6 +416,18 @@ Usage:
                    With no repos named, the fleet (same list as baseline). --table prints markdown.
                    --issues-dry lists the gap issue each product would get; --file-issues files them
                    on GitHub, one per repo, skipping a repo with an open "Install gaps:" issue.
+  vulcan app install|start|stop|update <owner/repo | name> [--name <local name>] [--json]
+                   a product on THIS computer, from its own GitHub releases (docs/app.md).
+                   install: the newest AppImage (else .deb) on Linux or .dmg on macOS, with a
+                   desktop entry / in /Applications ([--dest <dir>] on macOS). start/stop: through
+                   the system (gtk-launch / open -a; TERM / quit), no port assumed: it opens at
+                   http://<name>.localhost. update: the newest release over the installed one,
+                   the data folder untouched; [--data-dir <dir>] checksums it before and after.
+                   [--wait <ms>] how long start/stop wait to see it run or stop (default 5000).
+                   Each action appends a line to \${VULCAN_HOME:-~/.vulcan}/apps/<name>/evidence.jsonl.
+  vulcan app record <owner/repo | name> [--clean-system] [--tester <who>]
+                   prints a draft install-test record (templates/install-test/record.yaml) from
+                   that evidence; steps no action checked stay empty for the tester.
   vulcan reap      [--code-root <dir>] [--scratch-root <dir>] [--json] [--grace-days N] [--scratch-days N] [--cache-days N]
                    REPORT-ONLY: lists the linked worktrees under <code-root> whose PR is merged (or
                    closed for --grace-days, default 7), that have nothing unpushed (HEAD is the PR's
@@ -836,6 +850,24 @@ async function main() {
       else
         for (const r of rep.rows)
           console.log(`${r.slug} (${r.ref}): ${formatInstalled(r.installed)}`);
+      break;
+    }
+    case 'app': {
+      // PANT-4453 (vulcan#136): install, start, stop, update a product here.
+      const wait = flagVal('--wait');
+      if (wait !== undefined && !/^\d+$/.test(wait)) die('--wait takes milliseconds');
+      const r = runApp(pos[0], {
+        product: pos[1],
+        name: flagVal('--name'),
+        dest: flagVal('--dest'),
+        dataDir: flagVal('--data-dir'),
+        waitMs: wait === undefined ? undefined : Number(wait),
+        cleanSystem: flags.has('--clean-system'),
+        tester: flagVal('--tester') || ''
+      });
+      if (flags.has('--json')) out(r);
+      else console.log(formatAppResult({ action: pos[0], ...r }));
+      if (!r.ok) process.exitCode = 1;
       break;
     }
     case 'reap': {
