@@ -50,42 +50,52 @@ done_when:
 
 stories:
   - id: su-01-standard-and-schemas
+    ticket: PANT-4436
     title: "Self-update standard, release and status schemas, validators"
     target_repo: "mdostal/vulcan"
     depends_on: []
   - id: su-02-updater-core
+    ticket: PANT-4437
     title: "Shared updater repo and core: verify, judge, look, off switch (extracted from Sosia)"
     target_repo: "mdostal/updater (new, private; created with vulcan provision)"
     depends_on: ["su-01-standard-and-schemas"]
   - id: su-03-release-guard
+    ticket: PANT-4438
     title: "vulcan release-guard: fail a breaking change labelled easy"
     target_repo: "mdostal/vulcan"
     depends_on: ["su-01-standard-and-schemas"]
   - id: su-04-release-command
+    ticket: PANT-4439
     title: "Release command: keygen, key rotation, signed release.json, breaking_versions carried forward"
     target_repo: "mdostal/updater"
     depends_on: ["su-02-updater-core"]
   - id: su-05-flows-service-adapter
+    ticket: PANT-4440
     title: "Update flows and service adapter: easy installs itself when idle, breaking asks, rollback"
     target_repo: "mdostal/updater"
     depends_on: ["su-02-updater-core"]
   - id: su-06-provision-template
+    ticket: PANT-4441
     title: "provision: scaffold-update-contract step and release-guard gate step"
     target_repo: "mdostal/vulcan"
     depends_on: ["su-03-release-guard", "su-04-release-command", "su-05-flows-service-adapter"]
   - id: su-07-maintain-fleet-checks
+    ticket: PANT-4442
     title: "maintain and fleet: update checks for every product"
     target_repo: "mdostal/vulcan"
     depends_on: ["su-01-standard-and-schemas", "su-06-provision-template"]
   - id: su-08-private-release-place
+    ticket: PANT-4443
     title: "Release place for private products (owner decision D7)"
     target_repo: "mdostal/vulcan + mdostal/updater"
     depends_on: ["su-02-updater-core"]
   - id: su-09-fleet-rollout
+    ticket: PANT-4444
     title: "Fleet rollout: an issue in each product missing the update contract"
     target_repo: "mdostal/vulcan"
     depends_on: ["su-07-maintain-fleet-checks"]
   - id: su-10-more-adapters
+    ticket: PANT-4445
     title: "Container, desktop (Tauri) and hosted adapters"
     target_repo: "mdostal/updater"
     depends_on: ["su-05-flows-service-adapter"]
