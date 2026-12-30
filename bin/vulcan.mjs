@@ -354,7 +354,10 @@ Usage:
                    The webhook fix reads PANTHEON_WEBHOOK_URL and the Portunus secret reference
                    github-webhook (PANTHEON_WEBHOOK_SECRET_REF); the import calls core-api
                    (PANTHEON_API_URL + caller token).
-  vulcan nurse     <owner/repo> [--json] [--dry] [--no-fix] [--pantheon-home <path>] [--base <branch>] [--kickoff] [--workspace <name>] [--profile <name>]
+                   Local names (docs/local-names.md section 7) are reported per product, advisory:
+                   fixed default port, no name, and not on the list (a running install on this
+                   computer with no live entry). Exempt libraries and tools are not reported.
+  vulcan nurse    <owner/repo> [--json] [--dry] [--no-fix] [--pantheon-home <path>] [--base <branch>] [--kickoff] [--workspace <name>] [--profile <name>]
                    reconciles branch policy/protection/gate drift (via maintain --fix unless --no-fix)
                    and opens one idempotent PR on the working branch (or --base) wiring Pantheon
                    Ways of Working (.claude/rules/, hive.config.yaml Multica adapter, CLAUDE.md
@@ -627,6 +630,9 @@ async function main() {
           maintain(pos[0], {
             fix,
             settings,
+            // ln-05: run here, so a running install on this computer is
+            // checked against the list of running apps.
+            localCheck: true,
             pantheonHome: pantheonHomeFlag(),
             gateSteps: gateStepFlags(),
             promotionThresholds: promotionThresholdFlags()
