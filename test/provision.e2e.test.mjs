@@ -40,6 +40,11 @@ function makeFakeRun(world) {
         ? { code: 0, stdout: '{"name":"throwaway"}', stderr: '' }
         : { code: 1, stdout: '', stderr: 'HTTP 404: Not Found' };
     }
+    if (cmd === 'gh' && args[1] === `repos/${world.slug}/contents/scripts/release-guard?ref=dev`) {
+      return world.contract
+        ? { code: 0, stdout: 'scripts/release-guard', stderr: '' }
+        : { code: 1, stdout: '', stderr: 'HTTP 404' };
+    }
     if (cmd === 'gh' && args[0] === 'api' && String(args[1]).includes('/branches')) {
       const branches = [];
       if (world.hasDefaultBranch) branches.push('main');
@@ -81,6 +86,8 @@ function makeFakeRun(world) {
       return { code: 0, stdout: '[]', stderr: '' };
     }
     if (cmd === 'gh' && args[0] === 'pr' && args[1] === 'create') {
+      // This fake lands the proposal immediately.
+      if (args.includes('vulcan/scaffold-update-contract')) world.contract = true;
       return { code: 0, stdout: `https://github.com/${world.slug}/pull/42\n`, stderr: '' };
     }
     if (cmd === 'gh' && args[0] === 'pr' && args[1] === 'close') {
@@ -103,7 +110,7 @@ function makeFakeRun(world) {
       // A real `git clone` would populate the destination; fake it by creating
       // just enough on disk (a .git dir) for the real fs.existsSync checks
       // downstream (hasLocalCheckout / verify's tmp checkout) to see a repo.
-      const dest = args[args.length - 1];
+      const dest = path.resolve(opts.cwd || process.cwd(), args[args.length - 1]);
       fs.mkdirSync(path.join(dest, '.git'), { recursive: true });
       return { code: 0, stdout: `Cloning into '${dest}'...\n`, stderr: '' };
     }
@@ -167,6 +174,7 @@ test('provision(): greenfield repo runs create -> seed -> clone -> register -> r
       'seed-default-branch',
       'seed-dev-branch',
       'clone-local',
+      'scaffold-update-contract',
       'configure-branch-policy',
       'register-multica',
       'record-meta',
@@ -188,7 +196,7 @@ test('provision(): greenfield repo runs create -> seed -> clone -> register -> r
   // register. (seed-dev-branch clones its own throwaway temp checkout, distinct
   // from the clone-local step's checkout at the code root; both surface as
   // 'clone' below.) No CI workflow scaffold: GitHub Actions is not used
-  // (PANT-2260), so nothing pushes a workflows branch or opens a PR.
+  // (PANT-2260). The third clone and PR are for the update contract.
   const kind = (c) => {
     if (c.cmd === 'gh' && c.args[0] === 'repo' && c.args[1] === 'create') return 'create';
     if (c.cmd === 'git' && c.args.includes('push') && c.args.includes('main')) return 'seed-push';
@@ -200,7 +208,9 @@ test('provision(): greenfield repo runs create -> seed -> clone -> register -> r
     return null;
   };
   const sequence = calls.map(kind).filter(Boolean);
-  assert.deepEqual(sequence, ['create', 'seed-push', 'clone', 'dev-push', 'clone', 'register']);
+  assert.deepEqual(sequence, [
+    'create', 'seed-push', 'clone', 'dev-push', 'clone', 'clone', 'other-push', 'pr', 'register'
+  ]);
 
   fs.rmSync(codeRoot, { recursive: true, force: true });
   fs.rmSync(metaRepo, { recursive: true, force: true });
