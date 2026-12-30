@@ -144,6 +144,11 @@
           "key": "links_optional",
           "label": "links optional",
           "status": "undeclared"
+        },
+        {
+          "key": "connections",
+          "label": "connections",
+          "status": "undeclared"
         }
       ],
       "meets": false
