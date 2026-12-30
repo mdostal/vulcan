@@ -9,6 +9,7 @@ import path from 'node:path';
 import yaml from 'js-yaml';
 import {
   dataChecksum,
+  localNameEntry,
   pickPackage,
   readEvidence,
   realIo,
@@ -124,6 +125,46 @@ test('resolveProduct: owner/repo gives a local name; a bare name must be install
   assert.match(resolveProduct('../x/y', { sys, io }).error, /not a repo/);
 });
 
+test('ignore invalid local-name entries before probing a process', () => {
+  const { sys, io } = sandbox('linux');
+  const file = path.join(sys.localNamesDir, 'gigradar.json');
+  const entry = { schema: 1, name: 'gigradar', pid: 123, url: 'http://[::1]:12345' };
+  for (const change of [
+    { schema: 2 },
+    { name: 'other' },
+    { pid: 0 },
+    { pid: -1 },
+    { pid: 4294967295 },
+    { url: 'http://example.org:12345' },
+    { url: 'http://localhost:65536' }
+  ]) {
+    io.writeFile(file, JSON.stringify({ ...entry, ...change }));
+    let probed = false;
+    assert.equal(
+      localNameEntry(sys, entry.name, io, () => (probed = true)),
+      null
+    );
+    assert.equal(probed, false);
+  }
+  io.writeFile(file, JSON.stringify(entry));
+  assert.deepEqual(
+    localNameEntry(sys, entry.name, io, () => true),
+    entry
+  );
+  assert.match(resolveProduct('mdostal/front-door', { sys, io }).error, /local name/);
+});
+
+test('a different repository cannot control or claim evidence for the same name', () => {
+  const { sys, io } = sandbox('linux');
+  const { run, calls } = fakeRun({ release: { tag: 'v1.4.0', assets: ASSETS_14 } });
+  const opts = { sys, io, run, product: 'other/gigradar' };
+  assert.ok(runApp('install', { ...opts, product: 'mdostal/gigradar' }).ok);
+  assert.equal(runApp('record', opts).ok, false);
+  const before = calls.length;
+  for (const action of ['start', 'stop', 'update']) assert.equal(runApp(action, opts).ok, false);
+  assert.equal(calls.length, before);
+});
+
 test('linux: install, start, stop, update, record', () => {
   const { home, sys, io } = sandbox('linux');
   const world = { release: { tag: 'v1.4.0', assets: ASSETS_14 }, running: false };
@@ -164,7 +205,7 @@ test('linux: install, start, stop, update, record', () => {
   fs.mkdirSync(sys.localNamesDir, { recursive: true });
   fs.writeFileSync(
     path.join(sys.localNamesDir, 'gigradar.json'),
-    JSON.stringify({ name: 'gigradar', pid: 4242, url: 'http://127.0.0.1:55202' })
+    JSON.stringify({ schema: 1, name: 'gigradar', pid: 4242, url: 'http://127.0.0.1:55202' })
   );
   const start = runApp('start', { ...opts, product: 'gigradar', alive: (pid) => pid === 4242 });
   assert.equal(start.ok, true, start.why);
@@ -198,6 +239,9 @@ test('linux: install, start, stop, update, record', () => {
   world.running = true;
   const upd = runApp('update', { ...opts, product: 'gigradar', dataDir: data });
   assert.equal(upd.ok, true, upd.why);
+  const pattern = cmds(calls, 'pkill').at(-1).at(-1);
+  assert.ok(pattern.startsWith('^' + home));
+  assert.ok(pattern.endsWith('gigradar\\.AppImage([[:space:]]|$)'));
   assert.equal(upd.from_version, '1.4.0');
   assert.equal(upd.version, '1.5.0');
   assert.equal(upd.data_unchanged, true);
@@ -216,7 +260,13 @@ test('linux: install, start, stop, update, record', () => {
   assert.ok(ev.every((e) => Array.isArray(e.commands)));
 
   // The draft record is a valid install-test record once clean_system is set.
-  const rec = runApp('record', { ...opts, product: 'gigradar', cleanSystem: true, tester: 'hive' });
+  const rec = runApp('record', {
+    ...opts,
+    product: 'gigradar',
+    name: undefined,
+    cleanSystem: true,
+    tester: 'hive'
+  });
   assert.equal(rec.ok, true);
   const doc = yaml.load(rec.yaml);
   assert.equal(doc.platform, 'linux');
