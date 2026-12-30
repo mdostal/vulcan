@@ -187,6 +187,29 @@ check-up (#93) report, for each product:
 - **no name:** the product does not register a local name;
 - **not on the list:** a running install of the product has no entry.
 
+The checks live in `lib/local-names-check.mjs` and are advisory: they print under
+`local names:` in the maintain report and never count as drift, so they do not fail `vulcan
+maintain` or `vulcan fleet`. How each one decides:
+
+- **fixed default port** reads up to 40 source files (root `package.json`, `vite.config.*`, then
+  server-looking source files; tests, fixtures, docs, examples, `vendor/`, `dist/` and
+  `node_modules/` are skipped) and reports a literal port used as the default: `PORT || 3000`,
+  `PORT ?? 3000`, `os.environ.get("PORT", 8000)`, `${PORT:-3000}`, `DEFAULT_PORT = 3000`,
+  `const port = 3000`, `.listen(3000)`, `.listen({ port: 3000 })`, `ListenAndServe(":8080")`,
+  `run(port=5000)`, vite `server: { port: 5173 }` and `--port 5173`. Port `0` is fine.
+- **no name** is reported when `.pHive/project-profile.yaml` has no `local_names: { name }` block
+  (or the name is not a valid, unreserved label), and when no scanned file registers on the list
+  (mentions `local-names`, `local_names` or `LOCAL_NAMES_DIR`).
+- **not on the list** runs only on the machine Vulcan runs on (`vulcan maintain`, not fleet): it
+  finds listening processes whose command names the product (`lsof`, `ps`) and reports them when
+  the list folder has no live entry for the product's name (or `<name>-2` ...) or their pid.
+  Without a running install it says so and reports nothing.
+
+A `library` or `tool` exempt with a written `exempt_reason` (see `docs/product-standard.md`) is
+not checked at all. The check-up's `local_names` piece maps the result with `localNamesPiece()`:
+exempt is `not_needed`, any finding is `missing`, a read that could not tell is `unknown`, and
+otherwise `there`.
+
 ## Changes to this contract
 
 A change that would make an existing entry or app wrong needs a new `schema` number and a note

@@ -87,6 +87,10 @@ The check-up reuses Vulcan's existing checks and maps their values to part statu
 |                                          | not listed                                            | missing                                         |
 |                                          | no `pantheonHome`                                     | unknown ("gate steps need Pantheon")            |
 | repo reader                              | `unknown`                                             | unknown                                         |
+| `checkLocalNames` (`localNamesPiece`)    | no findings                                           | there                                           |
+|                                          | fixed default port, no name or not on the list        | missing (names the findings)                    |
+|                                          | a read that could not tell                            | unknown                                         |
+|                                          | exempt (`library`/`tool` with `exempt_reason`)        | not_needed                                      |
 
 **Worst-part rule.** A piece's status is its worst part, in this order: `missing`, `old`,
 `unknown`, `there`. A piece with any `unknown` part and no `missing` part is `unknown`, not

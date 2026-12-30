@@ -6,6 +6,15 @@ All notable changes to Vulcan are documented in this file.
 
 ### Added
 
+- **maintain reports local names (PANT-4449, ln-05).** `vulcan maintain`,
+  `nurse` and `fleet` print a `local names:` section per product: a fixed
+  default port (a literal number as the listen/`PORT` default), no name (no
+  `local_names` block, or nothing registers on the list) and, for
+  `vulcan maintain` on this computer only, a running install that is not on
+  the list. Advisory, never drift; exempt libraries and tools are not checked.
+  `localNamesPiece()` gives the check-up its `local_names` status
+  (docs/local-names.md §7).
+
 - **Changing runs fail closed without an owner settings file (PANT-3955).**
   `provision`, `import`, `kickoff`, `baseline --apply`, `maintain --fix`,
   `nurse` and `fleet --apply` now refuse before any `gh`, `git` or `multica`
