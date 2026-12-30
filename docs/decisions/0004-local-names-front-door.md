@@ -44,7 +44,7 @@ Reasons: the hard parts are the list, liveness and the same-user check, which a 
 does not do; we would write a translator anyway and also ship a second binary per platform. What a full proxy
 adds (TLS, HTTP/2, caching) is not needed on loopback.
 
-The contract is the file format in [Local names](../local-names.md#the-list-of-running-apps),
+The contract is the file format in [Local names](../local-names.md#3-the-list-of-running-apps),
 not the code. A product in another language writes the same file and runs the same Host check.
 
 ## Consequences

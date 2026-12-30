@@ -1,138 +1,193 @@
 # Local names
 
-Every product Vulcan provisions or maintains follows these rules for how it listens on the
-computer it is installed on (vulcan#134, PANT-4425). They are part of the
-[product standard](product-standard.md#local-names). The shared code is in
-`lib/local-names/`; why it is built and not a wrapped proxy is in
-[ADR 0004](decisions/0004-local-names-front-door.md).
+- **Status:** Contract, version 1. Products build against this page.
+- **Ticket:** PANT-4428 / [mdostal/vulcan#134](https://github.com/mdostal/vulcan/issues/134)
+- **Epic:** `.pHive/epics/vulcan-local-names/`
+- **First adopter:** Sosia (PANT-4433)
+- **Builds on it:** connections ([#135](https://github.com/mdostal/vulcan/issues/135)), the install standard ([#136](https://github.com/mdostal/vulcan/issues/136))
 
-## The rules
+Every product opens by its own name, `http://<name>.localhost`, never by a fixed port. This page
+is the contract: what a running app writes, where it writes it, which names are allowed, and
+which `Host` an app must accept. An app in any language that follows it works with the shared
+front door. Vulcan's Node implementation of the shared piece is `lib/local-names/` (story ln-02).
 
-1. **No fixed port.** An app listens on loopback only (`127.0.0.1`), on a port the system picks
-   at each start (port `0`). A fixed port can be a setting, never the default. A taken port is
-   never a reason not to start.
-2. **A name.** Each app opens at `http://<name>.localhost`. A name is one lowercase DNS label
-   (`a-z`, `0-9`, `-`, at most 63 characters). Two installs of the same product get two names
-   (`sosia`, `sosia-2`); an install keeps the name it got in its own settings and asks for it
-   again at the next start.
-3. **One front door per user, optional.** It reads the list of running apps and passes each
-   request on by name, including WebSocket upgrades and streamed answers. An app works fully
-   without it, at its direct address; a desktop window talks to its own app directly.
-4. **The list of running apps.** Each app writes one file when it starts and removes it when it
-   stops. Entries whose process is gone are ignored.
-5. **Safe by default.** Loopback only; the Host check in every app; an owner-only folder; a
-   taken name refused and the person told; and being on the list gives no access to anything.
+The words **must**, **must not** and **should** mean what they mean in RFC 2119.
 
-## The list of running apps
+## 1. Listening
 
-One folder per user, mode `0700`; every file in it `0600`:
+- An app **must** listen on loopback only: `127.0.0.1`, and `::1` too if it likes. Never `0.0.0.0`
+  or `::`. Reaching it from another device is a separate setting the person turns on, never a
+  side effect.
+- An app **must** let the system pick its port at each start (listen on port `0`). A fixed port
+  can be a setting, but it is **never** the default, and no product may ship with a default such
+  as `3000`, `5173` or `8080`.
+- A taken port is **never** a reason not to start. If a fixed port from the settings is taken,
+  the app says so and starts on a port the system picks.
+- An app **must** work fully without the front door, at its direct address
+  `http://127.0.0.1:<port>`. A desktop window talks to its own app at that direct address.
 
-| System  | Folder                                                                                |
-| ------- | ------------------------------------------------------------------------------------- |
-| Linux   | `$XDG_RUNTIME_DIR/local-names` (cleared at logout), else `~/.local/state/local-names` |
-| macOS   | `~/Library/Application Support/local-names`                                           |
-| Windows | `%LOCALAPPDATA%\local-names`                                                          |
-| any     | `LOCAL_NAMES_DIR` overrides it                                                        |
+## 2. Names
 
-Each app writes `<name>.json`, created exclusively (so two apps cannot both take a name):
+A name is one DNS label:
+
+- lowercase letters `a-z`, digits `0-9` and `-`;
+- 1 to 63 characters; it does not start or end with `-`;
+- regular expression: `^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$`;
+- **reserved:** `localhost`, `www`, `front-door`. No app may use them.
+
+An app's base name is its product name (`sosia`, `gigradar`). The first install that starts gets
+the base name. A second install of the same product running at the same time gets `<base>-2`,
+then `<base>-3`, up to `<base>-99`. An install **should** save the name it got in its own
+settings and ask for that name again at its next start, so its address stays the same.
+
+The address a person sees is:
+
+| Front door                                        | Address                                       |
+| ------------------------------------------------- | --------------------------------------------- |
+| Running on port 80 (after the one yes at install) | `http://<name>.localhost`                     |
+| Running on its shared port (no administrator)     | `http://<name>.localhost:<port>`              |
+| Not running                                       | the direct address, `http://127.0.0.1:<port>` |
+
+Where a browser or system does not resolve `<name>.localhost`, the app says so and offers its
+direct address.
+
+## 3. The list of running apps
+
+### The folder
+
+One folder per user. It is resolved in this order, and every app and the front door **must**
+resolve it the same way:
+
+1. `$LOCAL_NAMES_DIR`, when set (tests and packaging only);
+2. **Linux:** `$XDG_RUNTIME_DIR/local-names` when `XDG_RUNTIME_DIR` is set (it is cleared at
+   logout, so leftovers from a crash do not outlive the session); otherwise
+   `/run/user/<uid>/local-names` when `/run/user/<uid>` exists and belongs to the user (so an app
+   started without `XDG_RUNTIME_DIR`, from cron or a bare launcher, still finds the same list);
+   otherwise `${XDG_STATE_HOME:-$HOME/.local/state}/local-names`;
+3. **macOS:** `$HOME/Library/Application Support/local-names`;
+4. **Windows:** `%LOCALAPPDATA%\local-names`.
+
+The folder is mode `0700` and each file `0600`. An app that finds the folder owned by another
+user **must** refuse to use it. An app that finds the folder open to group or others tightens it
+to `0700`.
+
+### The entry
+
+When an app starts it writes one file, `<name>.json`, and when it stops it removes it. The file
+holds **no keys, no tokens and nothing about the owner**:
 
 ```json
 {
   "schema": 1,
-  "id": "6c1f…",
+  "id": "9b2f6c1e-3d4a-4f7e-8a51-0c2b7d9e4f10",
   "name": "sosia",
   "version": "1.2.0",
-  "url": "http://127.0.0.1:55202",
-  "pid": 41237,
+  "url": "http://127.0.0.1:43817",
+  "pid": 81234,
   "health": "/healthz",
   "connect": "/connect",
-  "started_at": "2026-12-30T14:20:00.000Z"
+  "started_at": "2026-12-30T15:04:05.000Z"
 }
 ```
 
-- `url` must be a loopback `http` address. Anything else is refused when written and ignored
-  when read.
-- `connect` is where another app asks for a connection (vulcan#135). Being on the list gives
-  no access: that request decides.
-- No keys, tokens or anything about the owner go in the file.
-- **Stale entries.** An entry whose `pid` is gone is ignored by the front door and by
-  `list`, and replaced by the next app that claims the name. `local-names list --health` also
-  drops entries whose health path does not answer 2xx.
-- **A taken name.** A second app claiming a name a live app holds is refused
-  (`NameTakenError`). It keeps running at its direct address and tells the person which name
-  is taken.
-- The front door writes `front-door.state.json` (its process and port) in the same folder.
+| Field        | Rule                                                                                                                                             |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `schema`     | The integer `1`. Any other value: the entry is ignored.                                                                                          |
+| `id`         | A fresh random UUID for this run. Used so an app only ever removes its own entry.                                                                |
+| `name`       | The name from section 2. **Must** equal the file name without `.json`.                                                                           |
+| `version`    | The product's version, or `null`.                                                                                                                |
+| `url`        | `http://` + `127.0.0.1`, `[::1]` or `localhost` + an explicit port. Nothing else is accepted, so the front door never forwards off the computer. |
+| `pid`        | The process that serves `url`.                                                                                                                   |
+| `health`     | A path that answers 2xx when the app is ready. Default `/healthz`.                                                                               |
+| `connect`    | Where to ask for a connection (see #135), or `null`. Being listed grants nothing.                                                                |
+| `started_at` | ISO 8601 time the entry was written.                                                                                                             |
 
-## The Host check
+Readers **must** ignore unknown fields, so later versions can add some without a new `schema`.
 
-Every app checks the Host of every request and WebSocket upgrade, and accepts exactly:
+### Claiming a name
 
-- `<its name>.localhost`, with any port or none;
-- its own loopback address: `127.0.0.1:<port>`, `localhost:<port>`, `[::1]:<port>`.
+- Create the file **exclusively** (`O_CREAT | O_EXCL`, mode `0600`), so two apps starting at
+  once cannot both win.
+- If the file exists and its `pid` is alive, the name is taken. The app **must not** take it
+  over. It tells the person, picks the next name (section 2) or runs at its direct address.
+- If the file exists and its `pid` is gone, the entry is stale. The app removes it and claims the
+  name.
+- If the `pid` is alive but belongs to a different program (the system gave a crashed app's
+  number to something else), the entry is stale too. A claimer treats an entry as stale when its
+  `started_at` is more than 30 seconds old **and** its `health` check fails twice, one second
+  apart. The age rule protects an app that is still starting.
+- An app that restarts its own server inside the same process (same `pid` and `id`) may rewrite
+  its entry.
 
-Anything else gets `421`. A web page that rebinds its own DNS name to `127.0.0.1` still sends
-its own name as Host and is refused. `hostAllowed()` in `lib/local-names/registry.mjs` is the
-check; `startLocalApp()` installs it.
+### Leaving
 
-## The front door
+On a normal stop the app removes `<name>.json`, but only if the `id` inside is still its own.
+After a crash the file stays; because its `pid` is gone it is ignored by every reader and
+replaced by the next claim.
 
-`local-names front-door` (or `startFrontDoor()`) starts it. There is one per user: a second
-start finds the running one and stops.
+### Reading
 
-- **Ports.** It tries port 80 first, then the shared port `47080` (`LOCAL_NAMES_PORT` changes
-  it) and the nine after it. A port held by another program, or one that needs an
-  administrator, is skipped and left alone. With port 80 the address is
-  `http://<name>.localhost`; otherwise `http://<name>.localhost:47080`. On the Mac this was
-  built on, port 80 was refused without an administrator and it took 47080.
-- **What it refuses.** A Host that is not `<name>.localhost` (`421`), a name no live app holds
-  (`404`), a connection from another user of the computer (`403`), and other devices (it listens
-  on `127.0.0.1` and `::1` only).
-- **Another user of the computer.** Checked once per connection. Linux: the owner of the
-  client end in `/proc/net/tcp`. macOS: `lsof` run as us sees only our own user's sockets, so the
-  client end shows up only when it is ours. Windows: no check yet.
-- **What it passes on.** The original Host, `X-Forwarded-For`, `X-Forwarded-Host` and
-  `X-Forwarded-Proto`; bodies and answers as streams; WebSocket upgrades piped both ways.
+An entry counts as running only when it parses, its `schema` is `1`, its `name` matches its file
+name, its `url` passes the rule above and its `pid` is alive. A reader that needs more (the front
+door before it routes, a connection before it asks) also checks `health`: a GET of `health`
+against `url` with `Host: <name>.localhost`, which must answer 2xx within one second.
 
-### Port 80 without a port in the address
+The file `front-door.state.json` in the same folder belongs to the front door (section 5). It is
+never an app entry: no name can contain a `.`.
 
-The address loses its port when the front door holds port 80. That needs one yes at install:
+## 4. The `Host` check every app runs
 
-- **Linux:** `sysctl net.ipv4.ip_unprivileged_port_start=80` (persisted in
-  `/etc/sysctl.d/`), asked once by the installer. Not built yet.
-- **macOS:** not worked out yet.
+On **every** request and **every** WebSocket upgrade, an app accepts exactly these `Host` values
+(compared lowercase, ignoring one trailing `.` on the name):
 
-Without that yes everything works with the shared port in the address.
+- `<its name>.localhost` with any port or none;
+- `127.0.0.1:<its port>`, `localhost:<its port>` and `[::1]:<its port>`.
 
-## For a Node product
+Anything else gets `421 Misdirected Request` and never reaches the app's own handlers. This is
+what stops a web page that rebinds its DNS name to `127.0.0.1`: its browser still sends the
+page's own `Host`, and the app refuses it. The front door passes the original `Host` on
+unchanged, so an app behind it sees `<name>.localhost:<port>`.
 
-```js
-import http from 'node:http';
-import { startLocalApp } from './lib/local-names/app.mjs';
+The front door also adds `X-Forwarded-For`, `X-Forwarded-Host` and `X-Forwarded-Proto: http`.
+An app **must not** treat these as proof of anything. They are information only.
 
-const server = http.createServer(handler); // attach request/upgrade handlers first
-const app = await startLocalApp(server, { name: 'sosia', version: '1.2.0' });
-console.log(`Open ${app.address.url}`); // falls back to app.directUrl without the front door
-```
+## 5. The front door
 
-`startLocalApp` listens on `127.0.0.1` at a system-picked port (`port:` sets a fixed one),
-picks a free name, installs the Host check, writes the entry and removes it on exit or `stop()`.
-After a crash the entry stays, its process is gone, and the next start takes the name over.
+One small reverse proxy per user, shared by every app. Vulcan ships it (`lib/local-names/`). No
+product writes its own.
 
-A product in another language writes the same file and runs the same Host check.
+- **One per user.** It holds the lock `front-door.state.json` (created exclusively; contents
+  `{ "pid", "port", "ipv6", "started_at" }`) in the user's folder. It starts with the first app
+  that wants it. A second start sees the live lock and does nothing.
+- **Ports.** It tries port `80` first, then the shared port `47080` (or `$LOCAL_NAMES_PORT`) and
+  the nine after it, all on loopback. A port that is taken or needs an administrator is skipped
+  and **left alone**: the front door never stops or takes over another program. Port 80 without
+  a port in the address needs the one yes at install (story ln-03).
+- **Routing.** `Host: <name>.localhost[:port]` → the running entry for `<name>` → its `url`. The
+  request and answer are passed as streams (so streamed answers flow as they are written), and
+  WebSocket upgrades are piped both ways.
+- **Refusals.** `421` for a `Host` that is not exactly `<name>.localhost`; `404` for a name no
+  running app holds; `502` when the app does not answer; `403` for a connection from another
+  user of the computer (Linux: the socket owner in `/proc/net/tcp*`; macOS: `lsof`, which sees
+  only the user's own sockets). Another device cannot reach it at all: it listens on loopback
+  only.
+- **Optional.** With the front door stopped, every app still opens at its direct address.
 
-## Browsers
+## 6. Being listed grants nothing
 
-vulcan#134 says Chrome and Firefox open `*.localhost` without DNS setup and treat it as a
-secure context. **Not verified yet** in this work: Chrome, Firefox and Safari on Linux and
-macOS. Tested so far: `curl` on macOS opens `http://sosia.localhost:47080/` through the front
-door. Where a browser or system does not know the name, the app shows its direct address
-(`app.directUrl`) next to the name.
+The list says that an app is running and where. It gives no access to anything. Anything one app
+wants from another goes through a connection the person said yes to (#135).
 
-## What is not done yet
+## 7. What Vulcan checks
 
-- `vulcan provision` scaffolding this for new products, and `vulcan maintain` / the check-up
-  (vulcan#93) reporting fixed default port, no name, and not on the list.
-- Sosia adopting it.
-- The port-80 install step, a Windows same-user check, and a single-file front door for
-  products without Node.
-- Checks in real browsers on Linux and macOS.
+`vulcan provision` gives a new product this standard from day one. `vulcan maintain` and the
+check-up (#93) report, for each product:
+
+- **fixed default port:** the product listens on a fixed port unless a setting says otherwise;
+- **no name:** the product does not register a local name;
+- **not on the list:** a running install of the product has no entry.
+
+## Changes to this contract
+
+A change that would make an existing entry or app wrong needs a new `schema` number and a note
+here. Adding an optional field does not.

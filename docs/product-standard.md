@@ -1,13 +1,22 @@
 # Product standard
 
-Every product Vulcan provisions or maintains is held to four rules (vulcan#71, PANT-3799):
+Every product Vulcan provisions or maintains is held to five rules (vulcan#71, PANT-3799; rule 5 vulcan#135, PANT-4426):
 
 1. **Full UI.** It has a UI for everything it holds and does: every entity it stores can be seen and edited there, and every action it takes can be started or watched there.
 2. **Runs alone.** It runs on its own, with its own local store, for somebody who has no Pantheon.
 3. **Download.** It ends as an app ordinary people can download (desktop and/or mobile).
 4. **Links optional.** Links to other products go through adapters and are optional: the product still works when none of them is there.
+5. **Connections.** It has a Connections screen in its settings. It finds the other apps on the same computer through the list of running apps, and connects to one only after that app's owner says yes, for only what was agreed. The contract is [Connections](connections.md); the shared piece is `lib/connections.mjs`.
 
 Libraries and one-off tools can be exempt, but only with a written reason.
+
+## Local names, no fixed ports
+
+Every product also follows [Local names](local-names.md) (vulcan#134, PANT-4428). It listens on
+loopback at a port the system picks, never on a default such as `3000`. It opens as
+`http://<name>.localhost` through the shared front door, writes its entry in the per-user list
+of running apps, and accepts only its own `Host`. It still works fully at its direct address
+when the front door is not running.
 
 ## Docs, licence and self-update
 
@@ -36,6 +45,7 @@ product_standard:
   runs_alone: SQLite in the app data dir, no Pantheon calls needed
   download: 'planned: PANT-1234'
   links_optional: flayr and mnemosyne through adapters, both optional
+  connections: 'planned: PANT-1235'
   exempt_reason: ''
 ```
 
@@ -55,9 +65,9 @@ A repo with `kind: library` or `kind: tool` **and** a non-empty `exempt_reason` 
 [`vulcan maintain`](commands/maintain.md) reads the profile on `dev` (on the default branch while `dev` is missing) and prints one line per repo:
 
 ```
-product standard (product): UI yes (web + desktop shell, ...); runs alone yes (...); download planned (planned: PANT-1234); links optional yes (...)
+product standard (product): UI yes (web + desktop shell, ...); runs alone yes (...); download planned (planned: PANT-1234); links optional yes (...); connections planned (planned: PANT-1235)
 product standard: exempt (library: shared parser, no end users)
-product standard (product): UI undeclared; runs alone undeclared; download undeclared; links optional undeclared [.pHive/project-profile.yaml missing]
+product standard (product): UI undeclared; runs alone undeclared; download undeclared; links optional undeclared; connections undeclared [.pHive/project-profile.yaml missing]
 ```
 
 `--json` carries the same as `productStandard`: `{ kind, exempt, reason?, items: [{ key, label, status, detail? }], meets, problem?, profile }`, where `profile` is `present`, `missing`, `unparsable` or `probe failed`. The standard is reported, not drift: it never changes `ok` or the exit code, and `--fix` does nothing about it. Meeting it is product work, done in the product's own tickets.
@@ -70,24 +80,8 @@ When `vulcan provision` sets up a new product (a repo it creates, or one that ge
 - the local store it runs on without Pantheon;
 - the download target;
 - the links to other products, as optional adapters;
+- the Connections screen ([Connections](connections.md));
 - `product_standard` set in the profile (`ui: "planned: <ticket>"`, quoted, until it is built), or `kind: library` / `kind: tool` with an `exempt_reason`;
 - build tickets for the UI, filed from the plan.
 
 No product code is generated for it: the plan comes first. The step runs once per repo (it is recorded in the meta manifest), and re-reads the profile before filing, so a profile that declares the UI by then files nothing.
-
-## Local names
-
-A product that serves anything on the computer (a UI, an API) follows [Local names](local-names.md)
-(vulcan#134, PANT-4425):
-
-- **No fixed port.** It listens on loopback at a port the system picks; a fixed port is only a
-  setting.
-- **Opens by name.** It adds itself to the per-user list of running apps and opens at
-  `http://<app>.localhost` through the shared front door, with its direct address as the fallback.
-  It works fully with the front door stopped.
-- **Safe by default.** Loopback only; it accepts only its own name and its loopback address as
-  Host; a taken name is refused and the person told.
-
-Not built yet: `vulcan provision` does not scaffold this yet, and neither `vulcan maintain` nor
-the check-up reports a fixed default port, a missing name or a missing list entry yet. Both are
-follow-ups of PANT-4425.
