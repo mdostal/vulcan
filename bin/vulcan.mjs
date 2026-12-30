@@ -37,6 +37,7 @@ import { parseArgs, ArgsError } from '../lib/cli-args.mjs';
 import { installSkill, listSkills, addMcp } from '../lib/capabilities.mjs';
 import { checkProvisionDrift, verifyProvisionBindings } from '../lib/bindings.mjs';
 import { runKickoff } from '../lib/kickoff.mjs';
+import { releaseGuard } from '../lib/release-guard.mjs';
 import { maintain, formatMaintainReport } from '../lib/maintain.mjs';
 import { resolveWorkingBranch, wireWaysOfWorking } from '../lib/ways-of-working.mjs';
 import { removeWorkflowsPr, reportWorkflows, formatWorkflowsReport } from '../lib/workflows.mjs';
@@ -283,6 +284,7 @@ function usage() {
   console.log(`vulcan — Pantheon Builder god
 
 Usage:
+  vulcan local-names list [--json] [--health] | front-door start|stop|status
   vulcan provision [<owner/repo>] [--name <owner/repo>] [--public] [--no-seed] [--kickoff] [--no-brand] [--description "..."] [--pantheon-home <path>] [--phase <phase>] [--shape <shape>] [--gate-step <step>=<command>] [--workspace <name>] [--runtime-id <id>] [--reference-agent <name-or-id>] [--dry]
                    (with neither <owner/repo> nor --name, dispatches a naming decision instead of provisioning)
                    (--pantheon-home <path>, or VULCAN_PANTHEON_HOME, opts into the Pantheon-integration
@@ -315,8 +317,9 @@ Usage:
                    --meta-repo <dir>  (or VULCAN_META_REPO) meta manifest repo; default <code-root>/Dostal-Pantheon-Hive-v1
   vulcan import    <owner/repo> [--seed] [--seed-dev] [--verify-only] [--report-path <path>] [...same flags as provision]
                    brings an ALREADY-EXISTING repo up to the same end state as provision, reusing
-                   the identical gap-detection (probeState/planProvision) -- with two import-only
+                   the identical gap-detection (probeState/planProvision) -- with these import-only
                    safety defaults:
+                     * --update-contract opts into the self-update PR and release guard (off by default).
                      * seeding is OFF by default (--no-seed/--no-seed-dev, opt back in via --seed/--seed-dev)
                        since a real, already-existing repo already has real branches/history.
                      * --verify-only computes the plan (what's missing/misconfigured) and writes it to a
@@ -367,6 +370,8 @@ Usage:
                    for promotion) and drops their README/docs badges. Deploy, release and other
                    workflows are never removed: they need a documented replacement or a
                    workflow_exceptions entry.
+  vulcan release-guard <previous/release.json> <candidate/release.json> [--extract] [--json]
+                   check release compatibility, optionally reading candidate from scripts/release-surface
   vulcan workflows [<owner/repo>...] [--json] [--pantheon-home <path>] [--repos <a/b,c/d>] [--gods-yaml <path>]
                    report only: classifies every .github/workflows file on each repo's working
                    branch (or default branch) and says what happens to it (remove, blocked,
@@ -478,6 +483,10 @@ branch, has a local checkout, is in the Multica registry, and is in the meta man
 
 async function main() {
   switch (cmd) {
+    case 'local-names': {
+      const { localNames } = await import('./local-names.mjs');
+      return localNames(rest);
+    }
     case 'provision': {
       // <owner/repo> is now optional: with neither a positional slug nor
       // --name, Vulcan dispatches a naming decision instead of requiring one
@@ -548,6 +557,7 @@ async function main() {
             // opt-in) — an already-existing repo has real branches/history, so
             // seeding it is actively wrong unless the operator explicitly opts
             // back in via --seed/--seed-dev.
+            updateContract: flags.has('--update-contract'),
             noSeed: !flags.has('--seed'),
             noSeedDev: !flags.has('--seed-dev'),
             kickoff: flags.has('--kickoff'),
@@ -720,6 +730,28 @@ async function main() {
       );
       out(combined);
       if (!combined.ok) process.exitCode = 1;
+      break;
+    }
+    case 'release-guard': {
+      try {
+        if (
+          pos.length !== 2 ||
+          rest.some((arg) => arg.startsWith('--') && !['--json', '--extract'].includes(arg))
+        ) {
+          throw new Error(
+            'usage: vulcan release-guard <previous/release.json> <candidate/release.json> [--extract] [--json]'
+          );
+        }
+        const report = releaseGuard(pos[0], pos[1], { extract: flags.has('--extract') });
+        if (flags.has('--json')) out(report);
+        else if (report.ok) console.log('release-guard passed');
+        else console.error(report.errors.join('\n'));
+        if (!report.ok) process.exitCode = 1;
+      } catch (error) {
+        if (flags.has('--json')) out({ ok: false, errors: [error.message] });
+        else console.error('release-guard:', error.message);
+        process.exitCode = 1;
+      }
       break;
     }
     case 'workflows': {

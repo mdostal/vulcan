@@ -101,8 +101,13 @@ test('provision() scaffolds local_names profile block and server/index.mjs, pass
 
   const run = (cmd, args) => {
     const a = args.join(' ');
+    if (cmd === 'gh' && a.startsWith('pr list')) return { code: 0, stdout: '[]', stderr: '' };
+    if (cmd === 'gh' && a.startsWith('repo view') && args.includes('visibility')) {
+      return { code: 0, stdout: 'PRIVATE', stderr: '' };
+    }
     if (cmd === 'gh' && a.startsWith('repo view')) return { code: 0, stdout: 'main\n', stderr: '' };
-    if (cmd === 'gh' && a.includes('/branches')) return { code: 0, stdout: 'main\ndev\n', stderr: '' };
+    if (cmd === 'gh' && a.includes('/branches'))
+      return { code: 0, stdout: 'main\ndev\n', stderr: '' };
     if (cmd === 'gh' && a.startsWith('api repos/mdostal/newapp --jq')) {
       return {
         code: 0,
@@ -131,9 +136,9 @@ test('provision() scaffolds local_names profile block and server/index.mjs, pass
       noBrand: true,
       noUiPlan: true
     });
-    assert.equal(
-      rep.results.every((r) => r.ok),
-      true
+    assert.deepEqual(
+      rep.results.filter((r) => !r.ok),
+      []
     );
 
     const profilePath = path.join(local, '.pHive', 'project-profile.yaml');
@@ -164,9 +169,9 @@ test('provision() scaffolds local_names profile block and server/index.mjs, pass
       noBrand: true,
       noUiPlan: true
     });
-    assert.equal(
-      rep2.results.every((r) => r.ok),
-      true
+    assert.deepEqual(
+      rep2.results.filter((r) => !r.ok),
+      []
     );
     assert.equal(fs.readFileSync(serverPath, 'utf8'), customServer);
   } finally {

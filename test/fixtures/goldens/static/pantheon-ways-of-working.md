@@ -47,9 +47,24 @@ Every piece of work across every Pantheon and product repo runs the complete Hiv
 - **Task tracking (Multica):** `hive.config.yaml` uses `task_tracking.adapter: multica`. Track work, status transitions, and handoff comments on the Multica ticket.
 - **Memory (Mnemosyne):** Recall `top` and this repo's Mnemosyne scope before making architectural assumptions; record durable decisions, progress milestones, and corrections so lessons persist across the swarm.
 - **Secrets (Portunus):** Never commit or print secrets, tokens, or personal credentials. Resolve runtime secrets through Pantheon's `core-api` `/api/secrets/inject` facade.
-- **When to escalate (Consus) vs. decide:** Only escalate genuine human decisions (live money/billing switches, brand/product direction, irreversible external actions). Do **not** stop to ask basic process, git-flow, CI, or tooling questions answered here.
+- **When to escalate (Consus) vs. decide:** Escalate only a decision from the "May stop work" column of "What may stop work" below, and go on with everything that does not wait for it. Do **not** stop to ask process, git-flow, CI, or tooling questions answered here.
 
-## 7. Product standard: full UI, runs on its own, ends as a download
+## 7. What may stop work
+
+Words never stop work; only real decisions may. A word change goes on the repo's UAT checklist, `docs/uat-checklist.md`, one line each: what to look at, where, what was decided, which PR, and open, approved or change wanted. The owner goes through it at UAT.
+
+|                      | Never stops work                                                                                                                                   | May stop work                                                                                                                                                                                        |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| What                 | Words, labels, copy, colours, spacing, icons, order of items, names of settings, content that can be corrected, defaults that can be changed later | A user flow that changes how the product is used; architecture and data that is hard to take back; a change of the long-term direction; live money; anything public, sent to others, or irreversible |
+| What the agent does  | Decides, builds, ships to the working branch, adds one line to the repo's UAT checklist                                                            | Asks one plain question with a recommendation, and goes on with all work that does not depend on it                                                                                                  |
+| When the owner looks | At UAT, whenever it suits; a change is a normal small ticket                                                                                       | Before the dependent work starts                                                                                                                                                                     |
+
+- **Unsure which side?** If it can be undone with one small pull request, it does not stop work.
+- **A stop names the decision, the recommendation and exactly which tickets wait.** "Needs review" alone is not a reason.
+- **Approving words is never an acceptance criterion and never a blocker.** The criterion is "added to the UAT checklist".
+- Security and test gates are not touched by this.
+
+## 8. Product standard: full UI, runs on its own, ends as a download
 
 - **Every product has a full UI for everything it holds and does.** Every entity it stores can be seen and edited there, and every action it takes can be started or watched there.
 - **It runs on its own**, with its own local store, for somebody who has no Pantheon.
@@ -58,7 +73,7 @@ Every piece of work across every Pantheon and product repo runs the complete Hiv
 - Declare where the repo stands in `.pHive/project-profile.yaml` (`kind`, and `product_standard`: `ui`, `runs_alone`, `download`, `links_optional`). Libraries and one-off tools set `kind: library` / `kind: tool` and are exempt only with a written `exempt_reason`. `vulcan maintain` reports each item for every repo.
 - **A new product without a UI plan gets a planning ticket, never generated code.** Plan the UI (entities, actions, screens, local store, download target, optional links) first; build tickets come from that plan. See Vulcan's `docs/product-standard.md`.
 
-## 8. Use the hive's skills, by name (mandatory)
+## 9. Use the hive's skills, by name (mandatory)
 
 Work runs through the `plugin-hive` skills. Do not do by hand what a skill below covers, and never swap in your own version of a skill the owner named: its agents, steps and output files are the point.
 

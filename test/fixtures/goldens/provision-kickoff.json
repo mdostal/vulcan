@@ -33,6 +33,10 @@
         "why": "no local checkout at code root"
       },
       {
+        "step": "scaffold-update-contract",
+        "why": "propose self-update files on the working branch"
+      },
+      {
         "step": "configure-branch-policy",
         "why": "merge-button settings not yet enforced (dev/main convention)"
       },
@@ -111,6 +115,12 @@
         "duration_ms": 0
       },
       {
+        "step": "scaffold-update-contract",
+        "ok": true,
+        "detail": "https://github.com/mdostal/newrepo/pull/1",
+        "duration_ms": 0
+      },
+      {
         "step": "configure-branch-policy",
         "ok": true,
         "detail": "settings updated",
@@ -173,13 +183,13 @@
       {
         "step": "register-gods-yaml",
         "ok": true,
-        "detail": "opened PR https://github.com/mdostal/pantheon-v2/pull/1; no gate_steps (no scripts/verify on dev and no --gate-step declared); role left as \"TODO: one-line responsibility (registered by Vulcan; fill in before merge)\" (no --description given)",
+        "detail": "opened PR https://github.com/mdostal/pantheon-v2/pull/1; gate_steps: release-guard; role left as \"TODO: one-line responsibility (registered by Vulcan; fill in before merge)\" (no --description given)",
         "duration_ms": 0
       },
       {
         "step": "hive-wiring",
         "ok": true,
-        "detail": "opened ways-of-working PR (.claude/rules/pantheon-ways-of-working.md, .githooks/pre-push, hive.config.yaml, .pHive/project-profile.yaml, .pHive/CONTEXT.md, .pHive/cross-cutting-concerns.yaml, .pHive/teams/newrepo-team.yaml): https://github.com/mdostal/newrepo/pull/1; unknown: no recognized stack (package.json, pyproject.toml, go.mod, Cargo.toml, Makefile). Add tests and a test command first; Vulcan does not scaffold a scripts/verify that passes trivially",
+        "detail": "opened ways-of-working PR (.claude/rules/pantheon-ways-of-working.md, docs/uat-checklist.md, .githooks/pre-push, hive.config.yaml, .pHive/project-profile.yaml, .pHive/CONTEXT.md, .pHive/cross-cutting-concerns.yaml, .pHive/teams/newrepo-team.yaml): https://github.com/mdostal/newrepo/pull/2; unknown: no recognized stack (package.json, pyproject.toml, go.mod, Cargo.toml, Makefile). Add tests and a test command first; Vulcan does not scaffold a scripts/verify that passes trivially",
         "duration_ms": 0
       },
       {
@@ -482,6 +492,115 @@
         "clone",
         "git@github.com:mdostal/newrepo.git",
         "<ROOT>/code/newrepo"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "pr",
+        "list",
+        "--repo",
+        "mdostal/newrepo",
+        "--head",
+        "vulcan/scaffold-update-contract",
+        "--base",
+        "dev",
+        "--state",
+        "open",
+        "--json",
+        "url"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "repo",
+        "view",
+        "mdostal/newrepo",
+        "--json",
+        "visibility",
+        "--jq",
+        ".visibility"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "clone",
+        "--single-branch",
+        "--branch",
+        "dev",
+        "git@github.com:mdostal/newrepo.git",
+        "."
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "rev-parse",
+        "HEAD"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "checkout",
+        "-b",
+        "vulcan/scaffold-update-contract"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "add",
+        "--",
+        "release.json",
+        "update.config.json",
+        "package.json",
+        "scripts/release-surface",
+        "scripts/release-guard"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "commit",
+        "-m",
+        "Scaffold the self-update contract"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "git",
+      "argv": [
+        "push",
+        "origin",
+        "vulcan/scaffold-update-contract"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "pr",
+        "create",
+        "--repo",
+        "mdostal/newrepo",
+        "--base",
+        "dev",
+        "--head",
+        "vulcan/scaffold-update-contract",
+        "--title",
+        "Scaffold the self-update contract",
+        "--body",
+        "Unsigned starter only. Verify the updater tag and refresh the lockfile. Configure the release address, public key, service hooks and restore test. Extend scripts/release-surface and stage the previous manifest and surface before enabling the guard."
       ],
       "code": 0
     },
@@ -921,6 +1040,7 @@
         "<TMP>/vulcan-wow-newrepo-XXXXXX",
         "add",
         ".claude/rules/pantheon-ways-of-working.md",
+        "docs/uat-checklist.md",
         "hive.config.yaml",
         ".pHive/project-profile.yaml",
         ".pHive/CONTEXT.md",
@@ -979,7 +1099,7 @@
         "--title",
         "chore: set the product up for Pantheon: ways of working, local gate, Hive files and Multica (Vulcan kickoff)",
         "--body",
-        "Wires Pantheon ways of working (.claude/rules/pantheon-ways-of-working.md, .githooks/pre-push, hive.config.yaml, .pHive/project-profile.yaml, .pHive/CONTEXT.md, .pHive/cross-cutting-concerns.yaml, .pHive/teams/newrepo-team.yaml):\n- Mandates the full Hive loop (plan → grill → execute → test → verify → ship + Pantheon feedback)\n- Sets three test tiers: lint, typecheck and impacted tests before every PR and at the Pantheon dev merge gate; the full suite only on a release candidate\n- States the merge gate is the Pantheon gate steps; GitHub Actions is not used\n- Adds `.githooks/pre-push`: runs `scripts/verify` and refuses direct pushes to `main` and `dev`. Enable it once per clone: `git config core.hooksPath .githooks`\n- Not added: `scripts/verify` (unknown: no recognized stack (package.json, pyproject.toml, go.mod, Cargo.toml, Makefile). Add tests and a test command first; Vulcan does not scaffold a scripts/verify that passes trivially)\n- `hive.config.yaml`: adds the shared defaults it lacked (`schema_version`, `paths.state_dir`, `metrics.enabled`, `execution.default_methodology`, `developer.pr_style`, `developer.commit_granularity`, `developer.review_depth`, `planning.collaborative_review`, `meta_team.github_forwarding`, `git_flow.default_pr_base`, `git_flow.branch_strategy`, `task_tracking.adapter`, `task_tracking.gate_mode`); every value it had is kept\n- `.pHive/project-profile.yaml`: filled from the repo (project_name, type, discovered, source, summary, claude_md_summary, tech_stack, structure, test_infrastructure, ci_cd, documentation_found, code_quality, north_star)\n- Adds `.pHive/CONTEXT.md`, `.pHive/cross-cutting-concerns.yaml`, `.pHive/teams/newrepo-team.yaml`\n- Still to answer (`vulcan kickoff <owner/repo>` asks): north_star goal, audience, expected_scale, pain_points\n"
+        "Wires Pantheon ways of working (.claude/rules/pantheon-ways-of-working.md, docs/uat-checklist.md, .githooks/pre-push, hive.config.yaml, .pHive/project-profile.yaml, .pHive/CONTEXT.md, .pHive/cross-cutting-concerns.yaml, .pHive/teams/newrepo-team.yaml):\n- Mandates the full Hive loop (plan → grill → execute → test → verify → ship + Pantheon feedback)\n- Sets three test tiers: lint, typecheck and impacted tests before every PR and at the Pantheon dev merge gate; the full suite only on a release candidate\n- States the merge gate is the Pantheon gate steps; GitHub Actions is not used\n- Adds `docs/uat-checklist.md`: word changes go here for UAT instead of stopping work\n- Adds `.githooks/pre-push`: runs `scripts/verify` and refuses direct pushes to `main` and `dev`. Enable it once per clone: `git config core.hooksPath .githooks`\n- Not added: `scripts/verify` (unknown: no recognized stack (package.json, pyproject.toml, go.mod, Cargo.toml, Makefile). Add tests and a test command first; Vulcan does not scaffold a scripts/verify that passes trivially)\n- `hive.config.yaml`: adds the shared defaults it lacked (`schema_version`, `paths.state_dir`, `metrics.enabled`, `execution.default_methodology`, `developer.pr_style`, `developer.commit_granularity`, `developer.review_depth`, `planning.collaborative_review`, `meta_team.github_forwarding`, `git_flow.default_pr_base`, `git_flow.branch_strategy`, `task_tracking.adapter`, `task_tracking.gate_mode`); every value it had is kept\n- `.pHive/project-profile.yaml`: filled from the repo (project_name, type, discovered, source, summary, claude_md_summary, tech_stack, structure, test_infrastructure, ci_cd, documentation_found, code_quality, north_star)\n- Adds `.pHive/CONTEXT.md`, `.pHive/cross-cutting-concerns.yaml`, `.pHive/teams/newrepo-team.yaml`\n- Still to answer (`vulcan kickoff <owner/repo>` asks): north_star goal, audience, expected_scale, pain_points\n"
       ],
       "code": 0
     },
@@ -1085,6 +1205,52 @@
       ]
     },
     {
+      "repo": "mdostal/newrepo",
+      "refs": [
+        {
+          "branch": "vulcan/scaffold-update-contract",
+          "created": true,
+          "commits": [
+            {
+              "message": "Scaffold the self-update contract",
+              "files": [
+                {
+                  "path": "package.json",
+                  "mode": "100644",
+                  "status": "A",
+                  "content": "{\n  \"name\": \"newrepo\",\n  \"private\": true,\n  \"version\": \"0.1.0\",\n  \"dependencies\": {\n    \"@mdostal/updater\": \"git+ssh://git@github.com/mdostal/updater.git#v0.1.0\"\n  }\n}\n"
+                },
+                {
+                  "path": "release.json",
+                  "mode": "100644",
+                  "status": "A",
+                  "content": "{\n  \"schema\": \"pantheon.release/v1\",\n  \"product\": \"mdostal/newrepo\",\n  \"version\": \"0.1.0\",\n  \"kind\": \"easy\",\n  \"commit\": \"8840c6551c8885675ca66edf46fd42109c3cf9bc\",\n  \"summary\": \"Initial update contract\",\n  \"changes\": [],\n  \"breaks\": [],\n  \"min_from\": \"0.1.0\",\n  \"data_reversible\": true,\n  \"checks\": {\n    \"gate\": \"passed\",\n    \"steps\": []\n  },\n  \"breaking_versions\": [],\n  \"files\": [\n    {\n      \"name\": \"update.config.json\",\n      \"size\": 287,\n      \"sha256\": \"bfb7f579c22a482e9415a673f0b10bda0d7752203895071e07dcba5d28c5aa2e\"\n    }\n  ]\n}\n"
+                },
+                {
+                  "path": "scripts/release-guard",
+                  "mode": "100755",
+                  "status": "A",
+                  "content": "#!/bin/sh\nset -eu\n# Stage the trusted prior release and its surface before running the gate.\nexec vulcan release-guard previous/release.json \"${1:-release.json}\" --extract\n"
+                },
+                {
+                  "path": "scripts/release-surface",
+                  "mode": "100755",
+                  "status": "A",
+                  "content": "#!/usr/bin/env node\n// Extend this with the product's own keys, routes, tools and schema version.\nimport('node:fs').then(({ readFileSync }) => {\n  const settings = JSON.parse(readFileSync('update.config.json', 'utf8'));\n  const config = Object.keys(settings).map((key) => 'update.' + key);\n  if (settings.release?.address) config.push('update.release.address');\n  console.log(JSON.stringify({ config }));\n});\n"
+                },
+                {
+                  "path": "update.config.json",
+                  "mode": "100644",
+                  "status": "A",
+                  "content": "{\n  \"product\": \"mdostal/newrepo\",\n  \"shape\": \"service\",\n  \"release\": {\n    \"address\": \"\"\n  },\n  \"key\": \"update-key.pem\",\n  \"health\": \"scripts/health\",\n  \"busy\": \"scripts/busy\",\n  \"snapshot\": \"scripts/snapshot\",\n  \"restore\": \"scripts/restore\",\n  \"restore_test\": \"test/restore.test.mjs\"\n}\n"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
       "repo": "mdostal/pantheon-v2",
       "refs": [
         {
@@ -1098,7 +1264,7 @@
                   "path": "pantheon.gods.yaml",
                   "mode": "100644",
                   "status": "M",
-                  "content": "# pantheon.gods.yaml — golden fixture (PANT-3946). The registry the parity\n# goldens run against: the host, one managed product with registered gate\n# steps and a deploy-workflow exception, one bare product and a deferred god.\nversion: 1\nupdated: 2026-01-01\n\nhost:\n  name: pantheon\n  repo: mdostal/pantheon-v2\n  phase: building\n  working_branch: dev\n\ngods:\n  - name: node-app\n    repo: mdostal/node-app\n    phase: building\n    shape: service\n    working_branch: dev\n    gate_steps:\n      - step: verify\n        command: scripts/verify\n    workflow_exceptions:\n      - file: deploy.yml\n        reason: production deploy has no local replacement yet\n        replacement: Pantheon deploy lane (planned)\n  - name: bare-app\n    repo: mdostal/bare-app\n    phase: spec\n    shape: service\n  - name: sleeper\n    repo: mdostal/sleeper\n    phase: deferred\n  - name: newrepo\n    repo: mdostal/newrepo\n    human_merge: false\n    local: newrepo\n    role: \"TODO: one-line responsibility (registered by Vulcan; fill in before merge)\"\n    phase: building\n    shape: service\n    working_branch: dev\n    multica_agent: newrepo-build\n    multica_project: \"00000000-0000-4000-8000-000000000001\"\n"
+                  "content": "# pantheon.gods.yaml — golden fixture (PANT-3946). The registry the parity\n# goldens run against: the host, one managed product with registered gate\n# steps and a deploy-workflow exception, one bare product and a deferred god.\nversion: 1\nupdated: 2026-01-01\n\nhost:\n  name: pantheon\n  repo: mdostal/pantheon-v2\n  phase: building\n  working_branch: dev\n\ngods:\n  - name: node-app\n    repo: mdostal/node-app\n    phase: building\n    shape: service\n    working_branch: dev\n    gate_steps:\n      - step: verify\n        command: scripts/verify\n    workflow_exceptions:\n      - file: deploy.yml\n        reason: production deploy has no local replacement yet\n        replacement: Pantheon deploy lane (planned)\n  - name: bare-app\n    repo: mdostal/bare-app\n    phase: spec\n    shape: service\n  - name: sleeper\n    repo: mdostal/sleeper\n    phase: deferred\n  - name: newrepo\n    repo: mdostal/newrepo\n    human_merge: false\n    local: newrepo\n    role: \"TODO: one-line responsibility (registered by Vulcan; fill in before merge)\"\n    phase: building\n    shape: service\n    working_branch: dev\n    multica_agent: newrepo-build\n    multica_project: \"00000000-0000-4000-8000-000000000001\"\n    gate_steps:\n      - step: release-guard\n        command: scripts/release-guard\n"
                 }
               ]
             }
@@ -1120,7 +1286,7 @@
                   "path": ".claude/rules/pantheon-ways-of-working.md",
                   "mode": "100644",
                   "status": "A",
-                  "content": "# Pantheon Ways of Working\n\n> Managed by Vulcan (`vulcan baseline --apply` / `vulcan nurse` / `vulcan provision --kickoff`). Applies to every Pantheon and product repo and mirrors the top-level operator rules stored in Mnemosyne (`scope: top`).\n\n## 1. The Full Hive Loop (mandatory for every repo)\n\nEvery piece of work across every Pantheon and product repo runs the complete Hive loop — never skip steps or jump straight into ad-hoc untested code:\n\n1. **Plan:** Define the epic/story spec, acceptance criteria, system boundaries, and Multica tickets before writing code. Track planning artifacts and decisions in `.pHive/` / `docs/` and Multica.\n2. **Grill:** Pressure-test and collaboratively review the plan and architecture before building — challenge assumptions, trust boundaries, scope creep, edge cases, and Pantheon contracts early while changes are cheap.\n3. **Execute:** Branch from the repo's working branch (`dev` / `development`) as `<ticket-id>-<short-slug>`, push immediately, commit small focused increments referencing the ticket, and keep `.pHive/` and Multica updated as you go.\n4. **Test (local, mandatory before every PR):** Run lint, typecheck and the tests your change impacts **before** opening or updating any PR; the full suite runs only on a release candidate. Cite the exact commands and pass/fail results.\n5. **Verify (Pantheon dev merge gate + independent review):** The dev merge gate runs lint, typecheck and the impacted tests on the PR's head commit, and an independent reviewer gives a verdict backed by live evidence. Absent evidence never counts as a pass.\n6. **Ship & feed back into Pantheon:** Review closer merges approved PRs to the working branch (`dev` / `development`); promote to `main` through a release candidate, the only run of the full suite, build and end-to-end tests. Feed progress, durable decisions/lessons (Mnemosyne), ticket states (Multica), and god/product registry updates (`pantheon.gods.yaml`) back into Pantheon so the whole swarm stays aligned.\n\n## 2. Testing: three tiers, only the release runs the full suite (non-negotiable)\n\n- **Before every PR (pre-PR tier): run lint, typecheck and the tests your change impacts, BEFORE opening or updating any PR.** Never push untested code and wait for GitHub Actions to tell you whether it passes — that is lazy, bad engineering practice, and wastes CI minutes and money.\n- **Dev merge gate:** the Pantheon gate runs the same lint, typecheck and impacted tests on the PR's head commit before it merges into the working branch.\n- **Release (the only full run):** the full suite, build and end-to-end tests run only on a release candidate that promotes the working branch to `main`. Each repo has two release windows a day, skipped when the working branch has nothing new. A red release blocks only that repo's release: work on the working branch goes on and the next window retries.\n- **Can't tell what a change impacts?** Run the repo's smoke suite and say so in the PR. Never quietly run everything, and never run nothing.\n- **Do not run the full suite before a PR or at the merge gate**, not even to be safe. The release runs it.\n- **Limits:** at most one full run per machine at a time, across all repos; at most two test workers per agent test run; browsers and end-to-end tests run headless only.\n- In your PR description / ticket handoff, list every acceptance criterion with exact verification commands and pass/fail results.\n- **`scripts/verify` is the one check entry point for every tier.** It runs whichever of build, lint, typecheck and tests the repo has, and is the same script the Pantheon gate runs. Never make it pass trivially: a repo with no tests gets tests, not an empty script.\n- **Enable the pre-push hook once per clone:** `git config core.hooksPath .githooks`. `.githooks/pre-push` runs the pre-PR checks before every push and refuses direct pushes to `main` and the working branch.\n\n## 3. Pantheon merge gate (run by Pantheon agents, not GitHub Actions)\n\n- The repo's merge gate is its **Pantheon gate steps**: the tenant registry's `gate_steps` (seeded from the repo's `pantheon.gods.yaml` entry, registered by Vulcan; by default `verify` → `scripts/verify`). The build lane runs them on a PR's impacted tests and in full only on a release candidate, and reports them in the PR body's `<!-- pantheon-gate -->` block.\n- The review closer merges into the working branch (`dev` / `development`) only on a fresh GATE-PASS for the PR's head commit.\n\n## 4. GitHub Actions is not used\n\n- Do **not** add `.github/workflows` (no `ci.yml`, no `promote.yml`). Tests run locally and the merge gate runs through Pantheon. `vulcan maintain` reports an existing `.github/workflows` directory as drift to remove.\n- **NEVER stop, block, refuse to work, refuse to review, refuse to merge, or escalate because a GitHub Actions run is missing.** There is none to wait for; your local tests and the Pantheon gate are the evidence.\n\n## 5. Git flow & PR hygiene\n\n- Branch from the repo's working branch (`dev` unless the repo's own docs say `development` or `develop`) as `<ticket-id>-<short-slug>`, push immediately, commit and push as you go.\n- Update with `git merge origin/<working-branch>` — **never rebase, never force-push**.\n- Target PRs to the working branch (`dev` / `development`). Releases promote the working branch → `main` via a release PR; only that release candidate runs the full suite.\n- Use real git identities and ticket-referenced commit messages; never placeholder authors (`x@x`, `t@t`).\n\n## 6. Pantheon systems & autonomous execution\n\n- **Task tracking (Multica):** `hive.config.yaml` uses `task_tracking.adapter: multica`. Track work, status transitions, and handoff comments on the Multica ticket.\n- **Memory (Mnemosyne):** Recall `top` and this repo's Mnemosyne scope before making architectural assumptions; record durable decisions, progress milestones, and corrections so lessons persist across the swarm.\n- **Secrets (Portunus):** Never commit or print secrets, tokens, or personal credentials. Resolve runtime secrets through Pantheon's `core-api` `/api/secrets/inject` facade.\n- **When to escalate (Consus) vs. decide:** Only escalate genuine human decisions (live money/billing switches, brand/product direction, irreversible external actions). Do **not** stop to ask basic process, git-flow, CI, or tooling questions answered here.\n\n## 7. Product standard: full UI, runs on its own, ends as a download\n\n- **Every product has a full UI for everything it holds and does.** Every entity it stores can be seen and edited there, and every action it takes can be started or watched there.\n- **It runs on its own**, with its own local store, for somebody who has no Pantheon.\n- **It ends as an app ordinary people can download** (desktop and/or mobile).\n- **Links to other products go through adapters and are optional.** The product still works when none of them is there.\n- Declare where the repo stands in `.pHive/project-profile.yaml` (`kind`, and `product_standard`: `ui`, `runs_alone`, `download`, `links_optional`). Libraries and one-off tools set `kind: library` / `kind: tool` and are exempt only with a written `exempt_reason`. `vulcan maintain` reports each item for every repo.\n- **A new product without a UI plan gets a planning ticket, never generated code.** Plan the UI (entities, actions, screens, local store, download target, optional links) first; build tickets come from that plan. See Vulcan's `docs/product-standard.md`.\n\n## 8. Use the hive's skills, by name (mandatory)\n\nWork runs through the `plugin-hive` skills. Do not do by hand what a skill below covers, and never swap in your own version of a skill the owner named: its agents, steps and output files are the point.\n\n| Work                                   | Skill                                                                                         |\n| -------------------------------------- | --------------------------------------------------------------------------------------------- |\n| Set up a repo or project               | `/plugin-hive:kickoff`                                                                        |\n| New bug or idea                        | `/plugin-hive:triage`                                                                         |\n| Plan anything larger than a small fix  | `/plugin-hive:plan` (it calls `grill`)                                                        |\n| Build planned stories                  | `/plugin-hive:execute`                                                                        |\n| Colours, type, spacing, voice          | `/plugin-hive:brand-system`                                                                   |\n| Logo                                   | `/plugin-hive:logo-exploration`                                                               |\n| Design tokens                          | `/plugin-hive:design-system`                                                                  |\n| New screen, flow or page               | `/plugin-hive:design`, then `/plugin-hive:design-review`                                      |\n| Built screen against its design        | `/plugin-hive:visual-qa`                                                                      |\n| Motion and finish                      | `/plugin-hive:polish-audit`                                                                   |\n| Tests                                  | `/plugin-hive:test`                                                                           |\n| Review of a change                     | `/plugin-hive:review`; `/plugin-hive:security-review` when it touches trust, secrets or input |\n| Evidence for each acceptance criterion | `/plugin-hive:verify`                                                                         |\n| Release                                | `/plugin-hive:ship`                                                                           |\n\n- **Order for anything with a UI:** brand, logo, tokens and motion rules are settled before the first screen is built, so every screen is built with them. Ariadne judges contrast in light and dark, and motion once its motion grading is available, before release.\n- **A tool the skill needs is missing** (an MCP server, an image model): run the same skill with another provider through Portunus. If that fails too, say which step did not run. Do not quietly replace the step.\n- **No plugin in your harness** (Codex, Gemini and others): read the skill's `SKILL.md` from the plugin and follow it step by step.\n- In the PR or ticket, name the skills you ran.\n"
+                  "content": "# Pantheon Ways of Working\n\n> Managed by Vulcan (`vulcan baseline --apply` / `vulcan nurse` / `vulcan provision --kickoff`). Applies to every Pantheon and product repo and mirrors the top-level operator rules stored in Mnemosyne (`scope: top`).\n\n## 1. The Full Hive Loop (mandatory for every repo)\n\nEvery piece of work across every Pantheon and product repo runs the complete Hive loop — never skip steps or jump straight into ad-hoc untested code:\n\n1. **Plan:** Define the epic/story spec, acceptance criteria, system boundaries, and Multica tickets before writing code. Track planning artifacts and decisions in `.pHive/` / `docs/` and Multica.\n2. **Grill:** Pressure-test and collaboratively review the plan and architecture before building — challenge assumptions, trust boundaries, scope creep, edge cases, and Pantheon contracts early while changes are cheap.\n3. **Execute:** Branch from the repo's working branch (`dev` / `development`) as `<ticket-id>-<short-slug>`, push immediately, commit small focused increments referencing the ticket, and keep `.pHive/` and Multica updated as you go.\n4. **Test (local, mandatory before every PR):** Run lint, typecheck and the tests your change impacts **before** opening or updating any PR; the full suite runs only on a release candidate. Cite the exact commands and pass/fail results.\n5. **Verify (Pantheon dev merge gate + independent review):** The dev merge gate runs lint, typecheck and the impacted tests on the PR's head commit, and an independent reviewer gives a verdict backed by live evidence. Absent evidence never counts as a pass.\n6. **Ship & feed back into Pantheon:** Review closer merges approved PRs to the working branch (`dev` / `development`); promote to `main` through a release candidate, the only run of the full suite, build and end-to-end tests. Feed progress, durable decisions/lessons (Mnemosyne), ticket states (Multica), and god/product registry updates (`pantheon.gods.yaml`) back into Pantheon so the whole swarm stays aligned.\n\n## 2. Testing: three tiers, only the release runs the full suite (non-negotiable)\n\n- **Before every PR (pre-PR tier): run lint, typecheck and the tests your change impacts, BEFORE opening or updating any PR.** Never push untested code and wait for GitHub Actions to tell you whether it passes — that is lazy, bad engineering practice, and wastes CI minutes and money.\n- **Dev merge gate:** the Pantheon gate runs the same lint, typecheck and impacted tests on the PR's head commit before it merges into the working branch.\n- **Release (the only full run):** the full suite, build and end-to-end tests run only on a release candidate that promotes the working branch to `main`. Each repo has two release windows a day, skipped when the working branch has nothing new. A red release blocks only that repo's release: work on the working branch goes on and the next window retries.\n- **Can't tell what a change impacts?** Run the repo's smoke suite and say so in the PR. Never quietly run everything, and never run nothing.\n- **Do not run the full suite before a PR or at the merge gate**, not even to be safe. The release runs it.\n- **Limits:** at most one full run per machine at a time, across all repos; at most two test workers per agent test run; browsers and end-to-end tests run headless only.\n- In your PR description / ticket handoff, list every acceptance criterion with exact verification commands and pass/fail results.\n- **`scripts/verify` is the one check entry point for every tier.** It runs whichever of build, lint, typecheck and tests the repo has, and is the same script the Pantheon gate runs. Never make it pass trivially: a repo with no tests gets tests, not an empty script.\n- **Enable the pre-push hook once per clone:** `git config core.hooksPath .githooks`. `.githooks/pre-push` runs the pre-PR checks before every push and refuses direct pushes to `main` and the working branch.\n\n## 3. Pantheon merge gate (run by Pantheon agents, not GitHub Actions)\n\n- The repo's merge gate is its **Pantheon gate steps**: the tenant registry's `gate_steps` (seeded from the repo's `pantheon.gods.yaml` entry, registered by Vulcan; by default `verify` → `scripts/verify`). The build lane runs them on a PR's impacted tests and in full only on a release candidate, and reports them in the PR body's `<!-- pantheon-gate -->` block.\n- The review closer merges into the working branch (`dev` / `development`) only on a fresh GATE-PASS for the PR's head commit.\n\n## 4. GitHub Actions is not used\n\n- Do **not** add `.github/workflows` (no `ci.yml`, no `promote.yml`). Tests run locally and the merge gate runs through Pantheon. `vulcan maintain` reports an existing `.github/workflows` directory as drift to remove.\n- **NEVER stop, block, refuse to work, refuse to review, refuse to merge, or escalate because a GitHub Actions run is missing.** There is none to wait for; your local tests and the Pantheon gate are the evidence.\n\n## 5. Git flow & PR hygiene\n\n- Branch from the repo's working branch (`dev` unless the repo's own docs say `development` or `develop`) as `<ticket-id>-<short-slug>`, push immediately, commit and push as you go.\n- Update with `git merge origin/<working-branch>` — **never rebase, never force-push**.\n- Target PRs to the working branch (`dev` / `development`). Releases promote the working branch → `main` via a release PR; only that release candidate runs the full suite.\n- Use real git identities and ticket-referenced commit messages; never placeholder authors (`x@x`, `t@t`).\n\n## 6. Pantheon systems & autonomous execution\n\n- **Task tracking (Multica):** `hive.config.yaml` uses `task_tracking.adapter: multica`. Track work, status transitions, and handoff comments on the Multica ticket.\n- **Memory (Mnemosyne):** Recall `top` and this repo's Mnemosyne scope before making architectural assumptions; record durable decisions, progress milestones, and corrections so lessons persist across the swarm.\n- **Secrets (Portunus):** Never commit or print secrets, tokens, or personal credentials. Resolve runtime secrets through Pantheon's `core-api` `/api/secrets/inject` facade.\n- **When to escalate (Consus) vs. decide:** Escalate only a decision from the \"May stop work\" column of \"What may stop work\" below, and go on with everything that does not wait for it. Do **not** stop to ask process, git-flow, CI, or tooling questions answered here.\n\n## 7. What may stop work\n\nWords never stop work; only real decisions may. A word change goes on the repo's UAT checklist, `docs/uat-checklist.md`, one line each: what to look at, where, what was decided, which PR, and open, approved or change wanted. The owner goes through it at UAT.\n\n|                      | Never stops work                                                                                                                                   | May stop work                                                                                                                                                                                        |\n| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |\n| What                 | Words, labels, copy, colours, spacing, icons, order of items, names of settings, content that can be corrected, defaults that can be changed later | A user flow that changes how the product is used; architecture and data that is hard to take back; a change of the long-term direction; live money; anything public, sent to others, or irreversible |\n| What the agent does  | Decides, builds, ships to the working branch, adds one line to the repo's UAT checklist                                                            | Asks one plain question with a recommendation, and goes on with all work that does not depend on it                                                                                                  |\n| When the owner looks | At UAT, whenever it suits; a change is a normal small ticket                                                                                       | Before the dependent work starts                                                                                                                                                                     |\n\n- **Unsure which side?** If it can be undone with one small pull request, it does not stop work.\n- **A stop names the decision, the recommendation and exactly which tickets wait.** \"Needs review\" alone is not a reason.\n- **Approving words is never an acceptance criterion and never a blocker.** The criterion is \"added to the UAT checklist\".\n- Security and test gates are not touched by this.\n\n## 8. Product standard: full UI, runs on its own, ends as a download\n\n- **Every product has a full UI for everything it holds and does.** Every entity it stores can be seen and edited there, and every action it takes can be started or watched there.\n- **It runs on its own**, with its own local store, for somebody who has no Pantheon.\n- **It ends as an app ordinary people can download** (desktop and/or mobile).\n- **Links to other products go through adapters and are optional.** The product still works when none of them is there.\n- Declare where the repo stands in `.pHive/project-profile.yaml` (`kind`, and `product_standard`: `ui`, `runs_alone`, `download`, `links_optional`). Libraries and one-off tools set `kind: library` / `kind: tool` and are exempt only with a written `exempt_reason`. `vulcan maintain` reports each item for every repo.\n- **A new product without a UI plan gets a planning ticket, never generated code.** Plan the UI (entities, actions, screens, local store, download target, optional links) first; build tickets come from that plan. See Vulcan's `docs/product-standard.md`.\n\n## 9. Use the hive's skills, by name (mandatory)\n\nWork runs through the `plugin-hive` skills. Do not do by hand what a skill below covers, and never swap in your own version of a skill the owner named: its agents, steps and output files are the point.\n\n| Work                                   | Skill                                                                                         |\n| -------------------------------------- | --------------------------------------------------------------------------------------------- |\n| Set up a repo or project               | `/plugin-hive:kickoff`                                                                        |\n| New bug or idea                        | `/plugin-hive:triage`                                                                         |\n| Plan anything larger than a small fix  | `/plugin-hive:plan` (it calls `grill`)                                                        |\n| Build planned stories                  | `/plugin-hive:execute`                                                                        |\n| Colours, type, spacing, voice          | `/plugin-hive:brand-system`                                                                   |\n| Logo                                   | `/plugin-hive:logo-exploration`                                                               |\n| Design tokens                          | `/plugin-hive:design-system`                                                                  |\n| New screen, flow or page               | `/plugin-hive:design`, then `/plugin-hive:design-review`                                      |\n| Built screen against its design        | `/plugin-hive:visual-qa`                                                                      |\n| Motion and finish                      | `/plugin-hive:polish-audit`                                                                   |\n| Tests                                  | `/plugin-hive:test`                                                                           |\n| Review of a change                     | `/plugin-hive:review`; `/plugin-hive:security-review` when it touches trust, secrets or input |\n| Evidence for each acceptance criterion | `/plugin-hive:verify`                                                                         |\n| Release                                | `/plugin-hive:ship`                                                                           |\n\n- **Order for anything with a UI:** brand, logo, tokens and motion rules are settled before the first screen is built, so every screen is built with them. Ariadne judges contrast in light and dark, and motion once its motion grading is available, before release.\n- **A tool the skill needs is missing** (an MCP server, an image model): run the same skill with another provider through Portunus. If that fails too, say which step did not run. Do not quietly replace the step.\n- **No plugin in your harness** (Codex, Gemini and others): read the skill's `SKILL.md` from the plugin and follow it step by step.\n- In the PR or ticket, name the skills you ran.\n"
                 },
                 {
                   "path": ".githooks/pre-push",
@@ -1144,13 +1310,19 @@
                   "path": ".pHive/project-profile.yaml",
                   "mode": "100644",
                   "status": "A",
-                  "content": "# Project profile: filled by Vulcan kickoff from what the repo says.\n# `unknown` marks what a scan cannot find; `vulcan kickoff <owner/repo>` asks it.\nproject_name: newrepo\ntype: greenfield\ndiscovered: '<TIME>'\nsource: 'Vulcan kickoff: README.md + codebase scan'\nsummary: _Provisioned by Vulcan (the Pantheon Builder god)._\nclaude_md_summary: unknown\ntech_stack:\n  languages: []\n  frameworks: []\n  package_managers: []\n  versions: {}\nstructure:\n  top_level_dirs: []\n  entry_points: []\ntest_infrastructure:\n  frameworks: []\n  test_files: 0\n  test_commands: []\n  gaps:\n    - >-\n      no runnable tests: no recognized stack (package.json, pyproject.toml, go.mod, Cargo.toml,\n      Makefile)\nci_cd:\n  platform: Pantheon merge gate, run locally\n  workflows: []\n  gating: 'none yet: the repo has no tests to gate on'\ndocumentation_found:\n  - path: README.md\ncode_quality:\n  linters: []\n  formatters: []\nnorth_star:\n  goal: unknown\n  audience: unknown\n  expected_scale: unknown\n  pain_points: unknown\n"
+                  "content": "# Project profile: filled by Vulcan kickoff from what the repo says.\n# `unknown` marks what a scan cannot find; `vulcan kickoff <owner/repo>` asks it.\nproject_name: newrepo\ntype: greenfield\ndiscovered: '<TIME>'\nsource: 'Vulcan kickoff: README.md + codebase scan'\nsummary: _Provisioned by Vulcan (the Pantheon Builder god)._\nclaude_md_summary: unknown\ntech_stack:\n  languages: []\n  frameworks: []\n  package_managers: []\n  versions: {}\nstructure:\n  top_level_dirs:\n    - docs\n  entry_points: []\ntest_infrastructure:\n  frameworks: []\n  test_files: 0\n  test_commands: []\n  gaps:\n    - >-\n      no runnable tests: no recognized stack (package.json, pyproject.toml, go.mod, Cargo.toml,\n      Makefile)\nci_cd:\n  platform: Pantheon merge gate, run locally\n  workflows: []\n  gating: 'none yet: the repo has no tests to gate on'\ndocumentation_found:\n  - path: README.md\n  - path: docs/uat-checklist.md\ncode_quality:\n  linters: []\n  formatters: []\nnorth_star:\n  goal: unknown\n  audience: unknown\n  expected_scale: unknown\n  pain_points: unknown\n"
                 },
                 {
                   "path": ".pHive/teams/newrepo-team.yaml",
                   "mode": "100644",
                   "status": "A",
                   "content": "name: newrepo-team\ndescription: Builds and checks newrepo\nlead: team-lead\nmethodology: classic\nmembers:\n  - agent: backend-developer\n    role: The product code and its docs\n    domain:\n      - path: src/**\n        read: true\n        write: true\n        delete: false\n      - path: docs/**\n        read: true\n        write: true\n        delete: false\n  - agent: tester\n    role: Tests for every acceptance criterion\n    domain:\n      - path: test/**\n        read: true\n        write: true\n        delete: false\n  - agent: ui-designer\n    role: Designs the UI before it is built\n    domain:\n      - path: .pHive/design/**\n        read: true\n        write: true\n        delete: false\n  - agent: frontend-developer\n    role: The UI, once its design is accepted (no UI code exists yet)\n    domain:\n      - path: apps/**\n        read: true\n        write: true\n        delete: false\n  - agent: security-reviewer\n    role: Secrets, personal data and trust boundaries\n  - agent: reviewer\n    role: Thorough code review\ncontext:\n  languages: []\n  commit_granularity: medium\n  pr_style: single-commit\n  review_depth: thorough\n  notes: |\n    No tests yet: add them, then scripts/verify (Vulcan scaffolds it once tests exist).\nteam_memory_path: .pHive/team-memories/newrepo-team/\n"
+                },
+                {
+                  "path": "docs/uat-checklist.md",
+                  "mode": "100644",
+                  "status": "A",
+                  "content": "# UAT checklist\n\nThings that never stop work (words, labels, copy, colours, spacing, icons, order of items, names of settings, defaults) land here instead of blocking a ticket, one line each. The owner goes through the open lines at UAT; a change wanted becomes a normal small ticket. See \"What may stop work\" in `.claude/rules/pantheon-ways-of-working.md`.\n\nState is one of `open`, `approved`, `change wanted`. Add new lines at the bottom.\n\n| What to look at | Where | What was decided | PR  | State |\n| --------------- | ----- | ---------------- | --- | ----- |\n"
                 },
                 {
                   "path": "hive.config.yaml",
@@ -1167,6 +1339,13 @@
   ],
   "prs": [
     {
+      "repo": "mdostal/newrepo",
+      "base": "dev",
+      "head": "vulcan/scaffold-update-contract",
+      "title": "Scaffold the self-update contract",
+      "body": "Unsigned starter only. Verify the updater tag and refresh the lockfile. Configure the release address, public key, service hooks and restore test. Extend scripts/release-surface and stage the previous manifest and surface before enabling the guard."
+    },
+    {
       "repo": "mdostal/pantheon-v2",
       "base": "dev",
       "head": "vulcan/register-newrepo",
@@ -1178,7 +1357,7 @@
       "base": "dev",
       "head": "vulcan/pantheon-ways-of-working",
       "title": "chore: set the product up for Pantheon: ways of working, local gate, Hive files and Multica (Vulcan kickoff)",
-      "body": "Wires Pantheon ways of working (.claude/rules/pantheon-ways-of-working.md, .githooks/pre-push, hive.config.yaml, .pHive/project-profile.yaml, .pHive/CONTEXT.md, .pHive/cross-cutting-concerns.yaml, .pHive/teams/newrepo-team.yaml):\n- Mandates the full Hive loop (plan → grill → execute → test → verify → ship + Pantheon feedback)\n- Sets three test tiers: lint, typecheck and impacted tests before every PR and at the Pantheon dev merge gate; the full suite only on a release candidate\n- States the merge gate is the Pantheon gate steps; GitHub Actions is not used\n- Adds `.githooks/pre-push`: runs `scripts/verify` and refuses direct pushes to `main` and `dev`. Enable it once per clone: `git config core.hooksPath .githooks`\n- Not added: `scripts/verify` (unknown: no recognized stack (package.json, pyproject.toml, go.mod, Cargo.toml, Makefile). Add tests and a test command first; Vulcan does not scaffold a scripts/verify that passes trivially)\n- `hive.config.yaml`: adds the shared defaults it lacked (`schema_version`, `paths.state_dir`, `metrics.enabled`, `execution.default_methodology`, `developer.pr_style`, `developer.commit_granularity`, `developer.review_depth`, `planning.collaborative_review`, `meta_team.github_forwarding`, `git_flow.default_pr_base`, `git_flow.branch_strategy`, `task_tracking.adapter`, `task_tracking.gate_mode`); every value it had is kept\n- `.pHive/project-profile.yaml`: filled from the repo (project_name, type, discovered, source, summary, claude_md_summary, tech_stack, structure, test_infrastructure, ci_cd, documentation_found, code_quality, north_star)\n- Adds `.pHive/CONTEXT.md`, `.pHive/cross-cutting-concerns.yaml`, `.pHive/teams/newrepo-team.yaml`\n- Still to answer (`vulcan kickoff <owner/repo>` asks): north_star goal, audience, expected_scale, pain_points\n"
+      "body": "Wires Pantheon ways of working (.claude/rules/pantheon-ways-of-working.md, docs/uat-checklist.md, .githooks/pre-push, hive.config.yaml, .pHive/project-profile.yaml, .pHive/CONTEXT.md, .pHive/cross-cutting-concerns.yaml, .pHive/teams/newrepo-team.yaml):\n- Mandates the full Hive loop (plan → grill → execute → test → verify → ship + Pantheon feedback)\n- Sets three test tiers: lint, typecheck and impacted tests before every PR and at the Pantheon dev merge gate; the full suite only on a release candidate\n- States the merge gate is the Pantheon gate steps; GitHub Actions is not used\n- Adds `docs/uat-checklist.md`: word changes go here for UAT instead of stopping work\n- Adds `.githooks/pre-push`: runs `scripts/verify` and refuses direct pushes to `main` and `dev`. Enable it once per clone: `git config core.hooksPath .githooks`\n- Not added: `scripts/verify` (unknown: no recognized stack (package.json, pyproject.toml, go.mod, Cargo.toml, Makefile). Add tests and a test command first; Vulcan does not scaffold a scripts/verify that passes trivially)\n- `hive.config.yaml`: adds the shared defaults it lacked (`schema_version`, `paths.state_dir`, `metrics.enabled`, `execution.default_methodology`, `developer.pr_style`, `developer.commit_granularity`, `developer.review_depth`, `planning.collaborative_review`, `meta_team.github_forwarding`, `git_flow.default_pr_base`, `git_flow.branch_strategy`, `task_tracking.adapter`, `task_tracking.gate_mode`); every value it had is kept\n- `.pHive/project-profile.yaml`: filled from the repo (project_name, type, discovered, source, summary, claude_md_summary, tech_stack, structure, test_infrastructure, ci_cd, documentation_found, code_quality, north_star)\n- Adds `.pHive/CONTEXT.md`, `.pHive/cross-cutting-concerns.yaml`, `.pHive/teams/newrepo-team.yaml`\n- Still to answer (`vulcan kickoff <owner/repo>` asks): north_star goal, audience, expected_scale, pain_points\n"
     }
   ],
   "issues": [

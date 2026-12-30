@@ -69,6 +69,7 @@ nav:
       - provision: commands/provision.md
       - status: commands/status.md
       - verify: commands/verify.md
+      - release-guard: commands/release-guard.md
       - maintain: commands/maintain.md
       - fleet: commands/fleet.md
       - agents: commands/agents.md

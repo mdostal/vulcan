@@ -1,7 +1,8 @@
 id: ln-04-provision-scaffold
 epic: vulcan-local-names
 title: provision gives new products the local-names standard from day one
-status: planned
+status: in_review
+ticket: PANT-4448
 depends_on: [ln-02-shared-piece]
 acceptance_criteria:
   - "A product provisioned by `vulcan provision` gets a server start that listens on port 0 at loopback, registers its name and runs the Host check (template + profile block local_names: {name})"

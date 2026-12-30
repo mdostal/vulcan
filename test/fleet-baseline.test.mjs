@@ -55,6 +55,9 @@ test('auditWaysOfWorking distinguishes compliant, drifted, and missing repos', (
     if (args[1] === 'repos/org/good/contents/hive.config.yaml?ref=dev') {
       return { code: 0, stdout: b64('task_tracking:\n  adapter: multica\n'), stderr: '' };
     }
+    if (args[1] === 'repos/org/good/contents/docs/uat-checklist.md?ref=dev') {
+      return { code: 0, stdout: b64('# UAT checklist\n'), stderr: '' };
+    }
     if (args[1] === 'repos/org/good/contents/CLAUDE.md?ref=dev') {
       return { code: 0, stdout: b64(`See ${WAYS_OF_WORKING_REL_PATH}\n`), stderr: '' };
     }
@@ -83,10 +86,12 @@ test('auditWaysOfWorking distinguishes compliant, drifted, and missing repos', (
   assert.equal(old.waysOfWorking, 'drifted');
   assert.equal(old.hiveConfig, 'unconfigured');
   assert.equal(old.claudePointer, 'missing');
+  assert.equal(old.uatChecklist, 'missing');
   assert.deepEqual(old.missingItems, [
     'ways-of-working:drifted',
     'hive-config:unconfigured',
-    'claude-md:missing-pointer'
+    'claude-md:missing-pointer',
+    'uat-checklist:missing'
   ]);
 
   // The same text, not a known output: the repo wrote it, so it is repo_owned.
@@ -97,7 +102,11 @@ test('auditWaysOfWorking distinguishes compliant, drifted, and missing repos', (
   });
   assert.equal(owned.waysOfWorking, 'repo_owned');
   assert.deepEqual(owned.advisories, ['ways-of-working:repo_owned']);
-  assert.deepEqual(owned.missingItems, ['hive-config:unconfigured', 'claude-md:missing-pointer']);
+  assert.deepEqual(owned.missingItems, [
+    'hive-config:unconfigured',
+    'claude-md:missing-pointer',
+    'uat-checklist:missing'
+  ]);
 });
 
 test('collectFleetRepos merges gods.yaml + multica, skips deferred gods and deduplicates', () => {
@@ -154,6 +163,9 @@ test('runFleetBaseline and formatFleetReport summarize compliant vs drifted repo
     const p = args[1] || '';
     if (p === `repos/org/ok/contents/${WAYS_OF_WORKING_REL_PATH}?ref=dev`) {
       return { code: 0, stdout: b64(tpl), stderr: '' };
+    }
+    if (p === 'repos/org/ok/contents/docs/uat-checklist.md?ref=dev') {
+      return { code: 0, stdout: b64('# UAT checklist\n'), stderr: '' };
     }
     if (p === 'repos/org/ok/contents/hive.config.yaml?ref=dev') {
       return { code: 0, stdout: b64('task_tracking:\n  adapter: multica\n'), stderr: '' };
