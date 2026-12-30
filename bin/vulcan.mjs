@@ -413,7 +413,7 @@ Usage:
                    Each point is proven, declared (not checked), missing, exempt or unknown.
                    With no repos named, the fleet (same list as baseline). --table prints markdown.
                    --issues-dry lists the gap issue each product would get; --file-issues files them
-                   on GitHub, one per repo, skipping a repo with an open "Installed means installed:" issue.
+                   on GitHub, one per repo, skipping a repo with an open "Install gaps:" issue.
   vulcan reap      [--code-root <dir>] [--scratch-root <dir>] [--json] [--grace-days N] [--scratch-days N] [--cache-days N]
                    REPORT-ONLY: lists the linked worktrees under <code-root> whose PR is merged (or
                    closed for --grace-days, default 7), that have nothing unpushed (HEAD is the PR's

@@ -89,7 +89,7 @@ A record that is not valid evidence (no date, a platform Vulcan does not know, `
 not `true`, no version) is listed under `badRecords` and not counted.
 
 `--issues-dry` lists the gap issue each product would get; `--file-issues` files them on GitHub,
-one per repo, and skips a repo that already has an open issue titled `Installed means installed: ...`.
+one per repo, and skips a repo that already has an open issue titled `Install gaps: ...`.
 A repo with an `unknown` point is not filed (check again first). The issue (`installedGapIssue`) names
 each point that is `missing` or only `declared`, and nothing for `unknown` (that is checked
 again) or `exempt`.

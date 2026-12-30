@@ -281,7 +281,7 @@ test('installedGapIssue names each missing or unproven piece; none for proven or
     }
   );
   const issue = installedGapIssue('acme/widget', res);
-  assert.equal(issue.title, 'Installed means installed: finds others');
+  assert.equal(issue.title, 'Install gaps: finds others');
   assert.match(issue.body, /\*\*finds others\*\* \(missing\)/);
   const declared = installedGapIssue(
     'acme/widget',
@@ -320,7 +320,7 @@ test('fileInstalledGapIssues files once, skips repos with an open one, and refus
       return args[3] === 'acme/old'
         ? {
             code: 0,
-            stdout: JSON.stringify([{ title: 'Installed means installed: stays', url: 'u1' }])
+            stdout: JSON.stringify([{ title: 'Install gaps: stays', url: 'u1' }])
           }
         : { code: 0, stdout: '[]' };
     }
