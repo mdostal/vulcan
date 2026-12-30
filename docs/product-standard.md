@@ -54,6 +54,8 @@ Each item is read as:
 | `no`, `false`, `none`                                            | not met    |
 | missing, empty, `unknown`                                        | undeclared |
 
+The scaffold also carries an `installed:` block with the seven points of [Installed](installed.md), each `unknown`; that block is a declaration only, and `vulcan installed` checks it against evidence.
+
 A repo with `kind: library` or `kind: tool` **and** a non-empty `exempt_reason` is exempt. A library or tool without a reason is not exempt: its items are read like a product's and the report says the reason is missing. A repo with no `kind` is a product.
 
 ## What `vulcan maintain` reports
