@@ -62,7 +62,11 @@ test('ask -> yes -> key: only the allowed scopes, for that pair', () => {
   const got = flayr.poll(ask_id, poll_token);
   assert.equal(got.status, 'granted');
   assert.deepEqual(got.scopes, ['posts.read']);
-  assert.throws(() => flayr.poll(ask_id, poll_token), { code: 'not_found' }, 'the key is handed out once');
+  assert.throws(
+    () => flayr.poll(ask_id, poll_token),
+    { code: 'not_found' },
+    'the key is handed out once'
+  );
 
   assert.equal(flayr.authorize({ key: got.key, appId: FAMA.id, scope: 'posts.read' }).ok, true);
   assert.deepEqual(flayr.authorize({ key: got.key, appId: FAMA.id, scope: 'drafts.write' }), {
@@ -79,7 +83,9 @@ test('ask -> yes -> key: only the allowed scopes, for that pair', () => {
 
 test('an ask is refused for unknown scopes, no scopes, or itself', () => {
   const s = createConnectionStore({ self: FLAYR, catalogue: FLAYR_SCOPES });
-  assert.throws(() => s.ask({ from: FAMA, asks: [{ scope: 'secrets.read' }] }), { code: 'unknown_scope' });
+  assert.throws(() => s.ask({ from: FAMA, asks: [{ scope: 'secrets.read' }] }), {
+    code: 'unknown_scope'
+  });
   assert.throws(() => s.ask({ from: FAMA, asks: [] }), { code: 'bad_ask' });
   assert.throws(() => s.ask({ from: FLAYR, asks: [{ scope: 'posts.read' }] }), { code: 'bad_ask' });
   assert.throws(() => s.ask({ asks: [{ scope: 'posts.read' }] }), { code: 'bad_ask' });
@@ -139,7 +145,11 @@ test('a disconnected app key is refused at once, from either side', () => {
   s.allow(b.ask_id);
   const k2 = s.poll(b.ask_id, b.poll_token).key;
   assert.deepEqual(s.end(k2, FAMA.id), { ended: true });
-  assert.equal(s.authorize({ key: k2, appId: FAMA.id }).status, 401, 'the holder ended its own key');
+  assert.equal(
+    s.authorize({ key: k2, appId: FAMA.id }).status,
+    401,
+    'the holder ended its own key'
+  );
 });
 
 test('an update asking for more needs a new yes; the yes replaces the old key', () => {
@@ -154,7 +164,11 @@ test('an update asking for more needs a new yes; the yes replaces the old key', 
     'scope_not_granted',
     'not widened before the yes'
   );
-  assert.equal(s.authorize({ key: k1, appId: FAMA.id, scope: 'posts.read' }).ok, true, 'old scopes keep working');
+  assert.equal(
+    s.authorize({ key: k1, appId: FAMA.id, scope: 'posts.read' }).ok,
+    true,
+    'old scopes keep working'
+  );
   s.allow(b.ask_id);
   const got = s.poll(b.ask_id, b.poll_token);
   assert.deepEqual(got.scopes, ['drafts.write', 'posts.read']);
@@ -169,33 +183,53 @@ test('an app on another computer needs a one-time code, used once, and still the
   assert.throws(() => s.ask({ from: FAMA, asks }, { remote: true }), { code: 'code_required' });
   const { code } = s.makeCode();
   const a = s.ask({ from: FAMA, asks, code, address: 'https://fama.example' }, { remote: true });
-  assert.throws(() => s.ask({ from: FAMA, asks, code }, { remote: true }), { code: 'code_required' });
+  assert.throws(() => s.ask({ from: FAMA, asks, code }, { remote: true }), {
+    code: 'code_required'
+  });
   assert.deepEqual(s.poll(a.ask_id, a.poll_token), { status: 'pending' }, 'the code is not a yes');
   const stale = s.makeCode().code;
   now.advance(CODE_TTL_MS + 1);
-  assert.throws(() => s.ask({ from: FAMA, asks, code: stale }, { remote: true }), { code: 'code_required' });
+  assert.throws(() => s.ask({ from: FAMA, asks, code: stale }, { remote: true }), {
+    code: 'code_required'
+  });
 });
 
-test('the store file is owner-only and holds no plain keys for grants', { skip: process.platform === 'win32' }, () => {
-  const dir = tmp();
-  const file = path.join(dir, 'connections.json');
-  const s = createConnectionStore({ self: FLAYR, catalogue: FLAYR_SCOPES, file });
-  const a = s.ask({ from: FAMA, asks: [{ scope: 'posts.read' }] });
-  s.allow(a.ask_id);
-  const { key } = s.poll(a.ask_id, a.poll_token);
-  assert.equal(fs.statSync(file).mode & 0o777, 0o600);
-  assert.ok(!fs.readFileSync(file, 'utf8').includes(key));
-  const again = createConnectionStore({ self: FLAYR, catalogue: FLAYR_SCOPES, file });
-  assert.equal(again.authorize({ key, appId: FAMA.id, scope: 'posts.read' }).ok, true, 'survives a restart');
-});
+test(
+  'the store file is owner-only and holds no plain keys for grants',
+  { skip: process.platform === 'win32' },
+  () => {
+    const dir = tmp();
+    const file = path.join(dir, 'connections.json');
+    const s = createConnectionStore({ self: FLAYR, catalogue: FLAYR_SCOPES, file });
+    const a = s.ask({ from: FAMA, asks: [{ scope: 'posts.read' }] });
+    s.allow(a.ask_id);
+    const { key } = s.poll(a.ask_id, a.poll_token);
+    assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+    assert.ok(!fs.readFileSync(file, 'utf8').includes(key));
+    const again = createConnectionStore({ self: FLAYR, catalogue: FLAYR_SCOPES, file });
+    assert.equal(
+      again.authorize({ key, appId: FAMA.id, scope: 'posts.read' }).ok,
+      true,
+      'survives a restart'
+    );
+  }
+);
 
 test('connectionsView: found, connected, stopped, missing, remote', () => {
   const now = clock();
   const s = createConnectionStore({ self: FLAYR, catalogue: FLAYR_SCOPES, now });
-  const entry = (app, port, connect = '/connect') => ({ ...app, url: `http://127.0.0.1:${port}`, connect });
+  const entry = (app, port, connect = '/connect') => ({
+    ...app,
+    url: `http://127.0.0.1:${port}`,
+    connect
+  });
   const GIG = { id: 'app-gig-1', name: 'gigradar', version: '0.1.0' };
 
-  let v = connectionsView({ apps: [entry(FLAYR, 1), entry(FAMA, 2), entry(GIG, 3, null)], store: s, now: now() });
+  let v = connectionsView({
+    apps: [entry(FLAYR, 1), entry(FAMA, 2), entry(GIG, 3, null)],
+    store: s,
+    now: now()
+  });
   assert.deepEqual(
     v.onThisComputer.map((r) => [r.name, r.canConnect]),
     [
@@ -209,12 +243,18 @@ test('connectionsView: found, connected, stopped, missing, remote', () => {
   v = connectionsView({ apps: [entry(FAMA, 2)], store: s, now: now() });
   assert.equal(v.asks.length, 1);
   s.allow(a.ask_id);
-  s.keep(FAMA, { key: 'k-from-fama', scopes: ['campaigns.read'], labels: { 'campaigns.read': 'read your campaigns' } });
+  s.keep(FAMA, {
+    key: 'k-from-fama',
+    scopes: ['campaigns.read'],
+    labels: { 'campaigns.read': 'read your campaigns' }
+  });
 
   v = connectionsView({ apps: [entry(FAMA, 2)], store: s, now: now() });
   assert.equal(v.onThisComputer.length, 0);
   assert.deepEqual(v.connected[0].theyMay, [{ scope: 'posts.read', label: 'read your posts' }]);
-  assert.deepEqual(v.connected[0].weMay, [{ scope: 'campaigns.read', label: 'read your campaigns' }]);
+  assert.deepEqual(v.connected[0].weMay, [
+    { scope: 'campaigns.read', label: 'read your campaigns' }
+  ]);
   assert.equal(v.connected[0].state, 'running');
 
   now.advance(1000);
@@ -235,7 +275,11 @@ test('connectionsView: found, connected, stopped, missing, remote', () => {
 test('watchApps tells the screen when an app joins or leaves', async () => {
   let apps = [];
   const seen = [];
-  const stop = watchApps(async () => apps, (list) => seen.push(list.map((e) => e.name)), { intervalMs: 10 });
+  const stop = watchApps(
+    async () => apps,
+    (list) => seen.push(list.map((e) => e.name)),
+    { intervalMs: 10 }
+  );
   await new Promise((r) => setTimeout(r, 30));
   apps = [{ id: 'x', name: 'fama', url: 'http://127.0.0.1:5' }];
   await new Promise((r) => setTimeout(r, 40));
@@ -266,7 +310,9 @@ async function startApp(app, catalogue, file, data) {
     } else if (url.pathname.startsWith('/api/')) {
       const scope = url.pathname.slice('/api/'.length);
       const auth = authorizeRequest(store, req.headers, scope);
-      out = auth.ok ? { status: 200, body: data[scope] } : { status: auth.status, body: { error: auth.code } };
+      out = auth.ok
+        ? { status: 200, body: data[scope] }
+        : { status: auth.status, body: { error: auth.code } };
     } else {
       out = { status: 404, body: { error: 'not_found' } };
     }
@@ -284,7 +330,10 @@ async function connect(fromApp, toApp, asks) {
   const r = await client.ask(toApp.entry, asks);
   assert.equal(r.status, 202);
   assert.deepEqual(Object.keys(r.body).sort(), ['ask_id', 'poll_token']);
-  assert.equal((await client.poll(toApp.entry, r.body.ask_id, r.body.poll_token)).body.status, 'pending');
+  assert.equal(
+    (await client.poll(toApp.entry, r.body.ask_id, r.body.poll_token)).body.status,
+    'pending'
+  );
   toApp.store.allow(toApp.store.openAsks()[0].ask_id);
   const got = await client.poll(toApp.entry, r.body.ask_id, r.body.poll_token);
   assert.equal(got.body.status, 'granted');
@@ -296,7 +345,10 @@ async function use(fromApp, peerId, scope, list) {
   const entry = list.find((e) => e.id === peerId);
   const key = fromApp.store.keyFor(peerId);
   const res = await fetch(`${entry.url}/api/${scope}`, {
-    headers: { ...(key ? { authorization: `Bearer ${key}` } : {}), 'x-app-id': fromApp.store.self.id }
+    headers: {
+      ...(key ? { authorization: `Bearer ${key}` } : {}),
+      'x-app-id': fromApp.store.self.id
+    }
   });
   return { status: res.status, body: await res.json() };
 }
@@ -320,7 +372,11 @@ test('two apps: connect, use, pause and disconnect in both directions, and survi
     await connect(flayr, fama, [{ scope: 'campaigns.read', why: 'tag posts by campaign' }]);
     assert.deepEqual((await use(fama, FLAYR.id, 'posts.read', list)).body, ['post 1']);
     assert.deepEqual((await use(flayr, FAMA.id, 'campaigns.read', list)).body, ['spring']);
-    assert.equal((await use(fama, FLAYR.id, 'drafts.write', list)).status, 403, 'only what was agreed');
+    assert.equal(
+      (await use(fama, FLAYR.id, 'drafts.write', list)).status,
+      403,
+      'only what was agreed'
+    );
 
     // Pause on flayr's side holds fama's calls to flayr.
     flayr.store.setPaused(FAMA.id, true);
@@ -334,7 +390,10 @@ test('two apps: connect, use, pause and disconnect in both directions, and survi
     fama = await startApp(FAMA, FAMA_SCOPES, famaFile, { 'campaigns.read': ['spring'] });
     const oldPorts = list.map((e) => e.url);
     list = [flayr.entry, fama.entry];
-    assert.notDeepEqual(list.map((e) => e.url), oldPorts);
+    assert.notDeepEqual(
+      list.map((e) => e.url),
+      oldPorts
+    );
     assert.deepEqual((await use(fama, FLAYR.id, 'posts.read', list)).body, ['post 1']);
     assert.deepEqual((await use(flayr, FAMA.id, 'campaigns.read', list)).body, ['spring']);
 

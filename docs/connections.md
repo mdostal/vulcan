@@ -25,28 +25,28 @@ MCP). Callers prove themselves with a bearer token read from an environment vari
 
 What this contract keeps from them:
 
-| From             | What                                                                                                   |
-| ---------------- | ------------------------------------------------------------------------------------------------------ |
-| Sosia            | the owner adds a neighbour in the UI, the token is shown once and stored as a SHA-256 hash, an on/off switch, remove (`src/neighbours.ts`) |
-| pantheon-v2      | per-caller scopes (`config/pantheon-callers.yaml`) and a token delivered once (`core/api/caller-token-delivery.ts`) |
-| flayr            | keys with scopes that can be revoked and rotated (`apiKeys.ts`)                                        |
-| Portunus, Rolodex| a human grants or denies an access request; caller writes wait for the owner                         |
-| GigRadar         | a list of neighbours with a health path each (`plugins.manifest.json`)                                |
+| From              | What                                                                                                                                       |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Sosia             | the owner adds a neighbour in the UI, the token is shown once and stored as a SHA-256 hash, an on/off switch, remove (`src/neighbours.ts`) |
+| pantheon-v2       | per-caller scopes (`config/pantheon-callers.yaml`) and a token delivered once (`core/api/caller-token-delivery.ts`)                        |
+| flayr             | keys with scopes that can be revoked and rotated (`apiKeys.ts`)                                                                            |
+| Portunus, Rolodex | a human grants or denies an access request; caller writes wait for the owner                                                               |
+| GigRadar          | a list of neighbours with a health path each (`plugins.manifest.json`)                                                                     |
 
 What it replaces: the list of running apps instead of a typed address and a fixed port, the
 other owner's yes instead of a copied token, the app id instead of a port.
 
 ## Words
 
-| Word        | Means                                                                                                         |
-| ----------- | ------------------------------------------------------------------------------------------------------------- |
-| app         | one install of a product. Two installs of the same product are two apps.                                       |
-| app id      | the app's own id, made once at install and kept in its own settings. It never changes on a restart, an update or a new port. |
-| entry       | the app's record in the list of running apps (local names).                                                    |
-| scope       | one thing an app may read or do in another, named by the app that owns the data: `notes.read`, `drafts.write`. |
-| ask         | a request from one app to another for a set of scopes, with one line each on why.                              |
-| grant       | the owner's yes, stored by the app that said it: which app, which scopes, when, paused or not.                |
-| key         | the secret the asking app gets with a grant. It works for one pair of apps and only for the granted scopes.   |
+| Word   | Means                                                                                                                        |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| app    | one install of a product. Two installs of the same product are two apps.                                                     |
+| app id | the app's own id, made once at install and kept in its own settings. It never changes on a restart, an update or a new port. |
+| entry  | the app's record in the list of running apps (local names).                                                                  |
+| scope  | one thing an app may read or do in another, named by the app that owns the data: `notes.read`, `drafts.write`.               |
+| ask    | a request from one app to another for a set of scopes, with one line each on why.                                            |
+| grant  | the owner's yes, stored by the app that said it: which app, which scopes, when, paused or not.                               |
+| key    | the secret the asking app gets with a grant. It works for one pair of apps and only for the granted scopes.                  |
 
 A connection is one direction. "A may read B's notes" is a grant in B and a key in A. "B may
 read A's contacts" is a second ask, answered by A's owner. The Connections screen shows both
@@ -56,14 +56,14 @@ directions of a pair together.
 
 An app says nothing about itself beyond its entry in the list of running apps:
 
-| Field     | Used for                                                                    |
-| --------- | --------------------------------------------------------------------------- |
+| Field     | Used for                                                                                                       |
+| --------- | -------------------------------------------------------------------------------------------------------------- |
 | `id`      | the app id. **Must be stable**: the app passes its kept id when it registers. A connection is stored under it. |
-| `name`    | shown to people, and the app's local name                                   |
-| `version` | shown to people                                                             |
-| `url`     | where to reach it now (loopback, port picked at start). Read fresh, never stored. |
-| `health`  | whether it is up                                                            |
-| `connect` | the path of its connect endpoint (below), or `null` when it takes no connections |
+| `name`    | shown to people, and the app's local name                                                                      |
+| `version` | shown to people                                                                                                |
+| `url`     | where to reach it now (loopback, port picked at start). Read fresh, never stored.                              |
+| `health`  | whether it is up                                                                                               |
+| `connect` | the path of its connect endpoint (below), or `null` when it takes no connections                               |
 
 The entry holds no keys and nothing about the owner. **Being on the list gives no access to
 anything.** An app on the list with `connect: null` is shown as "on this computer, takes no
@@ -79,12 +79,12 @@ shows the owner **its own labels**, never text from the asking app.
 The connect endpoint (`<url><connect>`, for example `/connect`) has four routes. All bodies
 are JSON.
 
-| Route                          | Who calls it      | Does                                                                   |
-| ------------------------------ | ----------------- | ---------------------------------------------------------------------- |
-| `POST <connect>/asks`          | the asking app    | files an ask; answers `202 { ask_id, poll_token }` and nothing else    |
-| `GET <connect>/asks/<ask_id>`  | the asking app    | with `Authorization: Bearer <poll_token>`: `pending`, `denied`, or `granted` with the key, once |
-| `POST <connect>/end`           | a key holder      | with its key: ends its own key at once (Disconnect from the holder's side) |
-| `GET <connect>/check`          | a key holder      | with its key: `200 { scopes, paused }`; lets the holder show the state |
+| Route                         | Who calls it   | Does                                                                                            |
+| ----------------------------- | -------------- | ----------------------------------------------------------------------------------------------- |
+| `POST <connect>/asks`         | the asking app | files an ask; answers `202 { ask_id, poll_token }` and nothing else                             |
+| `GET <connect>/asks/<ask_id>` | the asking app | with `Authorization: Bearer <poll_token>`: `pending`, `denied`, or `granted` with the key, once |
+| `POST <connect>/end`          | a key holder   | with its key: ends its own key at once (Disconnect from the holder's side)                      |
+| `GET <connect>/check`         | a key holder   | with its key: `200 { scopes, paused }`; lets the holder show the state                          |
 
 The ask body:
 
@@ -110,7 +110,8 @@ The app that was asked shows its owner, in its own Connections screen (and, if i
 notice):
 
 > **fama** (version 1.4.0) asks to:
-> - read your posts — *"show your flayr posts next to the drafts"*
+>
+> - read your posts — _"show your flayr posts next to the drafts"_
 >
 > [Allow] [Allow some…] [No]
 
@@ -196,12 +197,12 @@ list. Remote calls need TLS, or a private network the owner chose.
 
 Every product has a **Connections** screen in its settings, with four parts:
 
-| Part                 | Shows                                                                                                  |
-| -------------------- | ------------------------------------------------------------------------------------------------------ |
-| Asks for you         | open asks from other apps, with Allow, Allow some and No                                               |
-| On this computer     | apps on the list that are not connected yet, each with **Connect**; new ones appear without a restart |
-| Connected            | per app: what it may read or do here, what this app may do there, last used, running / stopped / missing, a pause switch and Disconnect |
-| Somewhere else       | remote connections, "Add by address and code", and "Let an app on another computer connect"            |
+| Part             | Shows                                                                                                                                   |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Asks for you     | open asks from other apps, with Allow, Allow some and No                                                                                |
+| On this computer | apps on the list that are not connected yet, each with **Connect**; new ones appear without a restart                                   |
+| Connected        | per app: what it may read or do here, what this app may do there, last used, running / stopped / missing, a pause switch and Disconnect |
+| Somewhere else   | remote connections, "Add by address and code", and "Let an app on another computer connect"                                             |
 
 `connectionsView()` in the shared piece computes these parts from the list and the store, so
 every product's screen shows the same thing.
