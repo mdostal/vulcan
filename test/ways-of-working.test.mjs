@@ -386,3 +386,26 @@ test('wireWaysOfWorking updates a known past Vulcan output and logs the render o
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('a label change reaches a test repo with an open UAT row and no stop', () => {
+  const { tmp, bare, run } = seededRemote({
+    'label.txt': 'Save',
+    '.pHive/stories/save.yaml': 'id: S1\nacceptance_criteria: [Record the new label in UAT.md]\n'
+  });
+  try {
+    const res = wireWaysOfWorking(run, { slug: 'acme/owned', url: bare, repo: 'owned', baseBranch: 'dev' });
+    assert.equal(res.ok, true, res.detail);
+    const dir = path.join(tmp, 'word-change');
+    execFileSync('git', ['clone', '-q', '-b', WAYS_OF_WORKING_BRANCH, bare, dir]);
+    assert.match(fs.readFileSync(path.join(dir, WAYS_OF_WORKING_REL_PATH), 'utf8'), /What may stop work/);
+    fs.writeFileSync(path.join(dir, 'label.txt'), 'Save draft');
+    fs.appendFileSync(path.join(dir, 'UAT.md'), '| Button | Editor | Save draft | #4 | open |\n');
+    const output = execFileSync(process.execPath, ['bin/vulcan.mjs', 'check-decisions', path.join(dir, '.pHive/stories')]);
+    assert.deepEqual(JSON.parse(output), { checked: 1, findings: [] });
+    assert.equal(run('git', ['-C', dir, 'commit', '-am', 'S1: change label']).code, 0);
+    execFileSync('git', ['-C', dir, 'push', '-q', 'origin', 'HEAD:dev']);
+    assert.equal(execFileSync('git', ['--git-dir', bare, 'show', 'dev:label.txt'], { encoding: 'utf8' }), 'Save draft');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

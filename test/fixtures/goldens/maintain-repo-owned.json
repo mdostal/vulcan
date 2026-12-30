@@ -200,7 +200,7 @@
       "bin": "gh",
       "argv": [
         "api",
-        "repos/mdostal/owned-app/contents/.vulcan/settings.yaml?ref=f870f5f0f57567e746c40eee5823a2c014d38842",
+        "repos/mdostal/owned-app/contents/.vulcan/settings.yaml?ref=de930b0547a9bd3be237a8e666d3d0af488587ba",
         "--jq",
         ".content"
       ],

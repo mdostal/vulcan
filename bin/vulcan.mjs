@@ -371,6 +371,7 @@ Usage:
                    report only: classifies every .github/workflows file on each repo's working
                    branch (or default branch) and says what happens to it (remove, blocked,
                    excepted, manual). With no repos, audits the same fleet as baseline.
+  vulcan check-decisions <story-dir|story.yaml|tickets.json|-> ...   report UAT approval waits and blocked tickets without a decision kind
   vulcan baseline  [--apply] [--json] [--gods-yaml <path>] [--pantheon-home <path>] [--repos <a/b,c/d>] [--no-multica]
                    audits every active Pantheon/product repo against the full Hive loop baseline
                    (the rule file rendered from the owner settings, .claude/rules/pantheon-ways-of-working.md
@@ -720,6 +721,11 @@ async function main() {
       );
       out(combined);
       if (!combined.ok) process.exitCode = 1;
+      break;
+    }
+    case 'check-decisions': {
+      const { checkDecisions } = await import('../lib/decisions.mjs');
+      out(checkDecisions(pos));
       break;
     }
     case 'workflows': {
