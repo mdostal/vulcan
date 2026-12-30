@@ -19,13 +19,33 @@ vulcan provision [<owner/repo>] [options]
 5. **Merge-button policy** — sets merge commits as the default merge strategy (`gh api PATCH`)
 6. **Multica registration** — runs `multica repo add` so `target_repo:` dispatch works
 7. **Meta manifest** — records the repo in `repos.yaml` in the Pantheon meta repo
-8. **Pantheon merge gate** (with `--pantheon-home`) — the repo's `pantheon.gods.yaml` entry, the tenant registry seed, is added through a pantheon-v2 PR with `gate_steps`: one per `--gate-step <step>=<command>`, or `verify` → `scripts/verify` when the repo has that script on `dev`. An existing entry without `gate_steps` gets them through `register-gate-steps`, a separate pantheon-v2 PR on branch `vulcan/gate-steps-<repo>`. With neither a declared step nor `scripts/verify`, that step fails and says so
+8. **Pantheon merge gate** (with `--pantheon-home`) — the repo's `pantheon.gods.yaml` entry, the tenant registry seed, is added through a pantheon-v2 PR with `gate_steps`: one per `--gate-step <step>=<command>`, or `verify` → `scripts/verify` when the repo has that script on `dev`. An existing entry without `gate_steps` gets them through `register-gate-steps`, a separate pantheon-v2 PR on branch `vulcan/gate-steps-<repo>`. If no steps can be registered, the step reports what is missing
 9. **UI planning ticket** (`plan-product-ui`) — a new product (a repo it creates, or one whose `.pHive/project-profile.yaml` it scaffolds now) whose profile neither declares a UI nor exempts the repo gets one Multica ticket to plan the full UI, not generated code. It runs once per repo. See the [product standard](../product-standard.md)
 10. **GitHub issues → board** (with `--pantheon-home` and `PANTHEON_WEBHOOK_URL` set) — `install-issues-webhook` installs one Pantheon webhook for `issues`, signed with the Portunus secret `github-webhook`, and requires its first ping to be answered `202`. Then `import-open-issues` asks core-api to file a ticket in the product's Multica project for each issue that was already open. Both are skipped when the hook is healthy and every open issue has a ticket. See [maintain](maintain.md#connecting-github-issues-to-the-board)
 
 Vulcan writes nothing under `.github/workflows`: GitHub Actions is not used. Tests run locally, and the merge gate is Pantheon's (`gate_steps`, the PR-body gate block, the review closer).
 
 Every step is idempotent: re-running `provision` on an already-provisioned repo is safe and produces no side effects.
+
+## Self-update contract
+
+With the `ours` settings, `scaffold-update-contract` opens a PR against the working branch.
+Use `vulcan import owner/repo --update-contract` to opt in during import. The neutral
+`plain` settings exclude this private dependency. Reruns adopt an open proposal.
+
+The PR supplies unsigned `release.json` metadata for 0.1.0, `update.config.json`,
+a tagged `@mdostal/updater` dependency in `package.json`, and executable
+`scripts/release-surface` and `scripts/release-guard`. Before merging, confirm the
+tag is available, refresh the product lockfile, configure the service hooks and
+restore test, and generate the product key. Private products need a readable
+release address. Vulcan leaves it empty pending the distribution decision.
+
+With `--pantheon-home`, review the registry PR alongside the product PR. Land the
+product script first. The [guard](release-guard.md) needs a trusted prior manifest
+at `previous/release.json` with its surface beside it. Stage them before gating.
+The hook compares against the root manifest or the candidate supplied by
+`updater-release`. Extend the surface stub with the product's own compatibility
+checks. Publish only signed releases built from main.
 
 ## Options
 
