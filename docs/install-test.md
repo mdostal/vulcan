@@ -44,6 +44,9 @@ find "$DATA_DIR" -type f -print0 | sort -z | xargs -0 shasum -a 256 | shasum -a 
 
 ## The record
 
+`vulcan app install|start|stop|update` leaves evidence for several steps, and
+`vulcan app record` drafts a record from it (see [a product on this computer](app.md)).
+
 Copy `templates/install-test/record.yaml` (in vulcan) to
 `.pHive/install-tests/<YYYY-MM-DD>-<platform>.yaml` in the product's repo, fill it in and commit
 it to the working branch. Each step is `pass` or `fail`; leave a step out only when it did not
