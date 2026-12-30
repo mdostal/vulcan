@@ -99,9 +99,8 @@ no git, no tags and no extra tool: Node's `crypto` verifies Ed25519.
   use `https://github.com/<owner>/<repo>/releases/latest/download/`.
 - **Looking:** on start and on a timer, while the off switch is on. The product fetches
   `release.json` and `release.json.sig` (two requests, nothing of its own sent) and verifies them.
-- **Private repos** can't be read without signing in. Where they publish releases is the owner's
-  open decision **D7** (see [Open decision](#open-decision-d7)). Until it is answered, `maintain`
-  reports `update.address` for them.
+- **Private repositories** get no updates. Report `update.address` for an unreadable
+  release address. See [D7](#release-visibility-d7).
 
 ## Classifying an update
 
@@ -195,13 +194,24 @@ the board and the installed check (vulcan#136) read the same thing:
 
 Times are RFC 3339 date-times with a zone.
 
-## Open decision D7
+## Release visibility (D7)
 
-**Where private products publish releases that installed copies can read** is open, for the owner
-(story su-08). A private repo's GitHub Releases answer 404 without signing in. The options are a
-release place on the owner's own network, a public release-only repository (which makes the built
-program public), or a read token in every install (rejected: a secret in plain text). Until it is
-decided, private products report `update.address` and get no updates.
+On 2026-12-30 the owner chose MIT source and signed GitHub Releases in each
+product’s own public repository. Installed copies can fetch and verify releases
+without signing in. Use no private host, separate release repository or installed
+token. Keep the installation, database and backups on the owner’s computer and
+network. Publish only the distributable package, manifest and signature.
+
+Before making **any** private repository public, follow
+[Sosia’s checklist](https://github.com/mdostal/sosia/blob/main/docs/going-public.md).
+Check every branch, tag, commit and message, every pull request, issue and review,
+and manually inspect screenshots and binaries. Compare with the owner’s real data
+locally, reporting locations only. Resolve findings and obtain explicit owner
+approval for that repository. Sosia’s approval covers Sosia alone.
+
+Only the owner changes visibility. Until then, keep builds local. The publisher
+must confirm public visibility before uploading. Set `release.address` to the
+product URL above and verify anonymous discovery against the shipped public key.
 
 ## Decisions
 
@@ -213,4 +223,4 @@ decided, private products report `update.address` and get no updates.
 | D4  | Easy updates install by themselves when idle and say so afterwards; breaking ones ask; the off switch stays                                     |
 | D5  | Snapshots kept 14 days, always at least the newest                                                                                              |
 | D6  | Hosted: easy ones apply when idle; breaking ones are announced to tenants and confirmed by the operator                                         |
-| D7  | **Open, owner:** where private products publish releases                                                                                        |
+| D7  | MIT source and signed releases share the product’s public GitHub repository. Private repositories get no updates.                               |
