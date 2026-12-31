@@ -61,8 +61,9 @@ test_policy:
         - test/settings-overrides.test.mjs
         - test/settings.test.mjs
     core-provision:
-      command: node --test --test-concurrency=2 test/provision.test.mjs test/provision.e2e.test.mjs test/one-shot.test.mjs test/kickoff.test.mjs test/kickoff-setup.test.mjs test/agent-provision.test.mjs
+      command: node --test --test-concurrency=2 test/provision.test.mjs test/provision.e2e.test.mjs test/one-shot.test.mjs test/kickoff.test.mjs test/kickoff-setup.test.mjs test/agent-provision.test.mjs test/docker-image.test.mjs
       paths:
+        - Dockerfile
         - bin/**
         - docker/**
         - lib/agent-provision.mjs
@@ -96,6 +97,7 @@ test_policy:
         - settings/**
         - templates/**
         - test/agent-provision.test.mjs
+        - test/docker-image.test.mjs
         - test/fixtures/**
         - test/helpers/**
         - test/helpers/gh-branches.mjs
@@ -401,10 +403,37 @@ test_policy:
         - test/sandbox-env.test.mjs
         - test/webhook.test.mjs
     core-brand:
-      command: node --test --test-concurrency=2 test/brand-kit.test.mjs test/brand-tokens.test.mjs test/tauri-config.test.mjs test/web-motion.test.mjs
+      command: node --test --test-concurrency=2 test/brand-kit.test.mjs test/brand-tokens.test.mjs test/tauri-config.test.mjs test/web-motion.test.mjs test/landing-page.test.mjs
       paths:
         - bin/**
         - branding/**
+        - docs/**
+        - lib/cli-args.mjs
+        - lib/core-api.mjs
+        - lib/dispatch.mjs
+        - lib/exec.mjs
+        - lib/gods-yaml.mjs
+        - lib/installed.mjs
+        - lib/kickoff-setup.mjs
+        - lib/known-outputs.mjs
+        - lib/layer-records.mjs
+        - lib/local-names-check.mjs
+        - lib/local-names/scaffold.mjs
+        - lib/local-verify.mjs
+        - lib/meta-manifest.mjs
+        - lib/multica-workspace.mjs
+        - lib/product-standard.mjs
+        - lib/provision.mjs
+        - lib/repo-read.mjs
+        - lib/rule-file.mjs
+        - lib/settings.mjs
+        - lib/story-tickets.mjs
+        - lib/test-policy.mjs
+        - lib/uat-checklist.mjs
+        - lib/update-contract.mjs
+        - lib/ways-of-working.mjs
+        - lib/webhook.mjs
+        - lib/working-branch.mjs
         - settings/**
         - src-tauri/**
         - templates/**
@@ -412,6 +441,7 @@ test_policy:
         - test/brand-tokens.test.mjs
         - test/fixtures/**
         - test/helpers/**
+        - test/landing-page.test.mjs
         - test/tauri-config.test.mjs
         - test/web-motion.test.mjs
         - tools/**
@@ -419,6 +449,7 @@ test_policy:
         - tools/brand-kit/judge.mjs
         - tools/brand-kit/shared.mjs
         - tools/brand-kit/tokens.mjs
+        - tools/landing-page/build.mjs
         - web/**
     adapters:
       command: node --test --test-concurrency=2 test/adapters/base.test.mjs test/adapters/jira.test.mjs test/adapters/linear.test.mjs test/adapters/multica.test.mjs test/adapters/pantheon-reconcile.test.mjs test/adapters/pantheon.test.mjs

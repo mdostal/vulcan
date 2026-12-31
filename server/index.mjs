@@ -50,7 +50,7 @@ const DEFAULT_HIVE_CONFIG_PATH = path.join(process.cwd(), 'hive.config.yaml');
  * Paths (PANT-1316): the code root, meta repo and workspaces file are
  * resolved via lib/provision.mjs's resolvePaths() — the same resolver
  * bin/vulcan.mjs uses — so VULCAN_CODE_ROOT, VULCAN_META_REPO and
- * VULCAN_WORKSPACES_FILE move them (dragon: VULCAN_CODE_ROOT=/pantheon/code).
+ * VULCAN_WORKSPACES_FILE move them (for example VULCAN_CODE_ROOT=/srv/code).
  * `opts.env` (default process.env) is the env read; `opts.codeRoot`,
  * `opts.metaRepo` and `opts.workspacesFile` win over it. The resolved
  * triple is exposed as `app.vulcanPaths`.

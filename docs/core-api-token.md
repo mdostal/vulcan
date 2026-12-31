@@ -14,7 +14,7 @@ uses the first one it finds:
    and reads the value from that child's stdout. The token never goes into
    argv, a file or a log.
 
-## From a host shell (dragon)
+## From a host shell
 
 On the host, the token is only in the `pantheon-secrets-vulcan` volume, which
 only the container mounts. Store it in Portunus once:

@@ -7,7 +7,7 @@ without a human doing the manual setup ritual each time.
 
 ## What it automates (the manual ritual today)
 
-1. Pull down / create the target repo (at the canonical `~/Documents/work/dostal/code`).
+1. Pull down / create the target repo (at the canonical `~/code`).
 2. `/hive:kickoff` — shape the repo's north star / project profile.
 3. `/hive:multica-init --server-url http://127.0.0.1:8090` — clean workspace + agents on OUR substrate.
 4. Wire in the hive/workspace (plugin-hive installed, board bound, runtimes attached).

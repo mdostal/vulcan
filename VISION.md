@@ -1,22 +1,22 @@
 # Vulcan Vision
 
-## Current State (v0.5.0)
+## Current State (v0.6.0)
 
-Vulcan is the provisioning layer for Pantheon. As of v0.5.0 it ships:
+Vulcan sets up new repos and keeps existing ones to the same settings. It works alone, and Pantheon can use it as its provisioning layer. As of v0.6.0 it ships:
 
 - **Repo provisioning.** `vulcan provision` creates the GitHub repo, seeds the
   default and `dev` branches, sets the `dev`/`main` merge-button convention,
-  scaffolds `ci.yml`/`promote.yml`, prepares the local checkout, registers the
+  writes no GitHub Actions workflows, prepares the local checkout, registers the
   repo in Multica and adds it to the meta manifest. `vulcan import` brings an
   existing repo to the same end state (with a `--verify-only` preview).
   `vulcan status`, `vulcan verify` and `vulcan drift-check` report state,
   smoke-test buildability and detect settings drift. `vulcan kickoff` fills in
   the pending north-star profile.
 - **Maintenance (first slice).** `vulcan maintain <owner/repo>` is a one-shot
-  drift check of what provisioning applies: the `dev` branch, the merge-button
-  policy and the canonical CI workflows on `dev`. It reports by default, and
-  `--fix` reapplies only the drifted provisioning steps. An event can trigger
-  it; it doesn't run on a schedule.
+  drift check: the `dev` branch, the merge-button policy, local verification
+  (`scripts/verify`, the pre-push hook, branch protection), the merge gate's
+  steps, leftover GitHub Actions workflows and the `dev` to `main` promotion. It reports by default, and
+  `--fix` reapplies only the drifted provisioning steps.
 - **Optional Pantheon integration.** Gated behind `--pantheon-home`: linking
   into `pantheon-repos`, opening a `gods.yaml` PR, creating the Multica project,
   registering the Mnemosyne scope and creating the dispatch agent.
@@ -28,14 +28,12 @@ Vulcan is the provisioning layer for Pantheon. As of v0.5.0 it ships:
   exposes the workspace surface over HTTP.
 - **Dashboard and desktop app.** A React + Vite dashboard (`web/`), wrapped as a
   Tauri desktop app (`src-tauri/`) that runs the API server as a sidecar.
-  **Frozen** (PANT-899): `web/`, `server/` and `src-tauri/` get bug fixes only,
+  **Frozen**: `web/`, `server/` and `src-tauri/` get bug fixes only,
   no new UI features.
 
-## Decisions (PANT-899, 2026-12-08)
+## Decisions
 
-The operator settled these on PANT-899. They are recorded in ADR 0001
-(`docs/decisions/0001-pant-899-runtime-ui-maintain.md`); don't reopen them in
-a story.
+Recorded in ADR 0001 (`docs/decisions/0001-pant-899-runtime-ui-maintain.md`).
 
 - **Runtime shape:** Vulcan runs as a containerized one-shot runner. Pantheon
   triggers it on an event (an unprovisioned `target_repo`); it provisions that
@@ -49,21 +47,21 @@ a story.
 
 ### Not yet implemented
 
-- **`maintain()`, beyond its first slice**: `vulcan maintain` checks and repairs
-  branch policy and the CI scaffold only. Skills, MCPs, the Multica registration
-  and the meta manifest aren't checked yet, and nothing runs it on a schedule.
+- **`maintain()`, beyond its first slice**: skills, MCPs, the Multica registration
+  and the meta manifest aren't checked yet. `vulcan fleet` runs it for every repo,
+  and `scripts/schedule/` has a timer for that.
 - **`teardown()`**: no command or function deprovisions a repo.
-- **One-shot runner**: no container or event trigger yet (PANT-2113, PANT-2117).
+- **Event trigger for the one-shot runner**: the container exists
+  (`docs/container.md`); Pantheon does not start it on its own yet.
 
 A signed release/distribution pipeline for the desktop app is out of scope while
 the UI is frozen (settings excepted, ADR 0002).
 
 ## Roadmap
 
-1. **One-shot runner**: a container with a `provision --json` entrypoint, which
-   Pantheon triggers on an unprovisioned `target_repo`.
-2. **`maintain()`**: branch-policy and CI scaffold drift first (report, `--fix`),
-   then capability and registry/manifest drift. Event-triggered, not polling.
+1. **One-shot runner**: Pantheon starts the container on an unprovisioned
+   `target_repo`.
+2. **`maintain()`**: next, capability and registry/manifest drift.
 3. **`teardown()`**.
 
 ## Goals

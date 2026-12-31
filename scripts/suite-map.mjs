@@ -12,7 +12,9 @@ export const groups = {
   'core-settings': names(
     'settings settings-overrides layer-records bindings capabilities connections'
   ),
-  'core-provision': names('provision provision.e2e one-shot kickoff kickoff-setup agent-provision'),
+  'core-provision': names(
+    'provision provision.e2e one-shot kickoff kickoff-setup agent-provision docker-image'
+  ),
   'core-maintenance': names('maintain fleet-baseline fleet-check baseline-cli promotion reap'),
   'core-workspace': names(
     'workspace workspace-cli workspace-sync multica-workspace multica-profile-cli code-root'
@@ -29,7 +31,7 @@ export const groups = {
   'core-support': names(
     'app core-api dispatch exec known-outputs meta-manifest multica-argv-contract repo-read runlog sandbox-env webhook'
   ),
-  'core-brand': names('brand-kit brand-tokens tauri-config web-motion'),
+  'core-brand': names('brand-kit brand-tokens tauri-config web-motion landing-page'),
   adapters: fs
     .readdirSync(path.join(root, 'test/adapters'))
     .filter((f) => f.endsWith('.test.mjs'))
@@ -83,9 +85,9 @@ export function suiteMap() {
                 'test/fixtures/**',
                 ...(name === 'server' ? ['server/**'] : []),
                 ...(name === 'core-brand'
-                  ? ['branding/**', 'tools/**', 'src-tauri/**', 'web/**']
+                  ? ['branding/**', 'docs/**', 'tools/**', 'src-tauri/**', 'web/**']
                   : []),
-                ...(name === 'core-provision' ? ['docker/**'] : [])
+                ...(name === 'core-provision' ? ['Dockerfile', 'docker/**'] : [])
               ])
             ].sort(),
       ...(name === 'cli-goldens' ? { release_only: true } : {})

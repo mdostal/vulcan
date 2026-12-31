@@ -1,6 +1,6 @@
 # vulcan reap
 
-Report the agent worktrees and scratch output that can be removed now that their PRs are merged. On 2026-12-17 `/pantheon` on dragon reached 98%: about 8G was worktrees whose PRs had merged and about 12G was stale build output in `/pantheon/scratch` (PANT-3800, vulcan#55).
+Report the agent worktrees and scratch output that can be removed now that their PRs are merged.
 
 **This version is report-only.** It reads git, `gh`, `df`/`du` and the process and systemd tables, and prints a plan. It removes nothing; `--apply` is refused. An operator reads the plan before any removal step is added.
 
@@ -11,7 +11,7 @@ vulcan reap [--code-root <dir>] [--scratch-root <dir>] [--json]
             [--grace-days N] [--scratch-days N] [--cache-days N]
 ```
 
-On dragon: `VULCAN_CODE_ROOT=/pantheon/code vulcan reap --scratch-root /pantheon/scratch`.
+For example: `VULCAN_CODE_ROOT=/srv/code vulcan reap --scratch-root /srv/scratch`.
 
 - `--code-root` (or `VULCAN_CODE_ROOT`): every repo directly under it (a directory with a `.git` directory) is asked for `git worktree list`, and each linked worktree is checked. The main checkout is never a candidate.
 - `--scratch-root` (or `VULCAN_SCRATCH_ROOT`): scanned as `<scratch-root>/<project>/<task>/`. Without it, scratch is skipped and the report says so.
@@ -52,4 +52,4 @@ For each removal the report prints the commands a later apply step would run: `g
 
 ## Not in this version
 
-Removal (`--apply`), deleting remote branches when `deleteBranchOnMerge` is off, an allowlist for unowned worktrees, `vulcan reap --pr <url>` as an agent's last step, the nightly schedule and posting the report to the ops channel. They follow once the plan has been checked against dragon's disks.
+Removal (`--apply`), deleting remote branches when `deleteBranchOnMerge` is off, an allowlist for unowned worktrees, `vulcan reap --pr <url>` as an agent's last step, the nightly schedule and posting the report to the ops channel. They follow once the plan has been checked against a real, full disk.

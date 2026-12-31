@@ -4,6 +4,16 @@ All notable changes to Vulcan are documented in this file.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-31
+
+### Changed
+
+- The default checkout root is now `~/code`. Set `VULCAN_CODE_ROOT` to your previous root before upgrading to reuse existing checkouts and workspace files.
+
+### Fixed
+
+- The container image starts again: it left out `templates/`, so every `docker run vulcan` crashed.
+
 ### Added
 
 - **`vulcan app install|start|stop|update|record <product>` (PANT-4453).** A product on

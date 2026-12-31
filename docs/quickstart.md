@@ -1,48 +1,68 @@
 # Quickstart
 
-## Prerequisites
+## What you need
 
-- Node.js 20+
-- `gh` CLI (authenticated)
+- Node.js 20.17 or later
 - `git`
-- `multica` CLI (authenticated, for workspace registration)
+- For a real run: the [GitHub CLI](https://cli.github.com/) (`gh`), signed in, with SSH access to GitHub
+
+The `multica` CLI is needed only when your settings choose Multica for tickets.
 
 ## Install
 
 ```bash
 git clone https://github.com/mdostal/vulcan.git
 cd vulcan
-npm install
+npm ci --omit=dev
 ```
 
-Optionally link the CLI globally:
+This does not put `vulcan` on your PATH. Run it as `node bin/vulcan.mjs`, or link it once:
 
 ```bash
 npm link
 ```
 
+The rest of this page assumes you linked it.
+
+## Choose your settings
+
+```bash
+vulcan settings init --set plain --yes
+```
+
+This writes `~/.vulcan/settings.yaml` from the `plain` set. Leave out `--yes` to walk through the 16 settings one
+by one. See [Settings](settings.md).
+
+## See the plan
+
+```bash
+vulcan provision your-name/my-repo --dry
+```
+
+A dry run looks at what is there and prints the steps that are missing. It creates nothing.
+
 ## Provision a new repo
 
 ```bash
-vulcan provision mdostal/my-new-god
+vulcan provision your-name/my-repo
 ```
 
-This single command:
+With the `plain` set this single command:
 
-1. Creates `mdostal/my-new-god` on GitHub (if it doesn't exist)
+1. Creates `your-name/my-repo` on GitHub if it doesn't exist (private, unless you add `--public`)
 2. Seeds a `main` branch with an initial commit
-3. Creates a `dev` integration branch off `main`
-4. Clones the repo to `~/Documents/work/dostal/code/my-new-god` (or reuses an existing checkout there; move the root with `--code-root <dir>` or `VULCAN_CODE_ROOT`, e.g. `/pantheon/code` on dragon)
-5. Configures the repo's merge-button behavior (merge commits, `dev`→`main` release gate)
-6. Registers the repo in Multica (`multica repo add`)
-7. Records it in the meta manifest (`repos.yaml`) and commits that file in the meta repo (local commit, not pushed); the report says so, or says `repos.yaml is NOT committed: <why>`
+3. Creates a `dev` branch off `main`
+4. Clones the repo to `~/code/my-repo`, or reuses a checkout that is already there (move the root with `--code-root <dir>` or `VULCAN_CODE_ROOT`)
+5. Sets the repo's merge button to merge commits
+6. Adds a project profile for you to fill in
 
-No GitHub Actions workflows are scaffolded. With `--pantheon-home`, the repo's Pantheon merge gate (`gate_steps`, default `verify` → `scripts/verify`) is registered through a pantheon-v2 PR.
+Settings that choose Multica, or a meta repo, add steps for them. No GitHub Actions workflows are written. See
+[provision](commands/provision.md) for every step and option.
 
 ## Check a repo's state
 
 ```bash
-vulcan status mdostal/my-new-god
+vulcan status your-name/my-repo
 ```
 
 Output is a JSON checklist showing which provisioning steps are complete and which are missing.
@@ -50,7 +70,7 @@ Output is a JSON checklist showing which provisioning steps are complete and whi
 ## Verify buildability
 
 ```bash
-vulcan verify mdostal/my-new-god
+vulcan verify your-name/my-repo
 ```
 
 Runs a live smoke test: creates a branch, commits a file, pushes, opens a PR, then cleans everything up. If this passes, an agent can land build stories here.
@@ -72,7 +92,8 @@ vulcan mcp add my-server node ./my-mcp-server/index.js --scope project
 ## Run tests
 
 ```bash
+npm ci
 npm test
 ```
 
-This runs the Node `--test` suites for the MJS modules in `test/`.
+The tests need the development packages too, so this is `npm ci` without `--omit=dev`. `npm test` runs the Node `--test` suites for the MJS modules in `test/`.

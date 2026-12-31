@@ -7,7 +7,7 @@ First off, thank you for considering contributing to Vulcan!
 1. Clone the repository
 2. Install dependencies: `npm install`
 3. Install dependencies with `npm ci`, then run `node scripts/test-impacted.mjs --changed origin/dev` before a PR. This runs lint, the short CLI smoke scenario, and affected area suites. Enable the same pre-push check with `git config core.hooksPath .githooks`. Backup GitHub CI uses this map too.
-4. Full release verification belongs on dragon: `node scripts/test-impacted.mjs --release`. Each Node test file has exactly one owner; web tests, build, and the remaining brand/typecheck/lint checks run once. `scripts/verify` remains a standalone full verification entry point; do not run it after the named release suites.
+4. Full release verification runs `node scripts/test-impacted.mjs --release`. Each Node test file has exactly one owner; web tests, build, and the remaining brand/typecheck/lint checks run once. `scripts/verify` remains a standalone full verification entry point; do not run it after the named release suites.
 
 ### Test suite ownership
 
@@ -23,7 +23,7 @@ Three example PR plans (append these paths after `node scripts/test-impacted.mjs
 | `lib/local-names/registry.mjs` | smoke, core-local-names |
 | `lib/adapters/jira.mjs` | smoke, adapters |
 
-The runner prints elapsed seconds per suite. Measure these three selections on dragon to check the 60-second PR budget; timings on another machine are not dragon acceptance evidence.
+The runner prints elapsed seconds per suite so PR budgets can be measured on the target release host.
 
 ## Project Structure
 - `bin/` - CLI entrypoints
