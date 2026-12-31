@@ -20,4 +20,7 @@ if [ ! -x "$verify" ]; then
   echo "pre-push: no executable scripts/verify yet; only the branch guard ran." >&2
   exit 0
 fi
+# git exports GIT_DIR to hooks when pushing from a linked worktree. Tests that make their own repos would
+# then write into this one (PANT-4649), so the suite starts without git's own variables.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY
 exec "$verify" </dev/null
