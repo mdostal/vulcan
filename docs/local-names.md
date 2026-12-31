@@ -263,7 +263,7 @@ helper.
 ## 9. A private address on your tailnet
 
 If you use [Tailscale](https://tailscale.com), each app can also open at its own private HTTPS
-address, such as `https://sosia.your-tailnet.ts.net`, on your other devices. This is off until you
+address, such as `https://sosia.<your tailnet>`, on your other devices. This is off until you
 turn it on. The address is never public: Funnel is not used, and a request that carries its mark is
 refused. Why it is built this way is in
 [ADR 0005](decisions/0005-tailnet-names-one-device-per-app.md).

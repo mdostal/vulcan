@@ -252,6 +252,12 @@ func handler(name, scheme, socket string, who func(context.Context, string) (per
 		},
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		for h := range r.Header {
+			if strings.HasPrefix(strings.ReplaceAll(strings.ToLower(h), "_", "-"), "tailscale-funnel") {
+				http.Error(w, "This app is never open to the internet.", http.StatusForbidden)
+				return
+			}
+		}
 		p, ok := who(r.Context(), r.RemoteAddr)
 		if !ok {
 			http.Error(w, "This app only answers people signed in to its tailnet.", http.StatusForbidden)
