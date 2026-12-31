@@ -1,0 +1,13 @@
+run_id: plan-vulcan-settings-2026-12-29
+skill: plan
+timestamp: 2026-12-29T03:10:00Z
+gate_lift_fired: false
+methodology: classic
+methodology_source: hive.config.yaml execution.default_methodology
+story_specs_produced: 15
+nonsensical_defaults: []
+warnings_emitted: 0
+notes:
+  - "Phase D (tracker publish) not run: step 18 needs the owner's confirmation of the plan; owner questions are open (PANT-3888)."
+  - "Owner sign-off gates treated as --skip-sign-off; open items are in docs/owner-questions.md."
+  - "HTML sidecar and token telemetry steps skipped (non-blocking; sidecar generator failed with a Python SyntaxError)."

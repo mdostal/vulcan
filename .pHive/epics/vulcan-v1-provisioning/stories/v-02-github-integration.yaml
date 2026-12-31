@@ -1,0 +1,113 @@
+id: v-02-github-integration
+epic: vulcan-v1-provisioning
+title: Implement GitHub API integration client
+status: shipped
+shipped_at: "2026-09-11T04:46:54.652Z"
+release_id: vulcan-v0.3.0
+complexity: medium
+methodology: classic
+depends_on: [v-01-project-scaffold]
+
+description: |
+  Build the GitHub integration client using @octokit/rest to create repos,
+  commit files, and delete repos (for rollback). Includes credential management
+  and error handling for rate limits.
+
+acceptance_criteria:
+  - "Given valid GITHUB_TOKEN, when I call createRepo('test-repo'), then a new repo is created at mdostal/test-repo"
+  - "Given an existing repo, when I call deleteRepo('test-repo'), then the repo is deleted from GitHub"
+  - "Given a 429 rate limit response, when the client retries, then it respects the retry-after header"
+  - "Given invalid credentials, when any API call is made, then a clear error message is shown (no token in error)"
+
+steps:
+  - id: research
+    description: Review @octokit/rest documentation and GitHub API rate limit handling
+    agent: researcher
+  - id: implement
+    description: |
+      Implement src/integrations/github.ts:
+      - GitHubClient class wrapping Octokit
+      - createRepo(name, description) method
+      - deleteRepo(owner, repo) method
+      - commitFiles(owner, repo, files[]) method
+      - Credential loading from GITHUB_TOKEN env var
+      - Rate limit retry with backoff
+      - Error handling with secret redaction
+    agent: backend-developer
+    depends_on: [research]
+  - id: test
+    description: |
+      Write unit tests:
+      - Mock Octokit calls
+      - Test successful repo creation
+      - Test 429 retry logic
+      - Test error redaction (token not in error message)
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Review for secret safety and error handling completeness
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit GitHub client to feat/vulcan-v1-provisioning
+    agent: backend-developer
+    depends_on: [review]
+
+context:
+  tech_stack:
+    dependencies: ["@octokit/rest"]
+
+files_to_modify:
+  - file: src/integrations/github.ts
+    change: Create GitHub API client
+  - file: src/integrations/__tests__/github.test.ts
+    change: Create unit tests
+
+code_examples:
+  - title: Octokit repo creation pattern
+    file: node_modules/@octokit/rest/index.d.ts
+    snippet: |
+      octokit.repos.createForAuthenticatedUser({
+        name: "repo-name",
+        description: "description",
+        private: false,
+        auto_init: true
+      })
+
+cross_cutting:
+  - concern: secret-safety
+    action: "Redact GITHUB_TOKEN in all error messages; load from env var only"
+  - concern: api-contract-validation
+    action: "Validate GitHub API responses against expected schema; handle version mismatches"
+  - concern: idempotency
+    action: "Check if repo exists before creating; skip creation if already present"
+
+metric:
+  applies: true
+  name: github.api_call_success_rate
+  direction: up
+  unit: percentage
+  baseline: "0.00"
+  target: "0.95"
+  window: "first 10 provision runs"
+  source:
+    kind: events
+    ref: ".pHive/metrics/events/github-api-*.jsonl"
+  verify_at: "v-08-e2e-provision-test"
+  owner: tester
+
+risks:
+  - severity: high
+    description: Rate limit exhaustion blocks provisioning
+    mitigation: Retry with backoff; respect 429 headers; log rate limit status
+  - severity: medium
+    description: Token leakage in error messages
+    mitigation: Redaction layer in error handling; never log raw config
+
+references:
+  - path: .pHive/planning/prd.md
+    relevant_excerpt: |
+      REQ-6: Integration with GitHub API
+      - Create repos via POST /user/repos
+      - Delete repos via DELETE /repos/{owner}/{repo} (rollback)
+      - Commit files via PUT /repos/{owner}/{repo}/contents/{path}

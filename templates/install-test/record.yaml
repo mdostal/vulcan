@@ -1,0 +1,25 @@
+# One install test, on one clean system. Copy to
+# .pHive/install-tests/<YYYY-MM-DD>-<platform>.yaml in the product's repo and
+# fill it in as you go. Vulcan counts it as evidence only when date, platform,
+# clean_system: true and version are set (see vulcan docs/install-test.md).
+date: 'YYYY-MM-DD' # the day the test ran
+platform: linux # linux | macos | windows
+system: '' # what it ran on, e.g. "Ubuntu 24.04, fresh VM" or "macOS 15.2, new user account"
+clean_system: true # no toolchain, no earlier copy, no data from a dev setup
+tester: '' # who ran it (a person or an agent)
+version: '' # the version under test, from its release
+from_version: '' # the version before, installed first for the update step
+package: '' # the release asset installed, e.g. app_1.4.0_amd64.AppImage
+steps: # pass or fail each; leave a step out only if it did not run
+  install: '' # install the release package
+  first_start: '' # app menu icon starts it in its own window, no terminal
+  login_start: '' # "start at login" on, log out and in: it runs in the background
+  single_instance: '' # open it twice: the first window comes forward
+  no_fixed_port: '' # its old default port taken: it still starts
+  local_name: '' # it opens by its local name
+  finds_others: '' # finds another running product; works with none
+  version_shown: '' # settings show installed version, newest version, last update result
+  update: '' # from from_version to version, through its own releases
+  uninstall: '' # uninstall it
+  data_unchanged: '' # data folder byte-for-byte the same after update and uninstall
+notes: ''

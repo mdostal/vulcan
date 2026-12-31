@@ -1,0 +1,93 @@
+name: vulcan-propagation-and-import
+title: Vulcan Propagation & Import — Standalone Bootstrap + Pantheon Integration
+target_codebase: /Users/mdostal/Documents/work/pantheon/vulcan
+methodology: classic
+version_bump: minor
+sidecar_retention: committed
+
+git_flow:
+  base_branch: dev
+  branch_strategy: per-epic
+
+planning_team:
+  matched_tags: []
+  roster: []
+  per_tag_reasoning: {}
+  confidence: 1.0
+  gate_decisions: {}
+
+stories:
+  - id: p-01-http-primitive
+    title: Add runHttp() execution primitive
+    complexity: low
+    depends_on: []
+
+  - id: p-02-dispatch-and-defer
+    title: Implement dispatch-and-defer (Multica task + Consus decision)
+    complexity: medium
+    depends_on: [p-01-http-primitive]
+
+  - id: p-03-resolve-name
+    title: Implement resolve-name provisioning step
+    complexity: medium
+    depends_on: [p-02-dispatch-and-defer]
+
+  - id: p-04-setup-branding
+    title: Implement setup-branding provisioning step
+    complexity: medium
+    depends_on: [p-02-dispatch-and-defer]
+
+  - id: p-05-seed-dev-branch
+    title: Implement seed-dev-branch provisioning step
+    complexity: low
+    depends_on: [p-02-dispatch-and-defer]
+
+  - id: p-06-configure-branch-policy
+    title: Implement configure-branch-policy provisioning step
+    complexity: medium
+    depends_on: [p-02-dispatch-and-defer]
+
+  - id: p-07-setup-vision-scaffold
+    title: Implement setup-vision scaffold-only provisioning step
+    complexity: low
+    depends_on: [p-02-dispatch-and-defer]
+
+  - id: p-08-vulcan-kickoff-command
+    title: Implement `vulcan kickoff` interactive north-star command
+    complexity: medium
+    depends_on: [p-07-setup-vision-scaffold]
+
+  - id: p-09-vulcan-memory-extend
+    title: Extend Vulcan's own per-item status memory (meta-manifest)
+    complexity: medium
+    depends_on: [p-03-resolve-name, p-04-setup-branding, p-05-seed-dev-branch, p-06-configure-branch-policy, p-08-vulcan-kickoff-command]
+
+  - id: p-10-link-pantheon-repos
+    title: Implement link-pantheon-repos provisioning step
+    complexity: low
+    depends_on: [p-09-vulcan-memory-extend]
+
+  - id: p-11-register-gods-yaml
+    title: Implement register-gods-yaml (cross-repo PR into pantheon-v2)
+    complexity: high
+    depends_on: [p-09-vulcan-memory-extend, p-03-resolve-name]
+
+  - id: p-12-create-multica-project
+    title: Implement create-multica-project provisioning step
+    complexity: medium
+    depends_on: [p-09-vulcan-memory-extend]
+
+  - id: p-13-register-mnemosyne-scope
+    title: Implement register-mnemosyne-scope provisioning step
+    complexity: medium
+    depends_on: [p-01-http-primitive, p-09-vulcan-memory-extend]
+
+  - id: p-14-create-dispatch-agent
+    title: Implement create-dispatch-agent provisioning step
+    complexity: medium
+    depends_on: [p-12-create-multica-project, p-09-vulcan-memory-extend]
+
+  - id: p-15-import-mode
+    title: Implement `vulcan import` command with verify-only preview
+    complexity: high
+    depends_on: [p-10-link-pantheon-repos, p-11-register-gods-yaml, p-12-create-multica-project, p-13-register-mnemosyne-scope, p-14-create-dispatch-agent]

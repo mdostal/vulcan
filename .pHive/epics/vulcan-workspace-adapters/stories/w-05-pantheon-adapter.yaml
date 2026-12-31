@@ -1,0 +1,96 @@
+id: w-05-pantheon-adapter
+epic: vulcan-workspace-adapters
+title: Implement the Pantheon adapter (request/response + reconcile)
+status: complete
+complexity: high
+methodology: classic
+depends_on: [w-03-adapter-abi]
+
+description: |
+  Implements the adapter ABI's request/response methods via the existing
+  --pantheon-home registration steps (register-gods-yaml, etc.), plus a
+  periodic-reconcile wrapper script that calls the same syncProject method
+  on an interval, mirroring core/plugins/god-project-reconciler.ts's
+  diff-and-repair idiom. One ABI, two calling patterns.
+
+acceptance_criteria:
+  - "Given dispatch({method:'capabilities'}), when called, then it returns {abi_version, supported_methods: [...], reconcile_capable: true} (the extra flag signals this adapter also supports periodic invocation)"
+  - "Given dispatch({method:'createWorkspace', params:{name, pantheonHome}}), when called, then it invokes the existing register-gods-yaml logic (reused, not duplicated) to register the workspace's declared projects"
+  - "Given dispatch({method:'syncProject', params:{workspaceId, repoSlug, pantheonHome}}), when called once, then it behaves identically whether invoked directly or from the reconcile wrapper (no hidden state distinguishing the two call sites)"
+  - "Given the reconcile wrapper script runs against a workspace with 2 projects already registered and 1 missing, when it completes, then only the missing project is synced, and failures on one project don't block reconciling the others (matching god-project-reconciler.ts's own per-god continue-past-failure behavior)"
+
+steps:
+  - id: research
+    description: Re-read core/plugins/god-project-reconciler.ts in full (pantheon-v2 repo) for its exact diff-and-repair loop shape and per-item failure handling
+    agent: researcher
+  - id: implement
+    description: |
+      Implement lib/adapters/pantheon.mjs conforming to w-03's ABI, reusing
+      (not duplicating) the register-gods-yaml/create-multica-project/etc.
+      logic already in lib/provision.mjs where applicable. Implement
+      lib/adapters/pantheon-reconcile.mjs: a standalone script that reads
+      all workspaces from lib/workspace.mjs, calls syncProject per project,
+      logs and continues past individual failures (matching the reconciler's
+      own pattern), exits 0 even with partial failures (failures are
+      reported, not fatal — this is a periodic maintenance script, not a
+      one-shot command that should hard-fail a CI run).
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: |
+      Unit tests with injected fakes: capabilities() includes
+      reconcile_capable; createWorkspace/syncProject via the request/response
+      path; the reconcile script against a fixture workspace with mixed
+      already-synced/missing projects, asserting only the missing ones are
+      synced and one failure doesn't block the others.
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Review the dual-calling-pattern design for real behavioral equivalence between direct and reconcile-triggered syncProject calls
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - file: lib/adapters/pantheon.mjs
+    change: Create the Pantheon adapter (new file)
+  - file: lib/adapters/pantheon-reconcile.mjs
+    change: Create the periodic reconcile wrapper script (new file)
+  - file: test/adapters/pantheon.test.mjs
+    change: Create unit tests (new file)
+
+cross_cutting:
+  - concern: idempotency
+    action: "syncProject is the same idempotent operation whether called once or from the reconcile loop — no double-registration on repeated reconcile runs"
+  - concern: rollback-safety
+    action: "Reconcile script continues past a single project's failure rather than aborting the whole run, matching god-project-reconciler.ts's own established behavior"
+
+metric:
+  applies: true
+  name: adapters.pantheon_reconcile_repair_rate
+  direction: up
+  unit: percentage
+  baseline: "0.00"
+  target: "1.00"
+  window: "reconcile-script test scenarios"
+  source:
+    kind: events
+    ref: ".pHive/metrics/events/adapter-pantheon-*.jsonl"
+  verify_at: "w-09-server-adapter-endpoints"
+  owner: tester
+
+risks:
+  - severity: medium
+    description: Dual calling pattern (request/response + periodic) is unproven anywhere else in this ecosystem
+    mitigation: Keep the ABI itself calling-pattern-agnostic; periodic behavior lives entirely in the separate pantheon-reconcile.mjs wrapper, easy to change without touching the ABI or the adapter's core methods
+
+references:
+  - path: .pHive/epics/vulcan-workspace-adapters/docs/design-discussion.md
+    relevant_excerpt: |
+      Pantheon adapter: same dispatch/capabilities contract for the
+      request/response half... but the workspace-level syncProject method is
+      designed to also be called periodically by a caller that behaves like
+      Pantheon's own god-project-reconciler.ts.

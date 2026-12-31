@@ -1,0 +1,68 @@
+name: vulcan-brand-and-dashboard
+title: Vulcan Product Dashboard + Brand Identity + Pantheon Dogfooding
+target_codebase: /Users/mdostal/Documents/work/pantheon/vulcan
+methodology: classic
+version_bump: minor
+sidecar_retention: committed
+
+git_flow:
+  base_branch: dev
+  branch_strategy: per-epic
+
+planning_team:
+  matched_tags: []
+  roster: []
+  per_tag_reasoning: {}
+  confidence: 1.0
+  gate_decisions: {}
+
+stories:
+  - id: d-01-frontend-scaffold
+    title: Scaffold the React/Vite front-end
+    complexity: medium
+    depends_on: []
+
+  - id: d-02-workspace-list-create-screen
+    title: Implement the workspace list/create screen
+    complexity: medium
+    depends_on: [d-01-frontend-scaffold]
+
+  - id: d-03-server-patch-routes
+    title: Add PATCH/config/profile routes to the local API server
+    complexity: medium
+    depends_on: []
+
+  - id: d-04-workspace-detail-edit-screen
+    title: Implement the workspace detail/edit screen
+    complexity: medium
+    depends_on: [d-02-workspace-list-create-screen, d-03-server-patch-routes]
+
+  - id: d-05-defaults-config-screen
+    title: Implement the defaults/config editor screen
+    complexity: low
+    depends_on: [d-01-frontend-scaffold, d-03-server-patch-routes]
+
+  - id: d-06-project-map
+    title: Implement the project map graph view
+    complexity: medium
+    depends_on: [d-02-workspace-list-create-screen]
+
+  - id: d-07-adapter-sync-ui
+    title: Implement the adapter sync UI
+    complexity: low
+    depends_on: [d-04-workspace-detail-edit-screen]
+
+  - id: d-08-tauri-wrapper
+    title: Scaffold the Tauri desktop wrapper
+    complexity: high
+    depends_on: [d-04-workspace-detail-edit-screen, d-05-defaults-config-screen, d-06-project-map, d-07-adapter-sync-ui]
+
+  - id: d-09-brand-identity
+    title: Run the brand-system and logo-exploration pipeline
+    complexity: medium
+    depends_on: []
+
+  - id: d-10-dogfooding-close
+    title: Register Vulcan into Pantheon using its own propagation layer
+    complexity: medium
+    depends_on: [d-08-tauri-wrapper, d-09-brand-identity]

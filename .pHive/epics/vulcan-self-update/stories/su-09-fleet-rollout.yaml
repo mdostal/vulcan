@@ -1,0 +1,36 @@
+id: su-09-fleet-rollout
+epic: vulcan-self-update
+title: 'Fleet rollout: an issue in each product missing the update contract'
+status: planned
+complexity: low
+methodology: classic
+target_repo: mdostal/vulcan
+depends_on:
+- su-07-maintain-fleet-checks
+description: 'Run vulcan fleet with the update checks and open one GitHub issue in each non-exempt product
+  that lacks the contract (gigradar gets its from #667 or a linked new one). Only file issues; the products''
+  own agents do the work. Record the table of products and issue links on #64.'
+acceptance_criteria:
+- Given the fleet report, when the rollout runs, then each non-exempt product with an update.* gap has
+  exactly one open issue linking vulcan#64 and docs/self-update.md
+- Given a second run, when it runs, then no duplicate issue is filed
+- 'Given #64, when read, then it carries the table of products, their update state and issue links'
+files_to_modify:
+- lib/update-rollout.mjs (or a fleet flag)
+- test/update-rollout.test.mjs
+steps:
+- id: implement
+  agent: developer
+- id: test
+  agent: tester
+  depends_on:
+  - implement
+- id: review
+  agent: reviewer (not the author)
+  depends_on:
+  - test
+references:
+- path: docs/plans/self-update.md
+- path: .pHive/epics/vulcan-self-update/docs/grill-record.md
+- path: https://github.com/mdostal/vulcan/issues/64
+ticket: PANT-4444

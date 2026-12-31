@@ -1,0 +1,97 @@
+id: v-01-project-scaffold
+epic: vulcan-v1-provisioning
+title: Scaffold TypeScript project structure
+status: shipped
+shipped_at: "2026-09-11T04:46:54.652Z"
+release_id: vulcan-v0.3.0
+complexity: low
+methodology: classic
+depends_on: []
+
+description: |
+  Initialize the Vulcan repository with TypeScript/Node.js project structure,
+  build tooling, linting, and testing infrastructure. This is the foundation
+  for all subsequent development.
+
+acceptance_criteria:
+  - "Given a fresh clone of mdostal/vulcan, when I run `npm install && npm build`, then the project compiles without errors"
+  - "Given the scaffolded project, when I run `npm test`, then Vitest executes and reports zero tests (baseline)"
+  - "Given any TypeScript file, when I save it, then Prettier auto-formats and ESLint validates on pre-commit"
+
+steps:
+  - id: research
+    description: Review TypeScript project best practices and Node.js CLI patterns
+    agent: researcher
+  - id: implement
+    description: |
+      Create project structure:
+      - package.json with dependencies (@octokit/rest, js-yaml, node-fetch, pino, commander, inquirer)
+      - tsconfig.json (strict mode, ES2022 target)
+      - src/ directories (cli/, orchestrator/, integrations/)
+      - .eslintrc.js + .prettierrc
+      - .husky/pre-commit with lint-staged
+      - vitest.config.ts
+      - .gitignore (node_modules/, dist/, .env)
+      - README.md with quickstart
+    agent: backend-developer
+    depends_on: [research]
+  - id: test
+    description: Verify build, lint, and test infrastructure work correctly
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Review project structure for completeness and convention compliance
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit scaffolded project to feat/vulcan-v1-provisioning
+    agent: backend-developer
+    depends_on: [review]
+
+context:
+  codebase: /Users/dostal/.minerva/runs/d3575841-c5e4-4edc-a922-5205476f0271/workspace
+  tech_stack:
+    languages: [TypeScript, JavaScript]
+    frameworks: [Node.js, Commander.js]
+    build_tools: [tsc]
+    package_managers: [npm]
+
+files_to_modify:
+  - file: package.json
+    change: Create with dependencies and scripts
+  - file: tsconfig.json
+    change: Create with strict TypeScript config
+  - file: src/cli/index.ts
+    change: Create CLI entry point stub
+  - file: .eslintrc.js
+    change: Create ESLint config
+  - file: .prettierrc
+    change: Create Prettier config
+  - file: vitest.config.ts
+    change: Create Vitest config
+
+cross_cutting:
+  - concern: documentation
+    action: "README.md with installation, build, and test commands"
+  - concern: secret-safety
+    action: ".gitignore includes .env, .vulcanrc with credentials"
+
+metric:
+  applies: false
+  justification: "Project scaffold story — no user-facing behavior to measure; tested by v-02 consuming the build output"
+
+risks:
+  - severity: low
+    description: Dependency version conflicts
+    mitigation: Use specific versions in package.json; test install on fresh clone
+
+references:
+  - path: .pHive/planning/architecture.md
+    relevant_excerpt: |
+      Tech Stack:
+      - Language: TypeScript 5.x
+      - Runtime: Node.js 20.x (LTS)
+      - CLI Framework: Commander.js
+      - Testing: Vitest
+      - Linter: ESLint + @typescript-eslint
+      - Formatter: Prettier

@@ -1,0 +1,63 @@
+id: p-04-setup-branding
+epic: vulcan-propagation-and-import
+title: Implement setup-branding provisioning step
+status: shipped
+shipped_at: "2026-09-11T04:46:54.652Z"
+release_id: vulcan-v0.3.0
+complexity: medium
+methodology: classic
+depends_on: [p-02-dispatch-and-defer]
+
+description: |
+  Dispatches /plugin-hive:brand-system as a task via dispatchAndDefer, using
+  its concept_directions output shape as the Consus decision's options. Same
+  dispatch-then-defer shape as resolve-name, different payload.
+
+acceptance_criteria:
+  - "Given a resolved repo, when setup-branding runs, then a brand-system task is dispatched and a Consus decision is filed with the brand-system skill's concept_directions shape as pending options"
+  - "Given setup-branding already ran (recorded in memory once p-09 lands), when provision re-runs, then setup-branding is skipped"
+  - "Given --no-brand is passed, when provision runs, then setup-branding is omitted from the plan entirely"
+
+steps:
+  - id: implement
+    description: |
+      Add 'setup-branding' step: dispatchAndDefer with taskBrief describing a
+      /plugin-hive:brand-system run for the resolved repo name/description,
+      decisionSpec options shaped to match concept_directions. Add --no-brand
+      opt-out flag.
+    agent: developer
+  - id: test
+    description: Unit tests for dispatch payload shape, --no-brand omission, and idempotent skip-if-already-run
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Review payload shape against brand-system's documented schema
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - file: lib/provision.mjs
+    change: Add setup-branding to the step switch
+  - file: test/provision.test.mjs
+    change: Extend with setup-branding cases
+
+cross_cutting:
+  - concern: idempotency
+    action: "Skip if already dispatched/resolved for this repo"
+  - concern: api-contract-validation
+    action: "decisionSpec options shape must match brand-system's concept_directions output documented in hive/references/brand-system-schema.yaml"
+
+metric:
+  applies: false
+  justification: "Thin dispatch-payload wrapper around p-02's already-measured dispatch.defer_success_rate; no independent success surface worth a second metric."
+
+references:
+  - path: .pHive/epics/vulcan-propagation-and-import/docs/design-discussion.md
+    relevant_excerpt: |
+      setup-branding — same dispatch-then-defer-to-Consus shape as
+      resolve-name... fires off /plugin-hive:brand-system as a dispatched
+      run... surface as a Consus decision for the operator to pick/refine.

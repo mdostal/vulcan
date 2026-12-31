@@ -1,0 +1,92 @@
+id: d-03-server-patch-routes
+epic: vulcan-brand-and-dashboard
+title: Add PATCH/config/profile routes to the local API server
+status: shipped
+shipped_at: "2026-09-11T19:40:36.515Z"
+release_id: vulcan-v0.5.0
+complexity: medium
+methodology: classic
+depends_on: []
+
+description: |
+  Extends server/index.mjs (shipped in vulcan-workspace-adapters) with the
+  write routes the dashboard's edit screens need. Same thin-routing
+  discipline as the existing routes — no business logic invented here, just
+  read/write wrappers around existing YAML files.
+
+acceptance_criteria:
+  - "Given PATCH /workspaces/:id {metadata: {description: 'new'}}, when called, then only the metadata.description field is updated — branding, vision, projects, and checklist are left untouched (partial merge, not replace)"
+  - "Given PATCH /workspaces/:id on an unknown id, when called, then 404 is returned"
+  - "Given GET /config, when called, then hive.config.yaml's parsed content is returned as JSON"
+  - "Given PATCH /config {...partial}, when called, then the file is updated with a partial merge, matching the workspace PATCH semantics"
+  - "Given GET /projects/:owner/:repo/profile, when called, then that repo's project-profile.yaml content is returned, or 404 if it doesn't exist locally"
+  - "Given PATCH /projects/:owner/:repo/profile, when called, then the file is updated with a partial merge"
+
+steps:
+  - id: research
+    description: Re-read server/index.mjs's existing routes and lib/workspace.mjs's entry shape to design the partial-merge PATCH semantics correctly
+    agent: researcher
+  - id: implement
+    description: |
+      Add lib/workspace.mjs a `patchWorkspace(manifestText, id, updates)`
+      pure function (partial deep-merge into metadata/branding/vision only —
+      never touches projects/checklist, which have their own dedicated
+      mutators already). Add the 6 routes above to server/index.mjs, each a
+      thin wrapper around this new function or plain fs read/write for the
+      config/profile files (js-yaml, matching existing conventions).
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: |
+      HTTP-level tests (Fastify inject(), matching the existing test/server/
+      conventions): partial-merge correctness for each PATCH route (assert
+      unspecified fields survive unchanged — this is the story's key risk
+      per structured-outline R-5); 404 on unknown workspace/missing profile
+      file; GET happy paths.
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Review specifically for accidental full-replace behavior anywhere a partial merge was intended
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - file: lib/workspace.mjs
+    change: Add patchWorkspace() partial-merge function
+  - file: server/index.mjs
+    change: Add PATCH /workspaces/:id, GET/PATCH /config, GET/PATCH /projects/:owner/:repo/profile
+  - file: test/server/patch-routes.test.mjs
+    change: Create HTTP-level tests (new file)
+  - file: test/workspace.test.mjs
+    change: Extend with patchWorkspace() tests
+
+cross_cutting:
+  - concern: idempotency
+    action: "PATCH with an empty body is a no-op, not an error or a field-clearing operation"
+  - concern: rollback-safety
+    action: "A failed write (e.g. malformed YAML result) does not leave the file half-written — write to a temp path and rename, matching the atomic-write pattern already used elsewhere in this codebase"
+
+metric:
+  applies: true
+  name: server.patch_field_isolation_rate
+  direction: up
+  unit: percentage
+  baseline: "0.00"
+  target: "1.00"
+  window: "this story's own test suite"
+  source:
+    kind: manual
+    ref: "reviewer checklist: every PATCH route's unspecified-fields-survive test"
+  verify_at: "integrate"
+  owner: reviewer
+
+references:
+  - path: .pHive/epics/vulcan-brand-and-dashboard/docs/structured-outline.md
+    relevant_excerpt: |
+      R-5: PATCH /workspaces/:id merge semantics could silently clobber
+      fields if not carefully scoped. Mitigation: explicit partial-merge
+      acceptance criteria; dedicated test for unspecified-fields-survive.

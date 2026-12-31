@@ -1,0 +1,57 @@
+id: vs-17-brand
+epic: vulcan-settings
+title: Brand, logo, motion and tokens of the app
+status: planned
+complexity: high
+methodology: classic
+depends_on: []
+owner_questions: []
+gated_on: []
+
+description: |
+  The full look, before any screen is built. In order: /plugin-hive:brand-system,
+  /plugin-hive:logo-exploration, the thirty judges (tools/brand-kit), the owner's pick, the
+  logo files, motion rules, /plugin-hive:design-system. Started by hand on 2026-12-28 on the
+  branch vulcan-settings-brand: read what is there and go on, do not start again.
+  The owner picks the logo. Nobody else does, and the picked shapes are never redrawn.
+
+acceptance_criteria:
+  - "Given brand-system.yaml, when read, then every role has a light and a dark value and every text pair is at least 4.5 to 1, every control outline at least 3 to 1"
+  - "Given the logo candidates, when the owner has picked one, then selected.yaml names it and .pHive/brand/logo/ has it in colour for light and dark, in one colour, as app icon, favicon and share picture, with USAGE.md"
+  - "Given motion.yaml, when read, then every movement has a trigger, a duration, what it means and what happens with less motion"
+  - "Given tokens.json and the css made from it, when scripts/verify runs, then it fails if they differ or a pair falls below its limit"
+  - "Given the docs site and src-tauri icons, when built, then they use the new logo and colours"
+  - "Given the mark, when put next to Vesta's lit V and Sosia's faces at 32 px, then nobody would mix them up"
+
+steps:
+  - id: research
+    description: Read ADR 0002, owner-questions.md (Answers), ui-notes.md and the brand files
+    agent: researcher
+  - id: implement
+    description: /plugin-hive:brand-system, /plugin-hive:logo-exploration, /plugin-hive:design-system
+    agent: ui-designer
+    depends_on: [research]
+  - id: test
+    description: Check every criterion with real output; scripts/verify
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Review against the criteria and the brand rules
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit, push and open the pull request to dev
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - .pHive/brand/
+  - branding/
+  - docs/styles.css
+  - docs/stylesheets/extra.css
+  - src-tauri/icons/
+  - scripts/verify
+
+metric:
+  applies: false
+  justification: The look itself; the numbers are in the criteria.

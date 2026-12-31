@@ -1,0 +1,82 @@
+id: d-09-brand-identity
+epic: vulcan-brand-and-dashboard
+title: Run the brand-system and logo-exploration pipeline
+status: shipped
+shipped_at: "2026-09-11T19:40:36.515Z"
+release_id: vulcan-v0.5.0
+complexity: medium
+methodology: classic
+depends_on: []
+
+description: |
+  Runs /plugin-hive:brand-system then /plugin-hive:logo-exploration against
+  Vulcan itself, producing the same artifact shape sibling god Consus
+  already has. Updates the existing GitHub Pages docs site to reflect the
+  approved brand. Independent of the front-end stories (d-01 through d-08) —
+  can execute in parallel with them.
+
+acceptance_criteria:
+  - "Given /plugin-hive:brand-system runs against Vulcan, when it completes, then .pHive/brand/brand-system.yaml exists with real color/typography/spacing decisions"
+  - "Given /plugin-hive:logo-exploration runs, when the openai-image MCP tool is available, then real logo concept images + .pHive/brand/logo-concepts.yaml are produced; when the tool is unavailable, then the skill degrades gracefully per its own documented contract (no hard failure blocking this story) and the story is marked deferred, not failed"
+  - "Given the brand pipeline output, when mirrored, then branding/ contains a human-browsable copy with a README explaining the split, matching Consus's own convention"
+  - "Given an approved brand, when docs/index.html and docs/styles.css are updated, then they reflect the new logo/colors, and the existing GitHub Pages site still builds/serves correctly"
+
+steps:
+  - id: dispatch-brand-system
+    description: Invoke /plugin-hive:brand-system against Vulcan (project name, description, existing docs/vision.md as input context)
+    agent: developer
+  - id: dispatch-logo-exploration
+    description: |
+      Invoke /plugin-hive:logo-exploration against the approved brand-system
+      output. If openai-image MCP is unavailable at execution time, capture
+      this explicitly and defer rather than blocking the rest of the epic —
+      re-run this step independently once the tool is available.
+    agent: developer
+    depends_on: [dispatch-brand-system]
+  - id: mirror-and-review
+    description: |
+      Mirror .pHive/brand/ output to a human-browsable branding/ directory
+      with a README (matching Consus's exact convention), then present for
+      operator approval/revision (matching how Consus's own logo concept
+      went through an explicit approval step).
+    agent: reviewer
+    depends_on: [dispatch-logo-exploration]
+  - id: update-docs-site
+    description: Update docs/index.html and docs/styles.css to reflect the approved brand
+    agent: developer
+    depends_on: [mirror-and-review]
+  - id: integrate
+    description: Commit and push
+    agent: developer
+    depends_on: [update-docs-site]
+
+files_to_modify:
+  - file: .pHive/brand/brand-system.yaml
+    change: Create brand-system output (new, via skill dispatch)
+  - file: .pHive/brand/logo-concepts.yaml
+    change: Create logo concepts (new, via skill dispatch — may be deferred if openai-image unavailable)
+  - file: branding/README.md
+    change: Create human-browsable brand mirror with explanation (new)
+  - file: docs/index.html
+    change: Update with approved brand
+  - file: docs/styles.css
+    change: Update with approved brand colors
+
+cross_cutting:
+  - concern: documentation
+    action: "branding/README.md explains the .pHive/brand/ vs branding/ split, matching Consus's own documented convention"
+
+metric:
+  applies: false
+  justification: "Skill-dispatch story producing design artifacts for human approval — no automated runtime behavior to measure; approval itself is the verification gate."
+
+risks:
+  - severity: medium
+    description: openai-image MCP tool was disconnected at planning time
+    mitigation: Story is independently re-runnable; the skill's own documented contract degrades gracefully on image-gen failure rather than hard-failing
+
+references:
+  - path: .pHive/epics/vulcan-brand-and-dashboard/docs/research-brief.md
+    relevant_excerpt: |
+      Only Consus has run a complete brand-system pipeline... Vulcan doing
+      this properly establishes, not copies, an ecosystem convention.

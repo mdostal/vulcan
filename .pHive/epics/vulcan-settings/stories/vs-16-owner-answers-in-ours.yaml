@@ -1,0 +1,54 @@
+id: vs-16-owner-answers-in-ours
+epic: vulcan-settings
+title: The owner's answers go into the set "ours"
+status: planned
+complexity: medium
+methodology: classic
+depends_on: [vs-11-fleet-parity-evidence]
+owner_questions: []
+gated_on: []
+
+description: |
+  Until vs-11, "ours" equals today's output. This story changes it on purpose, with the
+  answers of 2026-12-28 in owner-questions.md: when_python, programs_talk, ui_framework
+  (React with Vite, Next.js for heavier full apps, Tauri), local_store SQLite, other languages
+  allowed, memory Mnemosyne required, way of working hive plugin required, licence asked per
+  product.
+
+acceptance_criteria:
+  - "Given settings/ours.yaml, when read, then each answered layer has the owner's choice, its strictness and a why line, and licence stays not_chosen"
+  - "Given the rule file rendered from ours, when compared with the golden before this story, then only the lines of the answered layers differ, and the new golden is in the same pull request"
+  - "Given a fleet dry run, when compared with the one before, then the pull request lists every repo whose rule file would change and why; nothing is written to a repo by this story"
+  - "Given the plain set, when compared, then it has not changed"
+  - "Given scripts/verify, when run, then it passes"
+
+steps:
+  - id: research
+    description: Read ADR 0002, owner-questions.md (Answers), ui-notes.md and the brand files
+    agent: researcher
+  - id: implement
+    description: Change settings/ours.yaml and the sentence map, renew the goldens, run the fleet dry run
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: Check every criterion with real output; scripts/verify
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Review against the criteria and the brand rules
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit, push and open the pull request to dev
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - settings/ours.yaml
+  - lib/rules-text.mjs
+  - test/goldens/
+  - docs/settings.md
+
+metric:
+  applies: false
+  justification: A one-time change of defaults; proven by the goldens and the fleet dry run.

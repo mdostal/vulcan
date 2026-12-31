@@ -1,0 +1,72 @@
+id: vs-01-parity-goldens
+epic: vulcan-settings
+title: Pin today's output with recording fakes and goldens
+status: planned
+complexity: high
+methodology: classic
+depends_on: []
+owner_questions: []
+gated_on: []
+
+description: |
+  Before any default moves, record everything Vulcan produces today so every later
+  story can prove "ours" parity (design §5 Stage 1, grill H1). Extend the fake-binary
+  pattern from test/baseline-cli.test.mjs into recording fakes for gh, git and multica
+  that capture pushed file content (from the fake `git push`, not the working tree),
+  commit messages, branch names, PR titles and bodies, and the argv of every spawned
+  command. Run provision (incl. --kickoff and import paths), baseline, maintain, nurse
+  and fleet against fixture repos and check the results in as goldens. Moves no default.
+
+acceptance_criteria:
+  - "Given a clean dev checkout, when `node --test test/goldens.test.mjs` runs, then it passes and covers provision --kickoff, import, baseline --apply, maintain, nurse and fleet"
+  - "Given the recording fakes, when a command pushes to a meta repo or a temp clone outside the checkout, then the pushed file bytes, commit message, branch name and PR title/body are recorded in the golden"
+  - "Given each fixture state used by test/provision.test.mjs, when planProvision runs, then its [{step, why}] array is stored as a golden"
+  - "Given maintain and fleet reports, when stored, then each finding's blocking or advisory status is part of the golden"
+  - "Given the rule file, CLAUDE_MD_POINTER, MINIMAL_HIVE_CONFIG and the 13 hiveDefaults rows, when rendered today, then each is stored byte for byte"
+  - "Given the documented regenerate command, when run twice on the same commit, then the goldens are byte-identical, and the suite itself never regenerates them"
+  - "Given scripts/verify, when run, then it passes with the new tests included"
+
+steps:
+  - id: research
+    description: Inventory every write, push, PR and spawn site in provision, ways-of-working, fleet-baseline and maintain; read the fake PATH pattern in test/baseline-cli.test.mjs and test/helpers/
+    agent: researcher
+  - id: implement
+    description: Add test/helpers/recording-fakes.mjs (gh, git, multica fakes writing a JSONL record), fixture repos, test/goldens.test.mjs, test/fixtures/goldens/** and a regenerate script documented in the test header
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: Run the suite twice; confirm determinism (timestamps and temp paths normalised); run scripts/verify
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Check no output path is missed (meta repo, temp clones, PR text) and no production code changed
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push to the epic branch
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - test/helpers/recording-fakes.mjs
+  - test/goldens.test.mjs
+  - test/fixtures/goldens/
+  - test/fixtures/repos/
+
+cross_cutting:
+  - concern: idempotency
+    action: Goldens must be byte-identical across two regenerations; normalise timestamps and temp paths.
+  - concern: documentation
+    action: Document the regenerate command and when a golden update is allowed in the test header.
+
+metric:
+  applies: false
+  justification: Test-only harness with no user-facing behaviour; its value is measured by later stories staying byte-equal.
+
+references:
+  - path: .pHive/epics/vulcan-settings/docs/design-discussion.md
+    relevant_excerpt: "§5 Stage 1 parity goldens; §9 done-when #2 verification"
+  - path: test/baseline-cli.test.mjs
+    relevant_excerpt: "fake PATH binaries pattern to extend into recording fakes"
+  - path: lib/provision.mjs
+    relevant_excerpt: "planProvision :1526-1756 returns [{step, why}]"

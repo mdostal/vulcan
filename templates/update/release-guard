@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+# Stage the trusted prior release and its surface before running the gate.
+exec vulcan release-guard previous/release.json "${1:-release.json}" --extract

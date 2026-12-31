@@ -1,0 +1,71 @@
+id: p-08-vulcan-kickoff-command
+epic: vulcan-propagation-and-import
+title: Implement `vulcan kickoff` interactive north-star command
+status: shipped
+shipped_at: "2026-09-11T04:46:54.652Z"
+release_id: vulcan-v0.3.0
+complexity: medium
+methodology: classic
+depends_on: [p-07-setup-vision-scaffold]
+
+description: |
+  A new top-level CLI command (not a provision step) that runs the real,
+  interactive north-star questions against a repo's project-profile.yaml
+  scaffold, on the operator's own schedule.
+
+acceptance_criteria:
+  - "Given a repo with a pending (unknown-fields) project-profile.yaml, when `vulcan kickoff <repo>` runs, then it prompts for goal/audience/expected_scale/pain_points and writes the answers back"
+  - "Given a repo with no project-profile.yaml scaffold yet, when `vulcan kickoff <repo>` runs, then a clear error tells the operator to run provision/setup-vision first"
+  - "Given some fields already answered, when `vulcan kickoff <repo>` re-runs, then already-answered fields are shown and the operator can skip re-answering them"
+
+steps:
+  - id: research
+    description: Review /hive:kickoff's Phase 3b north-star question set and its persistence rules
+    agent: researcher
+  - id: implement
+    description: |
+      Add `vulcan kickoff <owner/repo>` to bin/vulcan.mjs: reads the target's
+      project-profile.yaml, prompts (via readline, no new dependency) for the
+      4 core north_star questions, writes answers back preserving 'unknown'
+      for skipped fields, matching hive/references Phase 3b persistence rules.
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: |
+      CLI-level tests: missing scaffold errors clearly; fresh scaffold prompts
+      all 4 fields; partially-answered scaffold shows existing answers and
+      allows skip.
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Review prompt UX and persistence-rule fidelity against the kickoff schema
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - file: bin/vulcan.mjs
+    change: Add `kickoff` subcommand
+  - file: lib/kickoff.mjs
+    change: Create north-star prompt + persistence logic (new file)
+  - file: test/kickoff.test.mjs
+    change: Create CLI-level tests (new file)
+
+cross_cutting:
+  - concern: idempotency
+    action: "Re-running preserves already-answered fields; only unknown fields are re-prompted"
+  - concern: documentation
+    action: "README documents `vulcan kickoff` alongside `provision`/`status`/`verify`/`import`"
+
+metric:
+  applies: false
+  justification: "Interactive CLI wrapper around an existing, already-documented question set (hive:kickoff Phase 3b) — no new decision logic to measure independently."
+
+references:
+  - path: .pHive/epics/vulcan-propagation-and-import/docs/horizontal-plan.md
+    relevant_excerpt: |
+      Layer 6: a new vulcan kickoff command (the real, interactive
+      north-star-questions step).
