@@ -1,0 +1,173 @@
+project_name: Vulcan
+type: greenfield
+discovered: "2026-07-27T12:05:00Z"
+source: "idea seed + greenfield kickoff; brownfield discovery backfill 2026-09-10 (code_quality, structure, architecture, conventions, test_infrastructure, ci_cd added)"
+
+ship_target:
+  kind: github-release
+  notes: "OSS provisioning framework for mdostal/vulcan"
+
+project_type: consumer-app
+has_ui: true
+
+integrations:
+  cli_tools:
+    codex:
+      path: /opt/homebrew/bin/codex
+      available: true
+    linearis:
+      available: false
+    frame0:
+      available: false
+    maestro:
+      available: false
+  mcp_servers: {}
+  vaults: {}
+
+tech_stack:
+  languages:
+    - TypeScript
+    - JavaScript
+  frameworks:
+    - Node.js
+    - Commander.js
+  build_tools:
+    - tsc
+    - vitest
+  package_managers:
+    - npm
+  versions:
+    node_engine: ">=20"
+    typescript_target: ES2022
+
+project_maturity: early_stage
+
+structure:
+  modules:
+    - name: bin
+      purpose: CLI entrypoint (active runtime path)
+      source: bin/vulcan.mjs
+    - name: lib
+      purpose: Provisioning core — plan/parse logic plus injectable-exec side effects (repo create, scaffold, registry updates)
+      source: lib/
+      tests: test/
+    - name: src
+      purpose: In-progress TypeScript rewrite (orchestrator plan model, CLI, integrations) — not yet wired to bin/lib
+      source: src/
+  entry_points:
+    - bin/vulcan.mjs
+
+architecture:
+  pattern: "CLI + injectable-executor core (plan/parse pure functions separated from side-effecting probeState/provision)"
+  di_framework: "manual (run() function injected into provision core for testability)"
+  state_management: "n/a (stateless CLI invocations; state lives in target repos + meta manifest)"
+  navigation: "Commander.js subcommands (provision, status, verify) today; a config/kickoff UI is planned (see operating_modes below) — not yet implemented"
+  data_layer: "Direct git/gh CLI calls + filesystem writes to a meta manifest (Dostal-Pantheon-Hive-v1/repos.yaml) and Multica workspace registry"
+  operating_modes:
+    standalone: >
+      Vulcan does not require Multica/Pantheon to function. In standalone mode it
+      fires directly — handling setup/discussion for things that haven't been
+      provisioned yet, without routing through a squad ticket.
+    pantheon_integrated: >
+      When run inside the Pantheon, Vulcan instead fires off a ticket aligned to
+      the right squad rather than acting directly, so provisioning goes through
+      normal squad routing.
+    defaults: >
+      Both modes share a default "fire off" setup: provisioning a repo comes with
+      a default bundle (skills/tools on top of the repo) and, by default, wires in
+      the hive plugin and its brand/design tooling. The initial design pass is
+      itself one of these default fire-off actions, not a separate manual step.
+    planned_ui: >
+      has_ui: true reflects a planned configuration UI (not yet built) for
+      kicking off, customizing, and changing these default setup/fire-off
+      flows — not a UI on top of the current CLI's provision/status/verify
+      commands.
+
+conventions:
+  naming: "kebab-case for provisioned repo/agent names, enforced via assertProvisionName regex"
+  file_organization: "pure logic at top of module, side-effecting executor at bottom (see lib/provision.mjs header comment)"
+  branching: "feat/<slug> branches merged to dev, promote.yml opens automated dev -> main/master PRs"
+  commit_messages: "conventional-ish prefixes observed: feat:, ci:, plan(<epic>):, grill(<epic>):"
+
+test_infrastructure:
+  unit:
+    framework: "node:test (node --test)"
+    location: test/*.test.mjs
+    count: "2 files (test/provision.test.mjs, test/capabilities.test.mjs)"
+    coverage_tool: none
+  integration:
+    framework: "same node:test files exercise provision/capabilities via injected run() fakes"
+    location: test/
+  e2e:
+    framework: none
+    location: ""
+    count: "0"
+  mocking: "injectable run() function (no mocking library) — side effects faked via passed-in callables"
+  test_commands:
+    - "npm test"
+
+ci_cd:
+  platform: GitHub Actions
+  workflows:
+    - ci.yml (shared Pantheon CI gate — auto-detects node/python/go, runs install+build+test on PRs into dev/main/master)
+    - promote.yml (auto-opens dev -> default-branch promotion PR on push to dev)
+  gating: "ci.yml is the PR gate; promote.yml deliberately does not auto-merge so CI always runs"
+
+documentation_found:
+  - path: README.md
+    content_summary: "Project overview for Vulcan (Builder god)"
+  - path: docs/north-star.md
+    content_summary: "North star / vision doc"
+  - path: .pHive/planning/
+    content_summary: "Greenfield planning artifacts: product-discovery-brief, product-brief, prd, architecture"
+  - path: .pHive/epics/
+    content_summary: "vulcan-v1-provisioning and vulcan-propagation-and-import epics with stories"
+
+existing_knowledge:
+  mcp_servers: []
+  existing_skills: []
+  existing_hooks:
+    - ".husky/pre-commit runs npx lint-staged"
+
+code_quality:
+  linters:
+    - name: eslint
+      config_path: .eslintrc.js
+      lint_command: "npx eslint ."
+      ecosystem: javascript
+  formatters:
+    - name: prettier
+      config_path: .prettierrc
+      lint_command: "npx prettier --check ."
+      ecosystem: javascript
+  pre_commit:
+    framework: husky
+    hooks:
+      - lint-staged
+  code_snippets:
+    - path: lib/provision.mjs
+      pattern: "pure-logic-then-executor"
+      annotation: "Parse/plan helpers (normalizeSlug, parseSlug, metaEntryYaml) at top are pure and unit-tested; side-effecting probeState/provision funnel every mutation through an injectable run() so tests can fake git/gh/multica calls."
+      lines: "1-42"
+    - path: bin/vulcan.mjs
+      pattern: "commander-cli-entrypoint"
+      annotation: "Active runtime CLI entrypoint wiring provision/status/verify subcommands to lib/."
+      lines: "1-40"
+    - path: src/orchestrator/index.ts
+      pattern: "typescript-plan-model"
+      annotation: "In-progress TS rewrite: typed ProvisionRequest/ProvisionPlan model with a fixed provisionSteps pipeline — not yet integrated with bin/lib runtime."
+      lines: "1-50"
+  test_first_signals:
+    co_located_tests: false
+    test_before_source: inconclusive
+    test_runner_in_precommit: false
+    bdd_keywords: false
+    test_absence: false
+
+north_star:
+  goal: "Eliminate 'story built in wrong repo' bugs by providing deterministic, atomic provisioning of gods/plugins with hard-locked routing"
+  audience: "Pantheon developers creating new gods/plugins/tools; meta-team managing ecosystem consistency"
+  expected_scale: "Low frequency (new gods created ~monthly); high reliability requirement (zero orphaned resources)"
+  pain_points: "Manual multi-system wiring is error-prone; ad-hoc repo creation causes drift; no enforcement of ticket-area to repo binding"
+  success: "100% of new gods provisioned through Vulcan with zero manual wiring; rollback works correctly on any failure"
+  avoid: "Over-engineering for multi-tenant use cases in v1; skipping rollback testing; hardcoding secrets"

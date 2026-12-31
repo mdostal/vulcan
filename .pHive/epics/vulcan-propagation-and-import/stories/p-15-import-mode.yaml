@@ -1,0 +1,94 @@
+id: p-15-import-mode
+epic: vulcan-propagation-and-import
+title: Implement `vulcan import` command with verify-only preview
+status: shipped
+shipped_at: "2026-09-11T04:46:54.652Z"
+release_id: vulcan-v0.3.0
+complexity: high
+methodology: classic
+depends_on: [p-10-link-pantheon-repos, p-11-register-gods-yaml, p-12-create-multica-project, p-13-register-mnemosyne-scope, p-14-create-dispatch-agent]
+
+description: |
+  vulcan import <owner/repo> reuses the same probeState/planProvision
+  gap-detection (now covering all 10 new items from this epic, plus v1's
+  original 5) to bring an ALREADY-EXISTING repo to the same end state safely.
+  Import-specific guards: --no-seed/--no-seed-dev defaults (existing repos
+  already have real branches) and --verify-only (a JSON report of what's
+  missing/misconfigured, written to a file, before any mutation).
+
+acceptance_criteria:
+  - "Given an existing repo with some but not all checklist items already satisfied, when `vulcan import <owner/repo>` runs, then only the missing items are planned and executed (full gap-detection reuse)"
+  - "Given `vulcan import <owner/repo> --verify-only`, when it runs, then a JSON report of missing/misconfigured items is written to a file and NO mutation occurs"
+  - "Given an existing repo, when import runs without explicit overrides, then seed-default-branch and seed-dev-branch are skipped by default (--no-seed/--no-seed-dev), not just skipped-because-already-present"
+  - "Given a repo where a Multica project/gods.yaml entry already exists (registered outside Vulcan), when import runs, then it detects and skips those items rather than duplicating them (R-4 from structured outline)"
+
+steps:
+  - id: research
+    description: Confirm probeState()/planProvision() now cover every item from this epic (p-03 through p-14) plus v1's original 5, with no gaps
+    agent: researcher
+  - id: implement
+    description: |
+      Add `vulcan import <owner/repo>` to bin/vulcan.mjs: calls
+      probeState()/planProvision() with --no-seed/--no-seed-dev defaults
+      applied automatically (overridable), and --verify-only writing the
+      plan (not executing it) to a JSON file.
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: |
+      CLI + unit tests: partial-existing-repo import only plans gaps;
+      --verify-only produces the report file with zero mutation (assert no
+      run() calls with side-effecting verbs were made); default seed-skip
+      behavior; duplicate-detection for pre-existing Multica project/gods.yaml
+      entries.
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Review that --verify-only truly performs zero mutation across every one of the 15 checklist items, not just the ones explicitly tested
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - file: bin/vulcan.mjs
+    change: Add `import` subcommand with --verify-only, --no-seed, --no-seed-dev flags
+  - file: lib/provision.mjs
+    change: Ensure planProvision() supports a dry-run/verify-only mode covering every step
+  - file: test/provision.e2e.test.mjs
+    change: Extend with an import-mode e2e scenario against a fake partially-provisioned repo
+
+cross_cutting:
+  - concern: idempotency
+    action: "This story's entire acceptance criteria IS the idempotency/duplicate-prevention property (R-4) — the capstone test of everything p-01 through p-14 built"
+  - concern: documentation
+    action: "README documents `vulcan import` alongside `provision`, including the --verify-only safe-preview workflow as the documented first command for any real existing repo"
+
+metric:
+  applies: true
+  name: import.verify_only_zero_mutation_rate
+  direction: up
+  unit: percentage
+  baseline: "0.00"
+  target: "1.00"
+  window: "all --verify-only invocations in e2e tests"
+  source:
+    kind: events
+    ref: ".pHive/metrics/events/import-*.jsonl"
+  verify_at: "integrate"
+  owner: tester
+
+risks:
+  - severity: high
+    description: This is the capstone story — a bug here means the epic's core safety promise (safe to run against real existing repos without duplicating state) doesn't actually hold
+    mitigation: e2e test coverage against fakes representing every combination of already-done/missing/pending-decision state across all 15 checklist items
+
+references:
+  - path: .pHive/epics/vulcan-propagation-and-import/docs/vertical-plan.md
+    relevant_excerpt: |
+      Slice 5 (capstone): vulcan import <owner/repo>, built on slices 1-4's
+      now-complete probeState() coverage, plus import-specific guards... the
+      operator's full original ask, both new and existing repos reaching the
+      same complete end state, with a safe, reviewable preview path.

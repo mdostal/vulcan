@@ -1,0 +1,51 @@
+id: vs-20-look-judged
+epic: vulcan-settings
+title: The built app is judged and polished
+status: planned
+complexity: medium
+methodology: classic
+depends_on: [vs-13-settings-screen-read-edit, vs-14-set-picker-and-walk-screen, vs-15-differences-screen]
+owner_questions: []
+gated_on: []
+
+description: |
+  /plugin-hive:visual-qa compares the built screens with the drawings, Ariadne crawls the
+  running app in light and dark, /plugin-hive:polish-audit looks at motion and finish. What
+  they find is fixed here or filed.
+
+acceptance_criteria:
+  - "Given the running app, when visual-qa compares it with vs-18, then every difference is fixed or has a written reason"
+  - "Given Ariadne on the running app in light and dark, when run, then no finding of contrast or motion is open"
+  - "Given polish-audit, when run, then each point is done or filed as a ticket"
+  - "Given the README and docs, when read, then they show the new screens"
+
+steps:
+  - id: research
+    description: Read ADR 0002, owner-questions.md (Answers), ui-notes.md and the brand files
+    agent: researcher
+  - id: implement
+    description: /plugin-hive:visual-qa, /plugin-hive:polish-audit and Ariadne
+    agent: ui-designer
+    depends_on: [research]
+  - id: test
+    description: Check every criterion with real output; scripts/verify
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Review against the criteria and the brand rules
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit, push and open the pull request to dev
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - web/src/
+  - .pHive/audits/
+  - README.md
+  - docs/
+
+metric:
+  applies: false
+  justification: A judgement of what is there; its reports are the evidence.

@@ -1,0 +1,1542 @@
+[
+  {
+    "state": {
+      "repoExists": false,
+      "hasDefaultBranch": false,
+      "hasDevBranch": false,
+      "hasBranchPolicy": false,
+      "hasLocalCheckout": false,
+      "hasVisionScaffold": false,
+      "inMulticaRegistry": false,
+      "inMeta": false
+    },
+    "plan": [
+      {
+        "step": "create-github-repo",
+        "why": "repo missing on GitHub"
+      },
+      {
+        "step": "seed-default-branch",
+        "why": "repo empty — agent PRs need a base branch"
+      },
+      {
+        "step": "seed-dev-branch",
+        "why": "dev integration branch not yet created off main"
+      },
+      {
+        "step": "clone-local",
+        "why": "no local checkout at code root"
+      },
+      {
+        "step": "scaffold-update-contract",
+        "why": "propose self-update files on the working branch"
+      },
+      {
+        "step": "configure-branch-policy",
+        "why": "merge-button settings not yet enforced (dev/main convention)"
+      },
+      {
+        "step": "register-multica",
+        "why": "not in workspace repo registry"
+      },
+      {
+        "step": "record-meta",
+        "why": "not in Dostal-Pantheon-Hive-v1/repos.yaml"
+      },
+      {
+        "step": "setup-branding",
+        "why": "brand identity not yet established"
+      },
+      {
+        "step": "setup-vision",
+        "why": "no project-profile.yaml scaffold yet (structure only — real content via `vulcan kickoff`)"
+      },
+      {
+        "step": "plan-product-ui",
+        "why": "new product with no declared UI: file a UI planning ticket, not code"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": true,
+      "hasDefaultBranch": true,
+      "hasDevBranch": true,
+      "hasBranchPolicy": true,
+      "hasLocalCheckout": true,
+      "hasVisionScaffold": true,
+      "inMulticaRegistry": true,
+      "inMeta": true
+    },
+    "plan": [
+      {
+        "step": "fetch-local",
+        "why": "refresh existing local checkout"
+      },
+      {
+        "step": "setup-branding",
+        "why": "brand identity not yet established"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": true,
+      "hasDefaultBranch": false,
+      "hasDevBranch": false,
+      "hasBranchPolicy": false,
+      "hasLocalCheckout": false,
+      "hasVisionScaffold": false,
+      "inMulticaRegistry": false,
+      "inMeta": false
+    },
+    "plan": [
+      {
+        "step": "seed-default-branch",
+        "why": "repo empty — agent PRs need a base branch"
+      },
+      {
+        "step": "seed-dev-branch",
+        "why": "dev integration branch not yet created off main"
+      },
+      {
+        "step": "clone-local",
+        "why": "no local checkout at code root"
+      },
+      {
+        "step": "scaffold-update-contract",
+        "why": "propose self-update files on the working branch"
+      },
+      {
+        "step": "configure-branch-policy",
+        "why": "merge-button settings not yet enforced (dev/main convention)"
+      },
+      {
+        "step": "register-multica",
+        "why": "not in workspace repo registry"
+      },
+      {
+        "step": "record-meta",
+        "why": "not in Dostal-Pantheon-Hive-v1/repos.yaml"
+      },
+      {
+        "step": "setup-branding",
+        "why": "brand identity not yet established"
+      },
+      {
+        "step": "setup-vision",
+        "why": "no project-profile.yaml scaffold yet (structure only — real content via `vulcan kickoff`)"
+      },
+      {
+        "step": "plan-product-ui",
+        "why": "new product with no declared UI: file a UI planning ticket, not code"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": true,
+      "hasDefaultBranch": false,
+      "hasDevBranch": false,
+      "hasBranchPolicy": true,
+      "hasLocalCheckout": true,
+      "hasVisionScaffold": true,
+      "inMulticaRegistry": false,
+      "inMeta": true
+    },
+    "opts": {
+      "noSeed": true
+    },
+    "plan": [
+      {
+        "step": "fetch-local",
+        "why": "refresh existing local checkout"
+      },
+      {
+        "step": "register-multica",
+        "why": "not in workspace repo registry"
+      },
+      {
+        "step": "setup-branding",
+        "why": "brand identity not yet established"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": true,
+      "hasDefaultBranch": true,
+      "hasDevBranch": true,
+      "hasBranchPolicy": true,
+      "hasLocalCheckout": true,
+      "hasVisionScaffold": true,
+      "inMulticaRegistry": true,
+      "inMeta": true
+    },
+    "opts": {
+      "kickoff": true
+    },
+    "plan": [
+      {
+        "step": "fetch-local",
+        "why": "refresh existing local checkout"
+      },
+      {
+        "step": "setup-branding",
+        "why": "brand identity not yet established"
+      },
+      {
+        "step": "hive-wiring",
+        "why": "kickoff + multica-init requested"
+      },
+      {
+        "step": "story-tickets",
+        "why": "kickoff: file .pHive stories as Multica tickets"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": true,
+      "hasDefaultBranch": false,
+      "hasDevBranch": false,
+      "hasLocalCheckout": true,
+      "inMulticaRegistry": true,
+      "inMeta": true
+    },
+    "plan": [
+      {
+        "step": "seed-default-branch",
+        "why": "repo empty — agent PRs need a base branch"
+      },
+      {
+        "step": "seed-dev-branch",
+        "why": "dev integration branch not yet created off main"
+      },
+      {
+        "step": "fetch-local",
+        "why": "refresh existing local checkout"
+      },
+      {
+        "step": "scaffold-update-contract",
+        "why": "propose self-update files on the working branch"
+      },
+      {
+        "step": "configure-branch-policy",
+        "why": "merge-button settings not yet enforced (dev/main convention)"
+      },
+      {
+        "step": "setup-branding",
+        "why": "brand identity not yet established"
+      },
+      {
+        "step": "setup-vision",
+        "why": "no project-profile.yaml scaffold yet (structure only — real content via `vulcan kickoff`)"
+      },
+      {
+        "step": "plan-product-ui",
+        "why": "new product with no declared UI: file a UI planning ticket, not code"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": true,
+      "hasDefaultBranch": true,
+      "hasDevBranch": false,
+      "hasBranchPolicy": true,
+      "hasLocalCheckout": true,
+      "hasVisionScaffold": true,
+      "inMulticaRegistry": true,
+      "inMeta": true
+    },
+    "opts": {
+      "noBrand": true
+    },
+    "plan": [
+      {
+        "step": "seed-dev-branch",
+        "why": "dev integration branch not yet created off main"
+      },
+      {
+        "step": "fetch-local",
+        "why": "refresh existing local checkout"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": true,
+      "hasDefaultBranch": true,
+      "hasDevBranch": true,
+      "hasBranchPolicy": true,
+      "hasLocalCheckout": true,
+      "hasVisionScaffold": true,
+      "inMulticaRegistry": true,
+      "inMeta": true
+    },
+    "opts": {
+      "noBrand": true
+    },
+    "plan": [
+      {
+        "step": "fetch-local",
+        "why": "refresh existing local checkout"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": true,
+      "hasDefaultBranch": true,
+      "hasDevBranch": true,
+      "hasLocalCheckout": true,
+      "inMulticaRegistry": true,
+      "inMeta": true
+    },
+    "plan": [
+      {
+        "step": "fetch-local",
+        "why": "refresh existing local checkout"
+      },
+      {
+        "step": "configure-branch-policy",
+        "why": "merge-button settings not yet enforced (dev/main convention)"
+      },
+      {
+        "step": "setup-branding",
+        "why": "brand identity not yet established"
+      },
+      {
+        "step": "setup-vision",
+        "why": "no project-profile.yaml scaffold yet (structure only — real content via `vulcan kickoff`)"
+      },
+      {
+        "step": "plan-product-ui",
+        "why": "new product with no declared UI: file a UI planning ticket, not code"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": true,
+      "hasDefaultBranch": true,
+      "hasDevBranch": true,
+      "hasBranchPolicy": true,
+      "hasLocalCheckout": true,
+      "hasVisionScaffold": true,
+      "inMulticaRegistry": true,
+      "inMeta": true,
+      "hasBranding": true
+    },
+    "plan": [
+      {
+        "step": "fetch-local",
+        "why": "refresh existing local checkout"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": true,
+      "hasDefaultBranch": true,
+      "hasDevBranch": true,
+      "hasBranchPolicy": false,
+      "hasLocalCheckout": true,
+      "hasVisionScaffold": true,
+      "inMulticaRegistry": true,
+      "inMeta": true
+    },
+    "opts": {
+      "noBrand": true
+    },
+    "plan": [
+      {
+        "step": "fetch-local",
+        "why": "refresh existing local checkout"
+      },
+      {
+        "step": "configure-branch-policy",
+        "why": "merge-button settings not yet enforced (dev/main convention)"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": true,
+      "hasDefaultBranch": true,
+      "hasDevBranch": true,
+      "hasBranchPolicy": false,
+      "hasLocalCheckout": false,
+      "hasVisionScaffold": true,
+      "inMulticaRegistry": true,
+      "inMeta": true
+    },
+    "opts": {
+      "noBrand": true
+    },
+    "plan": [
+      {
+        "step": "clone-local",
+        "why": "no local checkout at code root"
+      },
+      {
+        "step": "configure-branch-policy",
+        "why": "merge-button settings not yet enforced (dev/main convention)"
+      }
+    ]
+  },
+  {
+    "opts": {},
+    "plan": [
+      {
+        "step": "resolve-name",
+        "why": "no --name supplied — dispatching a naming decision"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": true,
+      "hasDefaultBranch": true,
+      "hasDevBranch": true,
+      "hasBranchPolicy": true,
+      "hasLocalCheckout": true,
+      "hasVisionScaffold": false,
+      "inMulticaRegistry": true,
+      "inMeta": true
+    },
+    "opts": {
+      "noBrand": true
+    },
+    "plan": [
+      {
+        "step": "fetch-local",
+        "why": "refresh existing local checkout"
+      },
+      {
+        "step": "setup-vision",
+        "why": "no project-profile.yaml scaffold yet (structure only — real content via `vulcan kickoff`)"
+      },
+      {
+        "step": "plan-product-ui",
+        "why": "new product with no declared UI: file a UI planning ticket, not code"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": true,
+      "hasDefaultBranch": true,
+      "hasDevBranch": true,
+      "hasBranchPolicy": true,
+      "hasLocalCheckout": false,
+      "hasVisionScaffold": false,
+      "inMulticaRegistry": true,
+      "inMeta": true
+    },
+    "opts": {
+      "noBrand": true
+    },
+    "plan": [
+      {
+        "step": "clone-local",
+        "why": "no local checkout at code root"
+      },
+      {
+        "step": "setup-vision",
+        "why": "no project-profile.yaml scaffold yet (structure only — real content via `vulcan kickoff`)"
+      },
+      {
+        "step": "plan-product-ui",
+        "why": "new product with no declared UI: file a UI planning ticket, not code"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": false,
+      "hasDefaultBranch": false,
+      "hasDevBranch": false,
+      "hasBranchPolicy": false,
+      "hasLocalCheckout": false,
+      "hasVisionScaffold": false,
+      "inMulticaRegistry": false,
+      "inMeta": false
+    },
+    "opts": {
+      "noBrand": true
+    },
+    "plan": [
+      {
+        "step": "create-github-repo",
+        "why": "repo missing on GitHub"
+      },
+      {
+        "step": "seed-default-branch",
+        "why": "repo empty — agent PRs need a base branch"
+      },
+      {
+        "step": "seed-dev-branch",
+        "why": "dev integration branch not yet created off main"
+      },
+      {
+        "step": "clone-local",
+        "why": "no local checkout at code root"
+      },
+      {
+        "step": "scaffold-update-contract",
+        "why": "propose self-update files on the working branch"
+      },
+      {
+        "step": "configure-branch-policy",
+        "why": "merge-button settings not yet enforced (dev/main convention)"
+      },
+      {
+        "step": "register-multica",
+        "why": "not in workspace repo registry"
+      },
+      {
+        "step": "record-meta",
+        "why": "not in Dostal-Pantheon-Hive-v1/repos.yaml"
+      },
+      {
+        "step": "setup-vision",
+        "why": "no project-profile.yaml scaffold yet (structure only — real content via `vulcan kickoff`)"
+      },
+      {
+        "step": "plan-product-ui",
+        "why": "new product with no declared UI: file a UI planning ticket, not code"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": false,
+      "hasDefaultBranch": false,
+      "hasDevBranch": false,
+      "hasBranchPolicy": false,
+      "hasLocalCheckout": false,
+      "hasVisionScaffold": false,
+      "inMulticaRegistry": false,
+      "inMeta": false,
+      "hasUiPlan": true
+    },
+    "opts": {
+      "noBrand": true
+    },
+    "plan": [
+      {
+        "step": "create-github-repo",
+        "why": "repo missing on GitHub"
+      },
+      {
+        "step": "seed-default-branch",
+        "why": "repo empty — agent PRs need a base branch"
+      },
+      {
+        "step": "seed-dev-branch",
+        "why": "dev integration branch not yet created off main"
+      },
+      {
+        "step": "clone-local",
+        "why": "no local checkout at code root"
+      },
+      {
+        "step": "scaffold-update-contract",
+        "why": "propose self-update files on the working branch"
+      },
+      {
+        "step": "configure-branch-policy",
+        "why": "merge-button settings not yet enforced (dev/main convention)"
+      },
+      {
+        "step": "register-multica",
+        "why": "not in workspace repo registry"
+      },
+      {
+        "step": "record-meta",
+        "why": "not in Dostal-Pantheon-Hive-v1/repos.yaml"
+      },
+      {
+        "step": "setup-vision",
+        "why": "no project-profile.yaml scaffold yet (structure only — real content via `vulcan kickoff`)"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": false,
+      "hasDefaultBranch": false,
+      "hasDevBranch": false,
+      "hasBranchPolicy": false,
+      "hasLocalCheckout": false,
+      "hasVisionScaffold": false,
+      "inMulticaRegistry": false,
+      "inMeta": false
+    },
+    "opts": {
+      "noBrand": true,
+      "noUiPlan": true
+    },
+    "plan": [
+      {
+        "step": "create-github-repo",
+        "why": "repo missing on GitHub"
+      },
+      {
+        "step": "seed-default-branch",
+        "why": "repo empty — agent PRs need a base branch"
+      },
+      {
+        "step": "seed-dev-branch",
+        "why": "dev integration branch not yet created off main"
+      },
+      {
+        "step": "clone-local",
+        "why": "no local checkout at code root"
+      },
+      {
+        "step": "scaffold-update-contract",
+        "why": "propose self-update files on the working branch"
+      },
+      {
+        "step": "configure-branch-policy",
+        "why": "merge-button settings not yet enforced (dev/main convention)"
+      },
+      {
+        "step": "register-multica",
+        "why": "not in workspace repo registry"
+      },
+      {
+        "step": "record-meta",
+        "why": "not in Dostal-Pantheon-Hive-v1/repos.yaml"
+      },
+      {
+        "step": "setup-vision",
+        "why": "no project-profile.yaml scaffold yet (structure only — real content via `vulcan kickoff`)"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": true,
+      "hasDefaultBranch": true,
+      "hasDevBranch": false,
+      "hasBranchPolicy": false,
+      "hasLocalCheckout": true,
+      "hasVisionScaffold": true,
+      "inMulticaRegistry": false,
+      "inMeta": false
+    },
+    "opts": {
+      "noBrand": true
+    },
+    "plan": [
+      {
+        "step": "seed-dev-branch",
+        "why": "dev integration branch not yet created off main"
+      },
+      {
+        "step": "fetch-local",
+        "why": "refresh existing local checkout"
+      },
+      {
+        "step": "configure-branch-policy",
+        "why": "merge-button settings not yet enforced (dev/main convention)"
+      },
+      {
+        "step": "register-multica",
+        "why": "not in workspace repo registry"
+      },
+      {
+        "step": "record-meta",
+        "why": "not in Dostal-Pantheon-Hive-v1/repos.yaml"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": true,
+      "hasDefaultBranch": true,
+      "hasDevBranch": true,
+      "hasBranchPolicy": true,
+      "hasLocalCheckout": true,
+      "hasVisionScaffold": true,
+      "inMulticaRegistry": true,
+      "inMeta": true,
+      "hasGodsYamlEntry": true,
+      "hasGateSteps": true,
+      "hasMulticaProject": true,
+      "hasMnemosyneScope": true,
+      "hasDispatchAgent": true,
+      "hasPantheonLink": false,
+      "hasPantheonLinkConflict": false
+    },
+    "opts": {
+      "noBrand": true
+    },
+    "plan": [
+      {
+        "step": "fetch-local",
+        "why": "refresh existing local checkout"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": true,
+      "hasDefaultBranch": true,
+      "hasDevBranch": true,
+      "hasBranchPolicy": true,
+      "hasLocalCheckout": true,
+      "hasVisionScaffold": true,
+      "inMulticaRegistry": true,
+      "inMeta": true,
+      "hasGodsYamlEntry": true,
+      "hasGateSteps": true,
+      "hasMulticaProject": true,
+      "hasMnemosyneScope": true,
+      "hasDispatchAgent": true,
+      "hasPantheonLink": false,
+      "hasPantheonLinkConflict": false
+    },
+    "opts": {
+      "noBrand": true,
+      "pantheonHome": "/tmp/pantheon-home"
+    },
+    "plan": [
+      {
+        "step": "fetch-local",
+        "why": "refresh existing local checkout"
+      },
+      {
+        "step": "link-pantheon-repos",
+        "why": "local checkout not yet symlinked into pantheon-v2 shared repos dir"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": true,
+      "hasDefaultBranch": true,
+      "hasDevBranch": true,
+      "hasBranchPolicy": true,
+      "hasLocalCheckout": true,
+      "hasVisionScaffold": true,
+      "inMulticaRegistry": true,
+      "inMeta": true,
+      "hasGodsYamlEntry": true,
+      "hasGateSteps": true,
+      "hasMulticaProject": true,
+      "hasMnemosyneScope": true,
+      "hasDispatchAgent": true,
+      "hasPantheonLink": true,
+      "hasPantheonLinkConflict": false
+    },
+    "opts": {
+      "noBrand": true,
+      "pantheonHome": "/tmp/pantheon-home"
+    },
+    "plan": [
+      {
+        "step": "fetch-local",
+        "why": "refresh existing local checkout"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": true,
+      "hasDefaultBranch": true,
+      "hasDevBranch": true,
+      "hasBranchPolicy": true,
+      "hasLocalCheckout": true,
+      "hasVisionScaffold": true,
+      "inMulticaRegistry": true,
+      "inMeta": true,
+      "hasGodsYamlEntry": true,
+      "hasGateSteps": true,
+      "hasMulticaProject": true,
+      "hasMnemosyneScope": true,
+      "hasDispatchAgent": true,
+      "hasPantheonLink": false,
+      "hasPantheonLinkConflict": true
+    },
+    "opts": {
+      "noBrand": true,
+      "pantheonHome": "/tmp/pantheon-home"
+    },
+    "plan": [
+      {
+        "step": "fetch-local",
+        "why": "refresh existing local checkout"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": true,
+      "hasDefaultBranch": true,
+      "hasDevBranch": true,
+      "hasBranchPolicy": true,
+      "hasLocalCheckout": true,
+      "hasVisionScaffold": true,
+      "inMulticaRegistry": true,
+      "inMeta": true,
+      "hasGodsYamlEntry": false,
+      "hasGateSteps": true,
+      "hasMulticaProject": true,
+      "hasMnemosyneScope": true,
+      "hasDispatchAgent": true,
+      "hasPantheonLink": true
+    },
+    "opts": {
+      "noBrand": true
+    },
+    "plan": [
+      {
+        "step": "fetch-local",
+        "why": "refresh existing local checkout"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": true,
+      "hasDefaultBranch": true,
+      "hasDevBranch": true,
+      "hasBranchPolicy": true,
+      "hasLocalCheckout": true,
+      "hasVisionScaffold": true,
+      "inMulticaRegistry": true,
+      "inMeta": true,
+      "hasGodsYamlEntry": false,
+      "hasGateSteps": true,
+      "hasMulticaProject": true,
+      "hasMnemosyneScope": true,
+      "hasDispatchAgent": true,
+      "hasPantheonLink": true
+    },
+    "opts": {
+      "noBrand": true,
+      "pantheonHome": "/tmp/pantheon-home"
+    },
+    "plan": [
+      {
+        "step": "fetch-local",
+        "why": "refresh existing local checkout"
+      },
+      {
+        "step": "register-gods-yaml",
+        "why": "repo not yet registered in pantheon-v2 gods.yaml (opens a cross-repo PR)"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": true,
+      "hasDefaultBranch": true,
+      "hasDevBranch": true,
+      "hasBranchPolicy": true,
+      "hasLocalCheckout": true,
+      "hasVisionScaffold": true,
+      "inMulticaRegistry": true,
+      "inMeta": true,
+      "hasGodsYamlEntry": true,
+      "hasGateSteps": true,
+      "hasMulticaProject": true,
+      "hasMnemosyneScope": true,
+      "hasDispatchAgent": true,
+      "hasPantheonLink": true
+    },
+    "opts": {
+      "noBrand": true,
+      "pantheonHome": "/tmp/pantheon-home"
+    },
+    "plan": [
+      {
+        "step": "fetch-local",
+        "why": "refresh existing local checkout"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": true,
+      "hasDefaultBranch": true,
+      "hasDevBranch": true,
+      "hasBranchPolicy": true,
+      "hasLocalCheckout": true,
+      "hasVisionScaffold": true,
+      "inMulticaRegistry": true,
+      "inMeta": true,
+      "hasGodsYamlEntry": true,
+      "hasGateSteps": true,
+      "hasMulticaProject": false,
+      "hasMnemosyneScope": true,
+      "hasDispatchAgent": true
+    },
+    "opts": {
+      "noBrand": true
+    },
+    "plan": [
+      {
+        "step": "fetch-local",
+        "why": "refresh existing local checkout"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": true,
+      "hasDefaultBranch": true,
+      "hasDevBranch": true,
+      "hasBranchPolicy": true,
+      "hasLocalCheckout": true,
+      "hasVisionScaffold": true,
+      "inMulticaRegistry": true,
+      "inMeta": true,
+      "hasGodsYamlEntry": true,
+      "hasGateSteps": true,
+      "hasMulticaProject": false,
+      "hasMnemosyneScope": true,
+      "hasDispatchAgent": true,
+      "hasPantheonLink": true
+    },
+    "opts": {
+      "noBrand": true,
+      "pantheonHome": "/tmp/pantheon-home"
+    },
+    "plan": [
+      {
+        "step": "fetch-local",
+        "why": "refresh existing local checkout"
+      },
+      {
+        "step": "create-multica-project",
+        "why": "no per-god Multica project yet (distinct from the generic repo registry)"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": true,
+      "hasDefaultBranch": true,
+      "hasDevBranch": true,
+      "hasBranchPolicy": true,
+      "hasLocalCheckout": true,
+      "hasVisionScaffold": true,
+      "inMulticaRegistry": true,
+      "inMeta": true,
+      "hasGodsYamlEntry": true,
+      "hasGateSteps": true,
+      "hasMulticaProject": true,
+      "hasMnemosyneScope": false,
+      "hasDispatchAgent": true
+    },
+    "opts": {
+      "noBrand": true
+    },
+    "plan": [
+      {
+        "step": "fetch-local",
+        "why": "refresh existing local checkout"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": true,
+      "hasDefaultBranch": true,
+      "hasDevBranch": true,
+      "hasBranchPolicy": true,
+      "hasLocalCheckout": true,
+      "hasVisionScaffold": true,
+      "inMulticaRegistry": true,
+      "inMeta": true,
+      "hasGodsYamlEntry": true,
+      "hasGateSteps": true,
+      "hasMulticaProject": true,
+      "hasMnemosyneScope": false,
+      "hasDispatchAgent": true,
+      "hasPantheonLink": true
+    },
+    "opts": {
+      "noBrand": true,
+      "pantheonHome": "/tmp/pantheon-home"
+    },
+    "plan": [
+      {
+        "step": "fetch-local",
+        "why": "refresh existing local checkout"
+      },
+      {
+        "step": "register-mnemosyne-scope",
+        "why": "repo not yet registered as a Mnemosyne scope (POST /lanes)"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": true,
+      "hasDefaultBranch": true,
+      "hasDevBranch": true,
+      "hasBranchPolicy": true,
+      "hasLocalCheckout": true,
+      "hasVisionScaffold": true,
+      "inMulticaRegistry": true,
+      "inMeta": true,
+      "hasGodsYamlEntry": true,
+      "hasGateSteps": true,
+      "hasMulticaProject": true,
+      "hasMnemosyneScope": true,
+      "hasDispatchAgent": false
+    },
+    "opts": {
+      "noBrand": true
+    },
+    "plan": [
+      {
+        "step": "fetch-local",
+        "why": "refresh existing local checkout"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": true,
+      "hasDefaultBranch": true,
+      "hasDevBranch": true,
+      "hasBranchPolicy": true,
+      "hasLocalCheckout": true,
+      "hasVisionScaffold": true,
+      "inMulticaRegistry": true,
+      "inMeta": true,
+      "hasGodsYamlEntry": true,
+      "hasGateSteps": true,
+      "hasMulticaProject": false,
+      "hasMnemosyneScope": true,
+      "hasDispatchAgent": false
+    },
+    "opts": {
+      "noBrand": true
+    },
+    "plan": [
+      {
+        "step": "fetch-local",
+        "why": "refresh existing local checkout"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": true,
+      "hasDefaultBranch": true,
+      "hasDevBranch": true,
+      "hasBranchPolicy": true,
+      "hasLocalCheckout": true,
+      "hasVisionScaffold": true,
+      "inMulticaRegistry": true,
+      "inMeta": true,
+      "hasGodsYamlEntry": true,
+      "hasGateSteps": true,
+      "hasMulticaProject": false,
+      "hasMnemosyneScope": true,
+      "hasDispatchAgent": false,
+      "hasPantheonLink": true
+    },
+    "opts": {
+      "noBrand": true,
+      "pantheonHome": "/tmp/pantheon-home"
+    },
+    "plan": [
+      {
+        "step": "fetch-local",
+        "why": "refresh existing local checkout"
+      },
+      {
+        "step": "create-multica-project",
+        "why": "no per-god Multica project yet (distinct from the generic repo registry)"
+      },
+      {
+        "step": "create-dispatch-agent",
+        "why": "no dispatchable Multica build agent yet for this repo"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": true,
+      "hasDefaultBranch": true,
+      "hasDevBranch": true,
+      "hasBranchPolicy": true,
+      "hasLocalCheckout": true,
+      "hasVisionScaffold": true,
+      "inMulticaRegistry": true,
+      "inMeta": true,
+      "hasGodsYamlEntry": true,
+      "hasGateSteps": true,
+      "hasMulticaProject": true,
+      "hasMnemosyneScope": true,
+      "hasDispatchAgent": false,
+      "hasPantheonLink": true
+    },
+    "opts": {
+      "noBrand": true,
+      "pantheonHome": "/tmp/pantheon-home"
+    },
+    "plan": [
+      {
+        "step": "fetch-local",
+        "why": "refresh existing local checkout"
+      },
+      {
+        "step": "create-dispatch-agent",
+        "why": "no dispatchable Multica build agent yet for this repo"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": true,
+      "hasDefaultBranch": true,
+      "hasDevBranch": false,
+      "hasBranchPolicy": true,
+      "hasLocalCheckout": true,
+      "hasVisionScaffold": true,
+      "inMulticaRegistry": true,
+      "inMeta": true
+    },
+    "opts": {
+      "noSeedDev": true,
+      "noBrand": true
+    },
+    "plan": [
+      {
+        "step": "fetch-local",
+        "why": "refresh existing local checkout"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": true,
+      "hasDefaultBranch": false,
+      "hasDevBranch": false,
+      "hasBranchPolicy": true,
+      "hasLocalCheckout": true,
+      "hasVisionScaffold": true,
+      "inMulticaRegistry": true,
+      "inMeta": true
+    },
+    "opts": {
+      "noSeed": true,
+      "noSeedDev": true,
+      "noBrand": true
+    },
+    "plan": [
+      {
+        "step": "fetch-local",
+        "why": "refresh existing local checkout"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": true,
+      "hasDefaultBranch": true,
+      "hasDevBranch": false,
+      "hasBranchPolicy": false,
+      "hasLocalCheckout": false,
+      "hasVisionScaffold": false,
+      "inMulticaRegistry": true,
+      "inMeta": false,
+      "hasBranding": true,
+      "hasPantheonLink": false,
+      "hasPantheonLinkConflict": false,
+      "hasGodsYamlEntry": true,
+      "hasGateSteps": true,
+      "hasMulticaProject": false,
+      "hasMnemosyneScope": true,
+      "hasDispatchAgent": false
+    },
+    "opts": {
+      "noSeed": true,
+      "noSeedDev": true,
+      "pantheonHome": "/tmp/pantheon-home"
+    },
+    "plan": [
+      {
+        "step": "clone-local",
+        "why": "no local checkout at code root"
+      },
+      {
+        "step": "configure-branch-policy",
+        "why": "merge-button settings not yet enforced (dev/main convention)"
+      },
+      {
+        "step": "record-meta",
+        "why": "not in Dostal-Pantheon-Hive-v1/repos.yaml"
+      },
+      {
+        "step": "setup-vision",
+        "why": "no project-profile.yaml scaffold yet (structure only — real content via `vulcan kickoff`)"
+      },
+      {
+        "step": "plan-product-ui",
+        "why": "new product with no declared UI: file a UI planning ticket, not code"
+      },
+      {
+        "step": "link-pantheon-repos",
+        "why": "local checkout not yet symlinked into pantheon-v2 shared repos dir"
+      },
+      {
+        "step": "create-multica-project",
+        "why": "no per-god Multica project yet (distinct from the generic repo registry)"
+      },
+      {
+        "step": "create-dispatch-agent",
+        "why": "no dispatchable Multica build agent yet for this repo"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": true,
+      "hasDefaultBranch": true,
+      "hasDevBranch": true,
+      "hasBranchPolicy": true,
+      "hasLocalCheckout": true,
+      "hasVisionScaffold": true,
+      "inMulticaRegistry": true,
+      "inMeta": true,
+      "hasBranding": true,
+      "hasPantheonLink": true,
+      "hasPantheonLinkConflict": false,
+      "hasGodsYamlEntry": true,
+      "hasGateSteps": true,
+      "hasMulticaProject": true,
+      "hasMnemosyneScope": true,
+      "hasDispatchAgent": true
+    },
+    "opts": {
+      "noSeed": true,
+      "noSeedDev": true,
+      "pantheonHome": "/tmp/pantheon-home"
+    },
+    "plan": [
+      {
+        "step": "fetch-local",
+        "why": "refresh existing local checkout"
+      }
+    ]
+  },
+  {
+    "state": "mdostal/newrepo",
+    "opts": {
+      "exists": true,
+      "hasLocal": true,
+      "pantheonHome": "/tmp/ph",
+      "hasPantheonLink": false
+    },
+    "plan": [
+      {
+        "step": "create-github-repo",
+        "why": "repo missing on GitHub"
+      },
+      {
+        "step": "seed-default-branch",
+        "why": "repo empty — agent PRs need a base branch"
+      },
+      {
+        "step": "seed-dev-branch",
+        "why": "dev integration branch not yet created off main"
+      },
+      {
+        "step": "clone-local",
+        "why": "no local checkout at code root"
+      },
+      {
+        "step": "scaffold-update-contract",
+        "why": "propose self-update files on the working branch"
+      },
+      {
+        "step": "configure-branch-policy",
+        "why": "merge-button settings not yet enforced (dev/main convention)"
+      },
+      {
+        "step": "register-multica",
+        "why": "not in workspace repo registry"
+      },
+      {
+        "step": "record-meta",
+        "why": "not in Dostal-Pantheon-Hive-v1/repos.yaml"
+      },
+      {
+        "step": "setup-branding",
+        "why": "brand identity not yet established"
+      },
+      {
+        "step": "setup-vision",
+        "why": "no project-profile.yaml scaffold yet (structure only — real content via `vulcan kickoff`)"
+      },
+      {
+        "step": "plan-product-ui",
+        "why": "new product with no declared UI: file a UI planning ticket, not code"
+      },
+      {
+        "step": "link-pantheon-repos",
+        "why": "local checkout not yet symlinked into pantheon-v2 shared repos dir"
+      },
+      {
+        "step": "create-multica-project",
+        "why": "no per-god Multica project yet (distinct from the generic repo registry)"
+      },
+      {
+        "step": "register-mnemosyne-scope",
+        "why": "repo not yet registered as a Mnemosyne scope (POST /lanes)"
+      },
+      {
+        "step": "create-dispatch-agent",
+        "why": "no dispatchable Multica build agent yet for this repo"
+      },
+      {
+        "step": "register-gods-yaml",
+        "why": "repo not yet registered in pantheon-v2 gods.yaml (opens a cross-repo PR)"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": true,
+      "hasDefaultBranch": true,
+      "hasDevBranch": true,
+      "hasBranchPolicy": true,
+      "hasLocalCheckout": true,
+      "hasVisionScaffold": true,
+      "inMulticaRegistry": true,
+      "inMeta": true,
+      "hasPantheonLink": true,
+      "hasGodsYamlEntry": true,
+      "hasGateSteps": true,
+      "hasMulticaProject": true,
+      "hasDispatchAgent": true,
+      "hasMnemosyneScope": true,
+      "issuesWebhook": {
+        "checked": true,
+        "ok": false,
+        "state": "missing",
+        "untracked": 0
+      }
+    },
+    "opts": {
+      "pantheonHome": "/ph"
+    },
+    "plan": [
+      {
+        "step": "fetch-local",
+        "why": "refresh existing local checkout"
+      },
+      {
+        "step": "setup-branding",
+        "why": "brand identity not yet established"
+      },
+      {
+        "step": "install-issues-webhook",
+        "why": "Pantheon issues webhook missing (GitHub issues never become tickets)"
+      },
+      {
+        "step": "import-open-issues",
+        "why": "open GitHub issues without a ticket (core-api import-open)"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": true,
+      "hasDefaultBranch": true,
+      "hasDevBranch": true,
+      "hasBranchPolicy": true,
+      "hasLocalCheckout": true,
+      "hasVisionScaffold": true,
+      "inMulticaRegistry": true,
+      "inMeta": true,
+      "hasPantheonLink": true,
+      "hasGodsYamlEntry": true,
+      "hasGateSteps": true,
+      "hasMulticaProject": true,
+      "hasDispatchAgent": true,
+      "hasMnemosyneScope": true,
+      "issuesWebhook": {
+        "checked": true,
+        "ok": true,
+        "state": "ok",
+        "untracked": 0
+      }
+    },
+    "opts": {
+      "pantheonHome": "/ph"
+    },
+    "plan": [
+      {
+        "step": "fetch-local",
+        "why": "refresh existing local checkout"
+      },
+      {
+        "step": "setup-branding",
+        "why": "brand identity not yet established"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": true,
+      "hasDefaultBranch": true,
+      "hasDevBranch": true,
+      "hasBranchPolicy": true,
+      "hasLocalCheckout": true,
+      "hasVisionScaffold": true,
+      "inMulticaRegistry": true,
+      "inMeta": true,
+      "hasPantheonLink": true,
+      "hasGodsYamlEntry": true,
+      "hasGateSteps": true,
+      "hasMulticaProject": true,
+      "hasDispatchAgent": true,
+      "hasMnemosyneScope": true,
+      "issuesWebhook": {
+        "checked": true,
+        "ok": true,
+        "state": "ok",
+        "untracked": 2
+      }
+    },
+    "opts": {
+      "pantheonHome": "/ph"
+    },
+    "plan": [
+      {
+        "step": "fetch-local",
+        "why": "refresh existing local checkout"
+      },
+      {
+        "step": "setup-branding",
+        "why": "brand identity not yet established"
+      },
+      {
+        "step": "import-open-issues",
+        "why": "open GitHub issues without a ticket (core-api import-open)"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": true,
+      "hasDefaultBranch": true,
+      "hasDevBranch": true,
+      "hasBranchPolicy": true,
+      "hasLocalCheckout": true,
+      "hasVisionScaffold": true,
+      "inMulticaRegistry": true,
+      "inMeta": true,
+      "hasPantheonLink": true,
+      "hasGodsYamlEntry": true,
+      "hasGateSteps": true,
+      "hasMulticaProject": true,
+      "hasDispatchAgent": true,
+      "hasMnemosyneScope": true,
+      "issuesWebhook": {
+        "checked": true,
+        "ok": true,
+        "state": "ok",
+        "untracked": null
+      }
+    },
+    "opts": {
+      "pantheonHome": "/ph"
+    },
+    "plan": [
+      {
+        "step": "fetch-local",
+        "why": "refresh existing local checkout"
+      },
+      {
+        "step": "setup-branding",
+        "why": "brand identity not yet established"
+      },
+      {
+        "step": "import-open-issues",
+        "why": "open GitHub issues without a ticket (core-api import-open)"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": true,
+      "hasDefaultBranch": true,
+      "hasDevBranch": true,
+      "hasBranchPolicy": true,
+      "hasLocalCheckout": true,
+      "hasVisionScaffold": true,
+      "inMulticaRegistry": true,
+      "inMeta": true,
+      "hasPantheonLink": true,
+      "hasGodsYamlEntry": true,
+      "hasGateSteps": true,
+      "hasMulticaProject": true,
+      "hasDispatchAgent": true,
+      "hasMnemosyneScope": true,
+      "issuesWebhook": {
+        "checked": false,
+        "reason": "PANTHEON_WEBHOOK_URL is not set"
+      }
+    },
+    "opts": {
+      "pantheonHome": "/ph"
+    },
+    "plan": [
+      {
+        "step": "fetch-local",
+        "why": "refresh existing local checkout"
+      },
+      {
+        "step": "setup-branding",
+        "why": "brand identity not yet established"
+      }
+    ]
+  },
+  {
+    "state": {
+      "repoExists": true,
+      "hasDefaultBranch": true,
+      "hasDevBranch": true,
+      "hasBranchPolicy": true,
+      "hasLocalCheckout": true,
+      "hasVisionScaffold": true,
+      "inMulticaRegistry": true,
+      "inMeta": true,
+      "hasPantheonLink": true,
+      "hasGodsYamlEntry": true,
+      "hasGateSteps": true,
+      "hasMulticaProject": true,
+      "hasDispatchAgent": true,
+      "hasMnemosyneScope": true,
+      "issuesWebhook": {
+        "checked": true,
+        "ok": false,
+        "untracked": 3
+      }
+    },
+    "plan": [
+      {
+        "step": "fetch-local",
+        "why": "refresh existing local checkout"
+      },
+      {
+        "step": "setup-branding",
+        "why": "brand identity not yet established"
+      }
+    ]
+  }
+]

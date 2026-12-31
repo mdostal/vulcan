@@ -1,0 +1,5 @@
+completed_at: "2026-12-28T23:42:41-06:00"
+report_path: ".pHive/audits/design-review/2026-12-28T234500/report.md"
+artifact_target: "design"
+findings_count: 39
+verdict: "needs_revision"

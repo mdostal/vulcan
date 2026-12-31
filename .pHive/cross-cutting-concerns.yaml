@@ -1,0 +1,81 @@
+concerns:
+  - id: documentation
+    name: Documentation Updates
+    description: >
+      When a story changes user-facing behavior, workflow steps, or configuration,
+      corresponding documentation must be updated.
+    applies_when: >
+      Story modifies workflows, schemas, directory structure, configuration files,
+      or adds/removes/renames reference documents
+    planning_prompt: >
+      Which documentation files reference the behavior this story changes?
+      List each doc and what section needs updating.
+    implementation_checklist:
+      - "All docs referencing changed behavior identified"
+      - "Affected sections updated to reflect new behavior"
+      - "No stale references to old behavior remain"
+
+  - id: rollback-safety
+    name: Rollback Safety
+    description: >
+      When provisioning operations may fail partway, ensure rollback logic
+      correctly reverses all side effects without leaving orphaned resources.
+    applies_when: >
+      Story involves multi-step provisioning with external API calls
+      (GitHub, Multica, Consus) where partial failure is possible
+    planning_prompt: >
+      What resources does this operation create? For each, define the rollback
+      action. What happens if rollback itself fails?
+    implementation_checklist:
+      - "Each provisioning step has defined rollback action"
+      - "Rollback order is reverse of execution order"
+      - "Rollback failures are logged but don't block other rollbacks"
+      - "Final state is either fully provisioned or cleanly rolled back"
+
+  - id: idempotency
+    name: Idempotent Operations
+    description: >
+      All provisioning and verification commands must be safe to run multiple
+      times without side effects (e.g., re-provisioning skips existing resources).
+    applies_when: >
+      Story implements a command that creates/modifies external state
+      (repos, agents, config files)
+    planning_prompt: >
+      What checks determine if this operation was already done? How does the
+      command detect and skip existing state?
+    implementation_checklist:
+      - "Command checks for existing state before creating new resources"
+      - "Re-running after success completes without errors"
+      - "Re-running after partial failure completes the operation"
+      - "No duplicate resources created on re-run"
+
+  - id: api-contract-validation
+    name: API Contract Validation
+    description: >
+      When integrating with external APIs (GitHub, Multica, Consus), validate
+      request/response schemas to catch breaking changes early.
+    applies_when: >
+      Story adds new API integration or modifies existing API call payloads
+    planning_prompt: >
+      What is the expected schema for request and response? How do we handle
+      API version mismatches or schema drift?
+    implementation_checklist:
+      - "API request payload matches documented schema"
+      - "API response is validated before use (type guards)"
+      - "Errors from schema mismatch are clear and actionable"
+      - "Integration tests cover API contract"
+
+  - id: secret-safety
+    name: Secret Safety
+    description: >
+      Never log, commit, or expose API keys, tokens, or credentials in any form.
+    applies_when: >
+      Story handles GitHub tokens, Multica API keys, Consus API keys, or other secrets
+    planning_prompt: >
+      Where do secrets come from (env vars, config files)? Are they ever logged,
+      printed, or written to files? Are config files excluded from git?
+    implementation_checklist:
+      - "Secrets loaded from env vars or secure config (not hardcoded)"
+      - "Logging redacts secrets (never log full tokens)"
+      - "Config files with secrets are in .gitignore"
+      - "Error messages never include secret values"

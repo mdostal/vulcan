@@ -1,0 +1,89 @@
+id: p-06-configure-branch-policy
+epic: vulcan-propagation-and-import
+title: Implement configure-branch-policy provisioning step
+status: shipped
+shipped_at: "2026-09-11T04:46:54.652Z"
+release_id: vulcan-v0.3.0
+complexity: medium
+methodology: classic
+depends_on: [p-02-dispatch-and-defer]
+
+description: |
+  Sets the merge convention (PR into dev, merge commits not rebase; dev->main
+  PRs as the release gate) as real enforced repo settings via GitHub's repo
+  settings PATCH endpoint, plus a minimal .github/workflows/ scaffold
+  recording the convention as code.
+
+acceptance_criteria:
+  - "Given a repo, when configure-branch-policy runs, then gh api repos/:slug -X PATCH sets allow_rebase_merge=false, allow_squash_merge=false, allow_merge_commit=true, delete_branch_on_merge=false"
+  - "Given the settings already match, when provision re-runs, then configure-branch-policy is skipped (idempotent, checked via probeState reading repos/:slug)"
+  - "Given the PATCH call fails (insufficient permissions), when configure-branch-policy runs, then a clear error is shown naming the missing permission, not a raw gh stack trace"
+  - "Given .github/workflows/ doesn't already have the convention recorded, when configure-branch-policy runs, then ci.yml/promote.yml (matching the existing vulcan repo's own pattern) are scaffolded"
+
+steps:
+  - id: research
+    description: Confirm the real repos/:owner/:repo settings fields (allow_rebase_merge etc.) vs. the separate branch-protection-rules API
+    agent: researcher
+  - id: implement
+    description: |
+      Add 'configure-branch-policy' step: gh api repos/:slug -X PATCH with the
+      four fields above (via injected run()). probeState() reads the same
+      fields via GET to determine if the step is already satisfied. Also
+      copies the existing ci.yml/promote.yml pattern (already present in this
+      repo) into the target repo's .github/workflows/ if absent.
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: |
+      Unit tests with injected fake run(): PATCH command shape is correct;
+      already-matching settings skip the step; permission-denied response
+      surfaces a clear error; workflow scaffold copy only happens when absent.
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Review that this only sets default/allowed merge-button behavior, not a hard branch-protection block, and that this is documented
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - file: lib/provision.mjs
+    change: Add configure-branch-policy to the step switch and probeState()
+  - file: test/provision.test.mjs
+    change: Extend with configure-branch-policy cases
+
+cross_cutting:
+  - concern: idempotency
+    action: "probeState() GETs current repo settings before planning the PATCH"
+  - concern: documentation
+    action: "README/docs note that this sets default merge-button behavior, not a hard branch-protection rule (a separate, heavier API)"
+
+metric:
+  applies: true
+  name: branch_policy.settings_match_rate
+  direction: up
+  unit: percentage
+  baseline: "0.00"
+  target: "1.00"
+  window: "first 10 provision runs against real repos"
+  source:
+    kind: manual
+    ref: "operator spot-check via gh api repos/:slug"
+  verify_at: "p-15-import-mode"
+  owner: tester
+
+risks:
+  - severity: medium
+    description: This changes real, live GitHub repo settings the moment it's invoked against a real repo
+    mitigation: Story implementation/testing uses injected fakes only, per structured-outline R-2 — no live invocation during epic implementation
+
+references:
+  - path: .pHive/epics/vulcan-propagation-and-import/docs/design-discussion.md
+    relevant_excerpt: |
+      gh api repos/:owner/:repo -X PATCH -f allow_rebase_merge=false
+      -f allow_squash_merge=false -f allow_merge_commit=true
+      -f delete_branch_on_merge=false — same run()-shells-out-to-gh pattern
+      create-github-repo already uses.

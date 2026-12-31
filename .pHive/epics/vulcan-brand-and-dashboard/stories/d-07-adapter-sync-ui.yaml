@@ -1,0 +1,59 @@
+id: d-07-adapter-sync-ui
+epic: vulcan-brand-and-dashboard
+title: Implement the adapter sync UI
+status: shipped
+shipped_at: "2026-09-11T19:40:36.515Z"
+release_id: vulcan-v0.5.0
+complexity: low
+methodology: classic
+depends_on: [d-04-workspace-detail-edit-screen]
+
+description: |
+  Extends the workspace detail screen with a sync trigger and result
+  display, consuming the already-shipped POST /workspaces/:id/sync route —
+  the dashboard now surfaces everything the CLI's `vulcan workspace sync`
+  command can do.
+
+acceptance_criteria:
+  - "Given a workspace with an adapter selected (multica/pantheon/linear/jira), when the sync button is clicked, then POST /workspaces/:id/sync is called and per-project results are displayed"
+  - "Given a partial-failure sync result (some projects succeed, one fails), when displayed, then each project's own success/failure status is shown individually, not collapsed into a single pass/fail"
+  - "Given a sync is in progress, when the button is clicked again, then it's disabled/shows a loading state rather than allowing a duplicate concurrent sync request"
+
+steps:
+  - id: implement
+    description: |
+      Add web/src/api.ts's syncWorkspace() wrapper. Extend
+      web/src/screens/WorkspaceDetail.tsx with an adapter selector, a sync
+      button, and a per-project results display, disabling the button while
+      a sync is in flight.
+    agent: developer
+  - id: test
+    description: Component tests mocking api.ts — happy path, partial-failure display, button-disabled-during-sync.
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Review the in-flight/disabled-button handling for real double-submit prevention
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - file: web/src/screens/WorkspaceDetail.tsx
+    change: Extend with adapter sync UI
+  - file: web/src/api.ts
+    change: Add syncWorkspace() wrapper
+
+cross_cutting: []
+
+metric:
+  applies: false
+  justification: "UI wrapper over the already-tested POST /sync route (vulcan-workspace-adapters); component tests verify the wiring directly."
+
+references:
+  - path: .pHive/epics/vulcan-brand-and-dashboard/docs/vertical-plan.md
+    relevant_excerpt: |
+      Slice 4: an operator can trigger and observe an adapter sync from the
+      dashboard, not just the CLI.

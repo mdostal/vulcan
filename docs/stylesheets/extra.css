@@ -1,0 +1,45 @@
+/* Vulcan on the docs site. Every colour comes from tokens.css, made from .pHive/brand/brand-system.yaml.
+   Steel is the bar and the links; ember is kept for the one thing to do, so the docs use none. */
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&display=swap');
+
+:root,
+[data-md-color-scheme='default'],
+[data-md-color-scheme='slate'] {
+  --md-primary-fg-color: var(--v-bar);
+  --md-primary-fg-color--light: var(--v-link);
+  --md-primary-fg-color--dark: var(--v-bar);
+  --md-primary-bg-color: var(--v-on-bar);
+  --md-primary-bg-color--light: var(--v-on-bar);
+  --md-accent-fg-color: var(--v-link);
+  --md-accent-fg-color--transparent: var(--v-link-pale);
+  --md-default-bg-color: var(--v-page);
+  --md-default-fg-color: var(--v-ink);
+  --md-default-fg-color--light: var(--v-soft);
+  --md-default-fg-color--lighter: var(--v-edge);
+  --md-default-fg-color--lightest: var(--v-line);
+  --md-typeset-color: var(--v-ink);
+  --md-typeset-a-color: var(--v-link);
+  --md-code-bg-color: var(--v-lift);
+  --md-code-fg-color: var(--v-ink);
+  --md-footer-bg-color: var(--v-bar);
+  --md-footer-fg-color: var(--v-on-bar);
+  --md-text-font: 'IBM Plex Sans';
+  --md-code-font: 'IBM Plex Mono';
+}
+
+.md-typeset h1,
+.md-typeset h2,
+.md-typeset h3,
+.md-header__title {
+  font-family: 'Space Grotesk', 'IBM Plex Sans', system-ui, sans-serif;
+  font-weight: 700;
+  color: var(--v-ink);
+}
+.md-header__title {
+  color: var(--v-on-bar);
+}
+
+:focus-visible {
+  outline: var(--v-focus-width) solid var(--v-focus);
+  outline-offset: var(--v-focus-offset);
+}

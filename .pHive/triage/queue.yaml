@@ -1,0 +1,58 @@
+version: 1
+items:
+  - id: t-001
+    state: plan-ready
+    kind: feature
+    title: "Settings: choose a preference for every layer once, and set up every repo from it"
+    description: |
+      https://github.com/mdostal/vulcan/issues/89 has the whole request: the owner's words, what is fixed in code
+      today, the layers to go over, which choices are known and which must be asked, and when it is done.
+      Known: the hive plugin is required, Node.js is preferred, Python is allowed. A choice marked "to ask" is
+      asked, never filled in from what the repos happen to use. ADR 0001 froze the UI; the plan starts with a new
+      ADR for the owner, because the settings need a screen.
+    reporter: owner
+    reported_at: "2026-12-29T02:29:42Z"
+    priority: p1
+    severity: high
+    assignee: null
+    linked_epic: vulcan-settings
+    linked_story: [vs-01-parity-goldens, vs-02-settings-model-and-show, vs-03-commands-read-settings, vs-04-rule-file-generator, vs-05-never-overwrite, vs-06-cli-set-and-history, vs-07-first-run-walk, vs-08-repo-overrides-and-differences, vs-09-plain-set-no-trace, vs-10-container-fail-closed, vs-11-fleet-parity-evidence, vs-12-settings-server-route, vs-13-settings-screen-read-edit, vs-14-set-picker-and-walk-screen, vs-15-differences-screen]
+    closed_reason: null
+    closed_at: null
+    state_history:
+      - state: inbox
+        at: 2026-12-29T02:29:42Z
+      - state: clarified
+        at: 2026-12-29T02:29:42Z
+      - state: prioritized
+        at: 2026-12-29T02:29:42Z
+      - state: plan-ready
+        at: 2026-12-29T03:09:16.801Z
+  - id: t-002
+    state: plan-ready
+    kind: feature
+    title: "Take in a repo, say what it is missing, and offer to make it"
+    description: |
+      https://github.com/mdostal/vulcan/issues/93 has the whole request, with the owner's words. A check-up of every known repo, piece by piece (kickoff,
+      brand, logo, motion, tokens, drawings, judgement, tests, checks, docs and download). For each gap: use the
+      owner's defaults, choose from the options, or not now. For what is there: keep, change or rebuild, with the
+      old one archived. Accepted offers become tickets that name the hive skill. The panel of thirty judges scores,
+      argues and votes; the owner picks in Vulcan. Builds on epic vulcan-settings.
+    reporter: owner
+    reported_at: "2026-12-29T04:00:33Z"
+    priority: p1
+    severity: high
+    assignee: null
+    linked_epic: vulcan-repo-checkup
+    linked_story: [rc-01-adr-and-checkup-doc, rc-02-safe-repo-reader, rc-03-repo-list, rc-04-checkup-core, rc-05-look-pieces, rc-06-settings-additions, rc-07-offers-and-decisions, rc-08-tickets, rc-09-archive-and-pick-guard, rc-10-panel-reader-run-pick, rc-10b-screen-drawings, rc-11-server-routes, rc-12-list-and-checkup-screens, rc-13-panel-screen, rc-14-screens-judged, rc-15-pantheon-free-proof]
+    closed_reason: null
+    closed_at: null
+    state_history:
+      - state: inbox
+        at: 2026-12-29T04:00:33Z
+      - state: clarified
+        at: 2026-12-29T04:00:33Z
+      - state: prioritized
+        at: 2026-12-29T04:00:33Z
+      - state: plan-ready
+        at: 2026-12-29T05:15:49.654Z
