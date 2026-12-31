@@ -23,7 +23,7 @@ Vulcan looks in this order and uses the first file it finds:
 3. No file: the shipped **ours** set, shown as `shipped:ours (no owner file)`.
 
 The owner file must sit outside your checkouts. A path that resolves under the
-code root (`VULCAN_CODE_ROOT`, default `~/Documents/work/dostal/code`) is
+code root (`VULCAN_CODE_ROOT`, default `~/code`) is
 refused, symlinks included. When Vulcan saves the file, it writes it once,
 atomically, with mode `0600`.
 
@@ -205,7 +205,7 @@ places:
           e2e: { command: npm run test:e2e, release_only: true }
           build: { command: npm run build }
         smoke: unit
-        full_suite_machines: [dragon]
+        full_suite_machines: [build-box]
 ```
 
 - `suites`: named suites. Each has a `command` (one line, no pipes, at most

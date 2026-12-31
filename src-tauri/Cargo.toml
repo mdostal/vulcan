@@ -1,6 +1,6 @@
 [package]
 name = "vulcan-desktop"
-version = "0.4.0"
+version = "0.6.0"
 description = "Vulcan -- a native desktop shell around the existing Vulcan dashboard (a static React/Vite web/ build) and its Fastify API (server/index.mjs), kept in lockstep with the vulcan npm package's own version."
 authors = ["Mathew Dostal"]
 license = "MIT"

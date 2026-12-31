@@ -32,4 +32,4 @@ Vulcan is also the builder in Pantheon, its author's set of tools for running co
 
 ## Version
 
-Current release: **v0.5.0**
+Current release: **v0.6.0**

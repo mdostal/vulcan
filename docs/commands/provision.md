@@ -15,7 +15,7 @@ vulcan provision [<owner/repo>] [options]
 1. **GitHub repo** — creates the repo via `gh repo create` if it doesn't exist
 2. **Default branch seed** — commits an initial file to `main` so PRs have a base
 3. **`dev` branch** — creates `dev` off `main`; all agent build stories target `dev`
-4. **Local checkout** — clones to `~/Documents/work/dostal/code/<repo>` (or `VULCAN_CODE_ROOT`)
+4. **Local checkout** — clones to `~/code/<repo>` (or `VULCAN_CODE_ROOT`)
 5. **Merge-button policy** — sets merge commits as the default merge strategy (`gh api PATCH`)
 6. **Multica registration** — runs `multica repo add` so `target_repo:` dispatch works
 7. **Meta manifest** — records the repo in `repos.yaml` in the Pantheon meta repo
@@ -93,7 +93,7 @@ vulcan provision mdostal/my-new-god --dry
 
 # Full Pantheon integration mode
 vulcan provision mdostal/my-new-god \
-  --pantheon-home ~/Documents/work/dostal/code/pantheon-v2
+  --pantheon-home ~/code/pantheon-v2
 ```
 
 ## Output

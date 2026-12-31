@@ -77,7 +77,7 @@ layers:
   licence:
     not_chosen: true
 places:
-  code_root: ~/Documents/work/dostal/code
+  code_root: ~/code
   meta_repo: Dostal-Pantheon-Hive-v1
   reference_agent: auriga-build
   promotion:
