@@ -1,0 +1,46 @@
+id: su-01-standard-and-schemas
+epic: vulcan-self-update
+title: Self-update standard, release and status schemas, validators
+status: planned
+complexity: medium
+methodology: classic
+target_repo: mdostal/vulcan
+depends_on: []
+description: Write docs/self-update.md from the plan's standard sections (manifest, signing, finding,
+  classifying, flows, status contract). Add schemas/release.v1.json and schemas/update-status.v1.json
+  and lib/release-manifest.mjs with validateReleaseManifest() and validateUpdateStatus(). Sosia's existing
+  pantheon.release/v1 manifest shape must validate unchanged (grill G3).
+acceptance_criteria:
+- Given docs/self-update.md, when read, then it states the manifest fields, the Ed25519 signing rule,
+  the classification rule using breaking_versions, both flows with auto-install of easy updates when idle,
+  the off switch, the status contract with notice, 14-day retention, and decision D7
+- Given a manifest of Sosia's shape (src/app/update.ts Manifest, no surface/migrations/gate_run), when
+  validateReleaseManifest runs, then it is valid
+- Given a manifest with kind 'breaking' and empty breaks, or a bad kind, or a file entry without a 64-hex
+  sha256, when validated, then it is rejected with a named reason
+- Given an update-status document with updates, installed, latest, last_result.outcome, notice and restore_point,
+  when validateUpdateStatus runs, then it is valid; an unknown outcome is rejected
+- Given scripts/verify, when run, then it passes with the new tests
+files_to_modify:
+- docs/self-update.md
+- schemas/release.v1.json
+- schemas/update-status.v1.json
+- lib/release-manifest.mjs
+- test/release-manifest.test.mjs
+- mkdocs.yml
+steps:
+- id: implement
+  agent: developer
+- id: test
+  agent: tester
+  depends_on:
+  - implement
+- id: review
+  agent: reviewer (not the author)
+  depends_on:
+  - test
+references:
+- path: docs/plans/self-update.md
+- path: .pHive/epics/vulcan-self-update/docs/grill-record.md
+- path: https://github.com/mdostal/vulcan/issues/64
+ticket: PANT-4436

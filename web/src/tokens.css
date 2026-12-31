@@ -1,0 +1,209 @@
+/* Made by node tools/brand-kit/tokens.mjs from .pHive/brand/tokens.json. Do not edit: scripts/verify fails if it differs. */
+:root {
+  color-scheme: light dark;
+  --v-page: #E6E4E0;
+  --v-lift: #FAF7F2;
+  --v-ink: #3A3532;
+  --v-soft: #5F5852;
+  --v-line: #CAC5BE;
+  --v-edge: #7B736B;
+  --v-action: #C1440E;
+  --v-action-hover: #A03508;
+  --v-on-action: #FFFFFF;
+  --v-changed: #A03508;
+  --v-bar: #3E6690;
+  --v-on-bar: #FFFFFF;
+  --v-link: #2F557D;
+  --v-link-pale: #D8E2EC;
+  --v-required: #3A3532;
+  --v-on-required: #FAF7F2;
+  --v-preferred: #D3CEC7;
+  --v-on-preferred: #3A3532;
+  --v-allowed: #3A3532;
+  --v-switched-off: #5F5852;
+  --v-not-chosen: #5F5852;
+  --v-not-chosen-edge: #7B736B;
+  --v-advisory: #6B4A00;
+  --v-advisory-pale: #F4E3B5;
+  --v-blocking: #6E2A66;
+  --v-blocking-fill: #6E2A66;
+  --v-on-blocking: #FFFFFF;
+  --v-blocking-pale: #EEDCEB;
+  --v-done: #24603C;
+  --v-done-pale: #D9EADC;
+  --v-error: #AB1730;
+  --v-error-pale: #F8DDDD;
+  --v-focus: #1E4166;
+  --v-focus-on-bar: #FFFFFF;
+  --v-font-heading: 'Space Grotesk', 'IBM Plex Sans', system-ui, sans-serif;
+  --v-font-body: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --v-font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --v-size-1: 13px;
+  --v-size-2: 14px;
+  --v-size-3: 16px;
+  --v-size-4: 20px;
+  --v-size-5: 24px;
+  --v-size-6: 32px;
+  --v-size-7: 48px;
+  --v-size-8: 72px;
+  --v-weight-regular: 400;
+  --v-weight-medium: 500;
+  --v-weight-semibold: 600;
+  --v-weight-bold: 700;
+  --v-line-small: 1.4;
+  --v-line-text: 1.5;
+  --v-line-heading: 1.2;
+  --v-line-display: 1;
+  --v-space-1: 4px;
+  --v-space-2: 8px;
+  --v-space-3: 12px;
+  --v-space-4: 16px;
+  --v-space-5: 24px;
+  --v-space-6: 32px;
+  --v-space-7: 48px;
+  --v-space-8: 64px;
+  --v-radius-small: 2px;
+  --v-radius-medium: 6px;
+  --v-radius-large: 12px;
+  --v-radius-full: 9999px;
+  --v-focus-width: 3px;
+  --v-focus-offset: 2px;
+  --v-touch-target: 44px;
+  --v-ease-settle: cubic-bezier(0.2, 0, 0, 1);
+  --v-ease-leave: cubic-bezier(0.4, 0, 1, 1);
+  --v-ease-even: linear;
+  --v-duration-instant: 0ms;
+  --v-duration-quick: 120ms;
+  --v-duration-base: 200ms;
+  --v-duration-slow: 320ms;
+  --v-rise: 8px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --v-page: #15191D;
+    --v-lift: #21272D;
+    --v-ink: #ECE8E2;
+    --v-soft: #B5B2AC;
+    --v-line: #3A424A;
+    --v-edge: #808A94;
+    --v-action: #CB4A12;
+    --v-action-hover: #B23E0C;
+    --v-on-action: #FFFFFF;
+    --v-changed: #FF9A63;
+    --v-bar: #2B4A69;
+    --v-on-bar: #EAF1F8;
+    --v-link: #9FC4EA;
+    --v-link-pale: #22364A;
+    --v-required: #ECE8E2;
+    --v-on-required: #15191D;
+    --v-preferred: #3E464E;
+    --v-on-preferred: #ECE8E2;
+    --v-allowed: #ECE8E2;
+    --v-switched-off: #B5B2AC;
+    --v-not-chosen: #B5B2AC;
+    --v-not-chosen-edge: #808A94;
+    --v-advisory: #EBC46A;
+    --v-advisory-pale: #3A2F12;
+    --v-blocking: #EBB5E3;
+    --v-blocking-fill: #EBB5E3;
+    --v-on-blocking: #2A0F27;
+    --v-blocking-pale: #3A2038;
+    --v-done: #93D3A6;
+    --v-done-pale: #193325;
+    --v-error: #FF9FA6;
+    --v-error-pale: #461C22;
+    --v-focus: #B9D8F7;
+    --v-focus-on-bar: #FFFFFF;
+  }
+}
+
+:root[data-theme='dark'],
+[data-md-color-scheme='slate'] {
+  color-scheme: dark;
+  --v-page: #15191D;
+  --v-lift: #21272D;
+  --v-ink: #ECE8E2;
+  --v-soft: #B5B2AC;
+  --v-line: #3A424A;
+  --v-edge: #808A94;
+  --v-action: #CB4A12;
+  --v-action-hover: #B23E0C;
+  --v-on-action: #FFFFFF;
+  --v-changed: #FF9A63;
+  --v-bar: #2B4A69;
+  --v-on-bar: #EAF1F8;
+  --v-link: #9FC4EA;
+  --v-link-pale: #22364A;
+  --v-required: #ECE8E2;
+  --v-on-required: #15191D;
+  --v-preferred: #3E464E;
+  --v-on-preferred: #ECE8E2;
+  --v-allowed: #ECE8E2;
+  --v-switched-off: #B5B2AC;
+  --v-not-chosen: #B5B2AC;
+  --v-not-chosen-edge: #808A94;
+  --v-advisory: #EBC46A;
+  --v-advisory-pale: #3A2F12;
+  --v-blocking: #EBB5E3;
+  --v-blocking-fill: #EBB5E3;
+  --v-on-blocking: #2A0F27;
+  --v-blocking-pale: #3A2038;
+  --v-done: #93D3A6;
+  --v-done-pale: #193325;
+  --v-error: #FF9FA6;
+  --v-error-pale: #461C22;
+  --v-focus: #B9D8F7;
+  --v-focus-on-bar: #FFFFFF;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+[data-md-color-scheme='default'] {
+  color-scheme: light;
+  --v-page: #E6E4E0;
+  --v-lift: #FAF7F2;
+  --v-ink: #3A3532;
+  --v-soft: #5F5852;
+  --v-line: #CAC5BE;
+  --v-edge: #7B736B;
+  --v-action: #C1440E;
+  --v-action-hover: #A03508;
+  --v-on-action: #FFFFFF;
+  --v-changed: #A03508;
+  --v-bar: #3E6690;
+  --v-on-bar: #FFFFFF;
+  --v-link: #2F557D;
+  --v-link-pale: #D8E2EC;
+  --v-required: #3A3532;
+  --v-on-required: #FAF7F2;
+  --v-preferred: #D3CEC7;
+  --v-on-preferred: #3A3532;
+  --v-allowed: #3A3532;
+  --v-switched-off: #5F5852;
+  --v-not-chosen: #5F5852;
+  --v-not-chosen-edge: #7B736B;
+  --v-advisory: #6B4A00;
+  --v-advisory-pale: #F4E3B5;
+  --v-blocking: #6E2A66;
+  --v-blocking-fill: #6E2A66;
+  --v-on-blocking: #FFFFFF;
+  --v-blocking-pale: #EEDCEB;
+  --v-done: #24603C;
+  --v-done-pale: #D9EADC;
+  --v-error: #AB1730;
+  --v-error-pale: #F8DDDD;
+  --v-focus: #1E4166;
+  --v-focus-on-bar: #FFFFFF;
+}
+
+/* Less motion: nothing travels, fades stay short. See .pHive/brand/motion.yaml. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --v-rise: 0px;
+    --v-duration-base: 120ms;
+    --v-duration-slow: 120ms;
+  }
+}

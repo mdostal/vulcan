@@ -1,7 +1,8 @@
 name: CI
-# Standard, reusable CI gate shared identically across all Pantheon/god repos.
+# Standard, reusable backup CI workflow shared across Pantheon/god repos.
 # Auto-detects the stack (node / python / go) and runs install + build + test.
-# Runs on every PR into dev and into the default branch (main/master). This is THE gate.
+# Optional final backup/insurance check ONLY — developers and agents MUST test locally
+# before every PR and pass the Pantheon local integration merge gate. Never block on GHA.
 on:
   pull_request:
     branches: [dev, main, master]

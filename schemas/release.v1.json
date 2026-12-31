@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mdostal/vulcan/schemas/release.v1.json",
+  "title": "pantheon.release/v1",
+  "description": "release.json, beside every release's files, signed with Ed25519 into release.json.sig. The standard is docs/self-update.md; lib/release-manifest.mjs validateReleaseManifest() checks the same rules plus the cross-field ones JSON Schema can't say (min_from and breaking_versions not newer than version, a breaking release lists itself, file names unique). Sosia's manifest is valid as it is.",
+  "type": "object",
+  "required": [
+    "schema",
+    "product",
+    "version",
+    "kind",
+    "commit",
+    "summary",
+    "changes",
+    "breaks",
+    "min_from",
+    "data_reversible",
+    "checks",
+    "breaking_versions",
+    "files"
+  ],
+  "properties": {
+    "schema": { "const": "pantheon.release/v1" },
+    "product": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$",
+      "description": "owner/repo"
+    },
+    "version": { "$ref": "#/$defs/version" },
+    "kind": { "enum": ["easy", "breaking"] },
+    "commit": { "type": "string", "pattern": "^[0-9a-f]{7,64}$" },
+    "summary": { "type": "string" },
+    "changes": { "type": "array", "items": { "type": "string" } },
+    "breaks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["area", "what", "plain"],
+        "properties": {
+          "area": { "type": "string" },
+          "what": { "type": "string" },
+          "plain": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "The sentence the person sees."
+          }
+        }
+      }
+    },
+    "min_from": { "$ref": "#/$defs/version" },
+    "data_reversible": { "type": "boolean" },
+    "checks": {
+      "type": "object",
+      "required": ["gate", "steps"],
+      "properties": {
+        "gate": { "const": "passed" },
+        "steps": { "type": "array", "items": { "type": "string" } },
+        "gate_run": { "type": "string", "pattern": "\\S" }
+      }
+    },
+    "breaking_versions": { "type": "array", "items": { "$ref": "#/$defs/version" } },
+    "files": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["name", "sha256", "size"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^(?!\\.{1,2}$)[^/\\\\]*[^/\\\\\\s][^/\\\\]*$"
+          },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "size": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "migrations": { "type": "array", "items": { "type": "string" } },
+    "surface": { "type": "string", "pattern": "\\S" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "kind": { "const": "breaking" } }, "required": ["kind"] },
+      "then": { "properties": { "breaks": { "minItems": 1 } } }
+    }
+  ],
+  "$defs": {
+    "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" }
+  }
+}

@@ -28,121 +28,38 @@
 // Missing-config state: GET /config resolves to `null` (api.ts's
 // getConfig()) when hive.config.yaml doesn't exist yet — rendered as a
 // clear "not configured yet" message rather than an empty-looking form.
+//
+// Look (vs-19): .pHive/design/app-look/7-config.html. The band names the
+// repo and the file's full path, both from GET /config/source (vs-22), so the
+// owner of many repos sees which one this is. Until that answers, or if it
+// fails, the band names the file alone. Its last line links to Settings
+// (vs-13).
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { EditableField as EditableTextField, EditableCheckboxField } from '../components/EditableField';
 import {
   getConfig,
+  getConfigSource,
   patchConfig,
+  type ConfigSource,
   type HiveConfig,
   type HiveConfigDeveloper
 } from '../api';
+import { Band, EmberScope, Icon, Waiting, plainError } from '../parts';
 
-function errorText(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
-}
-
-/** One editable text field, independently dirty-tracked and saved — mirrors
- *  WorkspaceDetail.tsx's EditableField exactly (draft state, disabled-until-
- *  dirty Save button, inline error on failure, edit buffer never reverted). */
-function EditableTextField({
-  id,
-  label,
-  value,
-  onSave
-}: {
-  id: string;
-  label: string;
-  value: string;
-  onSave: (next: string) => Promise<void>;
-}) {
-  const [draft, setDraft] = useState(value);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setDraft(value);
-  }, [value]);
-
-  async function handleSave() {
-    setError(null);
-    setSaving(true);
-    try {
-      await onSave(draft);
-    } catch (err) {
-      setError(errorText(err));
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <div className="editable-field">
-      <label htmlFor={id}>{label}</label>
-      <input id={id} value={draft} onChange={(event) => setDraft(event.target.value)} />
-      <button type="button" onClick={handleSave} disabled={saving || draft === value}>
-        {saving ? 'Saving…' : 'Save'}
-      </button>
-      {error && <p role="alert">{error}</p>}
-    </div>
-  );
-}
-
-/** Same per-field dirty-track/Save/error pattern as EditableTextField, for
- *  a checkbox instead of a text input. */
-function EditableCheckboxField({
-  id,
-  label,
-  value,
-  onSave
-}: {
-  id: string;
-  label: string;
-  value: boolean;
-  onSave: (next: boolean) => Promise<void>;
-}) {
-  const [draft, setDraft] = useState(value);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setDraft(value);
-  }, [value]);
-
-  async function handleSave() {
-    setError(null);
-    setSaving(true);
-    try {
-      await onSave(draft);
-    } catch (err) {
-      setError(errorText(err));
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <div className="editable-field">
-      <label htmlFor={id}>
-        <input
-          id={id}
-          type="checkbox"
-          checked={draft}
-          onChange={(event) => setDraft(event.target.checked)}
-        />{' '}
-        {label}
-      </label>
-      <button type="button" onClick={handleSave} disabled={saving || draft === value}>
-        {saving ? 'Saving…' : 'Save'}
-      </button>
-      {error && <p role="alert">{error}</p>}
-    </div>
-  );
-}
-
-const DEVELOPER_FIELDS: Array<{ key: keyof HiveConfigDeveloper; label: string }> = [
-  { key: 'pr_style', label: 'PR style' },
-  { key: 'commit_granularity', label: 'Commit granularity' },
-  { key: 'review_depth', label: 'Review depth' },
-  { key: 'notes', label: 'Notes' }
+const DEVELOPER_FIELDS: Array<{ key: keyof HiveConfigDeveloper; label: string; hint: string }> = [
+  { key: 'review_depth', label: 'Review depth', hint: 'How closely changes are reviewed: thorough, standard or light.' },
+  {
+    key: 'pr_style',
+    label: 'PR style',
+    hint: 'How a pull request is put together: single-commit, squash-merge, atomic-prs or bundled.'
+  },
+  {
+    key: 'commit_granularity',
+    label: 'Commit granularity',
+    hint: 'One commit for each change (fine), task (medium) or story (coarse).'
+  },
+  { key: 'notes', label: 'Notes', hint: 'Anything else the agents should know about how you work.' }
 ];
 
 export function Config() {
@@ -150,15 +67,22 @@ export function Config() {
   // (getConfig()'s null-on-404 contract) — distinct empty states.
   const [config, setConfig] = useState<HiveConfig | null | undefined>(undefined);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [source, setSource] = useState<ConfigSource | null>(null);
 
   useEffect(() => {
     let cancelled = false;
+    // Only for the head: without it the band names the file alone.
+    getConfigSource()
+      .then((result) => {
+        if (!cancelled) setSource(result);
+      })
+      .catch(() => {});
     getConfig()
       .then((result) => {
         if (!cancelled) setConfig(result);
       })
       .catch((err: unknown) => {
-        if (!cancelled) setLoadError(errorText(err));
+        if (!cancelled) setLoadError(plainError(err, 'Reload the page.'));
       });
     return () => {
       cancelled = true;
@@ -196,51 +120,107 @@ export function Config() {
   }
 
   return (
-    <section>
-      <h1>Config</h1>
+    <EmberScope>
+      <Band>
+        <div className="bh">
+          <div>
+            <h1>Repo config</h1>
+            <p className="say" data-testid="config-repo">
+              {source ? (
+                <>
+                  What the hive does in <b className="mono">{source.repo}</b>, and only there.
+                </>
+              ) : (
+                'What the hive does in this repo, and only there.'
+              )}
+            </p>
+          </div>
+          <dl className="facts">
+            <div>
+              <dt>File</dt>
+              <dd className="mono" data-testid="config-path">
+                {source ? (source.shown_path ?? source.path) : 'hive.config.yaml'}
+              </dd>
+            </div>
+          </dl>
+        </div>
+        <p className="count">
+          What holds for every repo is in <Link to="/settings">Settings</Link>.
+        </p>
+      </Band>
+      <div className="in body">
+        {loadError && (
+          <div className="note n-error over" role="alert">
+            <Icon name="cross" />
+            <div>
+              <p>
+                <b>Could not load the repo config.</b> {loadError}
+              </p>
+            </div>
+          </div>
+        )}
+        {!loadError && config === undefined && (
+          <div className="blank over">
+            <Waiting>Loading config…</Waiting>
+          </div>
+        )}
+        {!loadError && config === null && (
+          <div className="blank over">
+            <p className="big">Not configured yet — no hive.config.yaml found.</p>
+            <p>Vulcan writes this file when it sets up the repo.</p>
+          </div>
+        )}
 
-      {loadError && <p role="alert">Failed to load config: {loadError}</p>}
-      {!loadError && config === undefined && <p>Loading config…</p>}
-      {!loadError && config === null && <p>Not configured yet — no hive.config.yaml found.</p>}
-
-      {!loadError && config !== undefined && config !== null && (
-        <>
-          <h2>Metrics</h2>
-          <EditableCheckboxField
-            id="config-metrics-enabled"
-            label="Enabled"
-            value={config.metrics?.enabled ?? false}
-            onSave={saveMetricsEnabled}
-          />
-
-          <h2>Execution</h2>
-          <EditableTextField
-            id="config-execution-default-methodology"
-            label="Default methodology"
-            value={config.execution?.default_methodology ?? ''}
-            onSave={saveExecutionMethodology}
-          />
-
-          <h2>Developer</h2>
-          {DEVELOPER_FIELDS.map(({ key, label }) => (
-            <EditableTextField
-              key={key}
-              id={`config-developer-${key.replace(/_/g, '-')}`}
-              label={label}
-              value={config.developer?.[key] ?? ''}
-              onSave={(next) => saveDeveloperField(key, next)}
-            />
-          ))}
-
-          <h2>Planning</h2>
-          <EditableCheckboxField
-            id="config-planning-collaborative-review"
-            label="Collaborative review"
-            value={config.planning?.collaborative_review ?? false}
-            onSave={savePlanningCollaborativeReview}
-          />
-        </>
-      )}
-    </section>
+        {!loadError && config !== undefined && config !== null && (
+          <div className="cfg over">
+            <section className="card">
+              <h2>Developer</h2>
+              {DEVELOPER_FIELDS.map(({ key, label, hint }) => (
+                <EditableTextField
+                  key={key}
+                  id={`config-developer-${key.replace(/_/g, '-')}`}
+                  label={label}
+                  hint={hint}
+                  value={config.developer?.[key] ?? ''}
+                  onSave={(next) => saveDeveloperField(key, next)}
+                />
+              ))}
+            </section>
+            <div className="stack">
+              <section className="card">
+                <h2>Execution</h2>
+                <EditableTextField
+                  id="config-execution-default-methodology"
+                  label="Default methodology"
+                  hint="How work is done when a plan does not say."
+                  value={config.execution?.default_methodology ?? ''}
+                  onSave={saveExecutionMethodology}
+                />
+              </section>
+              <section className="card">
+                <h2>Planning</h2>
+                <EditableCheckboxField
+                  id="config-planning-collaborative-review"
+                  label="Collaborative review"
+                  hint="Plans are reviewed by a team of agents before work starts."
+                  value={config.planning?.collaborative_review ?? false}
+                  onSave={savePlanningCollaborativeReview}
+                />
+              </section>
+              <section className="card">
+                <h2>Metrics</h2>
+                <EditableCheckboxField
+                  id="config-metrics-enabled"
+                  label="Enabled"
+                  hint="The hive writes down how its runs went."
+                  value={config.metrics?.enabled ?? false}
+                  onSave={saveMetricsEnabled}
+                />
+              </section>
+            </div>
+          </div>
+        )}
+      </div>
+    </EmberScope>
   );
 }

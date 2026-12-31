@@ -9,6 +9,7 @@
 // printed to stdout. No business logic lives in this file.
 import Fastify from 'fastify';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import yaml from 'js-yaml';
 import {
@@ -17,11 +18,15 @@ import {
   getWorkspace,
   computeWorkspaceChecklist,
   setWorkspaceChecklistField,
-  patchWorkspace,
-  DEFAULT_WORKSPACES_FILE
+  patchWorkspace
 } from '../lib/workspace.mjs';
 import { syncWorkspaceProjects } from '../lib/workspace-sync.mjs';
-import { probeState, localPathFor, DEFAULT_CODE_ROOT, VISION_SCAFFOLD_RELPATH } from '../lib/provision.mjs';
+import { atomicWriteFileSync } from '../lib/settings.mjs';
+import { probeState, localPathFor, resolvePaths, VISION_SCAFFOLD_RELPATH } from '../lib/provision.mjs';
+import { countInPlace } from '../lib/project-checklist.mjs';
+import { slugFromRemote } from '../lib/reap.mjs';
+import { run as defaultRun } from '../lib/exec.mjs';
+import { settingsRoutes, ensureServerToken, shownPath } from './settings-routes.mjs';
 
 // hive.config.yaml lives at this project's own repo root — there's no
 // existing constant for it (grep confirms no other module reads this file
@@ -32,28 +37,9 @@ import { probeState, localPathFor, DEFAULT_CODE_ROOT, VISION_SCAFFOLD_RELPATH } 
 // tests exactly like `opts.workspacesFile` already does for workspaces.yaml.
 const DEFAULT_HIVE_CONFIG_PATH = path.join(process.cwd(), 'hive.config.yaml');
 
-/**
- * Atomically overwrite `filePath` with `text`: write to a sibling temp file
- * in the SAME directory (so the rename below is same-filesystem and
- * therefore atomic), then rename it over the real path. A failure partway
- * through the write leaves the temp file orphaned but the real file
- * untouched — never half-written. Used by the /config and
- * /projects/:owner/:repo/profile PATCH routes below; no existing
- * atomic-write helper was found elsewhere in lib/*.mjs (grep for
- * "renameSync"/tmp-file patterns turned up none — every existing writer in
- * this codebase, including this file's own writeWorkspacesFile, uses a
- * plain writeFileSync), so this is a new, small, local helper rather than a
- * reused one.
- */
-function atomicWriteFileSync(filePath, text) {
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  const tmpPath = path.join(
-    path.dirname(filePath),
-    `.${path.basename(filePath)}.${process.pid}.${Date.now()}.tmp`
-  );
-  fs.writeFileSync(tmpPath, text);
-  fs.renameSync(tmpPath, filePath);
-}
+// atomicWriteFileSync() moved to lib/settings.mjs (PANT-3947): the settings
+// model saves the owner file with it, and the /config and profile PATCH routes
+// below keep using the same helper.
 
 /**
  * Builds (but does not start) a Fastify app instance exposing
@@ -61,10 +47,15 @@ function atomicWriteFileSync(filePath, text) {
  * called, per Fastify's own recommended testing pattern — callers (tests,
  * the CLI entrypoint below) use `app.inject()` or `app.listen()` themselves.
  *
- * `opts.workspacesFile` overrides which file every route reads/writes,
- * defaulting to lib/workspace.mjs's own DEFAULT_WORKSPACES_FILE — the same
- * real-path-under-the-operator's-home constant bin/vulcan.mjs's `workspace`
- * subcommand group reads/writes. A direct opts override (rather than
+ * Paths (PANT-1316): the code root, meta repo and workspaces file are
+ * resolved via lib/provision.mjs's resolvePaths() — the same resolver
+ * bin/vulcan.mjs uses — so VULCAN_CODE_ROOT, VULCAN_META_REPO and
+ * VULCAN_WORKSPACES_FILE move them (for example VULCAN_CODE_ROOT=/srv/code).
+ * `opts.env` (default process.env) is the env read; `opts.codeRoot`,
+ * `opts.metaRepo` and `opts.workspacesFile` win over it. The resolved
+ * triple is exposed as `app.vulcanPaths`.
+ *
+ * `opts.workspacesFile` overrides which file every route reads/writes. A direct opts override (rather than
  * bin/vulcan.mjs's sandboxed-HOME-env-var approach, see
  * test/workspace-cli.test.mjs's header comment) is the simpler seam for
  * HTTP-level tests: it lets each test point the whole app at its own
@@ -75,25 +66,57 @@ function atomicWriteFileSync(filePath, text) {
  * into every probeState() call (see lib/provision.mjs), so a test can pass
  * `{ run, codeRoot, metaRepo }` the exact same way test/provision.test.mjs's
  * own probeState() tests inject a fake `run()` — no real gh/git/multica
- * shell-out needed in tests. Defaults to `{}` (probeState()'s own real
- * defaultRun/defaultRunHttp/DEFAULT_CODE_ROOT/DEFAULT_META_REPO), matching
- * `vulcan status <owner/repo>`'s own unopinionated `probeState(pos[0], {})`
- * call in bin/vulcan.mjs.
+ * shell-out needed in tests. The resolved codeRoot/metaRepo are passed by
+ * default, and anything in opts.probeStateOpts wins over them.
  *
  * `opts.codeRoot` overrides the root local checkouts are resolved under for
  * GET/PATCH /projects/:owner/:repo/profile (see lib/provision.mjs's
- * localPathFor/DEFAULT_CODE_ROOT, reused here rather than reimplemented),
- * defaulting to that same DEFAULT_CODE_ROOT. `opts.hiveConfigPath` overrides
+ * localPathFor, reused here rather than reimplemented). `opts.hiveConfigPath` overrides
  * which file GET/PATCH /config read/write, defaulting to
  * DEFAULT_HIVE_CONFIG_PATH above. Both follow the exact same
  * injectable-opts-for-test-isolation pattern as opts.workspacesFile.
+ *
+ * `opts.run` (default lib/exec.mjs's run) is the shell runner GET
+ * /config/source asks git with; tests pass a fake one.
  */
 export function buildServer(opts = {}) {
-  const workspacesFile = opts.workspacesFile || DEFAULT_WORKSPACES_FILE;
-  const probeStateOpts = opts.probeStateOpts || {};
-  const codeRoot = opts.codeRoot || DEFAULT_CODE_ROOT;
+  const paths = resolvePaths({
+    codeRoot: opts.codeRoot,
+    metaRepo: opts.metaRepo,
+    workspacesFile: opts.workspacesFile,
+    env: opts.env || process.env
+  });
+  const { codeRoot, metaRepo, workspacesFile } = paths;
+  const probeStateOpts = { codeRoot, metaRepo, ...(opts.probeStateOpts || {}) };
   const hiveConfigPath = opts.hiveConfigPath || DEFAULT_HIVE_CONFIG_PATH;
+  const run = opts.run || defaultRun;
   const app = Fastify({ logger: false });
+  app.decorate('vulcanPaths', paths);
+
+  // S-21 (vs-12): every route, settings or not. A Host other than
+  // 127.0.0.1/localhost is DNS rebinding and gets a 400; a state-changing
+  // request from a browser page outside ALLOWED_ORIGINS is CSRF and gets a
+  // 403. No Origin at all (the CLI, curl) is allowed. The port is checked
+  // once it is known: `opts.port`, else the port the app is listening on;
+  // app.inject() before listen() checks the name only. There is no CORS
+  // header anywhere (S-9): the web dev server reaches this through its proxy.
+  const allowedOrigins = new Set([...ALLOWED_ORIGINS, ...(opts.allowedOrigins || [])]);
+  app.addHook('onRequest', async (request, reply) => {
+    const port = opts.port ?? (app.server.listening ? app.server.address()?.port : undefined);
+    if (!hostAllowed(request.headers.host, port)) {
+      reply.code(400).send({ error: 'Host not allowed: this server answers to 127.0.0.1 and localhost only' });
+      return reply;
+    }
+    const origin = request.headers.origin;
+    if (origin !== undefined && !SAFE_METHODS.has(request.method)) {
+      const own = port !== undefined && (origin === `http://127.0.0.1:${port}` || origin === `http://localhost:${port}`);
+      if (!own && !allowedOrigins.has(origin)) {
+        reply.code(403).send({ error: 'Origin not allowed' });
+        return reply;
+      }
+    }
+    return undefined;
+  });
 
   // Top-level error handler: any unexpected thrown error (i.e. anything not
   // already handled by a route's own try/catch below) becomes a clean JSON
@@ -267,6 +290,33 @@ export function buildServer(opts = {}) {
     reply.code(200).send(await probeState(slug, probeStateOpts));
   });
 
+  // GET /workspaces/:id/projects/summary (vs-22) — how many of the 15
+  // checklist points (lib/project-checklist.mjs) are in place, for every
+  // project of the workspace, so the project map can show it on each node
+  // before one is picked. One probeState() per project, run side by side; a
+  // project whose probe throws gets `{ slug, error }` and the others still
+  // count. Reply: Array<{ slug, inPlace, total } | { slug, error }>, in the
+  // order of the workspace's `projects`.
+  app.get('/workspaces/:id/projects/summary', async (request, reply) => {
+    const { id } = request.params;
+    const entry = getWorkspace(readWorkspacesFile(), id);
+    if (!entry) {
+      reply.code(404).send({ error: `no workspace with id "${id}"` });
+      return;
+    }
+    const projects = Array.isArray(entry.projects) ? entry.projects : [];
+    const summary = await Promise.all(
+      projects.map(async (slug) => {
+        try {
+          return { slug, ...countInPlace(await probeState(slug, probeStateOpts)) };
+        } catch (e) {
+          return { slug, error: e?.message || String(e) };
+        }
+      })
+    );
+    reply.code(200).send(summary);
+  });
+
   // PATCH /workspaces/:id — the write-side counterpart to GET
   // /workspaces/:id, for a future dashboard's edit screens. Body: `updates`
   // shaped `{metadata?, branding?, vision?}`, handed verbatim to
@@ -333,6 +383,24 @@ export function buildServer(opts = {}) {
       return;
     }
     reply.code(200).send(yaml.load(text) || {});
+  });
+
+  // GET /config/source (vs-22) — which repo hive.config.yaml belongs to and
+  // where the file is, for the head of the Repo config screen. `repo` is
+  // owner/repo from the git remote `origin` of the file's folder, or the
+  // folder's name when it has no GitHub remote. `exists` says whether the
+  // file is there; this route never 404s, so the screen can name the repo
+  // even before the file is written.
+  app.get('/config/source', async (_request, reply) => {
+    const dir = path.dirname(hiveConfigPath);
+    const remote = run('git', ['-C', dir, 'remote', 'get-url', 'origin']);
+    const repo = (remote.code === 0 && slugFromRemote(remote.stdout)) || path.basename(dir);
+    reply.code(200).send({
+      repo,
+      path: hiveConfigPath,
+      shown_path: shownPath(hiveConfigPath, opts.home || os.homedir()),
+      exists: fs.existsSync(hiveConfigPath)
+    });
   });
 
   app.patch('/config', async (request, reply) => {
@@ -403,7 +471,35 @@ export function buildServer(opts = {}) {
     reply.code(200).send(next);
   });
 
+  // vs-12: /settings, /settings/layers/:layer, /settings/differences.
+  app.register(settingsRoutes, {
+    env: opts.env || process.env,
+    home: opts.home,
+    codeRoot,
+    run,
+    setsDir: opts.setsDir,
+    differenceEntries: opts.differenceEntries
+  });
+
   return app;
+}
+
+// S-21 allowlist: the Tauri shell's origins and the Vite dev server.
+export const ALLOWED_ORIGINS = Object.freeze([
+  'tauri://localhost',
+  'http://tauri.localhost',
+  'https://tauri.localhost',
+  'http://127.0.0.1:5173',
+  'http://localhost:5173'
+]);
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/** `127.0.0.1[:port]` or `localhost[:port]`; the port must equal `port` when that is known. */
+export function hostAllowed(host, port) {
+  const m = /^(127\.0\.0\.1|localhost)(?::(\d{1,5}))?$/i.exec(String(host ?? ''));
+  if (!m) return false;
+  if (port === undefined) return true;
+  return Number(m[2] ?? 80) === Number(port);
 }
 
 // Entrypoint guard mirrors lib/adapters/pantheon-reconcile.mjs's own
@@ -417,11 +513,35 @@ export function buildServer(opts = {}) {
 // brief — 4200 sits well clear of both, plus this project's own tooling
 // (vitest, etc.), so `npm run dev:server` never collides with a sibling
 // god's dev instance running alongside it. Override with PORT=<n> as usual.
+//
+// HOST: always 127.0.0.1 (PANT-1316). This is a local, unauthenticated API
+// that reads and writes files under the code root, so it must never listen
+// on every interface (Fastify's default host is localhost, which can resolve
+// to ::1 only on some boxes). The dashboard's default base URL matches.
+export const SERVER_HOST = '127.0.0.1';
+
+/**
+ * Build the app, bind it to 127.0.0.1:`port`, and log one line with the
+ * resolved code root / meta repo / workspaces file, so a wrong env is
+ * visible at startup. Resolves to the listening app.
+ */
+export async function startServer({ port = 4200, env = process.env, log = console.log, ...opts } = {}) {
+  const app = buildServer({ ...opts, env });
+  // S-22: a fresh bearer token for settings writes on every start.
+  ensureServerToken({ env, home: opts.home });
+  await app.listen({ port, host: SERVER_HOST });
+  const { port: bound } = app.server.address();
+  const { codeRoot, metaRepo, workspacesFile } = app.vulcanPaths;
+  log(
+    `vulcan server listening on ${SERVER_HOST}:${bound} ` +
+      `(code root: ${codeRoot}, meta repo: ${metaRepo}, workspaces: ${workspacesFile})`
+  );
+  return app;
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const port = Number(process.env.PORT) || 4200;
-  const app = buildServer();
-  app.listen({ port }).then(() => {
-    // eslint-disable-next-line no-console
-    console.log(`vulcan server listening on :${port} (workspaces: ${DEFAULT_WORKSPACES_FILE})`);
+  startServer({ port: Number(process.env.PORT) || 4200 }).catch((err) => {
+    console.error(err);
+    process.exit(1);
   });
 }

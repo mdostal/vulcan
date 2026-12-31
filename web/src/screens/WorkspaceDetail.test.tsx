@@ -68,11 +68,11 @@ describe('WorkspaceDetail', () => {
 
     expect(await screen.findByText('Acme')).toBeInTheDocument();
     expect(screen.getByLabelText(/description/i)).toHaveValue('A workspace description');
-    expect(screen.getByLabelText(/logo ref/i)).toHaveValue('logos/acme.png');
+    expect(screen.getByLabelText(/logo location/i)).toHaveValue('logos/acme.png');
     expect(screen.getByLabelText(/primary color/i)).toHaveValue('#336699');
     expect(screen.getByLabelText(/^goal$/i)).toHaveValue('goal text');
     expect(screen.getByLabelText(/^audience$/i)).toHaveValue('audience text');
-    expect(screen.getByLabelText(/expected scale/i)).toHaveValue('scale text');
+    expect(screen.getByLabelText(/expected use/i)).toHaveValue('scale text');
     expect(screen.getByLabelText(/pain points/i)).toHaveValue('pain text');
 
     expect(screen.getByText('acme/repo1')).toBeInTheDocument();
@@ -84,14 +84,32 @@ describe('WorkspaceDetail', () => {
     expect(screen.getByTestId('checklist-adapters')).toBeInTheDocument();
   });
 
+  it('shows a vision field still holding the placeholder `unknown` as empty, and the checklist links to it (vs-20)', async () => {
+    mockedApi.getWorkspace.mockResolvedValue(
+      makeWorkspace({ vision: { goal: 'unknown', audience: 'unknown', expected_scale: 'unknown', pain_points: 'pain text' } })
+    );
+    mockedApi.getWorkspaceStatus.mockResolvedValue(makeChecklist({ has_vision: 'missing' }));
+
+    renderDetail();
+
+    expect(await screen.findByText('Acme')).toBeInTheDocument();
+    expect(screen.getByLabelText(/^goal$/i)).toHaveValue('');
+    expect(screen.getByLabelText(/expected use/i)).toHaveValue('');
+    expect(screen.getByLabelText(/pain points/i)).toHaveValue('pain text');
+    expect(within(screen.getByTestId('checklist-vision')).getByText('Goal is empty')).toBeInTheDocument();
+  });
+
   it('shows an error state when the initial fetch fails', async () => {
     mockedApi.getWorkspace.mockRejectedValue(new Error('internal error'));
     mockedApi.getWorkspaceStatus.mockResolvedValue(makeChecklist());
 
     renderDetail();
 
-    expect(await screen.findByText(/failed to load workspace/i)).toBeInTheDocument();
-    expect(screen.getByText(/internal error/)).toBeInTheDocument();
+    expect(await screen.findByText(/could not load the workspace/i)).toBeInTheDocument();
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent(/something went wrong inside vulcan’s server/i);
+    expect(alert).toHaveTextContent(/try again/i);
+    expect(screen.queryByText(/internal error/)).not.toBeInTheDocument();
   });
 
   it('has a link back to the workspace list', async () => {
@@ -155,7 +173,7 @@ describe('WorkspaceDetail', () => {
   it('on save failure, shows an error and preserves the unsaved edit in the input', async () => {
     mockedApi.getWorkspace.mockResolvedValue(makeWorkspace());
     mockedApi.getWorkspaceStatus.mockResolvedValue(makeChecklist());
-    mockedApi.patchWorkspace.mockRejectedValue(new Error('network error'));
+    mockedApi.patchWorkspace.mockRejectedValue(new TypeError('Failed to fetch'));
 
     const user = userEvent.setup();
     renderDetail();
@@ -169,7 +187,9 @@ describe('WorkspaceDetail', () => {
     const fieldContainer = descriptionInput.closest('div') as HTMLElement;
     await user.click(within(fieldContainer).getByRole('button', { name: /save/i }));
 
-    expect(await screen.findByText(/network error/i)).toBeInTheDocument();
+    expect(await screen.findByText(/vulcan’s server is not answering/i)).toBeInTheDocument();
+    expect(screen.getByText(/not saved\./i)).toHaveTextContent(/then try again/i);
+    expect(screen.queryByText(/failed to fetch|network error/i)).not.toBeInTheDocument();
     // The operator's typed edit must still be in the field, not reverted.
     expect(screen.getByLabelText(/description/i)).toHaveValue('My unsaved edit');
   });

@@ -1,0 +1,103 @@
+site_name: Vulcan
+site_url: https://mdostal.github.io/vulcan/docs/
+site_description: "Say once how your repos are made: Vulcan creates GitHub repos to the standard you choose, writes the rules your coding agents read, and shows which repos differ."
+site_author: mdostal
+repo_url: https://github.com/mdostal/vulcan
+repo_name: mdostal/vulcan
+
+docs_dir: docs
+site_dir: site
+
+use_directory_urls: true
+
+theme:
+  name: material
+  logo: assets/app-icon.svg
+  favicon: assets/favicon.svg
+  palette:
+    - scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+  font:
+    text: IBM Plex Sans
+    code: IBM Plex Mono
+  icon:
+    repo: fontawesome/brands/github
+
+extra_css:
+  - stylesheets/tokens.css
+  - stylesheets/extra.css
+
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.tabbed:
+      alternate_style: true
+  - tables
+  - toc:
+      permalink: true
+
+nav:
+  - Home: index.md
+  - Quickstart: quickstart.md
+  - Commands:
+      - provision: commands/provision.md
+      - status: commands/status.md
+      - verify: commands/verify.md
+      - release-guard: commands/release-guard.md
+      - check-decisions: commands/decisions.md
+      - maintain: commands/maintain.md
+      - fleet: commands/fleet.md
+      - agents: commands/agents.md
+      - reap: commands/reap.md
+      - skill: commands/skill.md
+      - mcp: commands/mcp.md
+  - From ticket to main: promotion.md
+  - Settings: settings.md
+  - Container: container.md
+  - Metrics: metrics.md
+  - Architecture: architecture.md
+  - Workspace Adapters: adapters.md
+  - Product Standard: product-standard.md
+  - Installed: installed.md
+  - Install Test: install-test.md
+  - A Product On This Computer: app.md
+  - Self-update: self-update.md
+  - Local Names: local-names.md
+  - Repo Check-up: checkup.md
+  - Vision: vision.md
+  - North Star: north-star.md
+  - Decisions:
+      - '0001: Runtime, UI frozen except settings (ADR 0002), maintain() (PANT-899)': decisions/0001-pant-899-runtime-ui-maintain.md
+      - '0002: Settings screens and the look of the app': decisions/0002-vulcan-settings-ui.md
+      - '0002 (superseded): Settings screen (PANT-3887)': decisions/0002-pant-3887-settings-screen.md
+      - '0004: Local names front door (PANT-4425)': decisions/0004-local-names-front-door.md
+  - Plans:
+      - 'Safe self-update (PANT-3798)': plans/self-update.md
+      - 'Settings for every layer (PANT-3887)': plans/layer-settings.md
+  - Contributing: contributing.md

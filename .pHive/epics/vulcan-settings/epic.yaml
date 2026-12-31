@@ -1,0 +1,184 @@
+name: vulcan-settings
+title: Vulcan owner settings - two shipped sets, strictness, repo overrides, generated rule file, CLI and UI, in a full brand
+target_codebase: vulcan
+methodology: classic
+version_bump: minor
+sidecar_retention: committed
+
+git_flow:
+  base_branch: dev
+  branch_strategy: per-epic
+
+source:
+  github_issue: mdostal/vulcan#89
+  triage_item: t-001
+  multica_ticket: PANT-3888
+
+status: planned
+
+# Design section 8: neither ADR 0002 nor A1-A5 blocks stages 1-7, so nothing blocks the start.
+blocked_on_owner: []
+
+# All questions were answered on 2026-12-28: docs/owner-questions.md, "Answers of the owner".
+owner_gates:
+  logo_pick: answered 2026-12-28   # maker (6g5c) is the icon, furnace (3o3b) can be chosen: vs-21
+  vs-10_release_gated_on: [pantheon-dispatcher-change]
+
+adr:
+  path: docs/decisions/0002-vulcan-settings-ui.md
+  status: accepted
+
+planning_team:
+  matched_tags: [architecture, ui, security, data]
+  roster: [researcher, technical-writer, tpm, architect, ui-designer, security-reviewer]
+  has_ui: true
+  per_tag_reasoning:
+    architecture: "New settings model read by all five commands; precedence and merge rules."
+    ui: "Settings screens supersede ADR 0001 Q4 for /settings routes only (ADR 0002)."
+    security: "Owner file and repo overrides are trust boundaries; server PATCH route; secret scan."
+    data: "Owner settings file, history log, known-outputs list, provenance in runs.jsonl."
+  confidence: 0.9
+  gate_decisions: {}
+
+docs:
+  design: .pHive/epics/vulcan-settings/docs/design-discussion.md
+  owner_questions: .pHive/epics/vulcan-settings/docs/owner-questions.md
+  security_review: .pHive/epics/vulcan-settings/docs/security-review.md
+  ui_notes: .pHive/epics/vulcan-settings/docs/ui-notes.md
+  horizontal_plan: .pHive/epics/vulcan-settings/docs/horizontal-plan.md
+  vertical_plan: .pHive/epics/vulcan-settings/docs/vertical-plan.md
+  structured_outline: .pHive/epics/vulcan-settings/docs/structured-outline.md
+  traceability: .pHive/epics/vulcan-settings/docs/traceability.md
+
+stories:
+  - id: vs-01-parity-goldens
+    title: Pin today's output with recording fakes and goldens
+    complexity: high
+    depends_on: []
+    gated_on: []
+
+  - id: vs-02-settings-model-and-show
+    title: Settings model, shipped sets, validator and settings show/get
+    complexity: high
+    depends_on: []
+    gated_on: []
+
+  - id: vs-03-commands-read-settings
+    title: All five commands read merged settings; hive config from layers
+    complexity: high
+    depends_on: [vs-01-parity-goldens, vs-02-settings-model-and-show]
+    gated_on: []
+
+  - id: vs-04-rule-file-generator
+    title: Generate the rule file and agent-facing text from a sentence map
+    complexity: high
+    depends_on: [vs-01-parity-goldens, vs-02-settings-model-and-show]
+    gated_on: []
+
+  - id: vs-05-never-overwrite
+    title: Known outputs list and repo_owned audit status
+    complexity: medium
+    depends_on: [vs-03-commands-read-settings, vs-04-rule-file-generator]
+    gated_on: []
+
+  - id: vs-06-cli-set-and-history
+    title: vulcan settings set with validation, history and weaken confirm
+    complexity: medium
+    depends_on: [vs-02-settings-model-and-show]
+    gated_on: []
+
+  - id: vs-07-first-run-walk
+    title: vulcan settings init walk with not_chosen skips
+    complexity: medium
+    depends_on: [vs-06-cli-set-and-history]
+    gated_on: []
+
+  - id: vs-08-repo-overrides-and-differences
+    title: Repo overrides from the merged branch, deviations and settings differences
+    complexity: high
+    depends_on: [vs-03-commands-read-settings, vs-05-never-overwrite]
+    gated_on: []
+
+  - id: vs-09-plain-set-no-trace
+    title: Plain set gating and neutral text with a no-trace test
+    complexity: high
+    depends_on: [vs-03-commands-read-settings, vs-04-rule-file-generator, vs-05-never-overwrite]
+    gated_on: []
+
+  - id: vs-10-container-fail-closed
+    title: Container reads a read-only owner file and fails closed without one
+    complexity: medium
+    depends_on: [vs-03-commands-read-settings, vs-06-cli-set-and-history]
+    gated_on: [pantheon-dispatcher-change]
+
+  - id: vs-11-fleet-parity-evidence
+    title: Fleet parity evidence on the real repo list
+    complexity: medium
+    depends_on: [vs-05-never-overwrite, vs-08-repo-overrides-and-differences, vs-09-plain-set-no-trace, vs-10-container-fail-closed]
+    gated_on: []
+
+  - id: vs-12-settings-server-route
+    title: Settings server route with Host/Origin hook, ETag and validation
+    complexity: high
+    depends_on: [vs-06-cli-set-and-history, vs-08-repo-overrides-and-differences]
+    gated_on: []
+
+  - id: vs-13-settings-screen-read-edit
+    title: Settings screen to read and edit layers
+    complexity: high
+    depends_on: [vs-12-settings-server-route, vs-19-app-look]
+    gated_on: []
+
+  - id: vs-14-set-picker-and-walk-screen
+    title: Set picker, no-file empty state and walk screen
+    complexity: medium
+    depends_on: [vs-13-settings-screen-read-edit, vs-07-first-run-walk]
+    gated_on: []
+
+  - id: vs-15-differences-screen
+    title: Read-only differences screen
+    complexity: medium
+    depends_on: [vs-13-settings-screen-read-edit, vs-08-repo-overrides-and-differences]
+    gated_on: []
+
+  - id: vs-16-owner-answers-in-ours
+    title: The owner's answers go into the set "ours"
+    complexity: medium
+    depends_on: [vs-11-fleet-parity-evidence]
+    gated_on: []
+
+  - id: vs-17-brand
+    title: Brand, logo, motion and tokens of the app
+    complexity: high
+    depends_on: []
+    gated_on: []
+
+  - id: vs-18-drawings
+    title: Every screen drawn in the new look
+    complexity: high
+    depends_on: [vs-17-brand]
+    gated_on: []
+
+  - id: vs-19-app-look
+    title: The app gets its stylesheet, shell and logo
+    complexity: medium
+    depends_on: [vs-18-drawings]
+    gated_on: []
+
+  - id: vs-20-look-judged
+    title: The built app is judged and polished
+    complexity: medium
+    depends_on: [vs-13-settings-screen-read-edit, vs-14-set-picker-and-walk-screen, vs-15-differences-screen]
+    gated_on: []
+
+  - id: vs-21-icon-choice
+    title: Choose your icon, the maker or the furnace
+    complexity: medium
+    depends_on: [vs-13-settings-screen-read-edit, vs-19-app-look]
+    gated_on: []
+
+  - id: vs-22-plain-words-older-screens
+    title: Plain words on the four older screens
+    complexity: low
+    depends_on: [vs-19-app-look]
+    gated_on: []

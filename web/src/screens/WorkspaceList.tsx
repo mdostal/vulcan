@@ -16,6 +16,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { createWorkspace, listWorkspaces, type Workspace } from '../api';
+import { Band, Icon, Waiting, plainError } from '../parts';
 
 /** Cheap "N/4 complete" summary from computeWorkspaceChecklist()'s four
  *  fields (api.ts's Checklist type) — not a full checklist breakdown, just
@@ -26,8 +27,21 @@ function checklistSummary(workspace: Workspace): string {
   return `${done}/${statuses.length} complete`;
 }
 
-function errorText(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
+/** The summary with its four little moulds, the first one per done item filled,
+ *  as drawn. The moulds only repeat the words, so screen readers get the words alone. */
+function Four({ workspace }: { workspace: Workspace }) {
+  const statuses = Object.values(workspace.checklist);
+  const done = statuses.filter((status) => status === 'done').length;
+  return (
+    <span className="four">
+      <i aria-hidden="true">
+        {statuses.map((_status, index) => (
+          <b key={index} className={index < done ? 'on' : undefined} />
+        ))}
+      </i>
+      {checklistSummary(workspace)}
+    </span>
+  );
 }
 
 export function WorkspaceList() {
@@ -49,7 +63,7 @@ export function WorkspaceList() {
         if (!cancelled) setWorkspaces(result);
       })
       .catch((err: unknown) => {
-        if (!cancelled) setLoadError(errorText(err));
+        if (!cancelled) setLoadError(plainError(err, 'Reload the page.'));
       });
     return () => {
       cancelled = true;
@@ -70,65 +84,112 @@ export function WorkspaceList() {
       setName('');
       setDescription('');
     } catch (err) {
-      setCreateError(errorText(err));
+      setCreateError(plainError(err, 'Change the ID or the name, then create it again.'));
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <section>
-      <h1>Workspaces</h1>
+    <>
+      <Band>
+        <h1>Workspaces</h1>
+        <p className="say">Repos that belong together, with one look and one goal.</p>
+      </Band>
+      <div className="in body">
+        <div className="split over">
+          <section aria-label="All workspaces">
+            {loadError && (
+              <div className="note n-error" role="alert">
+                <Icon name="cross" />
+                <div>
+                  <p>
+                    <b>Could not load the workspaces.</b> {loadError}
+                  </p>
+                  <p>Your workspaces are still on this computer.</p>
+                </div>
+              </div>
+            )}
+            {!loadError && workspaces === null && (
+              <div className="blank">
+                <Waiting>Loading workspaces…</Waiting>
+              </div>
+            )}
+            {!loadError && workspaces !== null && workspaces.length === 0 && (
+              <div className="blank">
+                <p className="big">No workspaces yet</p>
+                <p>Create the first one with the form on this page.</p>
+              </div>
+            )}
+            {!loadError && workspaces !== null && workspaces.length > 0 && (
+              <ul role="list" className="wss">
+                {workspaces.map((workspace) => (
+                  <li key={workspace.id}>
+                    <Link to={`/workspaces/${encodeURIComponent(workspace.id)}`}>
+                      <strong>{workspace.name}</strong> <span className="mono">({workspace.id})</span>
+                    </Link>{' '}
+                    <Four workspace={workspace} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
 
-      {loadError && <p role="alert">Failed to load workspaces: {loadError}</p>}
-      {!loadError && workspaces === null && <p>Loading workspaces…</p>}
-      {!loadError && workspaces !== null && workspaces.length === 0 && <p>No workspaces yet</p>}
-      {!loadError && workspaces !== null && workspaces.length > 0 && (
-        <ul>
-          {workspaces.map((workspace) => (
-            <li key={workspace.id}>
-              <Link to={`/workspaces/${encodeURIComponent(workspace.id)}`}>
-                <strong>{workspace.name}</strong> ({workspace.id})
-              </Link>{' '}
-              — {checklistSummary(workspace)}
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <form onSubmit={handleCreate}>
-        <h2>Create workspace</h2>
-        {createError && <p role="alert">{createError}</p>}
-        <div>
-          <label htmlFor="workspace-id">ID</label>
-          <input
-            id="workspace-id"
-            value={id}
-            onChange={(event) => setId(event.target.value)}
-            required
-          />
+          <form className="card" onSubmit={handleCreate}>
+            <h2>Create workspace</h2>
+            <div className="f">
+              <label className="fl" htmlFor="workspace-id">
+                ID
+              </label>
+              <input
+                className="field mono"
+                id="workspace-id"
+                value={id}
+                onChange={(event) => setId(event.target.value)}
+                required
+              />
+            </div>
+            <div className="f">
+              <label className="fl" htmlFor="workspace-name">
+                Name
+              </label>
+              <input
+                className="field"
+                id="workspace-name"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                required
+              />
+            </div>
+            <div className="f">
+              <label className="fl" htmlFor="workspace-description">
+                Description (optional)
+              </label>
+              <input
+                className="field"
+                id="workspace-description"
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+              />
+            </div>
+            {createError && (
+              <div className="note n-error" role="alert">
+                <Icon name="cross" />
+                <div>
+                  <p>
+                    <b>Workspace not created.</b> {createError}
+                  </p>
+                </div>
+              </div>
+            )}
+            <div className="acts">
+              <button className="btn go" type="submit" disabled={submitting}>
+                {submitting ? 'Creating…' : 'Create workspace'}
+              </button>
+            </div>
+          </form>
         </div>
-        <div>
-          <label htmlFor="workspace-name">Name</label>
-          <input
-            id="workspace-name"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            required
-          />
-        </div>
-        <div>
-          <label htmlFor="workspace-description">Description (optional)</label>
-          <input
-            id="workspace-description"
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-          />
-        </div>
-        <button type="submit" disabled={submitting}>
-          {submitting ? 'Creating…' : 'Create workspace'}
-        </button>
-      </form>
-    </section>
+      </div>
+    </>
   );
 }

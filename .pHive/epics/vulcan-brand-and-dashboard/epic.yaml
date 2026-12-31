@@ -1,6 +1,6 @@
 name: vulcan-brand-and-dashboard
 title: Vulcan Product Dashboard + Brand Identity + Pantheon Dogfooding
-target_codebase: /Users/mdostal/Documents/work/pantheon/vulcan
+target_codebase: .
 methodology: classic
 version_bump: minor
 sidecar_retention: committed

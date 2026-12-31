@@ -1,7 +1,7 @@
 // Unit tests for api.ts's fetch wrappers, one per server/index.mjs route.
 // Fetch-faking convention mirrors this project's own established pattern in
 // test/exec.test.mjs (lib/exec.mjs's runHttp tests): stash the real
-// global.fetch, install a fake for the duration of one test, restore it in
+// globalThis.fetch, install a fake for the duration of one test, restore it in
 // a finally/afterEach — never a persistent mock across tests.
 import { afterEach, describe, expect, it } from 'vitest';
 import {
@@ -21,10 +21,10 @@ import {
   type Workspace
 } from './api';
 
-const ORIGINAL_FETCH = global.fetch;
+const ORIGINAL_FETCH = globalThis.fetch;
 
 afterEach(() => {
-  global.fetch = ORIGINAL_FETCH;
+  globalThis.fetch = ORIGINAL_FETCH;
 });
 
 function fakeFetchResolving(status: number, body: unknown, ok = status >= 200 && status < 300) {
@@ -50,7 +50,7 @@ describe('listWorkspaces', () => {
   it('fetches GET /workspaces from the configured base URL and returns typed results', async () => {
     let capturedUrl: string | undefined;
     let capturedInit: RequestInit | undefined;
-    global.fetch = (async (url: string, init?: RequestInit) => {
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
       capturedUrl = url;
       capturedInit = init;
       return { status: 200, ok: true, json: async () => [WORKSPACE] } as Response;
@@ -58,13 +58,13 @@ describe('listWorkspaces', () => {
 
     const result = await listWorkspaces();
 
-    expect(capturedUrl).toBe('http://localhost:4200/workspaces');
+    expect(capturedUrl).toBe('http://127.0.0.1:4200/workspaces');
     expect(capturedInit).toBeUndefined();
     expect(result).toEqual([WORKSPACE]);
   });
 
   it('throws with the server error message on a non-2xx response', async () => {
-    global.fetch = fakeFetchResolving(500, { error: 'internal error' });
+    globalThis.fetch = fakeFetchResolving(500, { error: 'internal error' });
     await expect(listWorkspaces()).rejects.toThrow('internal error');
   });
 });
@@ -73,7 +73,7 @@ describe('createWorkspace', () => {
   it('POSTs to /workspaces with a JSON body and Content-Type header', async () => {
     let capturedUrl: string | undefined;
     let capturedInit: RequestInit | undefined;
-    global.fetch = (async (url: string, init?: RequestInit) => {
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
       capturedUrl = url;
       capturedInit = init;
       return { status: 201, ok: true, json: async () => WORKSPACE } as Response;
@@ -81,7 +81,7 @@ describe('createWorkspace', () => {
 
     const result = await createWorkspace('acme', 'Acme', 'desc');
 
-    expect(capturedUrl).toBe('http://localhost:4200/workspaces');
+    expect(capturedUrl).toBe('http://127.0.0.1:4200/workspaces');
     expect(capturedInit?.method).toBe('POST');
     expect((capturedInit?.headers as Record<string, string>)['Content-Type']).toBe('application/json');
     expect(capturedInit?.body).toBe(JSON.stringify({ id: 'acme', name: 'Acme', description: 'desc' }));
@@ -90,7 +90,7 @@ describe('createWorkspace', () => {
 
   it('omits description from the request body when not provided', async () => {
     let capturedInit: RequestInit | undefined;
-    global.fetch = (async (_url: string, init?: RequestInit) => {
+    globalThis.fetch = (async (_url: string, init?: RequestInit) => {
       capturedInit = init;
       return { status: 201, ok: true, json: async () => WORKSPACE } as Response;
     }) as typeof fetch;
@@ -101,7 +101,7 @@ describe('createWorkspace', () => {
   });
 
   it('throws with the server error message on a 400 response', async () => {
-    global.fetch = fakeFetchResolving(400, { error: 'POST /workspaces requires a string "id"' });
+    globalThis.fetch = fakeFetchResolving(400, { error: 'POST /workspaces requires a string "id"' });
     await expect(createWorkspace('', 'Acme')).rejects.toThrow('POST /workspaces requires a string "id"');
   });
 });
@@ -109,37 +109,37 @@ describe('createWorkspace', () => {
 describe('getWorkspace', () => {
   it('fetches GET /workspaces/:id and returns the typed workspace', async () => {
     let capturedUrl: string | undefined;
-    global.fetch = (async (url: string) => {
+    globalThis.fetch = (async (url: string) => {
       capturedUrl = url;
       return { status: 200, ok: true, json: async () => WORKSPACE } as Response;
     }) as typeof fetch;
 
     const result = await getWorkspace('acme');
 
-    expect(capturedUrl).toBe('http://localhost:4200/workspaces/acme');
+    expect(capturedUrl).toBe('http://127.0.0.1:4200/workspaces/acme');
     expect(result).toEqual(WORKSPACE);
   });
 
   it('returns null on a 404 response rather than throwing', async () => {
-    global.fetch = fakeFetchResolving(404, { error: 'no workspace with id "missing"' });
+    globalThis.fetch = fakeFetchResolving(404, { error: 'no workspace with id "missing"' });
     const result = await getWorkspace('missing');
     expect(result).toBeNull();
   });
 
   it('URL-encodes the workspace id', async () => {
     let capturedUrl: string | undefined;
-    global.fetch = (async (url: string) => {
+    globalThis.fetch = (async (url: string) => {
       capturedUrl = url;
       return { status: 200, ok: true, json: async () => WORKSPACE } as Response;
     }) as typeof fetch;
 
     await getWorkspace('a/b');
 
-    expect(capturedUrl).toBe('http://localhost:4200/workspaces/a%2Fb');
+    expect(capturedUrl).toBe('http://127.0.0.1:4200/workspaces/a%2Fb');
   });
 
   it('still throws on a non-404 non-2xx response', async () => {
-    global.fetch = fakeFetchResolving(500, { error: 'internal error' });
+    globalThis.fetch = fakeFetchResolving(500, { error: 'internal error' });
     await expect(getWorkspace('acme')).rejects.toThrow('internal error');
   });
 });
@@ -153,19 +153,19 @@ describe('getWorkspaceStatus', () => {
       has_adapters: 'missing'
     };
     let capturedUrl: string | undefined;
-    global.fetch = (async (url: string) => {
+    globalThis.fetch = (async (url: string) => {
       capturedUrl = url;
       return { status: 200, ok: true, json: async () => checklist } as Response;
     }) as typeof fetch;
 
     const result = await getWorkspaceStatus('acme');
 
-    expect(capturedUrl).toBe('http://localhost:4200/workspaces/acme/status');
+    expect(capturedUrl).toBe('http://127.0.0.1:4200/workspaces/acme/status');
     expect(result).toEqual(checklist);
   });
 
   it('throws with the server error message on a 404 response', async () => {
-    global.fetch = fakeFetchResolving(404, { error: 'no workspace with id "missing"' });
+    globalThis.fetch = fakeFetchResolving(404, { error: 'no workspace with id "missing"' });
     await expect(getWorkspaceStatus('missing')).rejects.toThrow('no workspace with id "missing"');
   });
 });
@@ -178,7 +178,7 @@ describe('syncWorkspace', () => {
     ];
     let capturedUrl: string | undefined;
     let capturedInit: RequestInit | undefined;
-    global.fetch = (async (url: string, init?: RequestInit) => {
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
       capturedUrl = url;
       capturedInit = init;
       return { status: 200, ok: true, json: async () => results } as Response;
@@ -186,7 +186,7 @@ describe('syncWorkspace', () => {
 
     const result = await syncWorkspace('acme', 'jira', { pantheonHome: '/home/p', workspace: 'ws1' });
 
-    expect(capturedUrl).toBe('http://localhost:4200/workspaces/acme/sync');
+    expect(capturedUrl).toBe('http://127.0.0.1:4200/workspaces/acme/sync');
     expect(capturedInit?.method).toBe('POST');
     expect((capturedInit?.headers as Record<string, string>)['Content-Type']).toBe('application/json');
     expect(capturedInit?.body).toBe(
@@ -197,7 +197,7 @@ describe('syncWorkspace', () => {
 
   it('sends just the adapter when no extra params are given', async () => {
     let capturedInit: RequestInit | undefined;
-    global.fetch = (async (_url: string, init?: RequestInit) => {
+    globalThis.fetch = (async (_url: string, init?: RequestInit) => {
       capturedInit = init;
       return { status: 200, ok: true, json: async () => [] } as Response;
     }) as typeof fetch;
@@ -208,7 +208,7 @@ describe('syncWorkspace', () => {
   });
 
   it('throws with the server error message on a 400 response (unknown adapter)', async () => {
-    global.fetch = fakeFetchResolving(400, { error: 'unknown adapter "bogus"' });
+    globalThis.fetch = fakeFetchResolving(400, { error: 'unknown adapter "bogus"' });
     await expect(syncWorkspace('acme', 'bogus')).rejects.toThrow('unknown adapter "bogus"');
   });
 });
@@ -218,7 +218,7 @@ describe('patchWorkspace', () => {
     const updated: Workspace = { ...WORKSPACE, metadata: { ...WORKSPACE.metadata, description: 'new desc' } };
     let capturedUrl: string | undefined;
     let capturedInit: RequestInit | undefined;
-    global.fetch = (async (url: string, init?: RequestInit) => {
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
       capturedUrl = url;
       capturedInit = init;
       return { status: 200, ok: true, json: async () => updated } as Response;
@@ -226,7 +226,7 @@ describe('patchWorkspace', () => {
 
     const result = await patchWorkspace('acme', { metadata: { description: 'new desc' } });
 
-    expect(capturedUrl).toBe('http://localhost:4200/workspaces/acme');
+    expect(capturedUrl).toBe('http://127.0.0.1:4200/workspaces/acme');
     expect(capturedInit?.method).toBe('PATCH');
     expect((capturedInit?.headers as Record<string, string>)['Content-Type']).toBe('application/json');
     expect(capturedInit?.body).toBe(JSON.stringify({ metadata: { description: 'new desc' } }));
@@ -234,7 +234,7 @@ describe('patchWorkspace', () => {
   });
 
   it('throws with the server error message on a 404 response (unknown id)', async () => {
-    global.fetch = fakeFetchResolving(404, { error: 'no workspace with id "bogus"' });
+    globalThis.fetch = fakeFetchResolving(404, { error: 'no workspace with id "bogus"' });
     await expect(patchWorkspace('bogus', { metadata: { description: 'x' } })).rejects.toThrow(
       'no workspace with id "bogus"'
     );
@@ -268,19 +268,19 @@ describe('getProjectStatus', () => {
       hasMnemosyneScope: false
     };
     let capturedUrl: string | undefined;
-    global.fetch = (async (url: string) => {
+    globalThis.fetch = (async (url: string) => {
       capturedUrl = url;
       return { status: 200, ok: true, json: async () => status } as Response;
     }) as typeof fetch;
 
     const result = await getProjectStatus('acme', 'acme', 'repo');
 
-    expect(capturedUrl).toBe('http://localhost:4200/workspaces/acme/projects/acme/repo/status');
+    expect(capturedUrl).toBe('http://127.0.0.1:4200/workspaces/acme/projects/acme/repo/status');
     expect(result).toEqual(status);
   });
 
   it('throws with the server error message when the project is not in the workspace', async () => {
-    global.fetch = fakeFetchResolving(404, { error: '"acme/repo" is not a project in workspace "acme"' });
+    globalThis.fetch = fakeFetchResolving(404, { error: '"acme/repo" is not a project in workspace "acme"' });
     await expect(getProjectStatus('acme', 'acme', 'repo')).rejects.toThrow(
       '"acme/repo" is not a project in workspace "acme"'
     );
@@ -303,25 +303,25 @@ const HIVE_CONFIG: HiveConfig = {
 describe('getConfig', () => {
   it('fetches GET /config and returns the typed config', async () => {
     let capturedUrl: string | undefined;
-    global.fetch = (async (url: string) => {
+    globalThis.fetch = (async (url: string) => {
       capturedUrl = url;
       return { status: 200, ok: true, json: async () => HIVE_CONFIG } as Response;
     }) as typeof fetch;
 
     const result = await getConfig();
 
-    expect(capturedUrl).toBe('http://localhost:4200/config');
+    expect(capturedUrl).toBe('http://127.0.0.1:4200/config');
     expect(result).toEqual(HIVE_CONFIG);
   });
 
   it('returns null on a 404 response (no hive.config.yaml) rather than throwing', async () => {
-    global.fetch = fakeFetchResolving(404, { error: 'no config file at "hive.config.yaml"' });
+    globalThis.fetch = fakeFetchResolving(404, { error: 'no config file at "hive.config.yaml"' });
     const result = await getConfig();
     expect(result).toBeNull();
   });
 
   it('throws with the server error message on a non-404 error response', async () => {
-    global.fetch = fakeFetchResolving(500, { error: 'boom' });
+    globalThis.fetch = fakeFetchResolving(500, { error: 'boom' });
     await expect(getConfig()).rejects.toThrow('boom');
   });
 });
@@ -331,7 +331,7 @@ describe('patchConfig', () => {
     const updated: HiveConfig = { ...HIVE_CONFIG, metrics: { enabled: false } };
     let capturedUrl: string | undefined;
     let capturedInit: RequestInit | undefined;
-    global.fetch = (async (url: string, init?: RequestInit) => {
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
       capturedUrl = url;
       capturedInit = init;
       return { status: 200, ok: true, json: async () => updated } as Response;
@@ -339,7 +339,7 @@ describe('patchConfig', () => {
 
     const result = await patchConfig({ metrics: { enabled: false } });
 
-    expect(capturedUrl).toBe('http://localhost:4200/config');
+    expect(capturedUrl).toBe('http://127.0.0.1:4200/config');
     expect(capturedInit?.method).toBe('PATCH');
     expect((capturedInit?.headers as Record<string, string>)['Content-Type']).toBe('application/json');
     expect(capturedInit?.body).toBe(JSON.stringify({ metrics: { enabled: false } }));
@@ -347,7 +347,7 @@ describe('patchConfig', () => {
   });
 
   it('throws with the server error message on a 404 response (no hive.config.yaml)', async () => {
-    global.fetch = fakeFetchResolving(404, { error: 'no config file at "hive.config.yaml"' });
+    globalThis.fetch = fakeFetchResolving(404, { error: 'no config file at "hive.config.yaml"' });
     await expect(patchConfig({ metrics: { enabled: false } })).rejects.toThrow(
       'no config file at "hive.config.yaml"'
     );

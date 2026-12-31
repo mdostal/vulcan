@@ -1,0 +1,80 @@
+# settings/plain.yaml -- the shipped "plain" set (vulcan-settings epic, design §4.1).
+# A neutral starting point for someone else's repos: no private services,
+# nothing that only makes sense on one operator's machines.
+# Open layers are {not_chosen: true}: shown as "open", never as off or none.
+schema_version: 1
+base: plain
+layers:
+  way_of_working:
+    choice: hive
+    strictness: preferred
+    why: A plan, review, test and verify loop catches mistakes before they merge.
+    details:
+      pr_style: single-commit
+      commit_granularity: medium
+      review_depth: standard
+      collaborative_review: true
+      metrics: true
+      github_forwarding: false
+      state_dir: .pHive
+      escalation: none
+  tickets:
+    not_chosen: true
+  main_language:
+    not_chosen: true
+  when_python:
+    not_chosen: true
+  programs_talk:
+    not_chosen: true
+  interface:
+    choice: product-standard
+    strictness: required
+    why: A product people can use needs a full UI, runs on its own and can be downloaded.
+  ui_framework:
+    not_chosen: true
+  local_store:
+    not_chosen: true
+  tests:
+    choice: detect-from-epics
+    strictness: preferred
+    why: Each epic says how it is tested; Vulcan reads that instead of forcing one style.
+  merge_gate:
+    choice: verify-local
+    strictness: preferred
+    why: One local verify script runs build, lint, typecheck and tests before every merge.
+    details:
+      no_github_actions: false
+  git:
+    choice: dev-then-main-merge
+    strictness: preferred
+    why: A working branch takes merges and main only gets tested releases.
+    details:
+      default_pr_base: dev
+      branch_strategy: per-story
+  look_and_motion:
+    not_chosen: true
+  models_keys:
+    source: env
+    strictness: preferred
+    why: Model keys are read from environment variables; settings never hold a secret.
+  memory:
+    not_chosen: true
+  updates:
+    choice: self-update-standard
+    strictness: preferred
+    why: Repos take Vulcan's baseline updates through the standard self-update path.
+  licence:
+    not_chosen: true
+places:
+  code_root: ~/code
+  meta_repo: ''
+  reference_agent: ''
+  promotion:
+    lag_commits: 50
+    lag_days: 14
+    stale_days: 7
+  branch_policy:
+    allow_rebase_merge: false
+    allow_squash_merge: false
+    allow_merge_commit: true
+    delete_branch_on_merge: false

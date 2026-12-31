@@ -1,52 +1,47 @@
 {
   "name": "vulcan",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
-  "description": "Vulcan — the Pantheon's Builder god: provisions and maintains repos + workspaces (and their skills/tools/MCPs) so the swarm can grow without a human doing the manual stand-up ritual.",
+  "description": "Say once how your repos are made: Vulcan creates GitHub repos to the standard you choose, writes the rules your coding agents read, and shows which repos differ.",
   "bin": {
-    "vulcan": "./bin/vulcan.mjs"
+    "vulcan": "./bin/vulcan.mjs",
+    "local-names": "./bin/local-names.mjs"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "lint": "eslint \"src/**/*.ts\"",
+    "build": "npm run build:web",
+    "lint": "eslint \"bin/**/*.mjs\" \"lib/**/*.mjs\" \"server/**/*.mjs\" \"tools/**/*.mjs\"",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run --passWithNoTests && node --test test/*.test.mjs test/adapters/*.test.mjs test/server/*.test.mjs test/tauri-config.test.mjs",
+    "test": "npm run lint && node --test test/*.test.mjs test/adapters/*.test.mjs test/server/*.test.mjs test/tauri-config.test.mjs && npm run test:web",
+    "test:web": "npm run web:install && npm --prefix web test",
     "provision": "node bin/vulcan.mjs provision",
     "status": "node bin/vulcan.mjs status",
     "verify": "node bin/vulcan.mjs verify",
     "dev:server": "node server/index.mjs",
     "dev:web": "npm --prefix web run dev",
-    "build:web": "npm --prefix web run build",
+    "web:install": "npm --prefix web ci --no-audit --no-fund",
+    "build:web": "npm run web:install && npm --prefix web run build",
     "tauri": "tauri"
   },
   "engines": {
-    "node": ">=20"
+    "node": "^20.17.0 || ^22.13.0 || >=23.5.0"
   },
   "dependencies": {
-    "@octokit/rest": "^21.0.0",
-    "commander": "^12.1.0",
     "cosmiconfig": "^9.0.0",
     "fastify": "^5.12.4",
     "inquirer": "^14.0.2",
     "js-yaml": "^4.1.0",
-    "node-fetch": "^3.3.2",
-    "pino": "^9.0.0"
+    "node-fetch": "^3.3.2"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@tauri-apps/cli": "^2.11.4",
     "@tauri-apps/plugin-shell": "^2.3.6",
-    "@types/js-yaml": "^4.0.9",
-    "@types/node": "^20.0.0",
-    "@typescript-eslint/eslint-plugin": "^8.0.0",
-    "@typescript-eslint/parser": "^8.0.0",
-    "eslint": "^8.57.1",
-    "eslint-config-prettier": "^9.1.0",
+    "eslint": "^9.39.5",
+    "globals": "^17.12.0",
     "husky": "^9.0.0",
     "lint-staged": "^15.0.0",
-    "prettier": "^3.0.0",
-    "typescript": "^5.5.4",
-    "vitest": "^4.1.10"
+    "prettier": "^3.0.0"
   }
 }

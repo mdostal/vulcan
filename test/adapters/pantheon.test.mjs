@@ -20,6 +20,12 @@ import { dispatch, ABI_VERSION, SUPPORTED_METHODS } from '../../lib/adapters/pan
 import { AdapterError, AUTH_FAILURE, INTERNAL_ERROR, OPERATION_UNSUPPORTED } from '../../lib/adapters/base.mjs';
 import { pantheonV2CheckoutPath, GODS_YAML_RELPATH } from '../../lib/provision.mjs';
 import { readGodsYaml, hasGodEntry } from '../../lib/gods-yaml.mjs';
+import { fileURLToPath } from 'node:url';
+
+const COMMENTED_GODS_YAML = fs.readFileSync(
+  path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'fixtures', 'pantheon.gods.yaml'),
+  'utf8'
+);
 import { run as execRun } from '../../lib/exec.mjs';
 
 // --- fixture helpers (mirrors test/provision.test.mjs's own
@@ -31,7 +37,7 @@ import { run as execRun } from '../../lib/exec.mjs';
  * pantheon-v2's real GitHub remote, seeded with an optional initial
  * pantheon.gods.yaml on `main`, plus a real working clone at the exact path
  * pantheonV2CheckoutPath(pantheonHome) resolves to. */
-function setupPantheonV2Checkout(pantheonHome, { initialGodsYaml } = {}) {
+function setupPantheonV2Checkout(pantheonHome, { initialGodsYaml, withDev = true } = {}) {
   const bareDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-pantheon-adapter-origin-'));
   execFileSync('git', ['init', '--quiet', '--bare', '-b', 'main', bareDir]);
 
@@ -47,6 +53,9 @@ function setupPantheonV2Checkout(pantheonHome, { initialGodsYaml } = {}) {
   execFileSync('git', ['-C', seedDir, 'commit', '--quiet', '-m', 'seed pantheon-v2']);
   execFileSync('git', ['-C', seedDir, 'remote', 'add', 'origin', bareDir]);
   execFileSync('git', ['-C', seedDir, 'push', '--quiet', '-u', 'origin', 'main']);
+  // PANT-3793: like the real pantheon-v2, work lands on dev; registration
+  // PRs are never opened against main.
+  if (withDev) execFileSync('git', ['-C', seedDir, 'push', '--quiet', 'origin', 'main:dev']);
   fs.rmSync(seedDir, { recursive: true, force: true });
 
   const pantheonV2Path = pantheonV2CheckoutPath(pantheonHome);
@@ -67,6 +76,10 @@ function makeFakeRun({ pantheonV2Path, prList = () => [], prCreateUrl, onCall } 
     calls.push({ cmd, args });
     if (onCall) onCall(cmd, args);
     if (cmd === 'git' && args[0] === '-C' && args[1] === pantheonV2Path) {
+      return execRun(cmd, args, opts);
+    }
+    // PANT-3788: the PR is made in a throwaway clone of pantheon-v2's origin.
+    if (cmd === 'git' && (args[0] === 'clone' || String(args[1]).includes('vulcan-gods-'))) {
       return execRun(cmd, args, opts);
     }
     if (cmd === 'gh' && args[0] === 'pr' && args[1] === 'list') {
@@ -111,7 +124,7 @@ test('capabilities(): resolves the ABI-shaped response WITH reconcile_capable:tr
 test('createWorkspace: fresh registration -- branch/commit/push/PR-create sequence, matching register-gods-yaml\'s own proven behavior', async () => {
   const pantheonHome = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-pantheon-adapter-home-'));
   const { bareDir, pantheonV2Path } = setupPantheonV2Checkout(pantheonHome, {
-    initialGodsYaml: 'gods:\n  - name: other-repo\n    url: git@github.com:mdostal/other-repo.git\n'
+    initialGodsYaml: COMMENTED_GODS_YAML
   });
   let prCreateArgs = null;
   const { run } = makeFakeRun({
@@ -125,7 +138,7 @@ test('createWorkspace: fresh registration -- branch/commit/push/PR-create sequen
 
   try {
     const result = await dispatch(
-      { method: 'createWorkspace', params: { name: 'newrepo', pantheonHome, repoSlug: 'mdostal/newrepo' } },
+      { method: 'createWorkspace', params: { name: 'newrepo', pantheonHome, repoSlug: 'mdostal/newrepo', phase: 'spec', shape: 'runner' } },
       { run }
     );
     assert.deepEqual(result, {
@@ -145,12 +158,19 @@ test('createWorkspace: fresh registration -- branch/commit/push/PR-create sequen
       { encoding: 'utf8' }
     );
     const parsed = readGodsYaml(patchedText);
-    assert.equal(hasGodEntry(parsed, 'other-repo'), true, 'pre-existing entry must be preserved');
+    assert.equal(hasGodEntry(parsed, 'heimdall'), true, 'pre-existing entry must be preserved');
     assert.equal(hasGodEntry(parsed, 'newrepo'), true, 'new entry must be added');
+    // PANT-1310: comments survive, and phase/shape params reach the entry.
+    assert.ok(patchedText.startsWith(COMMENTED_GODS_YAML.split('\n# Runner registry')[0]));
+    assert.ok(patchedText.includes('# Runner registry (L1, PANT-706)'));
+    const newEntry = parsed.gods.find((e) => e.name === 'newrepo');
+    assert.equal(newEntry.repo, 'mdostal/newrepo');
+    assert.equal(newEntry.phase, 'spec');
+    assert.equal(newEntry.shape, 'runner');
 
     assert.ok(prCreateArgs);
     assert.ok(prCreateArgs.includes('--base'));
-    assert.ok(prCreateArgs.includes('main'));
+    assert.equal(prCreateArgs[prCreateArgs.indexOf('--base') + 1], 'dev');
     assert.ok(prCreateArgs.includes('--head'));
     assert.ok(prCreateArgs.includes('vulcan/register-newrepo'));
   } finally {
@@ -323,6 +343,10 @@ test('underlying failure: a PR-creation failure surfaces the real gh stderr, nev
   const { bareDir, pantheonV2Path } = setupPantheonV2Checkout(pantheonHome);
   const run = (cmd, args = [], opts = {}) => {
     if (cmd === 'git' && args[0] === '-C' && args[1] === pantheonV2Path) {
+      return execRun(cmd, args, opts);
+    }
+    // PANT-3788: the PR is made in a throwaway clone of pantheon-v2's origin.
+    if (cmd === 'git' && (args[0] === 'clone' || String(args[1]).includes('vulcan-gods-'))) {
       return execRun(cmd, args, opts);
     }
     if (cmd === 'gh' && args[0] === 'pr' && args[1] === 'list') {

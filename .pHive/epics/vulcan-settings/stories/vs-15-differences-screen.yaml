@@ -1,0 +1,61 @@
+id: vs-15-differences-screen
+epic: vulcan-settings
+title: Read-only differences screen
+status: planned
+complexity: medium
+methodology: classic
+depends_on: [vs-13-settings-screen-read-edit, vs-08-repo-overrides-and-differences]
+owner_questions: [B3, B4, B14, B15]
+gated_on: []
+
+description: |
+  /settings/differences (ui-notes §7) shows GET /settings/differences: per repo and layer,
+  the owner value, the repo value, strictness, reason, override commit and finding status
+  (blocking deviation, accepted, advisory, reason missing). Read-only: accepting a
+  deviation stays CLI-only (B8, S-25).
+
+acceptance_criteria:
+  - "Given the differences response, when the screen renders, then each row shows repo, layer, owner value, repo value, strictness, reason, commit and status"
+  - "Given a reason containing HTML, Markdown or an @mention, when rendered, then it is plain text (S-6, S-27)"
+  - "Given the screen, when inspected, then it has no control that writes; the accept-deviation hint shows the CLI command"
+  - "Given no differences, when rendered, then an empty state says every repo follows the owner settings"
+  - "Given the table, when checked, then it uses semantic table markup with headers and status not conveyed by colour alone (WCAG 2.1 AA, B15)"
+  - "Given web tests, lint, typecheck, build and scripts/verify, when run, then all pass"
+
+steps:
+  - id: research
+    description: Read approved wireframes and ui-notes §7
+    agent: researcher
+  - id: implement
+    description: Differences screen and api function
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: vitest screen tests; scripts/verify
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Text-only rendering and read-only review
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push to the epic branch
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - web/src/screens/SettingsDifferences.tsx
+  - web/src/api.ts
+  - web/src/App.tsx
+
+cross_cutting:
+  - concern: api-contract-validation
+    action: Renders only server-provided fields.
+
+metric:
+  applies: false
+  justification: Read-only report screen; proven by component tests.
+
+references:
+  - path: .pHive/epics/vulcan-settings/docs/ui-notes.md
+    relevant_excerpt: "differences screen, read-only"

@@ -1,118 +1,290 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Vulcan - The Pantheon Builder</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css">
-    <script type="module">
-        import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
-        mermaid.initialize({
-            startOnLoad: true,
-            theme: 'base',
-            themeVariables: {
-                primaryColor: '#C1440E',
-                primaryTextColor: '#FAF7F2',
-                primaryBorderColor: '#3E6690',
-                lineColor: '#3E6690',
-                secondaryColor: '#3E6690',
-                tertiaryColor: '#2f2925',
-                background: '#211d1b',
-                mainBkg: '#2f2925',
-                textColor: '#FAF7F2',
-                fontFamily: 'IBM Plex Sans, sans-serif'
-            }
-        });
-    </script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vulcan: say once how your repos are made</title>
+  <meta name="description" content="Vulcan creates GitHub repos to a standard you choose, writes the rules your coding agents read, and shows which repos differ. Open source, MIT.">
+  <link rel="canonical" href="https://mdostal.github.io/vulcan/">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#3E6690" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#2B4A69" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Vulcan">
+  <meta property="og:title" content="Vulcan: say once how your repos are made">
+  <meta property="og:description" content="Vulcan creates GitHub repos to a standard you choose, writes the rules your coding agents read, and shows which repos differ. Open source, MIT.">
+  <meta property="og:url" content="https://mdostal.github.io/vulcan/">
+  <meta property="og:image" content="https://mdostal.github.io/vulcan/assets/share.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The Vulcan logo, a small smith holding up the inside of a helmet, and the words: You say once how your repos are made, and every one comes out that way.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="preload" href="assets/fonts/space-grotesk-variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/plex-sans-variable.woff2" as="font" type="font/woff2" crossorigin>
+  <!-- Every path is relative and is the same in docs/ and on the published site; scripts/build-pages copies them. -->
+  <link rel="stylesheet" href="stylesheets/tokens.css">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    document.documentElement.classList.add('js');
+    try { const t = localStorage.getItem('vulcan-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch {}
+  </script>
+  <script src="page.js" defer></script>
 </head>
 <body>
-    <header class="hero">
-        <div class="container">
-            <h1>
-                <svg class="brand-mark" viewBox="0 0 340 90" width="340" height="90" role="img" aria-labelledby="vulcan-logo-title">
-                    <title id="vulcan-logo-title">Vulcan</title>
-                    <g transform="translate(16,18)">
-                        <rect x="0" y="0" width="38" height="17" rx="2" fill="#C1440E"></rect>
-                        <rect x="13" y="15" width="13" height="40" rx="2" fill="#C1440E"></rect>
-                    </g>
-                    <text x="78" y="62" font-family="Space Grotesk, sans-serif" font-weight="700" font-size="50" letter-spacing="0.5" fill="#FAF7F2">VULCAN</text>
-                </svg>
-            </h1>
-            <p class="tagline">The Pantheon's Builder God</p>
-            <p class="description">
-                Vulcan provisions and maintains the repos, workspaces, and capabilities of the Pantheon. 
-                It allows the swarm to expand infinitely without human intervention.
-            </p>
-            <div class="cta-group">
-                <a href="#quickstart" class="btn primary">Get Started</a>
-                <a href="https://github.com/mdostal/vulcan" class="btn secondary">View on GitHub</a>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="./" aria-label="Vulcan home"><img src="assets/app-icon.svg" width="36" height="36" alt=""><span>Vulcan</span></a>
+    <nav aria-label="Main">
+      <a class="wide" href="#plan">The plan</a>
+      <a class="wide" href="#differences">Differences</a>
+      <a href="#quickstart">Quickstart</a>
+      <a href="docs/">Docs</a>
+      <a href="https://github.com/mdostal/vulcan">GitHub</a>
+    </nav>
+    <button class="theme wide" type="button" data-theme-button>Theme: auto</button>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+
+<section class="hero" aria-labelledby="hero-title">
+  <div class="wrap hero-top">
+    <div>
+      <h1 id="hero-title">Say once how your repos are made.</h1>
+      <p class="lead">Vulcan creates GitHub repos to the standard you choose, writes the rules your coding agents read, and shows you which repos differ.</p>
+      <div class="plate">
+        <a class="button action" href="#quickstart">Try a dry run</a>
+        <a class="button" href="https://github.com/mdostal/vulcan">View the code</a>
+      </div>
+      <p class="small">A dry run shows every step and changes nothing on GitHub. Free and open source (MIT). Version 0.6: <a href="#not-ready">what is not ready yet</a>.</p>
+    </div>
+    <div class="maker"><img src="assets/app-icon.svg" width="320" height="320" alt="The Vulcan logo: a small smith standing inside a helmet, holding it up."></div>
+  </div>
+
+  <div class="wrap">
+    <div class="bench" id="bench">
+      <div class="bench-left">
+        <h2 id="bench-title">Choose. See what your agents will read.</h2>
+        <p class="hint" id="rack-hint">Six of Vulcan&rsquo;s 16 settings, with the values its <em>plain</em> set starts from. <span class="needs-js">Press one to change it.</span></p>
+        <ul class="rack" aria-label="Settings" aria-describedby="rack-hint">
+<!-- made:rack -->
+<li><button type="button" class="mould" data-layer="git" data-state="preferred" aria-pressed="true"><span class="mould-name">Git flow</span><span class="mould-choice">Into dev first, then main</span><span class="mould-hold"><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span><span class="mould-word">Preferred</span></span></button></li>
+<li><button type="button" class="mould" data-layer="merge_gate" data-state="preferred" aria-pressed="false"><span class="mould-name">Merge gate</span><span class="mould-choice">scripts/verify on your computer</span><span class="mould-hold"><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span><span class="mould-word">Preferred</span></span></button></li>
+<li><button type="button" class="mould" data-layer="models_keys" data-state="preferred" aria-pressed="false"><span class="mould-name">Models and keys</span><span class="mould-choice">Keys from the environment</span><span class="mould-hold"><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span><span class="mould-word">Preferred</span></span></button></li>
+<li><button type="button" class="mould" data-layer="way_of_working" data-state="preferred" aria-pressed="false"><span class="mould-name">Way of working</span><span class="mould-choice">The Hive plugin</span><span class="mould-hold"><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span><span class="mould-word">Preferred</span></span></button></li>
+<li><button type="button" class="mould" data-layer="tickets" data-state="open" aria-pressed="false"><span class="mould-name">Tickets</span><span class="mould-choice">Not chosen</span><span class="mould-hold"><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span><span class="mould-word"></span></span></button></li>
+<li><button type="button" class="mould" data-layer="memory" data-state="open" aria-pressed="false"><span class="mould-name">Memory</span><span class="mould-choice">Not chosen</span><span class="mould-hold"><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span><span class="mould-word"></span></span></button></li>
+<!-- /made:rack -->
+        </ul>
+        <div class="controls needs-js">
+          <fieldset>
+            <legend><span data-layer-title>Git flow</span>: <span class="soft" data-layer-about>Which branches there are and where a change goes.</span></legend>
+            <div class="picks" data-choices>
+<!-- made:choices -->
+<label class="pick"><input type="radio" name="choice" value="dev-then-main-merge" checked><span>Into dev first, then main</span></label>
+<label class="pick"><input type="radio" name="choice" value="trunk"><span>Straight into main</span></label>
+<label class="pick"><input type="radio" name="choice" value=""><span>Not chosen</span></label>
+<!-- /made:choices -->
             </div>
+          </fieldset>
+          <fieldset data-strictness>
+            <legend>How strict: <span class="soft">what happens when a repo differs.</span></legend>
+            <div class="picks">
+<!-- made:strictness -->
+<label class="pick"><input type="radio" name="strictness" value="required"><span>Required</span></label>
+<label class="pick"><input type="radio" name="strictness" value="preferred" checked><span>Preferred</span></label>
+<!-- /made:strictness -->
+            </div>
+          </fieldset>
         </div>
-    </header>
+        <p class="strip" data-strip hidden><span data-strip-text></span> <a href="#rule-file">See the lines</a></p>
+      </div>
+      <div class="rules" id="rule-file" tabindex="-1">
+        <p class="rules-file"><code>.claude/rules/ways-of-working.md</code></p>
+        <ul class="rules-lines" data-rules>
+<!-- made:rules -->
+<li>Branch from the repo's working branch (<code>dev</code> unless the repo's own docs say <code>development</code> or <code>develop</code>) as <code>&lt;ticket-id&gt;-&lt;short-slug&gt;</code>, push immediately, commit and push as you go.</li>
+<li>Update with <code>git merge origin/&lt;working-branch&gt;</code> — <strong>never rebase, never force-push</strong>.</li>
+<li>Target PRs to the working branch (<code>dev</code> / <code>development</code>). Releases promote the working branch → <code>main</code> via a release PR; only that release candidate runs the full suite.</li>
+<li>Use real git identities and ticket-referenced commit messages; never placeholder authors (<code>x@x</code>, <code>t@t</code>).</li>
+<!-- /made:rules -->
+        </ul>
+        <!-- made:more -->
+<p class="rules-more" data-more hidden>The file has 0 more lines about this.</p>
+<!-- /made:more -->
+        <p class="rules-hold" data-hold>If a repo differs, Vulcan says so. It is only advice.</p>
+        <p class="vh" role="status" data-status></p>
+      </div>
+      <div class="bench-foot"><p>Lines from the file Vulcan really writes, with only that setting changed. It reaches a repo as a pull request. Nothing you press here is saved.</p><button class="button reset needs-js" type="button" data-reset hidden>Start again</button></div>
+    </div>
+  </div>
+</section>
 
-    <main class="container">
-        <section id="role" class="section">
-            <h2>Role in Pantheon</h2>
-            <p>
-                In the Pantheon ecosystem, the Orchestrator (like Auriga) routes stories and handles task assignments. 
-                However, when a target repository doesn't exist, the build cannot land. Vulcan steps in to completely automate the manual stand-up ritual.
-            </p>
-            <div class="mermaid">
-                graph TD
-                    O[Orchestrator] -->|Dispatches| V(Vulcan)
-                    V -->|Provisions Repo| R[GitHub & Local Workspace]
-                    V -->|Installs Capabilities| C[Skills, MCPs, Tools]
-                    R --> A[Agent Swarm Executes]
-                    C --> A
-            </div>
-        </section>
+<section id="plan" aria-labelledby="dry-title">
+  <div class="wrap split">
+    <div>
+      <h2 id="dry-title">You see every step before it happens</h2>
+      <p>Vulcan looks at what is already there and plans only what is missing. This is its plan for a repo that does not exist yet.</p>
+      <fieldset class="segments needs-js">
+        <legend class="vh">Show the steps of</legend>
+        <label><input type="radio" name="run" value="dry" checked><span>Dry run</span></label>
+        <label><input type="radio" name="run" value="real"><span>Real run</span></label>
+        <label><input type="radio" name="run" value="again"><span>Run it again</span></label>
+      </fieldset>
+      <p class="run-command"><code data-run-command>node bin/vulcan.mjs provision <span class="flag">your-name/my-repo</span> <span class="flag" data-run-flag>--dry</span></code></p>
+      <p data-run-note>Nothing is made. Each step is an empty place, waiting.</p>
+      <p class="small soft">An illustration: this page runs nothing and cannot reach GitHub.</p>
+    </div>
+    <div>
+      <ol class="steps" data-steps>
+<!-- made:steps -->
+<li class="step" data-state="planned"><span class="step-title">Create the repo on GitHub</span><span class="step-detail">your-name/my-repo</span><code class="step-id">create-github-repo</code><span class="step-state">Planned</span></li>
+<li class="step" data-state="planned"><span class="step-title">Make the first commit on main</span><span class="step-detail">so pull requests have a base</span><code class="step-id">seed-default-branch</code><span class="step-state">Planned</span></li>
+<li class="step" data-state="planned"><span class="step-title">Create a dev branch</span><span class="step-detail">where daily work goes</span><code class="step-id">seed-dev-branch</code><span class="step-state">Planned</span></li>
+<li class="step" data-state="planned"><span class="step-title">Clone it to your computer</span><span class="step-detail">~/code/my-repo</span><code class="step-id">clone-local</code><span class="step-state">Planned</span></li>
+<li class="step" data-state="planned"><span class="step-title">Set how pull requests merge</span><span class="step-detail">merge commits only</span><code class="step-id">configure-branch-policy</code><span class="step-state">Planned</span></li>
+<li class="step" data-state="planned"><span class="step-title">Add a project profile</span><span class="step-detail">an outline for you to fill in</span><code class="step-id">setup-vision</code><span class="step-state">Planned</span></li>
+<!-- /made:steps -->
+      </ol>
+      <details>
+        <summary>The same plan as Vulcan prints it</summary>
+<!-- made:raw -->
+<pre tabindex="0"><code>"plan": [
+  {
+    "step": "create-github-repo",
+    "why": "repo missing on GitHub"
+  },
+  {
+    "step": "seed-default-branch",
+    "why": "repo empty — agent PRs need a base branch"
+  },
+  {
+    "step": "seed-dev-branch",
+    "why": "dev integration branch not yet created off main"
+  },
+  {
+    "step": "clone-local",
+    "why": "no local checkout at code root"
+  },
+  {
+    "step": "configure-branch-policy",
+    "why": "merge-button settings not yet enforced (dev/main convention)"
+  },
+  {
+    "step": "setup-vision",
+    "why": "no project-profile.yaml scaffold yet (structure only — real content via `vulcan kickoff`)"
+  }
+]</code></pre>
+<!-- /made:raw -->
+      </details>
+    </div>
+  </div>
+</section>
 
-        <section id="features" class="section grid">
-            <div class="card">
-                <h3>Idempotent Provisioning</h3>
-                <p>Vulcan safely probes the current state and only executes missing steps, preventing destructive overrides.</p>
-            </div>
-            <div class="card">
-                <h3>Capability Management</h3>
-                <p>Not just repos—Vulcan installs skills, tools, and MCPs required for the specific project's agents.</p>
-            </div>
-            <div class="card">
-                <h3>Multica Integrated</h3>
-                <p>Automatically registers new projects into the Multica CLI and updates the Pantheon manifest.</p>
-            </div>
-        </section>
+<section id="differences" class="lifted" aria-labelledby="diff-title">
+  <div class="wrap">
+    <div class="split split-even">
+      <h2 id="diff-title">A repo may differ. You see how, and why.</h2>
+      <p>A repo can ask for something else in its own settings file and give a reason. Vulcan lists the difference and leaves the repo alone.</p>
+    </div>
+    <dl class="kinds">
+      <div><dt><span class="badge blocking"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.2 1.5h5.6l3.7 3.7v5.6l-3.7 3.7H5.2l-3.7-3.7V5.2z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4.8 8h6.4" stroke="currentColor" stroke-width="1.8"/></svg>Blocking</span></dt><dd>It differs on something you marked Required. Vulcan&rsquo;s check of that repo fails until it follows, or until you accept the difference.</dd></div>
+      <div><dt><span class="badge advisory"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.8h6l3 3v9.4h-9z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5.6 7.4h4.8M5.6 10.4h4.8" stroke="currentColor" stroke-width="1.4"/></svg>Advisory</span></dt><dd>It differs on something Preferred, or you accepted it. You are told, and nothing stops.</dd></div>
+    </dl>
+    <table class="diffs">
+      <caption>Four repos: one blocking, three advisory. They are made up, and laid out as in Vulcan&rsquo;s settings app.</caption>
+      <thead><tr><th scope="col">Status</th><th scope="col">Repo</th><th scope="col">Setting</th><th scope="col">The repo has</th><th scope="col">You chose</th><th scope="col">Its reason</th></tr></thead>
+      <tbody>
+        <tr class="is-blocking"><td data-label="Status"><span class="badge blocking"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.2 1.5h5.6l3.7 3.7v5.6l-3.7 3.7H5.2l-3.7-3.7V5.2z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4.8 8h6.4" stroke="currentColor" stroke-width="1.8"/></svg>Blocking</span></td><th scope="row" data-label="Repo"><code>example/shop</code></th><td data-label="Setting">Tests</td><td data-label="The repo has">Tests after the code</td><td data-label="You chose">Tests first <span class="hold" data-state="required"><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>Required</span></td><td data-label="Its reason"><strong class="none-written">No reason written.</strong></td></tr>
+        <tr><td data-label="Status"><span class="badge advisory"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.8h6l3 3v9.4h-9z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5.6 7.4h4.8M5.6 10.4h4.8" stroke="currentColor" stroke-width="1.4"/></svg>Advisory</span></td><th scope="row" data-label="Repo"><code>example/tools</code></th><td data-label="Setting">Tickets</td><td data-label="The repo has">GitHub Issues</td><td data-label="You chose">Multica <span class="hold" data-state="preferred"><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>Preferred</span></td><td data-label="Its reason">&ldquo;A small repo; its work is kept in GitHub Issues.&rdquo;</td></tr>
+        <tr><td data-label="Status"><span class="badge advisory"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.8h6l3 3v9.4h-9z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5.6 7.4h4.8M5.6 10.4h4.8" stroke="currentColor" stroke-width="1.4"/></svg>Advisory</span></td><th scope="row" data-label="Repo"><code>example/planner</code></th><td data-label="Setting">Main language</td><td data-label="The repo has">Python</td><td data-label="You chose">Node.js <span class="hold" data-state="preferred"><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>Preferred</span></td><td data-label="Its reason">&ldquo;The planner uses a Python solver library.&rdquo;</td></tr>
+        <tr><td data-label="Status"><span class="badge advisory"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.8h6l3 3v9.4h-9z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5.6 7.4h4.8M5.6 10.4h4.8" stroke="currentColor" stroke-width="1.4"/></svg>Advisory</span></td><th scope="row" data-label="Repo"><code>example/site</code></th><td data-label="Setting">Git flow</td><td data-label="The repo has">Straight into main</td><td data-label="You chose">Into dev first, then main <span class="hold" data-state="required"><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>Required</span></td><td data-label="Its reason">&ldquo;A one-page site; every change goes straight to main.&rdquo; You accepted this.</td></tr>
+      </tbody>
+    </table>
+    <p class="measure ask">Ask for this list yourself. Name as many repos as you like:</p>
+    <div class="copyable"><code>node bin/vulcan.mjs settings differences <span class="flag">your-name/one</span> <span class="flag">your-name/two</span></code></div>
+  </div>
+</section>
 
-        <section id="quickstart" class="section">
-            <h2>Quickstart</h2>
-            <div class="terminal">
-                <pre><code># Clone and install
-git clone https://github.com/mdostal/vulcan.git
+<section id="quickstart" aria-labelledby="qs-title">
+  <div class="wrap">
+    <h2 id="qs-title">Quickstart: a dry run of your own</h2>
+    <p class="measure">You need Node.js 20.17 or later, and git. No GitHub login is needed for this part.</p>
+    <ol class="quick">
+      <li>
+        <h3>Get Vulcan</h3>
+        <div class="command"><pre tabindex="0"><code>git clone https://github.com/mdostal/vulcan.git
 cd vulcan
-npm install
+npm ci <span class="flag">--omit=dev</span></code></pre></div>
+      </li>
+      <li>
+        <h3>Start from the plain set</h3>
+        <p>This writes your settings to <code>~/.vulcan/settings.yaml</code>. Seven of the 16 are chosen; the rest stay open until you choose.</p>
+        <div class="command"><pre tabindex="0"><code>node bin/vulcan.mjs settings init <span class="flag">--set plain</span> <span class="flag">--yes</span></code></pre></div>
+      </li>
+      <li>
+        <h3>Ask for the plan</h3>
+        <p>Put in your own GitHub name. If it worked, the answer says <code>"dry": true</code> and lists the six steps shown above. Nothing is made.</p>
+        <div class="command"><pre tabindex="0"><code>node bin/vulcan.mjs provision <span class="flag">your-name/my-repo</span> <span class="flag">--dry</span></code></pre></div>
+      </li>
+    </ol>
+    <div class="for-real">
+      <h3>When the plan looks right</h3>
+      <p>Sign in to the GitHub CLI with <code>gh auth login</code> and choose SSH. From here on, nothing asks you again before it starts:</p>
+      <dl class="next">
+        <div><dt>Make the repo</dt><dd class="copyable"><code>node bin/vulcan.mjs provision <span class="flag">your-name/my-repo</span></code></dd></div>
+        <div><dt>See which rules it lacks</dt><dd class="copyable"><code>node bin/vulcan.mjs baseline <span class="flag">--repos your-name/my-repo</span></code></dd></div>
+        <div><dt>Get them as a pull request</dt><dd class="copyable"><code>node bin/vulcan.mjs baseline <span class="flag">--repos your-name/my-repo</span> <span class="flag">--apply</span></code></dd></div>
+      </dl>
+      <dl class="touches">
+        <div><dt>It reads</dt><dd>Your settings file, and the repo on GitHub through your own <code>gh</code> login. The plain set needs no other token.</dd></div>
+        <div><dt>It writes</dt><dd>The new repo, private unless you add <code class="flag">--public</code>, and a clone in <code>~/code</code>. Settings and a log of runs stay in <code>~/.vulcan</code>.</dd></div>
+        <div><dt>It never deletes a repo</dt><dd>There is no command for it. A dry run writes nothing but its line in the log.</dd></div>
+      </dl>
+      <p class="more-links"><a href="docs/commands/provision/">Everything <code>provision</code> does</a> <a href="docs/settings/">All 16 settings</a></p>
+    </div>
+  </div>
+</section>
 
-# Provision a new repository
-vulcan provision mdostal/my-new-repo</code></pre>
-            </div>
-        </section>
+<section id="not-ready" aria-labelledby="not-title">
+  <div class="wrap split">
+    <div>
+      <h2 id="not-title">Not ready yet</h2>
+      <p>Vulcan is version 0.6. These are the gaps you would run into first.</p>
+    </div>
+    <ul class="open-list">
+      <li><strong>Seven settings are recorded, and nothing more.</strong> You can choose a main language, when Python is right, how programs talk, a UI framework, a local store, a licence and how updates arrive, and compare repos on them. Vulcan does not write anything into a repo for them yet.</li>
+      <li><strong>No installer.</strong> You run it from a clone. The settings app, for desktop, has to be built from source; there is no signed download.</li>
+      <li><strong>The shipped sets lean on their maker&rsquo;s tools.</strong> <em>Plain</em> asks agents to work through the open source <a href="https://github.com/firefly-events/plugin-hive">Hive plugin</a>; choose <em>Your own process</em> to leave it out. With no settings file at all, Vulcan uses the set named <em>ours</em>, which expects several of those tools.</li>
+      <li><strong>Linear and Jira are not connected.</strong> You can choose them, but nothing is sent to them.</li>
+      <li><strong>The repo check is partial.</strong> It covers branches, merge settings, the check script and the pre-push hook. It does not look at installed skills or MCP servers.</li>
+    </ul>
+  </div>
+</section>
 
-        <section id="support" class="section support-box">
-            <h2>Support Vulcan</h2>
-            <p>Vulcan is built as an open-source tool for the Pantheon ecosystem. If it helps you scale your multi-agent architecture, consider supporting the development!</p>
-            <div class="cta-group">
-                <a href="https://github.com/sponsors/mdostal" class="btn sponsor">❤️ Sponsor on GitHub</a>
-                <a href="https://www.buymeacoffee.com/mdostal" class="btn sponsor-alt">☕ Buy me a Coffee</a>
-            </div>
-        </section>
-    </main>
+</main>
 
-    <footer>
-        <div class="container">
-            <p>&copy; 2026 mdostal. Released under the MIT License.</p>
-            <p><a href="architecture.md">Architecture Doc</a> | <a href="vision.md">Vision Doc</a></p>
-        </div>
-    </footer>
+<footer>
+  <div class="wrap">
+    <p class="foot-brand"><img class="only-light" src="assets/logo.svg" width="40" height="46" alt=""><img class="only-dark" src="assets/logo-dark.svg" width="40" height="46" alt=""><span>Vulcan</span></p>
+    <ul>
+      <li><a href="docs/quickstart/">Quickstart</a></li>
+      <li><a href="docs/architecture/">How it is built</a></li>
+      <li><a href="https://github.com/mdostal/vulcan/blob/main/LICENSE">MIT licence</a></li>
+      <li><a href="https://github.com/mdostal/vulcan/issues">Report a problem</a></li>
+      <li><a href="https://www.buymeacoffee.com/mdostal">Support the work</a></li>
+    </ul>
+    <p class="soft">By the maker of <a href="https://mdostal.github.io/ariadne/">Ariadne</a>, <a href="https://mdostal.github.io/heimdall/">Heimdall</a> and <a href="https://mdostal.github.io/human-review/">Human Review</a>.</p>
+    <button class="theme narrow" type="button" data-theme-button>Theme: auto</button>
+  </div>
+</footer>
+<!-- made:data -->
+<script type="application/json" id="demo-data">[{"id":"git","title":"Git flow","about":"Which branches there are and where a change goes.","start":{"choice":"dev-then-main-merge","strictness":"preferred"},"choices":[{"id":"dev-then-main-merge","label":"Into dev first, then main","lines":["Branch from the repo's working branch (\u003ccode>dev\u003c/code> unless the repo's own docs say \u003ccode>development\u003c/code> or \u003ccode>develop\u003c/code>) as \u003ccode>&lt;ticket-id&gt;-&lt;short-slug&gt;\u003c/code>, push immediately, commit and push as you go.","Update with \u003ccode>git merge origin/&lt;working-branch&gt;\u003c/code> — \u003cstrong>never rebase, never force-push\u003c/strong>.","Target PRs to the working branch (\u003ccode>dev\u003c/code> / \u003ccode>development\u003c/code>). Releases promote the working branch → \u003ccode>main\u003c/code> via a release PR; only that release candidate runs the full suite.","Use real git identities and ticket-referenced commit messages; never placeholder authors (\u003ccode>x@x\u003c/code>, \u003ccode>t@t\u003c/code>)."],"more":0},{"id":"trunk","label":"Straight into main","lines":["Branch from \u003ccode>main\u003c/code> as \u003ccode>&lt;ticket-id&gt;-&lt;short-slug&gt;\u003c/code>, push immediately, commit and push as you go.","Update with \u003ccode>git merge origin/&lt;working-branch&gt;\u003c/code> — \u003cstrong>never rebase, never force-push\u003c/strong>.","Target PRs to \u003ccode>main\u003c/code>.","Use real git identities and ticket-referenced commit messages; never placeholder authors (\u003ccode>x@x\u003c/code>, \u003ccode>t@t\u003c/code>)."],"more":0}]},{"id":"merge_gate","title":"Merge gate","about":"What has to pass before a change is merged.","start":{"choice":"verify-local","strictness":"preferred"},"choices":[{"id":"verify-local","label":"scripts/verify on your computer","lines":["\u003cstrong>Before every PR (pre-PR tier): run lint, typecheck and the tests your change impacts, BEFORE opening or updating any PR.\u003c/strong> Never push untested code and wait for GitHub Actions to tell you whether it passes — that is lazy, bad engineering practice, and wastes CI minutes and money.","\u003cstrong>Dev merge gate:\u003c/strong> the merge gate runs the same lint, typecheck and impacted tests on the PR's head commit before it merges into the working branch.","\u003cstrong>\u003ccode>scripts/verify\u003c/code> is the one check entry point for every tier.\u003c/strong> It runs whichever of build, lint, typecheck and tests the repo has, and is the same script the merge gate runs. Never make it pass trivially: a repo with no tests gets tests, not an empty script.","\u003cstrong>Enable the pre-push hook once per clone:\u003c/strong> \u003ccode>git config core.hooksPath .githooks\u003c/code>. \u003ccode>.githooks/pre-push\u003c/code> runs the pre-PR checks before every push and refuses direct pushes to \u003ccode>main\u003c/code> and the working branch."],"more":5}]},{"id":"models_keys","title":"Models and keys","about":"Where keys come from.","start":{"choice":"env","strictness":"preferred"},"choices":[{"id":"env","label":"Keys from the environment","lines":["\u003cstrong>Secrets:\u003c/strong> Never commit or print secrets, tokens, or personal credentials. Read runtime keys from environment variables."],"more":0},{"id":"none","label":"No keys","lines":["\u003cstrong>Secrets:\u003c/strong> Never commit or print secrets, tokens, or personal credentials."],"more":0}]},{"id":"way_of_working","title":"Way of working","about":"How work goes from a plan to a finished change.","start":{"choice":"hive","strictness":"preferred"},"choices":[{"id":"hive","label":"The Hive plugin","lines":["Every piece of work across every repo runs the complete Hive loop — never skip steps or jump straight into ad-hoc untested code:","\u003cstrong>Plan:\u003c/strong> Define the epic/story spec, acceptance criteria, and system boundaries before writing code. Track planning artifacts and decisions in \u003ccode>.pHive/\u003c/code> / \u003ccode>docs/\u003c/code>.","\u003cstrong>Grill:\u003c/strong> Pressure-test and collaboratively review the plan and architecture before building — challenge assumptions, trust boundaries, scope creep, and edge cases early while changes are cheap.","\u003cstrong>Execute:\u003c/strong> Branch from the repo's working branch (\u003ccode>dev\u003c/code> / \u003ccode>development\u003c/code>) as \u003ccode>&lt;ticket-id&gt;-&lt;short-slug&gt;\u003c/code>, push immediately, commit small focused increments referencing the ticket, and keep \u003ccode>.pHive/\u003c/code> updated as you go."],"more":15},{"id":"own-process","label":"Your own process","lines":["\u003cstrong>Secrets:\u003c/strong> Never commit or print secrets, tokens, or personal credentials. Read runtime keys from environment variables.","\u003cstrong>When to escalate vs. decide:\u003c/strong> Escalate only a decision from the \"May stop work\" column of \"What may stop work\" below, and go on with everything that does not wait for it. Do \u003cstrong>not\u003c/strong> stop to ask process, git-flow, CI, or tooling questions answered here.","Words never stop work; only real decisions may. A word change goes on the repo's UAT checklist, \u003ccode>docs/uat-checklist.md\u003c/code>, one line each: what to look at, where, what was decided, which PR, and open, approved or change wanted. The owner goes through it at UAT.","\u003cstrong>Unsure which side?\u003c/strong> If it can be undone with one small pull request, it does not stop work."],"more":3}]},{"id":"tickets","title":"Tickets","about":"Where work is written down.","start":{"choice":null,"strictness":null},"choices":[{"id":"multica","label":"Multica, a ticket board","lines":["\u003cstrong>Plan:\u003c/strong> Define the epic/story spec, acceptance criteria, system boundaries, and Multica tickets before writing code. Track planning artifacts and decisions in \u003ccode>.pHive/\u003c/code> / \u003ccode>docs/\u003c/code> and Multica.","\u003cstrong>Execute:\u003c/strong> Branch from the repo's working branch (\u003ccode>dev\u003c/code> / \u003ccode>development\u003c/code>) as \u003ccode>&lt;ticket-id&gt;-&lt;short-slug&gt;\u003c/code>, push immediately, commit small focused increments referencing the ticket, and keep \u003ccode>.pHive/\u003c/code> and Multica updated as you go.","\u003cstrong>Ship &amp; feed back:\u003c/strong> Review closer merges approved PRs to the working branch (\u003ccode>dev\u003c/code> / \u003ccode>development\u003c/code>); promote to \u003ccode>main\u003c/code> through a release candidate, the only run of the full suite, build and end-to-end tests. Feed progress and ticket states (Multica) back so the whole team stays aligned.","\u003cstrong>Task tracking (Multica):\u003c/strong> \u003ccode>hive.config.yaml\u003c/code> uses \u003ccode>task_tracking.adapter: multica\u003c/code>. Track work, status transitions, and handoff comments on the Multica ticket."],"more":0},{"id":"github-issues","label":"GitHub Issues","lines":[],"more":0}]},{"id":"memory","title":"Memory","about":"Where agents remember things between runs.","start":{"choice":null,"strictness":null},"choices":[{"id":"mnemosyne","label":"Mnemosyne, a memory server","lines":["\u003cstrong>Ship &amp; feed back:\u003c/strong> Review closer merges approved PRs to the working branch (\u003ccode>dev\u003c/code> / \u003ccode>development\u003c/code>); promote to \u003ccode>main\u003c/code> through a release candidate, the only run of the full suite, build and end-to-end tests. Feed progress and durable decisions/lessons (Mnemosyne) back so the whole team stays aligned.","\u003cstrong>Memory (Mnemosyne):\u003c/strong> Recall \u003ccode>top\u003c/code> and this repo's Mnemosyne scope before making architectural assumptions; record durable decisions, progress milestones, and corrections so lessons persist across the swarm."],"more":0},{"id":"repo-notes","label":"Notes in the repo","lines":[],"more":0}]}]</script>
+<!-- /made:data -->
 </body>
 </html>

@@ -1,0 +1,47 @@
+id: su-02-updater-core
+epic: vulcan-self-update
+title: 'Shared updater repo and core: verify, judge, look, off switch (extracted from Sosia)'
+status: planned
+complexity: high
+methodology: classic
+target_repo: mdostal/updater (new, private; created with vulcan provision)
+depends_on:
+- su-01-standard-and-schemas
+description: 'Provision a new private repo (working name mdostal/updater) with vulcan provision, so it
+  gets dev, branch policy, gate steps and a build agent. Extract the core from mdostal/sosia src/app/update.ts:
+  compareVersions, verifyManifest (Ed25519 over exact bytes), judge (breaking_versions, min_from), checkFile
+  (sha256 + size), look with an injected get and a configurable release address, and the per-install off
+  switch. Products consume it as a git dependency pinned to a tag; no public npm package (that would need
+  the owner).'
+acceptance_criteria:
+- Given a manifest signed with key A, when verified with key B or with one byte changed, then verification
+  fails with bad_signature
+- Given installed 1.2.0, target 1.4.0 easy, and breaking_versions ['1.3.0'], when judged, then the offer
+  is breaking
+- Given installed older than min_from, when judged, then it is refused with too_old and names the intermediate
+  step
+- Given a downloaded file whose size or sha256 differ from files[], when checked, then it is refused with
+  tampered
+- Given updates off in the install's settings, when look runs, then no request is made (the injected get
+  records zero calls)
+- Given the repo's scripts/verify, when run, then it passes
+files_to_modify:
+- (new repo) src/core/*.ts
+- (new repo) test/core.test.ts
+- (new repo) README.md
+steps:
+- id: implement
+  agent: developer
+- id: test
+  agent: tester
+  depends_on:
+  - implement
+- id: review
+  agent: reviewer (not the author)
+  depends_on:
+  - test
+references:
+- path: docs/plans/self-update.md
+- path: .pHive/epics/vulcan-self-update/docs/grill-record.md
+- path: https://github.com/mdostal/vulcan/issues/64
+ticket: PANT-4437

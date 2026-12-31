@@ -4,6 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { Config } from './Config';
 import * as api from '../api';
 import type { HiveConfig } from '../api';
@@ -30,6 +31,11 @@ function makeConfig(overrides: Partial<HiveConfig> = {}): HiveConfig {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  mockedApi.getConfigSource.mockResolvedValue({
+    repo: 'example/planner',
+    path: '/home/me/code/planner/hive.config.yaml',
+    exists: true
+  });
 });
 
 afterEach(() => {
@@ -40,7 +46,7 @@ describe('Config', () => {
   it('shows a loading state before the initial fetch resolves', () => {
     mockedApi.getConfig.mockReturnValue(new Promise<HiveConfig | null>(() => {}));
 
-    render(<Config />);
+    render(<Config />, { wrapper: MemoryRouter });
 
     expect(screen.getByText(/loading config/i)).toBeInTheDocument();
   });
@@ -48,7 +54,7 @@ describe('Config', () => {
   it('renders fetched config values into the form', async () => {
     mockedApi.getConfig.mockResolvedValue(makeConfig());
 
-    render(<Config />);
+    render(<Config />, { wrapper: MemoryRouter });
 
     expect(await screen.findByLabelText(/enabled/i)).toBeChecked();
     expect(screen.getByLabelText(/default methodology/i)).toHaveValue('classic');
@@ -62,16 +68,52 @@ describe('Config', () => {
   it('shows an error state when the initial fetch fails', async () => {
     mockedApi.getConfig.mockRejectedValue(new Error('internal error'));
 
-    render(<Config />);
+    render(<Config />, { wrapper: MemoryRouter });
 
-    expect(await screen.findByText(/failed to load config/i)).toBeInTheDocument();
-    expect(screen.getByText(/internal error/)).toBeInTheDocument();
+    expect(await screen.findByText(/could not load the repo config/i)).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(/something went wrong inside vulcan’s server/i);
+    expect(screen.getByRole('alert')).toHaveTextContent(/try again/i);
+    expect(screen.queryByText(/internal error/)).not.toBeInTheDocument();
+  });
+
+  it('names the repo and the path of its file in the head, both from the server', async () => {
+    mockedApi.getConfig.mockResolvedValue(makeConfig());
+
+    render(<Config />, { wrapper: MemoryRouter });
+
+    expect(await screen.findByTestId('config-path')).toHaveTextContent('/home/me/code/planner/hive.config.yaml');
+    expect(screen.getByTestId('config-repo')).toHaveTextContent('What the hive does in example/planner, and only there.');
+  });
+
+  it('shows the short path under the home folder when the server sends one (vs-20)', async () => {
+    mockedApi.getConfigSource.mockResolvedValue({
+      repo: 'example/planner',
+      path: '/home/me/code/planner/hive.config.yaml',
+      shown_path: '~/code/planner/hive.config.yaml',
+      exists: true
+    });
+    mockedApi.getConfig.mockResolvedValue(makeConfig());
+
+    render(<Config />, { wrapper: MemoryRouter });
+
+    expect(await screen.findByTestId('config-path')).toHaveTextContent(/^~\/code\/planner\/hive\.config\.yaml$/);
+  });
+
+  it('names the file alone when the server cannot say which repo it is', async () => {
+    mockedApi.getConfigSource.mockRejectedValue(new Error('network error'));
+    mockedApi.getConfig.mockResolvedValue(makeConfig());
+
+    render(<Config />, { wrapper: MemoryRouter });
+
+    expect(await screen.findByLabelText(/pr style/i)).toBeInTheDocument();
+    expect(screen.getByTestId('config-path')).toHaveTextContent(/^hive\.config\.yaml$/);
+    expect(screen.getByTestId('config-repo')).toHaveTextContent('What the hive does in this repo, and only there.');
   });
 
   it('shows a clear "not configured yet" state when hive.config.yaml is missing (404)', async () => {
     mockedApi.getConfig.mockResolvedValue(null);
 
-    render(<Config />);
+    render(<Config />, { wrapper: MemoryRouter });
 
     expect(await screen.findByText(/not configured yet/i)).toBeInTheDocument();
     // No form fields should render alongside the empty state.
@@ -85,7 +127,7 @@ describe('Config', () => {
     mockedApi.patchConfig.mockResolvedValue(updated);
 
     const user = userEvent.setup();
-    render(<Config />);
+    render(<Config />, { wrapper: MemoryRouter });
 
     const checkbox = await screen.findByLabelText(/enabled/i);
     expect(checkbox).toBeChecked();
@@ -121,7 +163,7 @@ describe('Config', () => {
     mockedApi.patchConfig.mockResolvedValue(updated);
 
     const user = userEvent.setup();
-    render(<Config />);
+    render(<Config />, { wrapper: MemoryRouter });
 
     const prStyleInput = await screen.findByLabelText(/pr style/i);
     await user.clear(prStyleInput);

@@ -12,7 +12,17 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { provision, probeState, verify } from '../lib/provision.mjs';
+import { mkMulticaHome } from './helpers/multica-home.mjs';
+import { branchesReply } from './helpers/gh-branches.mjs';
+
+// The host may set VULCAN_MULTICA_PROFILE; these tests pin the profile themselves.
+delete process.env.VULCAN_MULTICA_PROFILE;
+process.env.PANTHEON_API_URL = 'http://core-api.test:3000';
+process.env.PANTHEON_CALLER_TOKEN = 'vulcan-e2e-caller-token';
+
+const MULTICA_HOME = mkMulticaHome('test');
 
 /**
  * A stateful fake for git/gh/multica. Every call is recorded (for sequence
@@ -30,11 +40,17 @@ function makeFakeRun(world) {
         ? { code: 0, stdout: '{"name":"throwaway"}', stderr: '' }
         : { code: 1, stdout: '', stderr: 'HTTP 404: Not Found' };
     }
+    if (cmd === 'gh' && args[1]?.startsWith(`repos/${world.slug}/contents/`)) {
+      if (!world.contract) return { code: 1, stdout: '', stderr: 'HTTP 404' };
+      const name = args[1].split('/contents/')[1].split('?')[0];
+      const pkg = Buffer.from('{"dependencies":{"@mdostal/updater":"fixture"}}').toString('base64');
+      return { code: 0, stdout: name === 'package.json' ? pkg : name, stderr: '' };
+    }
     if (cmd === 'gh' && args[0] === 'api' && String(args[1]).includes('/branches')) {
       const branches = [];
-      if (world.hasDefaultBranch) branches.push({ name: 'main' });
-      if (world.hasDevBranch) branches.push({ name: 'dev' });
-      return { code: 0, stdout: JSON.stringify(branches), stderr: '' };
+      if (world.hasDefaultBranch) branches.push('main');
+      if (world.hasDevBranch) branches.push('dev');
+      return branchesReply(args, branches);
     }
     if (cmd === 'gh' && args[0] === 'api' && args.includes('-X') && args.includes('PATCH')) {
       // configure-branch-policy's PATCH — flips the world's merge-button
@@ -66,7 +82,13 @@ function makeFakeRun(world) {
       world.repoExists = true;
       return { code: 0, stdout: `https://github.com/${args[2]}\n`, stderr: '' };
     }
+    if (cmd === 'gh' && args[0] === 'pr' && args[1] === 'list') {
+      // configure-branch-policy's adopt-if-exists check: no scaffold PR open.
+      return { code: 0, stdout: '[]', stderr: '' };
+    }
     if (cmd === 'gh' && args[0] === 'pr' && args[1] === 'create') {
+      // This fake lands the proposal immediately.
+      if (args.includes('vulcan/scaffold-update-contract')) world.contract = true;
       return { code: 0, stdout: `https://github.com/${world.slug}/pull/42\n`, stderr: '' };
     }
     if (cmd === 'gh' && args[0] === 'pr' && args[1] === 'close') {
@@ -80,11 +102,20 @@ function makeFakeRun(world) {
       world.multicaRepos.push(args[args.indexOf('add') + 1]);
       return { code: 0, stdout: 'added', stderr: '' };
     }
+    if (cmd === 'multica' && args[0] === 'issue' && args[1] === 'create') {
+      // plan-product-ui (PANT-3799): the UI planning ticket for a new product.
+      world.uiPlanTickets = (world.uiPlanTickets || 0) + 1;
+      return { code: 0, stdout: '{"id":"ui-plan-1"}', stderr: '' };
+    }
     if (cmd === 'git' && args[0] === 'clone') {
       // A real `git clone` would populate the destination; fake it by creating
       // just enough on disk (a .git dir) for the real fs.existsSync checks
       // downstream (hasLocalCheckout / verify's tmp checkout) to see a repo.
-      const dest = args[args.length - 1];
+      // Relative clones must retain the executor's disposable cwd through
+      // every wrapper. Never let this fake mutate Vulcan's own checkout.
+      if (args[args.length - 1] === '.') assert.ok(opts.cwd, 'clone lost its cwd');
+      const dest = path.resolve(opts.cwd || process.cwd(), args[args.length - 1]);
+      assert.notEqual(dest, process.cwd(), 'fake clone must not write into Vulcan');
       fs.mkdirSync(path.join(dest, '.git'), { recursive: true });
       return { code: 0, stdout: `Cloning into '${dest}'...\n`, stderr: '' };
     }
@@ -132,7 +163,14 @@ test('provision(): greenfield repo runs create -> seed -> clone -> register -> r
   // plumbing (create/seed/clone/register/record-meta); setup-branding's own
   // dispatchAndDefer() call (and its Consus runHttp() leg) is covered by
   // test/provision.test.mjs's dedicated setup-branding tests instead.
-  const rep = await provision(slug, { run, codeRoot, metaRepo, profile: 'test', noBrand: true });
+  const rep = await provision(slug, {
+    run,
+    codeRoot,
+    metaRepo,
+    profile: 'test',
+    multicaHome: MULTICA_HOME,
+    noBrand: true
+  });
 
   assert.deepEqual(
     rep.plan.map((p) => p.step),
@@ -141,10 +179,12 @@ test('provision(): greenfield repo runs create -> seed -> clone -> register -> r
       'seed-default-branch',
       'seed-dev-branch',
       'clone-local',
+      'scaffold-update-contract',
       'configure-branch-policy',
       'register-multica',
       'record-meta',
-      'setup-vision'
+      'setup-vision',
+      'plan-product-ui'
     ]
   );
   assert.deepEqual(
@@ -157,20 +197,33 @@ test('provision(): greenfield repo runs create -> seed -> clone -> register -> r
   );
 
   // The recorded command sequence must actually reflect
-  // create -> seed(push main) -> seed-dev(clone, push dev) -> clone-local -> register.
-  // (seed-dev-branch clones its own throwaway temp checkout, distinct from
-  // the clone-local step's checkout at the code root — both surface as
-  // 'clone' below since they're both plain `git clone` invocations.)
+  // create -> seed(push main) -> seed-dev(clone, push dev) -> clone-local ->
+  // register. (seed-dev-branch clones its own throwaway temp checkout, distinct
+  // from the clone-local step's checkout at the code root; both surface as
+  // 'clone' below.) No CI workflow scaffold: GitHub Actions is not used
+  // (PANT-2260). The third clone and PR are for the update contract.
   const kind = (c) => {
     if (c.cmd === 'gh' && c.args[0] === 'repo' && c.args[1] === 'create') return 'create';
     if (c.cmd === 'git' && c.args.includes('push') && c.args.includes('main')) return 'seed-push';
     if (c.cmd === 'git' && c.args.includes('push') && c.args.includes('dev')) return 'dev-push';
+    if (c.cmd === 'git' && c.args.includes('push')) return 'other-push';
+    if (c.cmd === 'gh' && c.args[0] === 'pr' && c.args[1] === 'create') return 'pr';
     if (c.cmd === 'git' && c.args[0] === 'clone') return 'clone';
     if (c.cmd === 'multica' && c.args.includes('add')) return 'register';
     return null;
   };
   const sequence = calls.map(kind).filter(Boolean);
-  assert.deepEqual(sequence, ['create', 'seed-push', 'clone', 'dev-push', 'clone', 'register']);
+  assert.deepEqual(sequence, [
+    'create',
+    'seed-push',
+    'clone',
+    'dev-push',
+    'clone',
+    'clone',
+    'other-push',
+    'pr',
+    'register'
+  ]);
 
   fs.rmSync(codeRoot, { recursive: true, force: true });
   fs.rmSync(metaRepo, { recursive: true, force: true });
@@ -190,8 +243,21 @@ test('probeState(): after a greenfield provision, all 8 checks are true', async 
   const codeRoot = mkTempCodeRoot();
   const metaRepo = mkTempMetaRepo();
 
-  await provision(slug, { run, codeRoot, metaRepo, profile: 'test', noBrand: true });
-  const state = await probeState(slug, { run, codeRoot, metaRepo, profile: 'test' });
+  await provision(slug, {
+    run,
+    codeRoot,
+    metaRepo,
+    profile: 'test',
+    multicaHome: MULTICA_HOME,
+    noBrand: true
+  });
+  const state = await probeState(slug, {
+    run,
+    codeRoot,
+    metaRepo,
+    profile: 'test',
+    multicaHome: MULTICA_HOME
+  });
 
   assert.equal(state.repoExists, true);
   assert.equal(state.hasDefaultBranch, true);
@@ -220,17 +286,41 @@ test('provision(): re-running against a fully-provisioned world is idempotent (f
   const codeRoot = mkTempCodeRoot();
   const metaRepo = mkTempMetaRepo();
 
-  await provision(slug, { run, codeRoot, metaRepo, profile: 'test', noBrand: true });
-  const rerun = await provision(slug, { run, codeRoot, metaRepo, profile: 'test', noBrand: true });
+  await provision(slug, {
+    run,
+    codeRoot,
+    metaRepo,
+    profile: 'test',
+    multicaHome: MULTICA_HOME,
+    noBrand: true
+  });
+  const rerun = await provision(slug, {
+    run,
+    codeRoot,
+    metaRepo,
+    profile: 'test',
+    multicaHome: MULTICA_HOME,
+    noBrand: true
+  });
 
   assert.deepEqual(
     rerun.plan.map((p) => p.step),
     ['fetch-local']
   );
-  assert.deepEqual(rerun.results, [{ step: 'fetch-local', ok: true, detail: 'fetched' }]);
+  assert.deepEqual(
+    rerun.results.map(({ duration_ms, ...r }) => r),
+    [{ step: 'fetch-local', ok: true, detail: 'fetched' }]
+  );
+  assert.equal(typeof rerun.results[0].duration_ms, 'number');
 
   // Idempotent means no second create / seed / register / record.
-  const state = await probeState(slug, { run, codeRoot, metaRepo, profile: 'test' });
+  const state = await probeState(slug, {
+    run,
+    codeRoot,
+    metaRepo,
+    profile: 'test',
+    multicaHome: MULTICA_HOME
+  });
   assert.equal(world.multicaRepos.length, 1, 'register-multica must not run twice');
   const metaText = fs.readFileSync(state.metaFile, 'utf8');
   assert.equal(
@@ -257,12 +347,12 @@ test('provision(): p-09 records done/pending-decision status for every executed 
   };
   const { run: baseRun } = makeFakeRun(world);
   const issueCalls = [];
-  const run = (cmd, args = []) => {
+  const run = (cmd, args = [], opts = {}) => {
     if (cmd === 'multica' && args[0] === 'issue' && args[1] === 'create') {
       issueCalls.push(args);
       return { code: 0, stdout: JSON.stringify({ id: `task-${issueCalls.length}` }), stderr: '' };
     }
-    return baseRun(cmd, args);
+    return baseRun(cmd, args, opts);
   };
   const runHttp = async () => ({
     code: 201,
@@ -272,7 +362,14 @@ test('provision(): p-09 records done/pending-decision status for every executed 
   const codeRoot = mkTempCodeRoot();
   const metaRepo = mkTempMetaRepo();
 
-  const rep = await provision(slug, { run, runHttp, codeRoot, metaRepo, profile: 'test' });
+  const rep = await provision(slug, {
+    run,
+    runHttp,
+    codeRoot,
+    metaRepo,
+    profile: 'test',
+    multicaHome: MULTICA_HOME
+  });
   assert.ok(
     rep.results.every((r) => r.ok === true),
     `expected every step ok, got ${JSON.stringify(rep.results)}`
@@ -306,11 +403,11 @@ test('provision(): a second run treats already-recorded items as done via the me
     multicaRepos: []
   };
   const { run: baseRun } = makeFakeRun(world);
-  const run = (cmd, args = []) => {
+  const run = (cmd, args = [], opts = {}) => {
     if (cmd === 'multica' && args[0] === 'issue' && args[1] === 'create') {
       return { code: 0, stdout: JSON.stringify({ id: 'task-1' }), stderr: '' };
     }
-    return baseRun(cmd, args);
+    return baseRun(cmd, args, opts);
   };
   const runHttp = async () => ({
     code: 201,
@@ -322,27 +419,48 @@ test('provision(): a second run treats already-recorded items as done via the me
 
   // First run: fully provisions the repo, including recording done/
   // pending-decision status for every tracked item (proven by the test above).
-  await provision(slug, { run, runHttp, codeRoot, metaRepo, profile: 'test' });
+  await provision(slug, {
+    run,
+    runHttp,
+    codeRoot,
+    metaRepo,
+    profile: 'test',
+    multicaHome: MULTICA_HOME
+  });
 
   // Second run: the live gh signals for hasDevBranch and hasBranchPolicy are
   // now simulated as UNAVAILABLE (a transient API outage) — if the
   // meta-manifest fallback in probeState() were dead code rather than a real
   // fallback, these would read as false and provision() would replan (and
   // re-seed-dev-branch / re-configure-branch-policy) them.
-  const crippledRun = (cmd, args = []) => {
+  const crippledRun = (cmd, args = [], opts = {}) => {
     if (cmd === 'gh' && args[0] === 'api' && String(args[1]).includes('/branches')) {
       return { code: 1, stdout: '', stderr: 'simulated API outage' };
     }
     if (cmd === 'gh' && args[0] === 'api' && args[1] === `repos/${slug}` && !args.includes('-X')) {
       return { code: 1, stdout: '', stderr: 'simulated API outage' };
     }
-    return run(cmd, args);
+    return run(cmd, args, opts);
   };
 
-  const state2 = await probeState(slug, { run: crippledRun, codeRoot, metaRepo, profile: 'test' });
+  const state2 = await probeState(slug, {
+    run: crippledRun,
+    codeRoot,
+    metaRepo,
+    profile: 'test',
+    multicaHome: MULTICA_HOME
+  });
   assert.equal(state2.hasDevBranch, true, 'manifest fallback must still report dev branch as done');
-  assert.equal(state2.hasBranchPolicy, true, 'manifest fallback must still report branch policy as done');
-  assert.equal(state2.hasBranding, true, 'manifest fallback must still report branding as already dispatched');
+  assert.equal(
+    state2.hasBranchPolicy,
+    true,
+    'manifest fallback must still report branch policy as done'
+  );
+  assert.equal(
+    state2.hasBranding,
+    true,
+    'manifest fallback must still report branding as already dispatched'
+  );
 
   const rep2 = await provision(slug, {
     run: crippledRun,
@@ -350,6 +468,7 @@ test('provision(): a second run treats already-recorded items as done via the me
     codeRoot,
     metaRepo,
     profile: 'test',
+    multicaHome: MULTICA_HOME,
     noSeed: true // isolate this assertion to the dev-branch/policy/branding fallback, not seed-default-branch churn
   });
   assert.deepEqual(
@@ -417,6 +536,7 @@ test('provision(): import mode default (noSeed + noSeedDev) never seeds branches
     codeRoot,
     metaRepo,
     profile: 'test',
+    multicaHome: MULTICA_HOME,
     noBrand: true,
     // The exact opts `vulcan import` passes by default.
     noSeed: true,
@@ -451,7 +571,7 @@ test('provision(): import mode default (noSeed + noSeedDev) never seeds branches
  * A fake run()/runHttp() pair that answers ONLY the exact read-only command
  * shapes probeState() is known to issue (gh repo view; gh api .../branches
  * and repos/:slug WITHOUT -X; multica repo/project/agent list; GET
- * /lanes/:repo) and THROWS for anything else -- in particular every known
+ * /scopes) and THROWS for anything else -- in particular every known
  * MUTATING shape (repo create, any git push/clone/commit, a PATCH/-X gh
  * call, multica project/agent create, a POST body). Used to prove
  * opts.verifyOnly genuinely never reaches a single one of those, across the
@@ -473,7 +593,10 @@ function makeMutationGuardRun(world) {
       String(args[1] || '').includes('/branches') &&
       !args.includes('-X')
     ) {
-      return { code: 0, stdout: JSON.stringify(world.branches || []), stderr: '' };
+      return branchesReply(
+        args,
+        (world.branches || []).map((b) => b.name ?? b)
+      );
     }
     if (
       cmd === 'gh' &&
@@ -492,14 +615,19 @@ function makeMutationGuardRun(world) {
       }
       return { code: 0, stdout: JSON.stringify(world.multicaRepos || []), stderr: '' };
     }
+    // Read-only: dry/verify-only resolves create-dispatch-agent's runtime id
+    // from the reference agent (PANT-892).
+    if (cmd === 'multica' && args[0] === 'agent' && args[1] === 'get') {
+      return { code: 0, stdout: JSON.stringify(world.referenceAgent || {}), stderr: '' };
+    }
     throw new Error(
       `MUTATION ATTEMPTED (or unrecognized call) under verifyOnly: ${cmd} ${JSON.stringify(args)}`
     );
   };
   const runHttp = async (method, url) => {
     calls.push({ cmd: 'runHttp', args: [method, url] });
-    if (method === 'GET' && url.includes('/lanes/')) {
-      return { code: 404, stdout: '', stderr: '' };
+    if (method === 'GET' && url.endsWith('/scopes')) {
+      return { code: 200, stdout: JSON.stringify({ scopes: {} }), stderr: '' };
     }
     throw new Error(
       `MUTATION ATTEMPTED (or unrecognized call) via runHttp under verifyOnly: ${method} ${url}`
@@ -538,6 +666,7 @@ test('provision(): --verify-only computes a real, non-empty plan across every ch
     codeRoot,
     metaRepo,
     profile: 'test',
+    multicaHome: MULTICA_HOME,
     verifyOnly: true,
     pantheonHome
   });
@@ -545,7 +674,10 @@ test('provision(): --verify-only computes a real, non-empty plan across every ch
   assert.equal(rep.dry, true);
   assert.equal(rep.verifyOnly, true);
   assert.equal(rep.results, undefined, 'the executor loop must never run');
-  assert.ok(Array.isArray(rep.plan) && rep.plan.length > 0, 'a real plan must be computed, not a no-op');
+  assert.ok(
+    Array.isArray(rep.plan) && rep.plan.length > 0,
+    'a real plan must be computed, not a no-op'
+  );
 
   // The full breadth: everyday items AND the pantheon-gated layer, all
   // showing up as missing/planned -- proving probeState() genuinely ran its
@@ -573,11 +705,275 @@ test('provision(): --verify-only computes a real, non-empty plan across every ch
   // At least the live reads this scenario is known to trigger actually ran
   // (proving this isn't a vacuous pass from an early, do-nothing return).
   assert.ok(calls.some((c) => c.cmd === 'gh' && c.args[0] === 'repo' && c.args[1] === 'view'));
-  assert.ok(calls.some((c) => c.cmd === 'multica' && c.args.includes('project') && c.args.includes('list')));
-  assert.ok(calls.some((c) => c.cmd === 'multica' && c.args.includes('agent') && c.args.includes('list')));
+  assert.ok(
+    calls.some((c) => c.cmd === 'multica' && c.args.includes('project') && c.args.includes('list'))
+  );
+  assert.ok(
+    calls.some((c) => c.cmd === 'multica' && c.args.includes('agent') && c.args.includes('list'))
+  );
   assert.ok(calls.some((c) => c.cmd === 'runHttp'));
 
   fs.rmSync(codeRoot, { recursive: true, force: true });
   fs.rmSync(metaRepo, { recursive: true, force: true });
   fs.rmSync(pantheonHome, { recursive: true, force: true });
+});
+
+// --- PANT-1315: record-meta url owner, trailing newline, commit report -----
+
+/** The greenfield world + a run that also answers the dispatch calls. */
+function greenfield(slug) {
+  const world = {
+    slug,
+    repoExists: false,
+    hasDefaultBranch: false,
+    hasDevBranch: false,
+    hasBranchPolicy: false,
+    multicaRepos: []
+  };
+  const { run: baseRun, calls } = makeFakeRun(world);
+  return { world, baseRun, calls };
+}
+
+function realGit(dir, args) {
+  const r = spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8' });
+  return { code: r.status ?? 1, stdout: r.stdout || '', stderr: r.stderr || '' };
+}
+
+/** A real git repo holding a committed repos.yaml (the meta repo). */
+function mkGitMetaRepo(initial = 'repos:\n') {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-e2e-gitmeta-'));
+  realGit(dir, ['init', '-q']);
+  realGit(dir, ['config', 'user.name', 'Vulcan Test']);
+  realGit(dir, ['config', 'user.email', 'vulcan-test@example.com']);
+  fs.writeFileSync(path.join(dir, 'repos.yaml'), initial);
+  realGit(dir, ['add', 'repos.yaml']);
+  const c = realGit(dir, ['commit', '-q', '-m', 'seed repos.yaml']);
+  assert.equal(c.code, 0, c.stderr);
+  return dir;
+}
+
+/** Fake run for everything except git calls aimed at the meta repo, which
+ * run for real so the commit can be observed. */
+function withRealMetaGit(baseRun, metaRepo) {
+  return (cmd, args = [], opts = {}) => {
+    if (cmd === 'git' && args[0] === '-C' && args[1] === metaRepo)
+      return realGit(metaRepo, args.slice(2));
+    return baseRun(cmd, args, opts);
+  };
+}
+
+test('provision(): record-meta writes the url with its owner and repos.yaml ends with a newline (PANT-1315)', async () => {
+  const slug = 'mdostal/fama';
+  const { baseRun } = greenfield(slug);
+  const codeRoot = mkTempCodeRoot();
+  const metaRepo = mkTempMetaRepo();
+
+  const rep = await provision(slug, {
+    run: baseRun,
+    codeRoot,
+    metaRepo,
+    profile: 'test',
+    multicaHome: MULTICA_HOME,
+    noBrand: true
+  });
+  assert.ok(
+    rep.results.every((r) => r.ok),
+    JSON.stringify(rep.results)
+  );
+
+  const metaText = fs.readFileSync(path.join(metaRepo, 'repos.yaml'), 'utf8');
+  assert.match(metaText, /^ {4}url: git@github\.com:mdostal\/fama\.git$/m);
+  assert.doesNotMatch(metaText, /git@github\.com:fama\.git/);
+  assert.equal((metaText.match(/url:/g) || []).length, 1);
+  assert.ok(metaText.endsWith('\n'), 'repos.yaml must end with a newline');
+  assert.ok(!metaText.endsWith('\n\n'), 'and with exactly one');
+  assert.doesNotMatch(metaText, /\n\n/, 'no blank line inside the entry');
+
+  fs.rmSync(codeRoot, { recursive: true, force: true });
+  fs.rmSync(metaRepo, { recursive: true, force: true });
+});
+
+test('provision(): a repos.yaml without a trailing newline does not get the new entry glued to its last line (PANT-1315)', async () => {
+  const slug = 'mdostal/fama';
+  const { baseRun } = greenfield(slug);
+  const codeRoot = mkTempCodeRoot();
+  const metaRepo = mkTempMetaRepo();
+  // noSeedDev: no earlier step writes the entry, so record-meta's own append runs.
+  fs.writeFileSync(
+    path.join(metaRepo, 'repos.yaml'),
+    'repos:\n  - name: other\n    url: git@github.com:mdostal/other.git\n    branch: main\n    work_in: true'
+  );
+
+  await provision(slug, {
+    run: baseRun,
+    codeRoot,
+    metaRepo,
+    profile: 'test',
+    multicaHome: MULTICA_HOME,
+    noBrand: true,
+    noSeedDev: true
+  });
+
+  const metaText = fs.readFileSync(path.join(metaRepo, 'repos.yaml'), 'utf8');
+  assert.match(
+    metaText,
+    /^ {4}work_in: true\n {2}- name: fama\n {4}url: git@github\.com:mdostal\/fama\.git$/m
+  );
+  assert.ok(metaText.endsWith('\n') && !metaText.endsWith('\n\n'));
+
+  fs.rmSync(codeRoot, { recursive: true, force: true });
+  fs.rmSync(metaRepo, { recursive: true, force: true });
+});
+
+test('provision(): commits repos.yaml in the meta repo and says so in the report (PANT-1315)', async () => {
+  const slug = 'mdostal/fama';
+  const { baseRun } = greenfield(slug);
+  const codeRoot = mkTempCodeRoot();
+  const metaRepo = mkGitMetaRepo();
+  // An unrelated dirty file in the meta repo must be left alone.
+  fs.writeFileSync(path.join(metaRepo, 'notes.txt'), 'operator work in progress\n');
+
+  const rep = await provision(slug, {
+    run: withRealMetaGit(baseRun, metaRepo),
+    codeRoot,
+    metaRepo,
+    profile: 'test',
+    multicaHome: MULTICA_HOME,
+    noBrand: true
+  });
+
+  assert.equal(rep.meta.changed, true);
+  assert.equal(rep.meta.committed, true, JSON.stringify(rep.meta));
+  assert.match(rep.meta.detail, /committed/);
+  const step = rep.results.find((r) => r.step === 'record-meta');
+  assert.match(step.detail, /recorded in repos\.yaml/);
+  assert.match(step.detail, /committed/);
+
+  // Nothing of repos.yaml is left uncommitted; the unrelated file is untouched.
+  assert.equal(realGit(metaRepo, ['status', '--porcelain', '--', 'repos.yaml']).stdout, '');
+  assert.match(realGit(metaRepo, ['status', '--porcelain']).stdout, /^\?\? notes\.txt$/m);
+  const head = realGit(metaRepo, ['show', '--stat', '--format=%s', 'HEAD']).stdout;
+  assert.match(head, /mdostal\/fama/);
+  assert.match(head, /repos\.yaml/);
+  assert.doesNotMatch(head, /notes\.txt/);
+  const committed = realGit(metaRepo, ['show', 'HEAD:repos.yaml']).stdout;
+  assert.equal(committed, fs.readFileSync(path.join(metaRepo, 'repos.yaml'), 'utf8'));
+  assert.match(committed, /url: git@github\.com:mdostal\/fama\.git/);
+
+  fs.rmSync(codeRoot, { recursive: true, force: true });
+  fs.rmSync(metaRepo, { recursive: true, force: true });
+});
+
+test('provision(): when the meta repo is not a git repo the report says repos.yaml is NOT committed (PANT-1315)', async () => {
+  const slug = 'mdostal/fama';
+  const { baseRun } = greenfield(slug);
+  const codeRoot = mkTempCodeRoot();
+  const metaRepo = mkTempMetaRepo();
+
+  const rep = await provision(slug, {
+    run: baseRun,
+    codeRoot,
+    metaRepo,
+    profile: 'test',
+    multicaHome: MULTICA_HOME,
+    noBrand: true
+  });
+
+  assert.equal(rep.meta.changed, true);
+  assert.equal(rep.meta.committed, false);
+  assert.match(rep.meta.detail, /NOT committed/);
+  const step = rep.results.find((r) => r.step === 'record-meta');
+  assert.equal(step.ok, true, 'an uncommitted manifest is reported, not a failed step');
+  assert.match(step.detail, /NOT committed/);
+
+  fs.rmSync(codeRoot, { recursive: true, force: true });
+  fs.rmSync(metaRepo, { recursive: true, force: true });
+});
+
+test('provision(): a failed git commit is reported as NOT committed, with the reason (PANT-1315)', async () => {
+  const slug = 'mdostal/fama';
+  const { baseRun } = greenfield(slug);
+  const codeRoot = mkTempCodeRoot();
+  const metaRepo = mkGitMetaRepo();
+  const run = (cmd, args = [], opts = {}) => {
+    if (cmd === 'git' && args[0] === '-C' && args[1] === metaRepo && args[2] === 'commit') {
+      return { code: 1, stdout: '', stderr: 'fatal: unable to auto-detect email address' };
+    }
+    return withRealMetaGit(baseRun, metaRepo)(cmd, args, opts);
+  };
+
+  const rep = await provision(slug, {
+    run,
+    codeRoot,
+    metaRepo,
+    profile: 'test',
+    multicaHome: MULTICA_HOME,
+    noBrand: true
+  });
+
+  assert.equal(rep.meta.committed, false);
+  assert.match(rep.meta.detail, /NOT committed/);
+  assert.match(rep.meta.detail, /unable to auto-detect email address/);
+  assert.match(rep.results.find((r) => r.step === 'record-meta').detail, /NOT committed/);
+
+  fs.rmSync(codeRoot, { recursive: true, force: true });
+  fs.rmSync(metaRepo, { recursive: true, force: true });
+});
+
+test('provision(): a run that leaves repos.yaml unchanged makes no commit and reports no change (PANT-1315)', async () => {
+  const slug = 'mdostal/fama';
+  const { baseRun } = greenfield(slug);
+  const codeRoot = mkTempCodeRoot();
+  const metaRepo = mkGitMetaRepo();
+  const run = withRealMetaGit(baseRun, metaRepo);
+
+  await provision(slug, {
+    run,
+    codeRoot,
+    metaRepo,
+    profile: 'test',
+    multicaHome: MULTICA_HOME,
+    noBrand: true
+  });
+  const headBefore = realGit(metaRepo, ['rev-parse', 'HEAD']).stdout;
+  const rerun = await provision(slug, {
+    run,
+    codeRoot,
+    metaRepo,
+    profile: 'test',
+    multicaHome: MULTICA_HOME,
+    noBrand: true
+  });
+
+  assert.equal(rerun.meta.changed, false);
+  assert.equal(rerun.meta.committed, false);
+  assert.equal(realGit(metaRepo, ['rev-parse', 'HEAD']).stdout, headBefore);
+
+  fs.rmSync(codeRoot, { recursive: true, force: true });
+  fs.rmSync(metaRepo, { recursive: true, force: true });
+});
+
+test('provision(): a repos.yaml that git ignores is reported as NOT committed (PANT-1315)', async () => {
+  const slug = 'mdostal/fama';
+  const { baseRun } = greenfield(slug);
+  const codeRoot = mkTempCodeRoot();
+  const metaRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-e2e-gitmeta-'));
+  realGit(metaRepo, ['init', '-q']);
+  fs.writeFileSync(path.join(metaRepo, '.gitignore'), 'repos.yaml\n');
+  fs.writeFileSync(path.join(metaRepo, 'repos.yaml'), 'repos:\n');
+
+  const rep = await provision(slug, {
+    run: withRealMetaGit(baseRun, metaRepo),
+    codeRoot,
+    metaRepo,
+    profile: 'test',
+    multicaHome: MULTICA_HOME,
+    noBrand: true
+  });
+
+  assert.equal(rep.meta.committed, false, JSON.stringify(rep.meta));
+  assert.match(rep.meta.detail, /NOT committed/);
+
+  fs.rmSync(codeRoot, { recursive: true, force: true });
+  fs.rmSync(metaRepo, { recursive: true, force: true });
 });

@@ -1,0 +1,71 @@
+id: vs-04-rule-file-generator
+epic: vulcan-settings
+title: Generate the rule file and agent-facing text from a sentence map
+status: planned
+complexity: high
+methodology: classic
+depends_on: [vs-01-parity-goldens, vs-02-settings-model-and-show]
+owner_questions: [B11]
+gated_on: []
+
+description: |
+  Replace the static templates/pantheon-ways-of-working.md copy with renderRules(settings)
+  over a sentence map (design §5 Stage 3, grill H4). Every heading, sentence and bullet
+  carries its owning layer(s)/choice and its plain-set text, per the ownership list:
+  §1 way_of_working/tickets/memory/merge_gate; §2-4 merge_gate; §5 git; §6 tickets/memory/
+  models_keys; §7 interface; §8 way_of_working. CLAUDE_MD_POINTER, commit messages, PR
+  titles and PR bodies render from settings too. baseline --apply uses the renderer.
+
+acceptance_criteria:
+  - "Given the ours set, when renderRules runs, then the output is byte-equal to the vs-01 golden of today's rule file, and the pointer, commit messages, PR titles and PR bodies are byte-equal too (done-when #2, rule-file part)"
+  - "Given an owner file with tickets set to {not_chosen: true}, when `vulcan baseline --apply` runs against the recording fakes, then the pushed rule file omits the Multica sentences in §1 and §6 with no code change (done-when #1, baseline part)"
+  - "Given the sentence map, when validated by a test, then every heading, sentence and bullet of the template is tagged with at least one owning layer and has a plain-set text (possibly empty)"
+  - "Given the plain set, when the rule file renders, then its path is .claude/rules/ways-of-working.md and its PR branch is vulcan/ways-of-working (B11)"
+  - "Given a repo override with a reason, when the rule file, pointer or PR body renders, then no override reason text appears; only owner-file values render (S-6)"
+  - "Given scripts/verify, when run, then it passes"
+
+steps:
+  - id: research
+    description: Tag each line of templates/pantheon-ways-of-working.md with owning layers using design §5 Stage 3; list every commit/PR text site in ways-of-working.mjs and fleet-baseline.mjs
+    agent: researcher
+  - id: implement
+    description: Add templates/sentence-map.yaml and renderRules; route rule path, branch, pointer and PR text through it
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: Byte-equal golden test under ours; tickets flip test via baseline --apply; map coverage test; scripts/verify
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Diff rendered output against the golden byte by byte, including trailing newline
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push to the epic branch
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - templates/sentence-map.yaml
+  - templates/pantheon-ways-of-working.md
+  - lib/ways-of-working.mjs
+  - lib/fleet-baseline.mjs
+  - test/ways-of-working.test.mjs
+
+cross_cutting:
+  - concern: rollback-safety
+    action: Byte-equal under ours means the fleet sees no change on release.
+  - concern: documentation
+    action: docs/settings.md explains which layer owns which rule-file section.
+
+metric:
+  applies: false
+  justification: Generated text equivalence is proven by goldens; no runtime metric applies.
+
+references:
+  - path: .pHive/epics/vulcan-settings/docs/design-discussion.md
+    relevant_excerpt: "§5 Stage 3 sentence map and section ownership"
+  - path: templates/pantheon-ways-of-working.md
+    relevant_excerpt: "8 sections rendered today as a static copy"
+  - path: .pHive/epics/vulcan-settings/docs/security-review.md
+    relevant_excerpt: "S-6 repo reason never becomes agent instructions"

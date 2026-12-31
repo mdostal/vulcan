@@ -1,0 +1,741 @@
+{
+  "tool": "ariadne @ 7266cc7",
+  "app": "vulcan web on sandbox (scripts/sandbox) at http://127.0.0.1:5183",
+  "config": "vulcan-local.json",
+  "runs": {
+    "desktop": {
+      "snapshot": "vulcan-local-owner-sandbox-desktop-20261229T110007Z",
+      "states_crawled": 16,
+      "contrast": {
+        "themes": [
+          "light",
+          "dark"
+        ],
+        "started": "2026-12-29T11:15:12.361Z",
+        "skipped": {
+          "no-entry-url": 8,
+          "off-origin": 0,
+          "excluded-route": 0,
+          "robots": 0,
+          "blocked": 0
+        },
+        "failures_total": 0,
+        "states": [
+          {
+            "state": "0c97cafaec26b2cc",
+            "route": "/",
+            "light": {
+              "status": "ok",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": null
+            },
+            "dark": {
+              "status": "ok",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": null
+            }
+          },
+          {
+            "state": "491c19e75a8f04db",
+            "route": "/settings",
+            "light": {
+              "status": "ok",
+              "failures": 0,
+              "needsReview": 70,
+              "skip": null
+            },
+            "dark": {
+              "status": "ok",
+              "failures": 0,
+              "needsReview": 70,
+              "skip": null
+            }
+          },
+          {
+            "state": "909381284d2e37f2",
+            "route": "/config",
+            "light": {
+              "status": "ok",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": null
+            },
+            "dark": {
+              "status": "ok",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": null
+            }
+          },
+          {
+            "state": "a3d709f5d513c938",
+            "route": "/workspaces/example-studio",
+            "light": {
+              "status": "ok",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": null
+            },
+            "dark": {
+              "status": "ok",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": null
+            }
+          },
+          {
+            "state": "c3d8e88d45d4a133",
+            "route": "/workspaces/example-tools",
+            "light": {
+              "status": "ok",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": null
+            },
+            "dark": {
+              "status": "ok",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": null
+            }
+          },
+          {
+            "state": "947b8336ac072dbc",
+            "route": "/settings/differences",
+            "light": {
+              "status": "ok",
+              "failures": 0,
+              "needsReview": 5,
+              "skip": null
+            },
+            "dark": {
+              "status": "ok",
+              "failures": 0,
+              "needsReview": 5,
+              "skip": null
+            }
+          },
+          {
+            "state": "946cab6945dfdbeb",
+            "route": "/workspaces/example-studio/map",
+            "light": {
+              "status": "ok",
+              "failures": 0,
+              "needsReview": 8,
+              "skip": null
+            },
+            "dark": {
+              "status": "ok",
+              "failures": 0,
+              "needsReview": 8,
+              "skip": null
+            }
+          },
+          {
+            "state": "a1f9afeaea4ae413",
+            "route": "/workspaces/example-tools/map",
+            "light": {
+              "status": "ok",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": null
+            },
+            "dark": {
+              "status": "ok",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": null
+            }
+          },
+          {
+            "state": "8b9a12f98d954e6a",
+            "route": "/settings",
+            "light": {
+              "status": "skipped",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": "no-entry-url"
+            },
+            "dark": {
+              "status": "skipped",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": "no-entry-url"
+            }
+          },
+          {
+            "state": "9cf36183d37b58f7",
+            "route": "/settings",
+            "light": {
+              "status": "skipped",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": "no-entry-url"
+            },
+            "dark": {
+              "status": "skipped",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": "no-entry-url"
+            }
+          },
+          {
+            "state": "d0124903d82dfd1a",
+            "route": "/settings",
+            "light": {
+              "status": "skipped",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": "no-entry-url"
+            },
+            "dark": {
+              "status": "skipped",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": "no-entry-url"
+            }
+          },
+          {
+            "state": "0c85550f14bbd077",
+            "route": "/settings",
+            "light": {
+              "status": "skipped",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": "no-entry-url"
+            },
+            "dark": {
+              "status": "skipped",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": "no-entry-url"
+            }
+          },
+          {
+            "state": "49afcd30e9c818ec",
+            "route": "/config",
+            "light": {
+              "status": "skipped",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": "no-entry-url"
+            },
+            "dark": {
+              "status": "skipped",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": "no-entry-url"
+            }
+          },
+          {
+            "state": "70e60a35a7df018d",
+            "route": "/settings/differences",
+            "light": {
+              "status": "skipped",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": "no-entry-url"
+            },
+            "dark": {
+              "status": "skipped",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": "no-entry-url"
+            }
+          },
+          {
+            "state": "e203d1489509714c",
+            "route": "/settings",
+            "light": {
+              "status": "skipped",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": "no-entry-url"
+            },
+            "dark": {
+              "status": "skipped",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": "no-entry-url"
+            }
+          },
+          {
+            "state": "1ad85f7507492467",
+            "route": "/config",
+            "light": {
+              "status": "skipped",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": "no-entry-url"
+            },
+            "dark": {
+              "status": "skipped",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": "no-entry-url"
+            }
+          }
+        ]
+      },
+      "findings": [
+        {
+          "id": "q-e3e5b9c0cd00",
+          "check": "contrast-review",
+          "class": "judge-confirms",
+          "severity": "minor",
+          "path": "/settings",
+          "evidence": "axe could not settle the contrast of 95 text elements (text over an image, a gradient or another element)"
+        },
+        {
+          "id": "q-1b3d51c6e49e",
+          "check": "contrast-review",
+          "class": "judge-confirms",
+          "severity": "minor",
+          "path": "/settings/differences",
+          "evidence": "axe could not settle the contrast of 5 text elements (text over an image, a gradient or another element)"
+        },
+        {
+          "id": "q-9c9c59191b20",
+          "check": "contrast-review",
+          "class": "judge-confirms",
+          "severity": "minor",
+          "path": "/settings",
+          "evidence": "axe could not settle the contrast of 121 text elements (text over an image, a gradient or another element)"
+        },
+        {
+          "id": "q-2a8cf02baca7",
+          "check": "heavy-screen",
+          "class": "decisive",
+          "severity": "info",
+          "path": "/settings",
+          "evidence": "heavy screen (digest-defaults): fields 14 >= 12"
+        },
+        {
+          "id": "q-6c1d7e7c3bee",
+          "check": "contrast-review",
+          "class": "judge-confirms",
+          "severity": "minor",
+          "path": "/settings",
+          "evidence": "axe could not settle the contrast of 110 text elements (text over an image, a gradient or another element)"
+        },
+        {
+          "id": "q-1f161c8c2e65",
+          "check": "contrast-review",
+          "class": "judge-confirms",
+          "severity": "minor",
+          "path": "/settings",
+          "evidence": "axe could not settle the contrast of 109 text elements (text over an image, a gradient or another element)"
+        },
+        {
+          "id": "q-7a7446a6c572",
+          "check": "contrast-review",
+          "class": "judge-confirms",
+          "severity": "minor",
+          "path": "/settings",
+          "evidence": "axe could not settle the contrast of 111 text elements (text over an image, a gradient or another element)"
+        },
+        {
+          "id": "q-eb7089e21c62",
+          "check": "contrast-review",
+          "class": "judge-confirms",
+          "severity": "minor",
+          "path": "/workspaces/example-studio/map",
+          "evidence": "axe could not settle the contrast of 8 text elements (text over an image, a gradient or another element)"
+        },
+        {
+          "id": "q-001572794f70",
+          "check": "target-size",
+          "class": "decisive",
+          "severity": "major",
+          "path": "/workspaces/example-studio/map",
+          "evidence": "link \"React Flow attribution\" 65x17 px, under 24 px"
+        },
+        {
+          "id": "q-c97d17e7fcc0",
+          "check": "contrast-review",
+          "class": "judge-confirms",
+          "severity": "minor",
+          "path": "/settings/differences",
+          "evidence": "axe could not settle the contrast of 3 text elements (text over an image, a gradient or another element)"
+        },
+        {
+          "id": "q-fee1ebcda4b9",
+          "check": "contrast-review",
+          "class": "judge-confirms",
+          "severity": "minor",
+          "path": "/settings",
+          "evidence": "axe could not settle the contrast of 122 text elements (text over an image, a gradient or another element)"
+        },
+        {
+          "id": "q-89fcf99afec7",
+          "check": "heavy-screen",
+          "class": "decisive",
+          "severity": "info",
+          "path": "/settings",
+          "evidence": "heavy screen (digest-defaults): fields 14 >= 12"
+        }
+      ]
+    },
+    "mobile": {
+      "snapshot": "vulcan-local-owner-sandbox-mobile-20261229T111619Z",
+      "states_crawled": 16,
+      "contrast": {
+        "themes": [
+          "light",
+          "dark"
+        ],
+        "started": "2026-12-29T11:21:35.284Z",
+        "skipped": {
+          "no-entry-url": 8,
+          "off-origin": 0,
+          "excluded-route": 0,
+          "robots": 0,
+          "blocked": 0
+        },
+        "failures_total": 0,
+        "states": [
+          {
+            "state": "0c97cafaec26b2cc",
+            "route": "/",
+            "light": {
+              "status": "ok",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": null
+            },
+            "dark": {
+              "status": "ok",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": null
+            }
+          },
+          {
+            "state": "491c19e75a8f04db",
+            "route": "/settings",
+            "light": {
+              "status": "ok",
+              "failures": 0,
+              "needsReview": 70,
+              "skip": null
+            },
+            "dark": {
+              "status": "ok",
+              "failures": 0,
+              "needsReview": 70,
+              "skip": null
+            }
+          },
+          {
+            "state": "909381284d2e37f2",
+            "route": "/config",
+            "light": {
+              "status": "ok",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": null
+            },
+            "dark": {
+              "status": "ok",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": null
+            }
+          },
+          {
+            "state": "a3d709f5d513c938",
+            "route": "/workspaces/example-studio",
+            "light": {
+              "status": "ok",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": null
+            },
+            "dark": {
+              "status": "ok",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": null
+            }
+          },
+          {
+            "state": "c3d8e88d45d4a133",
+            "route": "/workspaces/example-tools",
+            "light": {
+              "status": "ok",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": null
+            },
+            "dark": {
+              "status": "ok",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": null
+            }
+          },
+          {
+            "state": "947b8336ac072dbc",
+            "route": "/settings/differences",
+            "light": {
+              "status": "ok",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": null
+            },
+            "dark": {
+              "status": "ok",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": null
+            }
+          },
+          {
+            "state": "946cab6945dfdbeb",
+            "route": "/workspaces/example-studio/map",
+            "light": {
+              "status": "ok",
+              "failures": 0,
+              "needsReview": 8,
+              "skip": null
+            },
+            "dark": {
+              "status": "ok",
+              "failures": 0,
+              "needsReview": 8,
+              "skip": null
+            }
+          },
+          {
+            "state": "a1f9afeaea4ae413",
+            "route": "/workspaces/example-tools/map",
+            "light": {
+              "status": "ok",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": null
+            },
+            "dark": {
+              "status": "ok",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": null
+            }
+          },
+          {
+            "state": "8b9a12f98d954e6a",
+            "route": "/settings",
+            "light": {
+              "status": "skipped",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": "no-entry-url"
+            },
+            "dark": {
+              "status": "skipped",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": "no-entry-url"
+            }
+          },
+          {
+            "state": "9cf36183d37b58f7",
+            "route": "/settings",
+            "light": {
+              "status": "skipped",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": "no-entry-url"
+            },
+            "dark": {
+              "status": "skipped",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": "no-entry-url"
+            }
+          },
+          {
+            "state": "d0124903d82dfd1a",
+            "route": "/settings",
+            "light": {
+              "status": "skipped",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": "no-entry-url"
+            },
+            "dark": {
+              "status": "skipped",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": "no-entry-url"
+            }
+          },
+          {
+            "state": "0c85550f14bbd077",
+            "route": "/settings",
+            "light": {
+              "status": "skipped",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": "no-entry-url"
+            },
+            "dark": {
+              "status": "skipped",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": "no-entry-url"
+            }
+          },
+          {
+            "state": "49afcd30e9c818ec",
+            "route": "/config",
+            "light": {
+              "status": "skipped",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": "no-entry-url"
+            },
+            "dark": {
+              "status": "skipped",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": "no-entry-url"
+            }
+          },
+          {
+            "state": "70e60a35a7df018d",
+            "route": "/settings/differences",
+            "light": {
+              "status": "skipped",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": "no-entry-url"
+            },
+            "dark": {
+              "status": "skipped",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": "no-entry-url"
+            }
+          },
+          {
+            "state": "e203d1489509714c",
+            "route": "/settings",
+            "light": {
+              "status": "skipped",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": "no-entry-url"
+            },
+            "dark": {
+              "status": "skipped",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": "no-entry-url"
+            }
+          },
+          {
+            "state": "1ad85f7507492467",
+            "route": "/config",
+            "light": {
+              "status": "skipped",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": "no-entry-url"
+            },
+            "dark": {
+              "status": "skipped",
+              "failures": 0,
+              "needsReview": 0,
+              "skip": "no-entry-url"
+            }
+          }
+        ]
+      },
+      "findings": [
+        {
+          "id": "q-182e99cd5283",
+          "check": "contrast-review",
+          "class": "judge-confirms",
+          "severity": "minor",
+          "path": "/settings",
+          "evidence": "axe could not settle the contrast of 95 text elements (text over an image, a gradient or another element)"
+        },
+        {
+          "id": "q-1d6dc6d08a00",
+          "check": "contrast-review",
+          "class": "judge-confirms",
+          "severity": "minor",
+          "path": "/settings",
+          "evidence": "axe could not settle the contrast of 121 text elements (text over an image, a gradient or another element)"
+        },
+        {
+          "id": "q-082b4281e72f",
+          "check": "heavy-screen",
+          "class": "decisive",
+          "severity": "info",
+          "path": "/settings",
+          "evidence": "heavy screen (digest-defaults): fields 14 >= 12"
+        },
+        {
+          "id": "q-0a5c3b9cd038",
+          "check": "contrast-review",
+          "class": "judge-confirms",
+          "severity": "minor",
+          "path": "/settings",
+          "evidence": "axe could not settle the contrast of 110 text elements (text over an image, a gradient or another element)"
+        },
+        {
+          "id": "q-9a20e4636736",
+          "check": "contrast-review",
+          "class": "judge-confirms",
+          "severity": "minor",
+          "path": "/settings",
+          "evidence": "axe could not settle the contrast of 109 text elements (text over an image, a gradient or another element)"
+        },
+        {
+          "id": "q-b2a78759786d",
+          "check": "contrast-review",
+          "class": "judge-confirms",
+          "severity": "minor",
+          "path": "/settings",
+          "evidence": "axe could not settle the contrast of 111 text elements (text over an image, a gradient or another element)"
+        },
+        {
+          "id": "q-91537571ecd6",
+          "check": "contrast-review",
+          "class": "judge-confirms",
+          "severity": "minor",
+          "path": "/workspaces/example-studio/map",
+          "evidence": "axe could not settle the contrast of 8 text elements (text over an image, a gradient or another element)"
+        },
+        {
+          "id": "q-297e477997c9",
+          "check": "target-size",
+          "class": "decisive",
+          "severity": "major",
+          "path": "/workspaces/example-studio/map",
+          "evidence": "link \"React Flow attribution\" 65x17 px, under 24 px"
+        },
+        {
+          "id": "q-4b7240aac8c1",
+          "check": "contrast-review",
+          "class": "judge-confirms",
+          "severity": "minor",
+          "path": "/settings",
+          "evidence": "axe could not settle the contrast of 122 text elements (text over an image, a gradient or another element)"
+        },
+        {
+          "id": "q-f3da001b98cc",
+          "check": "heavy-screen",
+          "class": "decisive",
+          "severity": "info",
+          "path": "/settings",
+          "evidence": "heavy screen (digest-defaults): fields 14 >= 12"
+        }
+      ]
+    }
+  }
+}

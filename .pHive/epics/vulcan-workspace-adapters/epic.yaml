@@ -1,6 +1,6 @@
 name: vulcan-workspace-adapters
 title: Vulcan Workspace Entity + Pluggable Tracker/Pantheon Adapters
-target_codebase: /Users/mdostal/Documents/work/pantheon/vulcan
+target_codebase: .
 methodology: classic
 version_bump: minor
 sidecar_retention: committed
