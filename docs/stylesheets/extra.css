@@ -23,6 +23,8 @@
   --md-code-fg-color: var(--v-ink);
   --md-footer-bg-color: var(--v-bar);
   --md-footer-fg-color: var(--v-on-bar);
+  --md-footer-fg-color--light: var(--v-on-bar);
+  --md-footer-fg-color--lighter: var(--v-on-bar);
   --md-text-font: 'IBM Plex Sans';
   --md-code-font: 'IBM Plex Mono';
 }
@@ -37,6 +39,19 @@
 }
 .md-header__title {
   color: var(--v-on-bar);
+}
+
+/* The theme fades text on the bar, which drops it under 4.5:1. Keep it solid and mark the current tab with a line. */
+.md-tabs__link,
+.md-source__repository,
+.md-source__facts {
+  opacity: 1;
+}
+.md-tabs__item--active .md-tabs__link,
+.md-tabs__link:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
 }
 
 :focus-visible {
