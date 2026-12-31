@@ -2,7 +2,7 @@
 
 ## What you need
 
-- Node.js 20 or later
+- Node.js 20.17 or later
 - `git`
 - For a real run: the [GitHub CLI](https://cli.github.com/) (`gh`), signed in, with SSH access to GitHub
 
