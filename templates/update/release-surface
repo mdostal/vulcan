@@ -1,8 +1,0 @@
-#!/usr/bin/env node
-// Extend this with the product's own keys, routes, tools and schema version.
-import('node:fs').then(({ readFileSync }) => {
-  const settings = JSON.parse(readFileSync('update.config.json', 'utf8'));
-  const config = Object.keys(settings).map((key) => 'update.' + key);
-  if (settings.release?.address) config.push('update.release.address');
-  console.log(JSON.stringify({ config }));
-});

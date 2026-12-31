@@ -1,9 +1,0 @@
-id: ln-06-vulcan-adopts
-epic: vulcan-local-names
-title: Vulcan's own server drops the fixed 4200 default and opens as vulcan.localhost
-status: planned
-depends_on: [ln-02-shared-piece]
-acceptance_criteria:
-  - "server/index.mjs listens on port 0 at loopback unless PORT is set, registers the name vulcan (vulcan-2 for a second install) and runs the Host check on every request"
-  - "The Tauri window and the CLI reach the server at its direct address"
-  - "ADR 0001's frozen-server note records this change; existing server tests pass"
