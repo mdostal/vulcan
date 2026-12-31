@@ -1,6 +1,6 @@
 site_name: Vulcan
 site_url: https://mdostal.github.io/vulcan/docs/
-site_description: Vulcan — the Pantheon's Builder god. Provisions and maintains repos, workspaces, and capabilities so the swarm can grow without a human doing the manual stand-up ritual.
+site_description: "Say once how your repos are made: Vulcan creates GitHub repos to the standard you choose, writes the rules your coding agents read, and shows which repos differ."
 site_author: mdostal
 repo_url: https://github.com/mdostal/vulcan
 repo_name: mdostal/vulcan
@@ -100,5 +100,4 @@ nav:
   - Plans:
       - 'Safe self-update (PANT-3798)': plans/self-update.md
       - 'Settings for every layer (PANT-3887)': plans/layer-settings.md
-      - 'Installed: fleet table (PANT-4427)': plans/installed-fleet.md
   - Contributing: contributing.md

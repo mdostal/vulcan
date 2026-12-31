@@ -128,7 +128,7 @@ gods:
     repo: mdostal/stimula
     phase: deferred
     working_branch: dev
-  - name: private-repo
+  - name: planned-god
     repo: null
     phase: concept
 `,

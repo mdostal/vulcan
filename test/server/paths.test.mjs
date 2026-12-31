@@ -1,7 +1,7 @@
 // PANT-1316: the server (and so the dashboard) must honor VULCAN_CODE_ROOT /
 // VULCAN_META_REPO / VULCAN_WORKSPACES_FILE via resolvePaths(), exactly like
 // the CLI does since PANT-1279, instead of the laptop-path constants. On
-// dragon the code root is /pantheon/code, not ~/Documents/work/dostal/code.
+// dragon the code root is /pantheon/code, not ~/code.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

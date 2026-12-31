@@ -9,7 +9,7 @@
 // same problem (its file path is DEFAULT_WORKSPACES_FILE, resolved from
 // os.homedir() at module-load time, with no override flag), so the only way
 // to test it via the real CLI entrypoint without ever touching the
-// operator's actual ~/Documents/work/dostal/code/Dostal-Pantheon-Hive-v1
+// operator's actual ~/code/Dostal-Pantheon-Hive-v1
 // is to invoke bin/vulcan.mjs as a real subprocess (execFileSync — already
 // used elsewhere in this suite, e.g. test/provision.test.mjs's git
 // bootstrapping) with HOME pointed at a throwaway temp directory. That
@@ -37,7 +37,7 @@ function makeSandboxHome() {
 function workspacesFilePath(home) {
   return path.join(
     home,
-    'Documents/work/dostal/code',
+    'code',
     'Dostal-Pantheon-Hive-v1',
     'workspaces.yaml'
   );

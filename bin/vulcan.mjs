@@ -323,7 +323,7 @@ Usage:
   Path options (provision/import/status/kickoff):
                    --code-root <dir>  (or VULCAN_CODE_ROOT) parent dir of local checkouts; an existing
                                       <dir>/<repo> checkout is reused, never re-cloned.
-                                      Default ~/Documents/work/dostal/code
+                                      Default ~/code
                    --meta-repo <dir>  (or VULCAN_META_REPO) meta manifest repo; default <code-root>/Dostal-Pantheon-Hive-v1
   vulcan import    <owner/repo> [--seed] [--seed-dev] [--verify-only] [--report-path <path>] [...same flags as provision]
                    brings an ALREADY-EXISTING repo up to the same end state as provision, reusing

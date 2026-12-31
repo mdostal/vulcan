@@ -1,7 +1,7 @@
 // PANT-1279: the code root (where local checkouts live) and the meta repo are
 // configurable via --code-root/--meta-repo or VULCAN_CODE_ROOT/VULCAN_META_REPO,
 // so `vulcan import` reuses an existing checkout on a box whose code root is not
-// ~/Documents/work/dostal/code (dragon: /pantheon/code) instead of cloning a
+// ~/code (dragon: /pantheon/code) instead of cloning a
 // second copy.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -20,6 +20,7 @@ const BIN = path.join(THIS_DIR, '..', 'bin', 'vulcan.mjs');
 test('resolvePaths: defaults to DEFAULT_CODE_ROOT and the meta repo under it', () => {
   const p = resolvePaths({ env: {} });
   assert.equal(p.codeRoot, DEFAULT_CODE_ROOT);
+  assert.equal(p.codeRoot, path.join(os.homedir(), 'code'));
   assert.equal(p.metaRepo, path.join(DEFAULT_CODE_ROOT, META_REPO_NAME));
 });
 

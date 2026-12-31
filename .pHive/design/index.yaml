@@ -1,4 +1,4 @@
-updated_at: "2026-12-28T23:55:58-06:00"
+updated_at: "2026-12-30T20:18:29-06:00"
 briefs:
   - topic: "app-look"
     surface_kind: "flow"
@@ -49,3 +49,12 @@ briefs:
     source: "standalone"
     linked_story: "vs-18-drawings"
     created_at: "2026-12-28T23:27:34-06:00"
+  - topic: "landing-page"
+    surface_kind: "marketing"
+    brief_path: ".pHive/design/landing-page/brief.md"
+    wireframe_path: ".pHive/design/landing-page/brief.md"  # text drawings in the brief; the Frame0 CLI was not installed, so there is no .f0 or PNG
+    export_paths: []
+    selected_rendition: 1
+    source: "standalone"
+    linked_story: "PANT-4649"
+    created_at: "2026-12-30T20:18:29-06:00"

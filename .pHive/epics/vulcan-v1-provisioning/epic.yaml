@@ -1,6 +1,6 @@
 name: vulcan-v1-provisioning
 title: Vulcan v1 Provisioning Framework
-target_codebase: /Users/dostal/.minerva/runs/d3575841-c5e4-4edc-a922-5205476f0271/workspace
+target_codebase: .
 methodology: classic
 version_bump: minor
 sidecar_retention: committed

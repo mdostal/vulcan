@@ -1,6 +1,6 @@
 name: vulcan-propagation-and-import
 title: Vulcan Propagation & Import — Standalone Bootstrap + Pantheon Integration
-target_codebase: /Users/mdostal/Documents/work/pantheon/vulcan
+target_codebase: .
 methodology: classic
 version_bump: minor
 sidecar_retention: committed

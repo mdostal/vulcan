@@ -1,46 +1,70 @@
-# Vulcan 🌋
+# Vulcan
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![OSS Lifecycle](https://img.shields.io/badge/OSS%20Lifecycle-Active-success)](#support)
+<img src="docs/assets/app-icon.svg" width="96" height="96" alt="The Vulcan logo: a small smith standing inside a helmet, holding it up.">
 
-**Vulcan** — the Pantheon's **Builder** god (Roman god of the forge; the Hephaestus equivalent). Vulcan **provisions and maintains** the repos, workspaces, and capabilities of the Pantheon as it grows, so the swarm expands without a human doing the manual stand-up ritual each time.
+[![License: MIT](https://img.shields.io/badge/License-MIT-3E6690.svg)](LICENSE)
 
-📚 **[Visit the Vulcan Documentation Site](https://mdostal.github.io/vulcan/)**
+**Say once how your repos are made.** Vulcan creates GitHub repos to the standard you choose, writes the rules your
+coding agents read, and shows you which repos differ.
 
-## What it is & Where it fits in Pantheon
+- [Website](https://mdostal.github.io/vulcan/)
+- [Documentation](https://mdostal.github.io/vulcan/docs/)
+- [What is not ready yet](#not-ready-yet)
 
-```mermaid
-graph TD
-    Pantheon[Pantheon<br>event: unprovisioned target_repo] -->|Triggers one-shot run| Vulcan
-    Vulcan[Vulcan<br>provisions & wires] -->|Prepares| Repo[Target Repo Swarm]
-    Repo -->|Executes| Workflow[kickoff → plan → execute → review → test → ship]
-```
+## What you get
 
-New repo · new project · new node · new capability → Vulcan brings it online.
-When a routed story carries a `target_repo:` that doesn't exist or isn't provisioned yet, Pantheon triggers Vulcan **before** dispatch so the build has somewhere to land. Vulcan runs as a containerized **one-shot runner**: it provisions that one repo, reports the result and exits. It is not a long-running service. The container and the Pantheon trigger are in progress (PANT-2113, PANT-2117); until then, Vulcan is run as a CLI. See [ADR 0001](docs/decisions/0001-pant-899-runtime-ui-maintain.md) (PANT-899).
-
-## Why Vulcan?
-
-- **Zero-touch Swarm Scaling**: Automates the manual rituals of GitHub repo creation, default branch seeding, and Multica registration.
-- **Idempotent by Design**: Safe to run repeatedly; it probes current state and only executes missing steps.
-- **Capability Management**: Installs the necessary skills, MCPs, and tools directly into the project's workspace.
+- **One settings file, 16 choices.** Branches, the check before a merge, where keys come from, how agents work, and
+  more. For each one you say how strict it is and why. "Not chosen" is a valid answer: Vulcan then writes and checks
+  nothing there.
+- **A plan before every run.** `--dry` lists each step and changes nothing on GitHub. A real run does only what is
+  missing, so you can run it again.
+- **A list of differences.** A repo may differ from your settings and give a reason. Vulcan reports it and leaves the
+  repo's own choice alone.
 
 ## Quickstart
 
+You need Node.js 20 or later, and git. This part needs no GitHub login.
+
 ```bash
-# Clone the repository
 git clone https://github.com/mdostal/vulcan.git
 cd vulcan
+npm ci --omit=dev
 
-# Install dependencies
-npm install
+# Write your settings to ~/.vulcan/settings.yaml, starting from the "plain" set
+node bin/vulcan.mjs settings init --set plain --yes
 
-# Run unit tests
-npm test
-
-# Provision a new repository
-vulcan provision mdostal/my-new-repo
+# See the plan for a new repo. Nothing is created.
+node bin/vulcan.mjs provision your-name/my-repo --dry
 ```
+
+When the plan looks right, sign in with `gh auth login` (choose SSH) and run the last command without `--dry`. The new
+repo is private unless you add `--public`.
+
+To type `vulcan` instead of `node bin/vulcan.mjs`, run `npm link` once in the clone. The rest of this page assumes you
+did.
+
+Start from `plain` as above. With no settings file, Vulcan uses the set named `ours`, which belongs to the author's own
+setup and expects tools such as [Multica](https://github.com/multica-ai/multica) and
+[Mnemosyne](https://github.com/mdostal/mnemosyne). A run that changes something refuses to start until you choose a set.
+
+## Not ready yet
+
+- **Six settings are only recorded.** Main language, when Python is right, how programs talk, UI framework, local store
+  and licence can be chosen and compared across repos. Vulcan writes nothing into a repo for them yet.
+- **No installer.** Vulcan runs from a clone. The desktop app has to be built from source; there is no signed download.
+- **The shipped sets lean on their author's tools.** `plain` asks agents to work through the open source
+  [Hive plugin](https://github.com/mdostal/plugin-hive); choose `own-process` for `way_of_working` to leave it out.
+- **Linear and Jira are stubs.** You can name them, but nothing is sent to them.
+- **`maintain` is partial.** It does not check installed skills, MCP servers or the ticket system registration.
+- **Nothing removes a repo.** `teardown()` is planned.
+
+## Where it fits
+
+Vulcan works on its own. It is also the builder in Pantheon, its author's set of tools for running coding agents: when
+a story names a repo that does not exist yet, Vulcan makes it first, as a one-shot run that reports its result and
+exits. That trigger is still in progress (see
+[ADR 0001](docs/decisions/0001-pant-899-runtime-ui-maintain.md)). The parts of this page that mention `--pantheon-home`,
+Multica or Mnemosyne only matter there.
 
 ## How to Use
 
@@ -62,7 +86,7 @@ The `provision` command ensures:
 1. GitHub repo exists.
 2. Default branch is seeded (to allow PRs).
 3. `dev` integration branch is seeded off the default branch.
-4. Local checkout is ready, at `<code-root>/<repo>`. The code root defaults to `~/Documents/work/dostal/code`; set `--code-root <dir>` or `VULCAN_CODE_ROOT` to use another (an existing checkout there is reused, never re-cloned). The meta manifest repo follows it (`<code-root>/Dostal-Pantheon-Hive-v1`) unless `--meta-repo` / `VULCAN_META_REPO` says otherwise.
+4. Local checkout is ready, at `<code-root>/<repo>`. The code root is `~/code`; set `--code-root <dir>` or `VULCAN_CODE_ROOT` to use another (an existing checkout there is reused, never re-cloned). The meta manifest repo follows it (`<code-root>/Dostal-Pantheon-Hive-v1`) unless `--meta-repo` / `VULCAN_META_REPO` says otherwise.
 5. The repo's merge-button settings are set to the `dev`/`main` convention (PRs into `dev`, merge commits — not rebase or squash — with `dev`→`main` PRs as the release gate). This is a `gh api repos/:owner/:repo -X PATCH` on the repo's default/allowed merge behavior — **not** a branch-protection rule (a separate, heavier GitHub API) — so it sets what the merge button defaults to, not a hard technical block.
 6. Repo is registered in Multica (`multica repo add`). Every Multica call targets the CLI's default config unless `--profile <name>` or `VULCAN_MULTICA_PROFILE` names a profile; a named profile with no `~/.multica/profiles/<name>/config.json` fails the run up front instead of reading as "not registered".
 7. Repo is added to the meta manifest (`repos.yaml`, url `git@github.com:<owner>/<repo>.git`). Vulcan then commits `repos.yaml` in the meta repo (that file only; a local commit, not pushed). The report's `meta` field and the `record-meta` step say whether it is committed; if not, they say `repos.yaml is NOT committed: <why>`.
@@ -86,7 +110,7 @@ Pantheon runs Vulcan as a container, once per unprovisioned `target_repo`:
 ```bash
 docker build -t vulcan .
 docker run --rm -e GH_TOKEN -e MULTICA_TOKEN -e MULTICA_SERVER_URL -e MULTICA_WORKSPACE_ID \
-  vulcan provision mdostal/my-new-repo --json
+  vulcan provision your-name/my-repo --json
 ```
 
 With `--json`, `provision` (and `import`) print exactly one JSON document
@@ -142,9 +166,8 @@ Routes: `POST /workspaces`, `GET /workspaces`, `GET /workspaces/:id`,
 The server resolves its paths the same way the CLI does: `VULCAN_CODE_ROOT`
 (checkouts), `VULCAN_META_REPO` (default `<code-root>/Dostal-Pantheon-Hive-v1`)
 and `VULCAN_WORKSPACES_FILE` (default `<meta-repo>/workspaces.yaml`). The
-startup log line prints all three, e.g.
-`VULCAN_CODE_ROOT=/pantheon/code npm run dev:server` on dragon. The `vulcan
-workspace` commands also read `VULCAN_WORKSPACES_FILE`.
+startup log line prints all three, e.g. for
+`VULCAN_CODE_ROOT=~/code npm run dev:server`. The `vulcan workspace` commands also read `VULCAN_WORKSPACES_FILE`.
 
 ### 4. Desktop App (Tauri)
 
@@ -203,11 +226,12 @@ Vulcan implements the Pantheon `BuilderContract` and can be cleanly swapped with
 
 See [VISION.md](./VISION.md) for the current state and roadmap.
 
-## Support & OSS
+## Licence and support
 
-Vulcan is part of the Pantheon open-source ecosystem.
+MIT, see [LICENSE](LICENSE). Report a problem in the [issues](https://github.com/mdostal/vulcan/issues).
 
-If you find this project helpful, please consider supporting the development!
+If Vulcan helps you, you can support its development:
+
 - [GitHub Sponsors](https://github.com/sponsors/mdostal)
 - [Buy Me a Coffee](https://www.buymeacoffee.com/mdostal)
 
