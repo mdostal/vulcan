@@ -21,13 +21,12 @@ rm "$work/docs/index.html" "$work/docs/styles.css" "$work/docs/page.js"
 
 # The landing page uses relative paths that are the same in docs/ and at the root of the site.
 rm -rf "$out"
-mkdir -p "$out/docs" "$out/stylesheets" "$out/assets/screens"
+mkdir -p "$out/docs" "$out/stylesheets" "$out/assets"
 touch "$out/.nojekyll"
 cp "$root"/docs/{index.html,styles.css,page.js} "$out/"
 cp "$root/docs/stylesheets/tokens.css" "$out/stylesheets/"
 find "$root/docs/assets" -maxdepth 1 -type f -exec cp {} "$out/assets/" \;
 cp -r "$root/docs/assets/fonts" "$out/assets/"
-cp "$root"/docs/assets/screens/*.webp "$out/assets/screens/"
 cp -r "$work/site/." "$out/docs/"
 
 # Every local file the page names must be in the tree.

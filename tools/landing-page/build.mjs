@@ -25,6 +25,13 @@ const DEMO = {
   memory: ['mnemosyne', 'repo-notes']
 };
 
+/** Labels the page words differently, for someone who has never heard of the tool. */
+const PAGE_LABELS = {
+  hive: 'The Hive plugin',
+  multica: 'Multica, a ticket board',
+  mnemosyne: 'Mnemosyne, a memory server'
+};
+
 /** Lines to show first where the opening ones say least about the choice. Each is the start of a real line. */
 const SHOW_FIRST = {
   merge_gate: ['- **Dev merge gate:**', '- **`scripts/verify` is the one', '- **Enable the pre-push hook'],
@@ -38,7 +45,7 @@ const STEP_WORDS = {
   'seed-default-branch': ['Make the first commit on main', 'so pull requests have a base'],
   'seed-dev-branch': ['Create a dev branch', 'where daily work goes'],
   'clone-local': ['Clone it to your computer', '~/code/my-repo'],
-  'configure-branch-policy': ['Set the merge button', 'merge commits only'],
+  'configure-branch-policy': ['Set how pull requests merge', 'merge commits only'],
   'setup-vision': ['Add a project profile', 'an outline for you to fill in']
 };
 
@@ -78,8 +85,10 @@ function writes(id, choice) {
     return i < 0 ? Infinity : i;
   };
   const added = ruleLines(id, choice).filter((l) => !open.has(l));
-  const lines = [...added].sort((a, b) => (rank(a) === rank(b) ? 0 : rank(a) - rank(b)));
-  return { lines: lines.slice(0, SHOWN_LINES).map(inline), more: Math.max(0, lines.length - SHOWN_LINES) };
+  const best = [...added].sort((a, b) => (rank(a) === rank(b) ? 0 : rank(a) - rank(b))).slice(0, SHOWN_LINES);
+  // Picked by rank, shown in the order of the file.
+  const lines = added.filter((l) => best.includes(l));
+  return { lines: lines.map(inline), more: added.length - lines.length };
 }
 
 export function demoData() {
@@ -91,7 +100,7 @@ export function demoData() {
       title: spec.title,
       about: spec.about,
       start: { choice: choiceOf(row), strictness: row.strictness ?? null },
-      choices: choices.map((c) => ({ id: c, label: spec.labels[c].label, ...writes(id, c) }))
+      choices: choices.map((c) => ({ id: c, label: PAGE_LABELS[c] ?? spec.labels[c].label, ...writes(id, c) }))
     };
   });
 }
@@ -132,7 +141,7 @@ const radio = (group, value, label, checked) =>
 
 const ruleItems = (choice) => choice.lines.map((l) => `<li>${l}</li>`).join('\n');
 
-const moreWords = (n) => (n === 1 ? 'One more line follows in the real file.' : `${n} more lines follow in the real file.`);
+const moreWords = (n) => (n === 1 ? 'The file has one more line about this.' : `The file has ${n} more lines about this.`);
 
 const step = (s) =>
   `<li class="step" data-state="planned"><span class="step-title">${esc(s.title)}</span>` +
