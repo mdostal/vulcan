@@ -69,7 +69,7 @@ test('GigRadar uses #667 and requires links before accepting it', () => {
   };
   assert.throws(() => updateRollout(report, { run, file: true }), /Add the tracker/);
   issue.body =
-    'https://github.com/mdostal/vulcan/issues/64 https://github.com/mdostal/vulcan/blob/dev/docs/self-update.md';
+    'https://github.com/mdostal/vulcan/issues/3 https://github.com/mdostal/vulcan/blob/dev/docs/self-update.md';
   assert.match(updateRollout(report, { run, file: true }), /gigradar\/issues\/667/);
 });
 

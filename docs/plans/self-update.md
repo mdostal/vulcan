@@ -1,7 +1,7 @@
 # Plan: safe self-update for every product (#64)
 
 - **Status:** Planned. The epic is `.pHive/epics/vulcan-self-update/`, and each story has a build ticket. Nothing is built yet.
-- **Tickets:** PANT-3798 (first plan), PANT-4429 (grill, update, tickets) / [mdostal/vulcan#64](https://github.com/mdostal/vulcan/issues/64)
+- **Tickets:** PANT-3798 (first plan), PANT-4429 (grill, update, tickets) / [mdostal/vulcan#3](https://github.com/mdostal/vulcan/issues/3)
 - **Grill record:** `.pHive/epics/vulcan-self-update/docs/grill-record.md` (G1 to G14). It was grilled against the owner's decision of 2026-12-30 (newest comment on #64).
 - **First adopter:** [mdostal/gigradar#667](https://github.com/mdostal/gigradar/issues/667)
 - **Related:** #61 (dev to main promotion), #62 (fleet-wide check, now `vulcan fleet`), #134 (local names), #135 (connections), #136 (installed means installed)

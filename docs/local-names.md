@@ -1,10 +1,10 @@
 # Local names
 
 - **Status:** Contract, version 1. Products build against this page.
-- **Ticket:** PANT-4428 / [mdostal/vulcan#134](https://github.com/mdostal/vulcan/issues/134)
+- **Ticket:** PANT-4428 / [mdostal/vulcan#5](https://github.com/mdostal/vulcan/issues/5)
 - **Epic:** `.pHive/epics/vulcan-local-names/`
 - **First adopter:** Sosia (PANT-4433)
-- **Builds on it:** connections ([#135](https://github.com/mdostal/vulcan/issues/135)), the install standard ([#136](https://github.com/mdostal/vulcan/issues/136))
+- **Builds on it:** connections (PANT-4426), the install standard ([#6](https://github.com/mdostal/vulcan/issues/6))
 
 Every product opens by its own name, `http://<name>.localhost`, never by a fixed port. This page
 is the contract: what a running app writes, where it writes it, which names are allowed, and

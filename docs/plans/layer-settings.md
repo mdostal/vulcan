@@ -1,7 +1,7 @@
 # Plan: one preference for every layer, every repo set up from it (PANT-3887, #89)
 
 - **Status:** Superseded on 2026-12-28. Two plans were made for the same request; the one being built is the epic `.pHive/epics/vulcan-settings/`. Kept as history: do not build from this page.
-- **Ticket:** PANT-3887 / [mdostal/vulcan#89](https://github.com/mdostal/vulcan/issues/89)
+- **Ticket:** PANT-3887 / mdostal/vulcan#89 (closed before the public release)
 - **Decision needed first:** [ADR 0002](../decisions/0002-pant-3887-settings-screen.md) (settings screen), plus the open choices under [What the owner decides](#what-the-owner-decides).
 
 The owner, 12/28: "Vulcan needs settings so that you can set things like that. The default is, especially for ours, that it would require all of these to use the Hive plugin, and that we set it up how we do, where we prefer the Node.js, but we also have a number of Python ones, the communication layers. We try to go over each and every one of those levels and choose our preference on many things. And that's the whole point of Vulcan: setting all that up."
