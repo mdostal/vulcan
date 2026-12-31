@@ -45,7 +45,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund && npm cache clean --force
 COPY bin ./bin
 COPY lib ./lib
-COPY templates/update ./templates/update
+COPY templates ./templates
 # The shipped sets (ours, plain) lib/settings.mjs reads when there is no owner file.
 COPY settings ./settings
 # configure-branch-policy scaffolds these two into target repos
