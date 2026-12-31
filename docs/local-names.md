@@ -102,6 +102,9 @@ holds **no keys, no tokens and nothing about the owner**:
 | `connect`    | Where to ask for a connection (see #135), or `null`. Being listed grants nothing.                                                                |
 | `started_at` | ISO 8601 time the entry was written.                                                                                                             |
 
+An app that takes part in tailnet names adds one optional field, `tailnet`: `own-sign-in` or
+`identity` (section 9). Without it the app never gets a tailnet name.
+
 Readers **must** ignore unknown fields, so later versions can add some without a new `schema`.
 
 ### Claiming a name
@@ -142,6 +145,9 @@ On **every** request and **every** WebSocket upgrade, an app accepts exactly the
 
 - `<its name>.localhost` with any port or none;
 - `127.0.0.1:<its port>`, `localhost:<its port>` and `[::1]:<its port>`.
+
+One more is accepted only from an app that takes part in tailnet names, and only with the front
+door's proof: its tailnet name (section 9).
 
 Anything else gets `421 Misdirected Request` and never reaches the app's own handlers. This is
 what stops a web page that rebinds its DNS name to `127.0.0.1`: its browser still sends the
@@ -217,7 +223,9 @@ check-up (#93) report, for each product:
 
 - **fixed default port:** the product listens on a fixed port unless a setting says otherwise;
 - **no name:** the product does not register a local name;
-- **not on the list:** a running install of the product has no entry.
+- **not on the list:** a running install of the product has no entry;
+- **no tailnet name:** the product has a local name, but does not say how it knows its user at its
+  tailnet name (section 9).
 
 The checks live in `lib/local-names-check.mjs` and are advisory: they print under
 `local names:` in the maintain report and never count as drift, so they do not fail `vulcan
@@ -236,11 +244,123 @@ maintain` or `vulcan fleet`. How each one decides:
   finds listening processes whose command names the product (`lsof`, `ps`) and reports them when
   the list folder has no live entry for the product's name (or `<name>-2` ...) or their pid.
   Without a running install it says so and reports nothing.
+- **no tailnet name** is reported when the `local_names` block has no `tailnet: own-sign-in` or
+  `tailnet: identity`, or has one that no scanned file acts on. A product that should not have a
+  tailnet name says `tailnet: none` with a written `tailnet_reason`. A product without a local name
+  is reported for that only.
 
 A `library` or `tool` exempt with a written `exempt_reason` (see `docs/product-standard.md`) is
 not checked at all. The check-up's `local_names` piece maps the result with `localNamesPiece()`:
 exempt is `not_needed`, any finding is `missing`, a read that could not tell is `unknown`, and
 otherwise `there`.
+
+## 8. Where the parts are
+
+`lib/local-names/` holds the front door, the app helper and the tailnet part.
+`tools/local-names/` holds the programs that are compiled: the port 80 launcher and the tailnet
+helper.
+
+## 9. A private address on your tailnet
+
+If you use [Tailscale](https://tailscale.com), each app can also open at its own private HTTPS
+address, such as `https://sosia.your-tailnet.ts.net`, on your other devices. This is off until you
+turn it on. The address is never public: Funnel is not used, and a request that carries its mark is
+refused. Why it is built this way is in
+[ADR 0005](decisions/0005-tailnet-names-one-device-per-app.md).
+
+### Turn it on
+
+1. Build the helper once with `scripts/build-tailnet-node` (needs Go). Without it nothing starts
+   and nothing complains.
+2. Turn on one app, or all of them, on the page `http://front-door.localhost:47080` or with a
+   command:
+
+   ```sh
+   vulcan local-names tailnet on sosia
+   vulcan local-names tailnet on --all
+   vulcan local-names tailnet status
+   ```
+
+3. The first time, each app shows a Tailscale sign-in link. Open it once. Later starts need
+   nothing until Tailscale asks for a new sign-in (it lets device keys expire). To skip the links, keep a Tailscale auth key in a file only you can read and run
+   `vulcan local-names tailnet key <file>`. Only the path is stored.
+
+HTTPS certificates must be on for the tailnet (Tailscale's admin page, DNS). Each app becomes one
+device in your tailnet. Its address appears when the app starts and goes away when the app stops.
+Turning an app off closes its address; the device stays listed as offline in Tailscale until you
+remove it there. The computer's own Tailscale is neither needed nor changed. Windows is not
+supported yet.
+
+### Who gets in
+
+You, the person who signed the device in. Everybody else on the tailnet is refused, whatever the
+tailnet's own access rules allow. Let one more person in by their Tailscale login:
+
+```sh
+vulcan local-names tailnet allow name@example.com
+vulcan local-names tailnet disallow name@example.com
+```
+
+This list holds for every app that is on. Taking somebody off ends what they have open. A tagged
+device has no person behind it, so it never gets in, and an app signed in with a tagged key has no
+owner: only people on the list get in.
+
+### What an app must do
+
+An app takes part by saying how it knows its user:
+
+- `own-sign-in`: the app asks for its own sign-in or key at this address too;
+- `identity`: the app uses the person it is told about.
+
+```js
+await startLocalApp(server, { name: 'sosia', tailnet: 'identity' });
+// in a handler: req.tailnetUser is { login, name }, or undefined for a local request
+```
+
+Being let through is not permission to act. An `identity` app decides what that person may do.
+It says the same in its profile: `local_names: { name: sosia, tailnet: identity }`.
+
+An app that does not use the helper **must**:
+
+- keep listening on loopback only;
+- accept a request at another `Host` than those of section 4 only when `X-Local-Names-Proof`
+  equals the key in `.tailnet-proof` in the list folder, compared in constant time, and
+  `Tailscale-User-Login` is set;
+- on every other request, remove `Tailscale-*` and `X-Local-Names-*` headers before a handler sees
+  them, also when written with `_`. Any program on the computer can make those up;
+- never log the proof or pass it on.
+
+### How a request travels
+
+```text
+your phone -> the app's own tailnet device -> the front door -> the app on 127.0.0.1
+              asks the tailnet who it is      is this person    is the proof right?
+              answers one port only           allowed?          what may they do?
+```
+
+The device reaches the front door through a private socket in the list folder, not a port. The
+front door removes what the visitor claims about themselves, and adds the proof. Settings and each
+device's keys are in a folder next to the list folder, readable by you only. They survive a
+restart.
+
+### The check
+
+```sh
+vulcan local-names tailnet check
+```
+
+It exits 1 when somebody gets in who should not. It asks as a stranger, as nobody, with a Funnel
+mark and with another `Host`; it goes to the app past the front door; it tries the app's port on
+the computer's network addresses; and it looks the name up on the public internet. That last one
+asks 1.1.1.1 and 8.8.8.8 for the name, so those two see it. A line it could not try says `not
+checked`, never `passed`. It cannot try from a device outside the tailnet; do that once with a
+phone off the tailnet.
+
+The front door runs the same check before it opens a name and every 10 minutes after. When a line
+fails, it takes the name down, and it stays down until you restart the app or flip its switch.
+
+The names of your apps are not secret. HTTPS certificates are listed in public logs, so the full
+name of each app can be read there. That shows a name exists; it does not let anybody in.
 
 ## Changes to this contract
 

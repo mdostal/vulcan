@@ -4,6 +4,16 @@ All notable changes to Vulcan are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **A private address on your tailnet for each app (PANT-4789).** With Tailscale, an app on the
+  local-names list can also open at its own private HTTPS name on your other devices. Off by
+  default, with a switch per app and one for all (`vulcan local-names tailnet`, or the page at
+  `front-door.localhost`). Only you get in, and people you name. Never public. New products take
+  part from day one, and `vulcan maintain` reports products that do not say how they know their
+  user there. The helper has to be built once with `scripts/build-tailnet-node`. See
+  `docs/local-names.md`, section 9.
+
 ### Fixed
 
 - Docs site: tab links, the repository name and the footer line now meet 4.5:1, and the docs follow

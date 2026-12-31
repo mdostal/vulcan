@@ -26,7 +26,7 @@ export const groups = {
     'update-checks update-contract-isolation update-rollout release-guard release-manifest installed'
   ),
   'core-local-names': names(
-    'local-names local-names-lifecycle local-names-scaffold local-names-check'
+    'local-names local-names-lifecycle local-names-scaffold local-names-check local-names-tailnet'
   ),
   'core-support': names(
     'app core-api dispatch exec known-outputs meta-manifest multica-argv-contract repo-read runlog sandbox-env webhook'

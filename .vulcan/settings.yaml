@@ -301,7 +301,7 @@ test_policy:
         - test/update-contract-isolation.test.mjs
         - test/update-rollout.test.mjs
     core-local-names:
-      command: node --test --test-concurrency=2 test/local-names.test.mjs test/local-names-lifecycle.test.mjs test/local-names-scaffold.test.mjs test/local-names-check.test.mjs
+      command: node --test --test-concurrency=2 test/local-names.test.mjs test/local-names-lifecycle.test.mjs test/local-names-scaffold.test.mjs test/local-names-check.test.mjs test/local-names-tailnet.test.mjs
       paths:
         - bin/**
         - lib/core-api.mjs
@@ -318,6 +318,10 @@ test_policy:
         - lib/local-names/front-door.mjs
         - lib/local-names/registry.mjs
         - lib/local-names/scaffold.mjs
+        - lib/local-names/tailnet-check.mjs
+        - lib/local-names/tailnet-page.mjs
+        - lib/local-names/tailnet-settings.mjs
+        - lib/local-names/tailnet.mjs
         - lib/local-verify.mjs
         - lib/meta-manifest.mjs
         - lib/multica-workspace.mjs
@@ -340,6 +344,7 @@ test_policy:
         - test/local-names-check.test.mjs
         - test/local-names-lifecycle.test.mjs
         - test/local-names-scaffold.test.mjs
+        - test/local-names-tailnet.test.mjs
         - test/local-names.test.mjs
     core-support:
       command: node --test --test-concurrency=2 test/app.test.mjs test/core-api.test.mjs test/dispatch.test.mjs test/exec.test.mjs test/known-outputs.test.mjs test/meta-manifest.test.mjs test/multica-argv-contract.test.mjs test/repo-read.test.mjs test/runlog.test.mjs test/sandbox-env.test.mjs test/webhook.test.mjs
