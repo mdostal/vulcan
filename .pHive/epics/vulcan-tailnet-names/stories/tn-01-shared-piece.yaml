@@ -1,7 +1,8 @@
 id: tn-01-shared-piece
 epic: vulcan-tailnet-names
+ticket: PANT-4808
 title: The shared piece - one tailnet device per app, the front door that passes requests on, the app helper
-status: in_progress
+status: in_review
 depends_on: []
 acceptance_criteria:
   - "tools/local-names/tailnet-node answers only its one port of its tailnet address; every other port is refused, shown against a real tailnet"

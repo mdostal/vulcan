@@ -1,5 +1,6 @@
 id: tn-05-gigradar
 epic: vulcan-tailnet-names
+ticket: PANT-4812
 title: GigRadar uses the shared piece
 status: planned
 depends_on: [tn-01-shared-piece, tn-02-switches-and-check, PANT-4783]

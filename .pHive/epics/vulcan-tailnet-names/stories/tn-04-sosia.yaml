@@ -1,5 +1,6 @@
 id: tn-04-sosia
 epic: vulcan-tailnet-names
+ticket: PANT-4811
 title: Sosia uses the shared piece instead of its own node
 status: planned
 depends_on: [tn-01-shared-piece, tn-02-switches-and-check]

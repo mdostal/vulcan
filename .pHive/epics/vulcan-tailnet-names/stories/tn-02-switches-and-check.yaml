@@ -1,7 +1,8 @@
 id: tn-02-switches-and-check
 epic: vulcan-tailnet-names
+ticket: PANT-4809
 title: A visible switch per app and one for all, and a check that fails loudly
-status: in_progress
+status: in_review
 depends_on: [tn-01-shared-piece]
 acceptance_criteria:
   - "Off by default; `vulcan local-names tailnet on|off <app>|--all`, `allow`, `disallow`, `status`, `check`, and the same switches on a page at front-door.localhost"

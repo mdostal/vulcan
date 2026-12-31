@@ -1,5 +1,6 @@
 id: tn-06-live-proof
 epic: vulcan-tailnet-names
+ticket: PANT-4813
 title: Proof on the owner's tailnet
 status: planned
 depends_on: [tn-04-sosia]
