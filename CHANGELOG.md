@@ -6,6 +6,12 @@ All notable changes to Vulcan are documented in this file.
 
 ### Added
 
+- **`vulcan app install|start|stop|update|record <product>` (PANT-4453).** A product on
+  this computer from its own releases: AppImage or .deb on Linux, .dmg on macOS; start and
+  stop through the system; update leaves the data folder alone and, with `--data-dir`,
+  proves it. Each action writes evidence; `record` drafts an install-test record from it.
+  See `docs/app.md`.
+
 - **maintain reports local names (PANT-4449, ln-05).** `vulcan maintain`,
   `nurse` and `fleet` print a `local names:` section per product: a fixed
   default port (a literal number as the listen/`PORT` default), no name (no
