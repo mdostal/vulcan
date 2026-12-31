@@ -27,6 +27,6 @@ vulcan lookalikes [--code-root <dir>] [--scratch-root <dir>] [--json]
 
 Scripts that sit side by side in the same places were copied as a kit and are one finding, with every file named.
 
-Groups are ordered by places, then copies, then length. A group with a member in `dostal-tools` or `dostal-tools-internal` says so: that tool exists, and the copies should use it.
+Groups are ordered by places, then copies, then length. A group with a member in `dostal-tools`, or in the private tools repo named by `VULCAN_PRIVATE_TOOLS_REPO`, says so: that tool exists, and the copies should use it.
 
 It finds copied and lightly changed code. Two scripts written separately for the same job usually share too little text to be found.

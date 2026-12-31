@@ -129,6 +129,23 @@ test('names the tool-set copy, and leaves out the files Vulcan writes', (t) => {
   assert.match(formatLookalikes(plan), /already in the tool set: me\/dostal-tools:tools\/trim\.sh/);
 });
 
+test('a private tools repo counts only when the setting names it', (t) => {
+  const s = sandbox(t);
+  s.repo('code/a', 'me/a', { 'scripts/trim.sh': TRIM });
+  s.repo('code/priv', 'me/private-tools', { 'tools/trim.sh': TRIM });
+  const off = planLookalikes(s);
+  assert.deepEqual(off.groups[0].in_tool_set, []);
+  const prev = process.env.VULCAN_PRIVATE_TOOLS_REPO;
+  process.env.VULCAN_PRIVATE_TOOLS_REPO = 'private-tools';
+  try {
+    const on = planLookalikes(s);
+    assert.deepEqual(on.groups[0].in_tool_set, ['me/private-tools:tools/trim.sh']);
+  } finally {
+    if (prev === undefined) delete process.env.VULCAN_PRIVATE_TOOLS_REPO;
+    else process.env.VULCAN_PRIVATE_TOOLS_REPO = prev;
+  }
+});
+
 test('a checkout git cannot list is named, not dropped', (t) => {
   const s = sandbox(t);
   s.write('code/broken/.git', 'gitdir: /nowhere\n');
