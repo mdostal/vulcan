@@ -94,6 +94,10 @@
       {
         "set": "plain",
         "sha256": "9f9ba30e09c2b2774498d5c83086557b39cc173576ef6da92b5f99d455960e70"
+      },
+      {
+        "set": "ours",
+        "sha256": "1c507a4af571f1efd57d2bdda97386b44bdbfa59792eba3cafc9610b1cbd5066"
       }
     ],
     "pointer": [
