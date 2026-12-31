@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -eu
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+id=(-c "user.name=Vulcan test" -c "user.email=vulcan-test@dostal.tech")
+case "${GS_ACTION:-pass}" in
+  pass) ;;
+  fail) exit 1 ;;
+  commit) echo x >> later.txt; git add later.txt; git "${id[@]}" commit -qm later ;;
+  leftover) echo x > leftover.txt ;;
+  devmove)
+    git -C "$GS_OTHER" pull -q
+    echo y >> "$GS_OTHER/dev.txt"; git -C "$GS_OTHER" add dev.txt
+    git -C "$GS_OTHER" "${id[@]}" commit -qm dev; git -C "$GS_OTHER" push -q origin dev
+    git fetch -q origin ;;
+esac
