@@ -30,8 +30,14 @@ const pageUrl = (port) => `http://front-door.localhost${port === 80 ? '' : `:${p
 function otherFolder(fd) {
   const theirs = fd?.tailnet?.folder;
   return theirs && theirs !== tailnetDir()
-    ? `the running front door keeps its settings in ${theirs}, this command in ${tailnetDir()}: switches flipped here do not reach it`
+    ? `the running front door keeps its settings in ${theirs}, this command in ${tailnetDir()}: changes made here do not reach it`
     : null;
+}
+
+/** Say so when a change just made does not reach the running front door. */
+async function warnOtherFolder() {
+  const other = otherFolder(await frontDoor());
+  if (other) console.log(other);
 }
 
 async function status(json) {
@@ -132,7 +138,7 @@ export async function tailnetCommand([cmd = 'status', ...rest]) {
   if (['allow', 'disallow'].includes(cmd) && one && !args[0].startsWith('-')) {
     setAllowed(dir, args[0], cmd === 'allow');
     console.log(`${args[0]} is ${cmd === 'allow' ? 'let in' : 'no longer let in'}`);
-    return;
+    return warnOtherFolder();
   }
   if (cmd === 'key' && one && args[0] !== '--all') {
     const file = args[0] === '--none' ? null : path.resolve(args[0]);
@@ -142,7 +148,7 @@ export async function tailnetCommand([cmd = 'status', ...rest]) {
     console.log(
       file ? `devices sign in with the key in ${file}` : 'devices sign in through a link'
     );
-    return;
+    return warnOtherFolder();
   }
   console.error(USAGE);
   process.exitCode = 2;

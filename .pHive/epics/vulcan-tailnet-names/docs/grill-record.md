@@ -94,3 +94,7 @@ in `e898bec`, each with a test in `test/local-names-tailnet.test.mjs`.
 | TN-3 The proof was the key itself, reusable by whoever saw it once | 85 | a signature for one app, one person and 60 seconds; new key per front door |
 | TN-4 Any web page could act as an allowed person | 82 | own Origin required |
 | TN-5 to TN-11 | 75-25 | fixed as well |
+
+The same reviewer then said "merge" and named three smaller points (TN-8 rest, TN-12, TN-13), fixed after it:
+the command says when any change does not reach the front door; forms of pages that send no referrer
+work; an off and on during a check starts over instead of raising a false alarm.

@@ -662,12 +662,6 @@ test(
       await read();
       await until('cut off', () => ws.closed, 1000);
     }
-    const mine = await w.ws();
-    setSwitch(w.state, 'widget', false);
-    assert.equal((await w.ask()).status, 404);
-    await until('the switch ends it too', () => mine.closed, 1000);
-    setSwitch(w.state, 'widget', true);
-    assert.equal((await w.ask()).status, 200);
 
     // Something else takes the name: the device was not started for that.
     const file = path.join(w.dir, 'widget.json');
@@ -679,6 +673,14 @@ test(
     }
     fs.writeFileSync(file, JSON.stringify(entry));
     assert.equal((await w.ask()).status, 200);
+
+    const mine = await w.ws();
+    setSwitch(w.state, 'widget', false);
+    assert.equal((await w.ask()).status, 404);
+    await until('the switch ends it too', () => mine.closed, 1000);
+    assert.equal(node.stopped, true);
+    setSwitch(w.state, 'widget', true);
+    assert.equal((await w.ask()).status, 404, 'on again starts a new device, checked anew');
   }
 );
 
@@ -691,6 +693,8 @@ test("tailnet: another site's page cannot act as the person", { skip }, async (t
     {},
     { origin: 'https://evil.example' },
     { origin: 'null' },
+    { origin: 'null', 'sec-fetch-site': 'cross-site' },
+    { origin: 'https://evil.example', 'sec-fetch-site': 'same-origin' },
     { origin: `http://${HOST}` },
     { origin: 'https://other.example.test', 'sec-fetch-site': 'same-site' },
     { 'sec-fetch-site': 'cross-site' }
@@ -700,6 +704,8 @@ test("tailnet: another site's page cannot act as the person", { skip }, async (t
   }
   assert.equal((await post({ origin: ORIGIN })).status, 200);
   assert.equal((await post({ 'sec-fetch-site': 'same-origin' })).status, 200);
+  // A form of a page with `Referrer-Policy: no-referrer`.
+  assert.equal((await post({ origin: 'null', 'sec-fetch-site': 'same-origin' })).status, 200);
   const ws = await w.ws();
   assert.equal(ws.status, 101);
   ws.socket.destroy();
@@ -807,6 +813,30 @@ test('tailnet: a front door that starts makes a new key', { skip }, async (t) =>
   await door.close();
 });
 
+test(
+  'tailnet: an off and on during a check starts over, without a false alarm',
+  { skip },
+  async (t) => {
+    let answer;
+    const w = await world(t, {
+      tickMs: 60_000, // only what the test does makes the front door look
+      check: () => new Promise((resolve) => (answer ??= resolve))
+    });
+    await w.app();
+    await w.post('/switch', 'app=widget&on=yes');
+    const first = await until('the device starts', () => w.nodes.get('widget'));
+    first.say({ state: 'ready', host: HOST, owner: OWNER });
+    await until('the check runs', () => answer);
+    setSwitch(w.state, 'widget', false);
+    assert.equal((await w.ask()).status, 404);
+    setSwitch(w.state, 'widget', true);
+    answer([{ id: 'stranger', result: 'failed', required: true, text: 'answer 404' }]);
+    await until('the first device stops', () => first.stopped);
+    await new Promise((r) => setTimeout(r, 50));
+    assert.notEqual((await w.view()).state, 'unsafe');
+  }
+);
+
 test("tailnet: one app's trouble stays its own, and is told", { skip }, async (t) => {
   let wrong = true;
   const w = await world(t, {
@@ -882,6 +912,12 @@ test('tailnet command: what it could not check is not a pass', { skip }, async (
   assert.equal(other.code, 3);
   assert.match(other.stdout, /INCOMPLETE: the running front door keeps its settings in/);
   assert.match((await cli('on', 'widget')).stdout, /do not reach it/);
+  for (const args of [
+    ['allow', GUEST],
+    ['disallow', GUEST],
+    ['key', '--none']
+  ])
+    assert.match((await cli(...args)).stdout, /do not reach it/, args[0]);
   await w.door.close();
   const gone = await cli('check', '--json');
   assert.equal(gone.code, 3);

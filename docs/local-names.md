@@ -346,8 +346,8 @@ who is asking, so never treat it as "the owner".
 
 A page of another site can make the browser of an allowed person send requests to an app. The front
 door therefore passes on a WebSocket, or a request other than `GET`, `HEAD` and `OPTIONS`, only when
-its `Origin` is the app's own address (or, without an `Origin`, when the browser marks it as
-same-origin). A program that is not a browser has to send that `Origin` itself. A `GET` is always
+its `Origin` is the app's own address (or, when the `Origin` is missing or `null`, the browser
+marks it as same-origin). A program that is not a browser has to send that `Origin` itself. A `GET` is always
 passed on, so an app must not change anything on a `GET`.
 
 ### How a request travels
