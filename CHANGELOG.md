@@ -6,6 +6,8 @@ All notable changes to Vulcan are documented in this file.
 
 ### Fixed
 
+- Docs site: tab links, the repository name and the footer line now meet 4.5:1, and the docs follow
+  the reader's dark setting.
 - `scripts/known-outputs.mjs` finds every past version of the rule file on any branch. On `main` it
   found none, so its test failed there; it had also missed one version.
 

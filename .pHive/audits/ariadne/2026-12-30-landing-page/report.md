@@ -30,3 +30,17 @@ in six groups, from screenshots, by separate judges who did not make the page.
 - A team story, a diagram, a tagged release to verify: these need product work first.
 - The judges saw still pictures, so they could not score motion. It was measured in the browser instead: 320 ms at most,
   and nothing travels with less motion.
+
+## Live site, 2026-12-31
+
+Measured on the published page and docs after the repository went public.
+
+| | Landing page | Docs, as published first | Docs, fixed (local build) |
+|---|---|---|---|
+| Contrast failures per page at 1280, light / dark | 0 / 0 | 12 / 13 | 0 / 0 |
+| Contrast failures per page at 390, light / dark | 0 / 0 | 1 / 1 | 0 / 0 |
+
+- **Docs:** the theme faded the tab links, the repository name and the footer line on the steel bar. They are solid now.
+  The docs also ignored the reader's dark setting, so the first "dark" figures were of the light page.
+- **Motion on the landing page:** nothing moves on load, nothing loops, and the demo animates only when pressed. With less motion only colours change.
+- Earlier passes covered the landing page only, which is why the docs were missed.
