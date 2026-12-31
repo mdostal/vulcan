@@ -15,7 +15,7 @@ apps listen on loopback only.
 |                           | Tailscale Services                                                              | `serve` on the computer's own name | A `tailscaled` per app      | **A `tsnet` device per app** |
 | ------------------------- | ------------------------------------------------------------------------------- | ---------------------------------- | --------------------------- | ---------------------------- |
 | A name per app            | yes                                                                             | no: ports or paths of one name     | yes                         | yes                          |
-| Cookies kept apart        | yes                                                                             | no: cookies ignore ports           | yes                         | yes                          |
+| Host cookies kept apart   | yes                                                                             | no: cookies ignore ports           | yes                         | yes                          |
 | A person's own laptop     | no: the host must be a tagged device                                            | yes                                | yes                         | yes                          |
 | Set-up per app            | an admin defines each Service; each host needs approval unless a rule grants it | none                               | one sign-in                 | one sign-in                  |
 | Same app on two computers | two hosts of one Service, treated as the same thing                             | two names                          | two names                   | two names                    |
@@ -32,13 +32,16 @@ opened unrelated programs on the computer. `--shields-up` closes those ports and
 
 One small helper process per app (`tools/local-names/tailnet-node`), started and stopped by the
 front door. It asks the tailnet who is calling and passes the request to the front door's private
-socket. The front door decides who gets in, and the app decides what they may do.
+socket. The front door decides who gets in and signs that for the app, for one app, one person and one
+minute. The app decides what they may do.
 
 ## Consequences
 
 - The computer's own Tailscale is neither needed nor changed.
 - The helper has to be compiled (`scripts/build-tailnet-node`, needs Go) until a release ships it.
   Without it nothing starts and nothing complains.
+- The names share one tailnet domain, so an app could still set a cookie for all of them. Cookies are
+  not what keeps the apps apart; the front door's checks are.
 - Each app is one more device in the tailnet and one more small process.
 - We follow Tailscale's library releases for security fixes.
 - Services stay a good choice for a server with a tagged device and several hosts. Nothing here

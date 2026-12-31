@@ -38,7 +38,8 @@ person, so nobody gets in until a login is added.
 ## G5. The app cannot tell the front door from another program (score 90, plan changed)
 
 Another user of the computer can connect to the app's port and write `Tailscale-User-Login: owner`.
-**Decision:** the front door adds a proof, a random key in a 0600 file in the private folder. The
+**Decision:** the front door adds a proof made with a random key in a 0600 file in the private folder
+(first the key itself, since the security review a signature; see below). The
 app accepts the tailnet name, and believes who is asking, only with it, and drops those headers
 otherwise. The front door drops them from `.localhost` requests as well.
 
@@ -76,6 +77,20 @@ The front door has no same-user check on Windows, so tailnet names stay off ther
 | The internet | reach an app | no Funnel code in the helper; Funnel mark refused; public DNS check |
 | Another person on the tailnet | use an app | login check in the front door |
 | Anyone on the tailnet | reach other programs of the computer | tsnet refuses other ports |
-| Another user of the computer | pretend to be the front door or a person | 0700 folder, proof |
+| Another user of the computer | pretend to be the front door or a person | 0700 folder, signed proof, the port's owner is checked first (Linux, macOS) |
 | A web page in the owner's browser | flip a switch | exact Host and Origin |
+| Another site's page in an allowed person's browser | act in an app as that person | own Origin required for WebSockets and for anything but GET, HEAD, OPTIONS |
 | Another program of the same user | - | not stopped: it can already read the app's files |
+
+## What the security review changed
+
+An agent that did not write the code reviewed `f1a34e5` and blocked it on four points. All were fixed
+in `e898bec`, each with a test in `test/local-names-tailnet.test.mjs`.
+
+| Finding | Score | Now |
+| --- | --- | --- |
+| TN-1 One slow app stalls the check, and the off switch, of every app | 90 | total time limits; checks run beside the main loop; a check that hangs closes that name |
+| TN-2 A person taken off the list keeps an open WebSocket | 88 | one reader of the settings ends the connections of whoever is no longer allowed |
+| TN-3 The proof was the key itself, reusable by whoever saw it once | 85 | a signature for one app, one person and 60 seconds; new key per front door |
+| TN-4 Any web page could act as an allowed person | 82 | own Origin required |
+| TN-5 to TN-11 | 75-25 | fixed as well |

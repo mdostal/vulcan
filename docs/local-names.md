@@ -282,7 +282,8 @@ refused. Why it is built this way is in
    ```
 
 3. The first time, each app shows a Tailscale sign-in link. Open it once. Later starts need
-   nothing until Tailscale asks for a new sign-in (it lets device keys expire). To skip the links, keep a Tailscale auth key in a file only you can read and run
+   nothing until Tailscale asks for a new sign-in (it lets device keys expire). To skip the links,
+   keep a Tailscale auth key in a file only you can read and run
    `vulcan local-names tailnet key <file>`. Only the path is stored.
 
 HTTPS certificates must be on for the tailnet (Tailscale's admin page, DNS). Each app becomes one
@@ -301,7 +302,8 @@ vulcan local-names tailnet allow name@example.com
 vulcan local-names tailnet disallow name@example.com
 ```
 
-This list holds for every app that is on. Taking somebody off ends what they have open. A tagged
+This list holds for every app that is on. Taking somebody off ends what they have open and nobody
+else's connections. A tagged
 device has no person behind it, so it never gets in, and an app signed in with a tagged key has no
 owner: only people on the list get in.
 
@@ -322,13 +324,31 @@ It says the same in its profile: `local_names: { name: sosia, tailnet: identity 
 
 An app that does not use the helper **must**:
 
-- keep listening on loopback only;
-- accept a request at another `Host` than those of section 4 only when `X-Local-Names-Proof`
-  equals the key in `.tailnet-proof` in the list folder, compared in constant time, and
-  `Tailscale-User-Login` is set;
+- keep listening on loopback only, and list its address as `http://127.0.0.1:<port>` or
+  `http://[::1]:<port>`, not `localhost`;
+- accept a request at another `Host` than those of section 4 only when `Tailscale-User-Login` is set
+  and `X-Local-Names-Proof` is right for this request, as described below;
 - on every other request, remove `Tailscale-*` and `X-Local-Names-*` headers before a handler sees
   them, also when written with `_`. Any program on the computer can make those up;
 - never log the proof or pass it on.
+
+The proof is `v1.<seconds>.<signature>`. The signature is the hex HMAC-SHA256, keyed with the text of
+`.tailnet-proof` in the list folder, of these four values as sent, joined by a newline: the seconds, the `id`
+of the app's own entry, `Tailscale-User-Login`, and `Tailscale-User-Name` (empty when it is not
+sent). Refuse it when the time is more than 60 seconds off, and compare in constant time. Read the
+key for each request, because the front door makes a new one each time it starts. A proof for one
+app or one person is worth nothing for another.
+
+`req.tailnetUser` is missing when the request did not come over the tailnet. That says nothing about
+who is asking, so never treat it as "the owner".
+
+### Other websites in the same browser
+
+A page of another site can make the browser of an allowed person send requests to an app. The front
+door therefore passes on a WebSocket, or a request other than `GET`, `HEAD` and `OPTIONS`, only when
+its `Origin` is the app's own address (or, without an `Origin`, when the browser marks it as
+same-origin). A program that is not a browser has to send that `Origin` itself. A `GET` is always
+passed on, so an app must not change anything on a `GET`.
 
 ### How a request travels
 
@@ -339,9 +359,13 @@ your phone -> the app's own tailnet device -> the front door -> the app on 127.0
 ```
 
 The device reaches the front door through a private socket in the list folder, not a port. The
-front door removes what the visitor claims about themselves, and adds the proof. Settings and each
+front door removes what the visitor claims about themselves, and adds the signed proof. Settings and each
 device's keys are in a folder next to the list folder, readable by you only. They survive a
 restart.
+
+Other users of the computer cannot pretend to be a tailnet person: they cannot read the key, and the
+front door does not send requests to a port that one of them holds. A program that runs as you can. It
+can already read your apps' files, and nothing here stops it.
 
 ### The check
 
@@ -349,7 +373,8 @@ restart.
 vulcan local-names tailnet check
 ```
 
-It exits 1 when somebody gets in who should not. It asks as a stranger, as nobody, with a Funnel
+It exits 1 when somebody gets in who should not, and 3 when something it needs could not be checked
+(those lines start with `INCOMPLETE:`); only 0 means everything was checked and passed. It asks as a stranger, as nobody, with a Funnel
 mark and with another `Host`; it goes to the app past the front door; it tries the app's port on
 the computer's network addresses; and it looks the name up on the public internet. That last one
 asks 1.1.1.1 and 8.8.8.8 for the name, so those two see it. A line it could not try says `not
