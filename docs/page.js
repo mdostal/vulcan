@@ -163,11 +163,18 @@ for (const input of $$('input[name="run"]')) {
 }
 
 /* ---- copy ---- */
-for (const box of $$('.command')) {
-  const button = Object.assign(document.createElement('button'), { type: 'button', className: 'button copy', textContent: 'Copy' });
+for (const box of $$('.command, .copyable')) {
+  const button = Object.assign(document.createElement('button'), { type: 'button', className: 'button copy' });
   button.setAttribute('aria-live', 'polite');
   const failed = Object.assign(document.createElement('p'), { className: 'small copy-failed' });
   failed.setAttribute('role', 'status');
+  // Say which command, because the page has several Copy buttons.
+  const about = ($('dt, h3', box.parentElement)?.textContent ?? 'Ask for this list').trim();
+  const name = (word) => {
+    button.textContent = word;
+    button.setAttribute('aria-label', `${word}: ${about}`);
+  };
+  name('Copy');
   let timer;
   button.addEventListener('click', async () => {
     clearTimeout(timer);
@@ -175,10 +182,10 @@ for (const box of $$('.command')) {
     try {
       await navigator.clipboard.writeText($('code', box).textContent);
       button.dataset.done = '';
-      button.textContent = 'Copied';
+      name('Copied');
       timer = setTimeout(() => {
         delete button.dataset.done;
-        button.textContent = 'Copy';
+        name('Copy');
       }, 2000);
     } catch {
       getSelection().selectAllChildren($('code', box));

@@ -30,7 +30,7 @@ The rest of this page assumes you linked it.
 vulcan settings init --set plain --yes
 ```
 
-This writes `~/.vulcan/settings.yaml` from the neutral `plain` set. Leave out `--yes` to walk through the 16 settings one
+This writes `~/.vulcan/settings.yaml` from the `plain` set. Leave out `--yes` to walk through the 16 settings one
 by one. See [Settings](settings.md).
 
 ## See the plan

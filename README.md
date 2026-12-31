@@ -30,7 +30,7 @@ git clone https://github.com/mdostal/vulcan.git
 cd vulcan
 npm ci --omit=dev
 
-# Write your settings to ~/.vulcan/settings.yaml, starting from the neutral "plain" set
+# Write your settings to ~/.vulcan/settings.yaml, starting from the "plain" set
 node bin/vulcan.mjs settings init --set plain --yes
 
 # See the plan for a new repo. Nothing is created.
