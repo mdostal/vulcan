@@ -1,0 +1,3 @@
+gods:
+  - name: newrepo
+    url: git@github.com:mdostal/newrepo.git
