@@ -2,7 +2,7 @@
 
 - **Status:** Superseded on 2026-12-28 by [0002-vulcan-settings-ui](0002-vulcan-settings-ui.md), which the owner accepted. Kept as history.
 - **Date:** 2026-12-28
-- **Asked for by:** the owner, on PANT-3887 / [mdostal/vulcan#89](https://github.com/mdostal/vulcan/issues/89)
+- **Asked for by:** the owner, on PANT-3887 / mdostal/vulcan#89 (closed before the public release)
 - **Supersedes:** Q4 of [ADR 0001](0001-pant-899-runtime-ui-maintain.md), in part. Q1, Q2, Q3 and Q5 stand.
 
 ## Context

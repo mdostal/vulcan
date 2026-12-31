@@ -117,7 +117,7 @@ tickets: 1 filed, 0 updated, 0 already open
 
 ## Self-update rollout
 
-For [vulcan#64](https://github.com/mdostal/vulcan/issues/64), save and inspect a fresh read-only fleet report. Drift can give exit 1 even with a usable report. Check the inventory, errors and modes before filing.
+For [vulcan#3](https://github.com/mdostal/vulcan/issues/3), save and inspect a fresh read-only fleet report. Drift can give exit 1 even with a usable report. Check the inventory, errors and modes before filing.
 
 ```bash
 node bin/vulcan.mjs fleet --pantheon-home /path/to/home --no-state --json > fleet.json

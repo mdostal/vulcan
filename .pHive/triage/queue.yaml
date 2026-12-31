@@ -5,7 +5,7 @@ items:
     kind: feature
     title: "Settings: choose a preference for every layer once, and set up every repo from it"
     description: |
-      https://github.com/mdostal/vulcan/issues/89 has the whole request: the owner's words, what is fixed in code
+      PANT-3887 has the whole request: the owner's words, what is fixed in code
       today, the layers to go over, which choices are known and which must be asked, and when it is done.
       Known: the hive plugin is required, Node.js is preferred, Python is allowed. A choice marked "to ask" is
       asked, never filled in from what the repos happen to use. ADR 0001 froze the UI; the plan starts with a new
@@ -33,7 +33,7 @@ items:
     kind: feature
     title: "Take in a repo, say what it is missing, and offer to make it"
     description: |
-      https://github.com/mdostal/vulcan/issues/93 has the whole request, with the owner's words. A check-up of every known repo, piece by piece (kickoff,
+      https://github.com/mdostal/vulcan/issues/4 has the whole request, with the owner's words. A check-up of every known repo, piece by piece (kickoff,
       brand, logo, motion, tokens, drawings, judgement, tests, checks, docs and download). For each gap: use the
       owner's defaults, choose from the options, or not now. For what is there: keep, change or rebuild, with the
       old one archived. Accepted offers become tickets that name the hive skill. The panel of thirty judges scores,

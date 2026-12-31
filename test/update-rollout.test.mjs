@@ -51,7 +51,7 @@ test('preview, file and repeat using paginated issues, independently of baseline
   const first = updateRollout(report, { run, file: true });
   assert.equal(updateRollout(report, { run, file: true }), first);
   assert.equal(issues.length, 1);
-  assert.match(issues[0].body, /vulcan\/issues\/64/);
+  assert.match(issues[0].body, /vulcan\/issues\/3\b/);
   assert.match(issues[0].body, /docs\/self-update.md/);
   assert.match(issues[0].body, /update.manifest/);
   assert.doesNotMatch(issues[0].body, /update.lag|update.config/);
@@ -69,8 +69,14 @@ test('GigRadar uses #667 and requires links before accepting it', () => {
   };
   assert.throws(() => updateRollout(report, { run, file: true }), /Add the tracker/);
   issue.body =
-    'https://github.com/mdostal/vulcan/issues/64 https://github.com/mdostal/vulcan/blob/dev/docs/self-update.md';
+    'https://github.com/mdostal/vulcan/issues/3 https://github.com/mdostal/vulcan/blob/dev/docs/self-update.md';
   assert.match(updateRollout(report, { run, file: true }), /gigradar\/issues\/667/);
+  issue.body = issue.body.replace('issues/3', 'issues/64'); // filed before the public release
+  assert.match(updateRollout(report, { run, file: true }), /gigradar\/issues\/667/);
+  issue.body = issue.body.replace('issues/64', 'issues/33');
+  assert.throws(() => updateRollout(report, { run, file: true }), /Add the tracker/);
+  issue.body = null;
+  assert.throws(() => updateRollout(report, { run, file: true }), /Add the tracker/);
 });
 
 test('do not file on failed lookup, duplicate matches or duplicate input', () => {
