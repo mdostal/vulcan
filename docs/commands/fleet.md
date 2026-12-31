@@ -79,6 +79,17 @@ Each run compares its findings with the previous run and stores them in a state 
 
 Audit-only repos are reported but never ticketed.
 
+## Ariadne reports every 90 days
+
+`--ui-reports` also reads each repo's working branch and reports every repo with a UI and no Ariadne report with contrast and motion from the last 90 days. `--file-tickets` includes this check, so the daily run needs no new setting.
+
+- **A UI** is at least one page or component file outside tests, fixtures and built code. A repo whose pages are not a UI (templates, say) states why in `.pHive/project-profile.yaml`: `ui_report: { exempt_reason: '...' }`. `has_ui: false` alone does not count.
+- **The report's age** comes from `measuredAt` in an `ariadne pages` report. For older saved reports it is the date in the path, else the last commit there; the older of the contrast and the motion evidence counts.
+- **One ticket per managed repo**, tagged `vulcan_ui_report=<owner/repo>`. While it is open, no second one is filed.
+- A repo that can't be read is listed as unknown and gets no ticket.
+
+An overdue report makes the run exit 1, like drift. The check for one PR is [ui-report](ui-report.md).
+
 ## Schedule
 
 GitHub Actions is not used. The check runs on a local timer. `scripts/schedule/` has a systemd user service and timer that run the check daily, report-only, and file tickets:

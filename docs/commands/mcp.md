@@ -14,13 +14,13 @@ Registers an MCP server in the Claude Code settings (`.claude/settings.json` for
 
 ## Arguments
 
-| Argument / Flag | Description |
-|-----------------|-------------|
-| `<name>` | The MCP server name (used as the key in settings) |
-| `<command>` | The command to launch the server (e.g., `node`, `python`, `npx`) |
-| `[args...]` | Arguments passed to `<command>` |
-| `--scope project` | Register in the project's `.claude/settings.json` (default) |
-| `--scope user` | Register in `~/.claude/settings.json` |
+| Argument / Flag   | Description                                                      |
+| ----------------- | ---------------------------------------------------------------- |
+| `<name>`          | The MCP server name (used as the key in settings)                |
+| `<command>`       | The command to launch the server (e.g., `node`, `python`, `npx`) |
+| `[args...]`       | Arguments passed to `<command>`                                  |
+| `--scope project` | Register in the project's `.claude/settings.json` (default)      |
+| `--scope user`    | Register in `~/.claude/settings.json`                            |
 
 ## Examples
 

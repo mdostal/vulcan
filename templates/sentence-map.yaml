@@ -183,13 +183,21 @@ rules:
         - { text: '| Release                                | `/plugin-hive:ship`                                                                           |', owners: [way_of_working:hive], plain: '' }
       - - parts:
             - { text: '- **Order for anything with a UI:** brand, logo, tokens and motion rules are settled before the first screen is built, so every screen is built with them.', owners: [way_of_working:hive], plain: '' }
-            - { text: ' Ariadne judges contrast in light and dark, and motion once its motion grading is available, before release.', owners: [look_and_motion:brand-first-ariadne], plain: '' }
+            - { text: ' Ariadne judges contrast in light and dark, and motion, as the section on Ariadne reports says.', owners: [look_and_motion:brand-first-ariadne], plain: '' }
         - parts:
             - { text: '- **A tool the skill needs is missing** (an MCP server, an image model): run the same skill with another provider', owners: [way_of_working:hive], plain: '' }
             - { text: ' through Portunus', owners: [models_keys:portunus], plain: '' }
             - { text: '. If that fails too, say which step did not run. Do not quietly replace the step.', owners: [way_of_working:hive], plain: '' }
         - { text: "- **No plugin in your harness** (Codex, Gemini and others): read the skill's `SKILL.md` from the plugin and follow it step by step.", owners: [way_of_working:hive], plain: '' }
         - { text: '- In the PR or ticket, name the skills you ran.', owners: [way_of_working:hive], plain: '' }
+
+  - heading: { text: '## {n}. A big UI change needs a fresh Ariadne report', owners: [look_and_motion:brand-first-ariadne], plain: '' }
+    blocks:
+      - - { text: '- **What is big:** a new screen, a new layout, or a change to tokens, type or motion. Small text and bug fixes are exempt.', owners: [look_and_motion:brand-first-ariadne], plain: '' }
+        - { text: '- **Before it merges**, measure every page with `ariadne pages`, not only the landing page: contrast in light and dark at 390 and 1280 px, and motion in a real browser (what moves on load, the longest transition, endless loops, what is left with reduced motion). A new screen goes into `docs/ariadne/pages.json` first.', owners: [look_and_motion:brand-first-ariadne], plain: '' }
+        - { text: '- **Fix what fails**, then commit the report under `docs/ariadne/<date>-pages/` in the same PR, after the last UI change.', owners: [look_and_motion:brand-first-ariadne], plain: '' }
+        - { text: '- **The check:** `vulcan ui-report check --base origin/dev`. The builder runs it before the PR and the reviewer before the merge. When it fails, the PR does not merge.', owners: [look_and_motion:brand-first-ariadne], plain: '' }
+        - { text: '- **Every 90 days:** a repo with a UI and no report in that time gets one ticket, never a second while the first is open. `vulcan fleet --file-tickets` files it.', owners: [look_and_motion:brand-first-ariadne], plain: '' }
 
   - heading: { text: '## {n}. Use and grow the shared tool set', owners: [merge_gate:verify-plus-pantheon-gate], plain: '' }
     blocks:

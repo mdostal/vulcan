@@ -81,6 +81,7 @@ vulcan workflows [<owner/repo>...]     # classify every .github/workflows file (
 vulcan fleet     [--repos a/b] [--apply] # baseline + maintain for every repo, one row each; report-only by default, --file-tickets turns drift into Multica tickets
 vulcan reap      [--scratch-root <dir>] # report-only: merged worktrees and stale scratch that could be removed
 vulcan lookalikes [--scratch-root <dir>] # report-only: scripts that look alike across repos, candidates for a shared tool
+vulcan ui-report check [--base origin/dev] # merge check: a big UI change needs a fresh Ariadne report with contrast and motion
 ```
 
 The `provision` command ensures:

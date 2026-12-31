@@ -94,12 +94,20 @@ Work runs through the `plugin-hive` skills. Do not do by hand what a skill below
 | Evidence for each acceptance criterion | `/plugin-hive:verify`                                                                         |
 | Release                                | `/plugin-hive:ship`                                                                           |
 
-- **Order for anything with a UI:** brand, logo, tokens and motion rules are settled before the first screen is built, so every screen is built with them. Ariadne judges contrast in light and dark, and motion once its motion grading is available, before release.
+- **Order for anything with a UI:** brand, logo, tokens and motion rules are settled before the first screen is built, so every screen is built with them. Ariadne judges contrast in light and dark, and motion, as the section on Ariadne reports says.
 - **A tool the skill needs is missing** (an MCP server, an image model): run the same skill with another provider through Portunus. If that fails too, say which step did not run. Do not quietly replace the step.
 - **No plugin in your harness** (Codex, Gemini and others): read the skill's `SKILL.md` from the plugin and follow it step by step.
 - In the PR or ticket, name the skills you ran.
 
-## 10. Use and grow the shared tool set
+## 10. A big UI change needs a fresh Ariadne report
+
+- **What is big:** a new screen, a new layout, or a change to tokens, type or motion. Small text and bug fixes are exempt.
+- **Before it merges**, measure every page with `ariadne pages`, not only the landing page: contrast in light and dark at 390 and 1280 px, and motion in a real browser (what moves on load, the longest transition, endless loops, what is left with reduced motion). A new screen goes into `docs/ariadne/pages.json` first.
+- **Fix what fails**, then commit the report under `docs/ariadne/<date>-pages/` in the same PR, after the last UI change.
+- **The check:** `vulcan ui-report check --base origin/dev`. The builder runs it before the PR and the reviewer before the merge. When it fails, the PR does not merge.
+- **Every 90 days:** a repo with a UI and no report in that time gets one ticket, never a second while the first is open. `vulcan fleet --file-tickets` files it.
+
+## 11. Use and grow the shared tool set
 
 Agents kept writing scripts the shared tool set already had. The tool set is `dostal-tools` (public) and a private tools repo; each has a catalog. The private repo's name is the setting `VULCAN_PRIVATE_TOOLS_REPO`, not a name written here.
 

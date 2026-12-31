@@ -20,10 +20,18 @@
 //   vulcan settings differences [owner/repo ...]  each repo's merged override vs the owner settings
 //   vulcan reap                     report merged worktrees and stale scratch (report-only)
 //   vulcan lookalikes               report scripts that look alike across repos and scratch (report-only)
+//   vulcan ui-report check           a big UI change needs a fresh Ariadne report (merge check)
 //   vulcan installed [owner/repo..] each product against the seven "installed" points, by evidence
 //   vulcan app install|start|stop|update|record <product>  a product on this computer, from its releases
 //
 // Provisioning shells out to gh / git / multica; all of it is idempotent.
+import {
+  checkReportAge,
+  checkUiReport,
+  fileReportTickets,
+  formatReportAges,
+  formatUiReport
+} from '../lib/ui-report.mjs';
 import {
   provision,
   probeState,
@@ -399,7 +407,7 @@ Usage:
                    checkout itself). Auditing 0 repos fails (exit 1).
   vulcan fleet     [--repos <a/b,c/d>] [--apply [--fleet-wide]] [--json] [--pantheon-home <path>] [--gods-yaml <path>]
                    [--audit-only <a/b,..>] [--exclude <a/b,..>] [--state <path> | --no-state] [--no-multica]
-                   [--file-tickets [--workspace <name>] [--project <id>] [--ticket-status backlog|todo]] [--profile <name>]
+                   [--ui-reports] [--file-tickets [--workspace <name>] [--project <id>] [--ticket-status backlog|todo]] [--profile <name>]
                    one fleet-wide check of the full process baseline: baseline's Ways of Working
                    files and maintain's branch policy, workflows, local verification, branch
                    protection and (with --pantheon-home) gate_steps and promotion, one row per repo.
@@ -412,6 +420,14 @@ Usage:
                    $VULCAN_HOME/fleet-state.json, else ~/.vulcan/fleet-state.json) and reports new drift.
                    --file-tickets files one Multica ticket per drifted managed repo (tagged
                    vulcan_fleet_drift; re-runs add only new drift as a comment). Exit 0 = no drift.
+                   --ui-reports also checks that every repo with a UI has an Ariadne report from the
+                   last 90 days; --file-tickets does so too and files one ticket per overdue managed
+                   repo (tagged vulcan_ui_report), never a second while one is open.
+  vulcan ui-report check [--base <ref>] [--json]
+                   the merge check for UI work, run in the PR's checkout: a new screen, layout, tokens,
+                   type or motion since --base (default origin/dev) needs an \`ariadne pages\` report with
+                   contrast and motion that is newer than the change. Text and small fixes are exempt.
+                   Exit 0 = exempt or fresh, 1 = no fresh report, 2 = could not compare.
   vulcan agents provision [--gods-yaml <path> | --pantheon-home <path>] [--workspace <name>] [--model <id>]
                    [--runtime-id <id>] [--provider <name>] [--dry] [--profile <name>]
                    creates one Multica agent per god that pantheon.gods.yaml maps to a multica_agent
@@ -973,6 +989,17 @@ async function main() {
       else console.log(formatLookalikes(plan));
       break;
     }
+    case 'ui-report': {
+      if (pos[0] !== 'check') {
+        die('ui-report check [--base <ref>] [--json]');
+        break;
+      }
+      const rep = checkUiReport({ base: flagVal('--base') || 'origin/dev', run: defaultRun });
+      if (flags.has('--json')) out(rep);
+      else console.log(formatUiReport(rep));
+      if (!rep.ok) process.exitCode = rep.status === 'error' ? 2 : 1;
+      break;
+    }
     case 'fleet': {
       const apply = flags.has('--apply');
       // PANT-3795: apply touches only the repos asked for; the whole fleet only on request.
@@ -1055,10 +1082,45 @@ async function main() {
               errors: [{ slug: '*', error: `could not resolve Multica workspace: ${ws.error}` }]
             };
       }
+      // PANT-4780: a repo with a UI needs an Ariadne report every 90 days. The
+      // scheduled run files tickets, so it checks this too.
+      if (flags.has('--ui-reports') || flags.has('--file-tickets')) {
+        const rows = rep.results
+          .filter((r) => r.status !== 'skipped')
+          .map((r) =>
+            checkReportAge(
+              { slug: r.slug, mode: r.mode, branch: r.workingBranch || undefined },
+              { run: defaultRun }
+            )
+          );
+        rep.uiReports = { rows };
+        if (flags.has('--file-tickets')) {
+          const profile = multicaProfile();
+          const ws = resolveWorkspaceId(defaultRun, flagVal('--workspace'), profile);
+          rep.uiReports.tickets = ws.ok
+            ? fileReportTickets(defaultRun, rows, {
+                workspaceId: ws.id,
+                profile,
+                projectId: flagVal('--project'),
+                status: ticketStatus
+              })
+            : {
+                ok: false,
+                created: [],
+                existing: [],
+                errors: [{ slug: '*', error: `could not resolve Multica workspace: ${ws.error}` }]
+              };
+        }
+      }
+      const reportsDue = rep.uiReports?.rows.some((r) => r.status === 'overdue');
       if (flags.has('--json'))
         out({ ...rep, settings: provenance(settings, { overrides: repoOverrides(rep) }) });
-      else console.log(`${formatFleetCheckReport(rep)}\n${settingsLine(settings)}`);
-      if (!rep.ok || (rep.tickets && !rep.tickets.ok)) process.exitCode = 1;
+      else {
+        const ages = rep.uiReports ? `\n${formatReportAges(rep.uiReports)}` : '';
+        console.log(`${formatFleetCheckReport(rep)}${ages}\n${settingsLine(settings)}`);
+      }
+      if (!rep.ok || reportsDue || [rep.tickets, rep.uiReports?.tickets].some((t) => t && !t.ok))
+        process.exitCode = 1;
       break;
     }
     case 'agents': {
