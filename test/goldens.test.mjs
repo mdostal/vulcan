@@ -92,7 +92,8 @@ describe('CLI scenario goldens', { concurrency: 4 }, () => {
     assert.deepEqual(files, SCENARIOS.map((s) => s.name).sort());
   });
 
-  for (const scenario of SCENARIOS) {
+  // The short provision-dry scenario runs once in cli-smoke.test.mjs.
+  for (const scenario of SCENARIOS.filter((s) => s.name !== 'provision-dry')) {
     test(`${scenario.name} output is unchanged`, { timeout: 360_000 }, async () => {
       const expected = read(goldenPath(scenario.name));
       const actual = goldenText(await runScenario(scenario));

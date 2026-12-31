@@ -6,7 +6,24 @@ First off, thank you for considering contributing to Vulcan!
 
 1. Clone the repository
 2. Install dependencies: `npm install`
-3. Run tests: `scripts/verify` (`npm run build`, lint, then `npm test`) — the same script the pre-push hook and Vulcan's Pantheon gate step run; GitHub Actions only publishes the site and backs this up. Enable the hook once per clone with `git config core.hooksPath .githooks`. `npm test` lints `bin/`, `lib/` and `server/` (ESLint, `eslint.config.mjs`), runs the `node --test` suites, then installs `web/` deps and runs the dashboard's vitest suite. `npm run build` builds `web/`.
+3. Install dependencies with `npm ci`, then run `node scripts/test-impacted.mjs --changed origin/dev` before a PR. This runs lint, the short CLI smoke scenario, and affected area suites. Enable the same pre-push check with `git config core.hooksPath .githooks`. Backup GitHub CI uses this map too.
+4. Full release verification runs `node scripts/test-impacted.mjs --release`. Each Node test file has exactly one owner; web tests, build, and the remaining brand/typecheck/lint checks run once. `scripts/verify` remains a standalone full verification entry point; do not run it after the named release suites.
+
+### Test suite ownership
+
+`scripts/suite-map.mjs` owns the area lists and generates `.vulcan/settings.yaml` with `node scripts/suite-map.mjs --write`. Paths include transitive relative imports plus conservative runtime inputs (CLI, settings, templates and fixtures). Changes to shared modules select every consuming area. Lockfiles and verification scripts select every PR suite. Smoke always runs and checks the map for stale imports, missing tests and duplicate ownership. Assign new test files to an area before regenerating.
+
+The eight whole-CLI regression files live in `cli-goldens` with `release_only: true`. They remain in `npm test` and release verification. The `provision-dry` golden is owned solely by `cli-smoke.test.mjs`, including at release; no golden baseline changed.
+
+Three example PR plans (append these paths after `node scripts/test-impacted.mjs --plan`):
+
+| Changed path | Selected suites |
+| --- | --- |
+| `test/settings-overrides.test.mjs` | smoke, core-settings |
+| `lib/local-names/registry.mjs` | smoke, core-local-names |
+| `lib/adapters/jira.mjs` | smoke, adapters |
+
+The runner prints elapsed seconds per suite so PR budgets can be measured on the target release host.
 
 ## Project Structure
 - `bin/` - CLI entrypoints

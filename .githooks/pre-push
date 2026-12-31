@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Enable once per clone: git config core.hooksPath .githooks
-# Refuses direct pushes to main and dev (work lands through PRs), then runs scripts/verify.
+# Refuses direct pushes to main and dev (work lands through PRs), then runs impacted PR suites.
 # Scaffolded by Vulcan. A convenience: --no-verify skips it; the Pantheon gate_steps are the real gate.
 set -euo pipefail
 pushing=0
@@ -15,12 +15,12 @@ while read -r _local_ref local_sha remote_ref _remote_sha; do
   [[ "$local_sha" =~ ^0+$ ]] || pushing=1
 done
 [ "$pushing" -eq 1 ] || exit 0
-verify="$(git rev-parse --show-toplevel)/scripts/verify"
-if [ ! -x "$verify" ]; then
-  echo "pre-push: no executable scripts/verify yet; only the branch guard ran." >&2
+runner="$(git rev-parse --show-toplevel)/scripts/test-impacted.mjs"
+if [ ! -f "$runner" ]; then
+  echo "pre-push: no scripts/test-impacted.mjs yet; only the branch guard ran." >&2
   exit 0
 fi
 # git exports GIT_DIR to hooks when pushing from a linked worktree. Tests that make their own repos would
 # then write into this one (PANT-4649), so the suite starts without git's own variables.
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY
-exec "$verify" </dev/null
+exec node "$runner" --changed origin/dev </dev/null
