@@ -103,7 +103,7 @@ Work runs through the `plugin-hive` skills. Do not do by hand what a skill below
 
 Agents kept writing scripts the shared tool set already had. The tool set is `dostal-tools` (public) and `dostal-tools-internal` (private); each has a catalog.
 
-- **Look first.** Before you write a script, or do the job by hand with `ffmpeg`, `convert`, `jq` and the like, run `tool-find <words>` (for example `tool-find clean sound`): it searches both catalogs from any directory. Then look in this repo's `scripts/` and `tools/`. Without `tool-find` on PATH, run `python3 scripts/tools/registry_query.py find <words>` in a `dostal-tools-internal` checkout. Exit 3 means a catalog was not searched, not that the tool doesn't exist.
+- **Look first.** Before you write a script, or do the job by hand with `ffmpeg`, `convert`, `jq` and the like, run `tool-find <words>` (for example `tool-find sprite sheet`): it searches both catalogs from any directory. Then look in this repo's `scripts/` and `tools/`. Without `tool-find` on PATH, run `python3 scripts/tools/registry_query.py find <words>` in a `dostal-tools-internal` checkout. Exit 3 means a catalog was not searched, not that the tool doesn't exist.
 - **Use it, or extend it.** If a tool nearly fits, add the option to that tool, with a test. Don't copy it.
 - **New, and likely to come back:** build it in the tool set, with general input, `--help`, a test and a catalog entry. It goes in `dostal-tools` if nothing private is in it, otherwise in `dostal-tools-internal`.
 - **Truly once** (a look at one file, a one-time move): a scratch script is fine; remove it afterwards. The second time you need it, build the tool.
