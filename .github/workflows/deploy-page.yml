@@ -6,6 +6,10 @@ on:
     paths:
       - 'docs/index.html'
       - 'docs/styles.css'
+      - 'docs/page.js'
+      - 'docs/assets/**'
+      - 'docs/stylesheets/tokens.css'
+      - 'scripts/build-pages'
   workflow_dispatch:
 
 permissions:
@@ -39,28 +43,8 @@ jobs:
             pip install mkdocs-material
           fi
 
-      - name: Assemble full gh-pages tree
-        run: |
-          # Stash project page files before mkdocs build so they don't get
-          # mixed into site/ and overwrite the processed index.md output.
-          cp docs/index.html /tmp/page-index.html
-          cp docs/styles.css /tmp/page-styles.css
-          rm docs/index.html docs/styles.css
-
-          mkdocs build
-
-          # Restore working tree
-          cp /tmp/page-index.html docs/index.html
-          cp /tmp/page-styles.css docs/styles.css
-
-          # Build final artifact:
-          #   root/        → project page (docs/index.html + styles.css)
-          #   root/docs/   → MkDocs output (site/)
-          mkdir -p _site/docs
-          touch _site/.nojekyll
-          cp /tmp/page-index.html _site/index.html
-          cp /tmp/page-styles.css _site/styles.css
-          cp -r site/. _site/docs/
+      - name: Build the landing page and the docs
+        run: scripts/build-pages _site
 
       - uses: actions/upload-pages-artifact@v3
         with:
