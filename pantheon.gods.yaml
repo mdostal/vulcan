@@ -1,0 +1,6 @@
+gods:
+  - name: newrepo
+    url: git@github.com:mdostal/newrepo.git
+    gate_steps:
+      - step: verify
+        command: scripts/verify
