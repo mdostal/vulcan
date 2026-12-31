@@ -4,6 +4,18 @@ All notable changes to Vulcan are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **`vulcan lookalikes`, report-only (PANT-4766).** Groups scripts that look alike across
+  repos and scratch, most places first, as candidates for the shared tool set. See
+  `docs/commands/lookalikes.md`.
+
+### Changed
+
+- The `ours` rule file has a new section, "Use and grow the shared tool set": search the
+  tool set before writing a script, extend what nearly fits, and put new recurring tools
+  there (PANT-4766). The `plain` rule file is unchanged.
+
 ### Fixed
 
 - Docs site: tab links, the repository name and the footer line now meet 4.5:1, and the docs follow

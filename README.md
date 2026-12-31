@@ -80,6 +80,7 @@ vulcan maintain  <owner/repo> [--fix]  # branch policy, local verification, gate
 vulcan workflows [<owner/repo>...]     # classify every .github/workflows file (gate, promotion, deploy, release, other); read-only
 vulcan fleet     [--repos a/b] [--apply] # baseline + maintain for every repo, one row each; report-only by default, --file-tickets turns drift into Multica tickets
 vulcan reap      [--scratch-root <dir>] # report-only: merged worktrees and stale scratch that could be removed
+vulcan lookalikes [--scratch-root <dir>] # report-only: scripts that look alike across repos, candidates for a shared tool
 ```
 
 The `provision` command ensures:
