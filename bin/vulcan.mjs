@@ -19,6 +19,7 @@
 //   vulcan settings init [--set ours|plain]  first-run walk over the 16 layers, one atomic write
 //   vulcan settings differences [owner/repo ...]  each repo's merged override vs the owner settings
 //   vulcan reap                     report merged worktrees and stale scratch (report-only)
+//   vulcan lookalikes               report scripts that look alike across repos and scratch (report-only)
 //   vulcan installed [owner/repo..] each product against the seven "installed" points, by evidence
 //   vulcan app install|start|stop|update|record <product>  a product on this computer, from its releases
 //
@@ -73,6 +74,7 @@ import { oneShotResult } from '../lib/one-shot.mjs';
 import { GOD_PHASES, GOD_SHAPES } from '../lib/gods-yaml.mjs';
 import { runAgentsProvision } from '../lib/agent-provision.mjs';
 import { planReap, formatReapReport, DEFAULTS as REAP_DEFAULTS } from '../lib/reap.mjs';
+import { planLookalikes, formatLookalikes } from '../lib/lookalikes.mjs';
 import {
   runInstalledCheck,
   formatInstalled,
@@ -447,6 +449,13 @@ Usage:
                    --scratch-days (default 7). Prints the commands a removal would run, the bytes
                    it would free, and everything kept with its reason. Removes nothing.
                    Exit 1 when the code root's filesystem is at or above 85%.
+  vulcan lookalikes [--code-root <dir>] [--scratch-root <dir>] [--json] [--top N] [--min-places N]
+                   [--exclude <a/b,c/d>]
+                   REPORT-ONLY: groups scripts that look alike across the repos under <code-root> and
+                   the task dirs under --scratch-root (or VULCAN_SCRATCH_ROOT; skipped without one),
+                   most places first: candidates for the shared tool set. --top (default 20) groups
+                   are shown; a group spans --min-places (default 2) or more. Files copied
+                   together count once; --exclude leaves repos out (mirrors, archives). Always exit 0.
   vulcan kickoff   <owner/repo> [--all]  interactively fill in north_star (goal/audience/scale/pain_points):
                    asks only what is still unknown and never rewrites an answer; --all re-asks every field
   vulcan verify    <god>                 confirm provisioned god bindings
@@ -940,6 +949,28 @@ async function main() {
       if (flags.has('--json')) out(plan);
       else console.log(formatReapReport(plan));
       if (plan.alert) process.exitCode = 1;
+      break;
+    }
+    case 'lookalikes': {
+      const count = (flag) => {
+        const v = flagVal(flag);
+        if (v === undefined) return undefined;
+        const n = Number(v);
+        if (!Number.isInteger(n) || n < 1) die(`${flag} must be a whole number above 0, got: ${v}`);
+        return n;
+      };
+      const plan = planLookalikes({
+        codeRoot: paths().codeRoot,
+        scratchRoot: flagVal('--scratch-root') || process.env.VULCAN_SCRATCH_ROOT,
+        top: count('--top'),
+        minPlaces: count('--min-places'),
+        exclude: (flagVal('--exclude') || '')
+          .split(',')
+          .map((r) => r.trim())
+          .filter(Boolean)
+      });
+      if (flags.has('--json')) out(plan);
+      else console.log(formatLookalikes(plan));
       break;
     }
     case 'fleet': {
