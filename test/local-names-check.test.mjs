@@ -18,7 +18,8 @@ import {
   nameOfProduct,
   pickScanFiles,
   readLiveEntries,
-  readLocalNamesBlock
+  readLocalNamesBlock,
+  tailnetChoiceProblem
 } from '../lib/local-names-check.mjs';
 
 const FIXTURES = path.join(
@@ -105,6 +106,31 @@ test('a product that listens on port 0 and registers its name has no findings', 
     formatLocalNames(r)[0],
     /^local names: no findings \(read 1 of 1 source files; on the list: not checked/
   );
+});
+
+test('no tailnet name: a named product must choose, and its source must opt in', () => {
+  const code = (options) => `import { register } from 'vulcan/lib/local-names/app.mjs';
+register('widget', server${options});`;
+  const check = (local_names, text) =>
+    checkLocalNames({
+      profile: { local_names: { name: 'widget', ...local_names } },
+      standard: readProductStandard({}),
+      probe: {
+        tree: () => ({ ok: true, files: new Map([['server/index.mjs', {}]]) }),
+        read: () => text
+      },
+      repo: 'widget'
+    }).findings.map((f) => [f.check, f.actual]);
+
+  assert.deepEqual(check({}, code('')), [['no-tailnet-name', 'not set']]);
+  assert.deepEqual(check({ tailnet: 'open' }, code('')), [['no-tailnet-name', 'open']]);
+  assert.deepEqual(check({ tailnet: 'identity' }, code('')), [['no-tailnet-name', 'identity']]);
+  assert.deepEqual(check({ tailnet: 'identity' }, code(", { tailnet: 'identity' }")), []);
+  assert.deepEqual(check({ tailnet: 'none' }, code('')), [['no-tailnet-name', 'none']]);
+  assert.deepEqual(check({ tailnet: 'none', tailnet_reason: 'a desktop toy' }, code('')), []);
+  // No registered name: that is the one finding.
+  assert.deepEqual(check({}, 'serve();'), [['no-name', 'not registered']]);
+  assert.equal(tailnetChoiceProblem({ local_names: { tailnet: 'own-sign-in' } }), null);
 });
 
 test('an exempt library is not reported, even with a fixed port and no name', () => {

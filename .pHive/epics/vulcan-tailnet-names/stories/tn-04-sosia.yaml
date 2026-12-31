@@ -1,0 +1,9 @@
+id: tn-04-sosia
+epic: vulcan-tailnet-names
+ticket: PANT-4811
+title: Sosia uses the shared piece instead of its own node
+status: planned
+depends_on: [tn-01-shared-piece, tn-02-switches-and-check]
+acceptance_criteria:
+  - "Sosia's own userspace tailscaled is gone: it passes every loopback port of the computer on to the tailnet (grill G2)"
+  - "Sosia opts in as own-sign-in; a paired device key is still needed at the tailnet address"

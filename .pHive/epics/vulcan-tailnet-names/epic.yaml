@@ -1,0 +1,50 @@
+name: vulcan-tailnet-names
+title: Tailnet names - every app on the local-names list gets its own private HTTPS name, by itself
+target_codebase: vulcan
+methodology: classic
+version_bump: minor
+sidecar_retention: committed
+
+git_flow:
+  base_branch: dev
+  branch_strategy: per-epic   # tn-01..03 touch the same files; one PR, one commit series per story
+
+source:
+  multica_ticket: PANT-4789
+
+status: in_progress
+
+contract:
+  path: docs/local-names.md   # section 9
+  version: 1                  # additive: one optional entry field
+
+related:
+  builds_on: vulcan-local-names (PANT-4428)
+  method_from: "PANT-4544 (one device per app), PANT-4598 (two loud checks)"
+  waits_for_this: "PANT-4790 (GigRadar on several computers)"
+
+docs:
+  grill_record: .pHive/epics/vulcan-tailnet-names/docs/grill-record.md
+  decision: docs/decisions/0005-tailnet-names-one-device-per-app.md
+
+stories:
+  - tn-01-shared-piece       # helper, front door, app helper
+  - tn-02-switches-and-check # command, page, loud check
+  - tn-03-provision-checkup  # new products get it, old ones are reported
+  - tn-04-sosia              # first adopter; also closes the open-port hole of its own node
+  - tn-05-gigradar           # second adopter; after PANT-4783
+  - tn-06-live-proof         # on the owner's tailnet; HTTPS and access rules are the owner's yes
+
+done_when:
+  - text: One turn-on gives every opted-in app its own HTTPS name on the tailnet; the choice is written down.
+    proven_by: [tn-01, tn-02, tn-06]
+  - text: Off by default, a switch per app and one for all, never Funnel, and a check that fails loudly.
+    proven_by: [tn-01, tn-02]
+  - text: Apps listen on loopback only and still decide who may act.
+    proven_by: [tn-01, tn-04, tn-05]
+  - text: Names come and go with the app; no Tailscale means no error and no nagging.
+    proven_by: [tn-01]
+  - text: Provision adds it and the check-up reports repos without it.
+    proven_by: [tn-03]
+  - text: Sosia and GigRadar use it.
+    proven_by: [tn-04, tn-05]

@@ -6,15 +6,16 @@ All notable changes to Vulcan are documented in this file.
 
 ### Added
 
+- **A private address on your tailnet for each app (PANT-4789).** With Tailscale, an app on the
+  local-names list can also open at its own private HTTPS name on your other devices. Off by
+  default, with a switch per app and one for all (`vulcan local-names tailnet`, or the page at
+  `front-door.localhost`). Only you get in, and people you name. Never public. New products take
+  part from day one, and `vulcan maintain` reports products that do not say how they know their
+  user there. The helper has to be built once with `scripts/build-tailnet-node`. See
+  `docs/local-names.md`, section 9.
 - **`vulcan lookalikes`, report-only (PANT-4766).** Groups scripts that look alike across
   repos and scratch, most places first, as candidates for the shared tool set. See
   `docs/commands/lookalikes.md`.
-
-### Changed
-
-- The `ours` rule file has a new section, "Use and grow the shared tool set": search the
-  tool set before writing a script, extend what nearly fits, and put new recurring tools
-  there (PANT-4766). The `plain` rule file is unchanged.
 
 ### Fixed
 
@@ -25,6 +26,9 @@ All notable changes to Vulcan are documented in this file.
 
 ### Changed
 
+- The `ours` rule file has a new section, "Use and grow the shared tool set": search the
+  tool set before writing a script, extend what nearly fits, and put new recurring tools
+  there (PANT-4766). The `plain` rule file is unchanged.
 - The public repository starts from a cleaned copy of the history. Issue and pull request numbers
   in the entries below are from the private repository and no longer open.
 

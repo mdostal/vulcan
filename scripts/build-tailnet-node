@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Build the tailnet helper (docs/local-names.md section 9) from this checkout,
+# for this user only. Needs Go. No sudo, nothing outside the two folders below.
+set -euo pipefail
+cd "$(dirname "$0")/../tools/local-names/tailnet-node"
+command -v go >/dev/null || { echo 'Go is needed: https://go.dev/doc/install' >&2; exit 2; }
+dest=${1:-$(node --input-type=module -e "
+  import { tailnetDir } from '../../../lib/local-names/tailnet-settings.mjs';
+  console.log(tailnetDir());")/bin/tailnet-node}
+umask 077
+mkdir -p "$(dirname "$dest")"
+CGO_ENABLED=0 go build -mod=readonly -trimpath -ldflags='-s -w' -o "$dest.new" .
+mv "$dest.new" "$dest"
+echo "built $dest"
