@@ -110,7 +110,7 @@ test_policy:
         - test/provision.e2e.test.mjs
         - test/provision.test.mjs
     core-maintenance:
-      command: node --test --test-concurrency=2 test/maintain.test.mjs test/fleet-baseline.test.mjs test/fleet-check.test.mjs test/baseline-cli.test.mjs test/promotion.test.mjs test/reap.test.mjs
+      command: node --test --test-concurrency=2 test/maintain.test.mjs test/fleet-baseline.test.mjs test/fleet-check.test.mjs test/baseline-cli.test.mjs test/promotion.test.mjs test/reap.test.mjs test/lookalikes.test.mjs
       paths:
         - bin/**
         - lib/cli-args.mjs
@@ -127,6 +127,7 @@ test_policy:
         - lib/local-names-check.mjs
         - lib/local-names/scaffold.mjs
         - lib/local-verify.mjs
+        - lib/lookalikes.mjs
         - lib/maintain.mjs
         - lib/meta-manifest.mjs
         - lib/multica-workspace.mjs
@@ -156,6 +157,7 @@ test_policy:
         - test/helpers/**
         - test/helpers/isolate-vulcan-home.mjs
         - test/helpers/sandbox-env.mjs
+        - test/lookalikes.test.mjs
         - test/maintain.test.mjs
         - test/promotion.test.mjs
         - test/reap.test.mjs

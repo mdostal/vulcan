@@ -13,6 +13,9 @@ All notable changes to Vulcan are documented in this file.
   part from day one, and `vulcan maintain` reports products that do not say how they know their
   user there. The helper has to be built once with `scripts/build-tailnet-node`. See
   `docs/local-names.md`, section 9.
+- **`vulcan lookalikes`, report-only (PANT-4766).** Groups scripts that look alike across
+  repos and scratch, most places first, as candidates for the shared tool set. See
+  `docs/commands/lookalikes.md`.
 
 ### Fixed
 
@@ -23,6 +26,9 @@ All notable changes to Vulcan are documented in this file.
 
 ### Changed
 
+- The `ours` rule file has a new section, "Use and grow the shared tool set": search the
+  tool set before writing a script, extend what nearly fits, and put new recurring tools
+  there (PANT-4766). The `plain` rule file is unchanged.
 - The public repository starts from a cleaned copy of the history. Issue and pull request numbers
   in the entries below are from the private repository and no longer open.
 

@@ -77,6 +77,7 @@ nav:
       - fleet: commands/fleet.md
       - agents: commands/agents.md
       - reap: commands/reap.md
+      - lookalikes: commands/lookalikes.md
       - skill: commands/skill.md
       - mcp: commands/mcp.md
   - From ticket to main: promotion.md
