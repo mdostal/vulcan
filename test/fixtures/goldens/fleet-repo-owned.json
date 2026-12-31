@@ -151,6 +151,25 @@
       "commented": [],
       "existing": [],
       "errors": []
+    },
+    "uiReports": {
+      "rows": [
+        {
+          "slug": "mdostal/owned-app",
+          "mode": "managed",
+          "branch": "dev",
+          "date": null,
+          "ageDays": null,
+          "status": "unknown",
+          "why": "read failed"
+        }
+      ],
+      "tickets": {
+        "ok": true,
+        "created": [],
+        "existing": [],
+        "errors": []
+      }
     }
   },
   "stderr": "",
@@ -453,6 +472,26 @@
         "string"
       ],
       "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/owned-app/commits/dev",
+        "--jq",
+        ".sha"
+      ],
+      "code": 0
+    },
+    {
+      "bin": "gh",
+      "argv": [
+        "api",
+        "repos/mdostal/owned-app/git/trees/f870f5f0f57567e746c40eee5823a2c014d38842?recursive=1",
+        "--jq",
+        "\"truncated=\\(.truncated)\", (.tree[] | select(.type == \"blob\") | \"\\(.mode) \\(.path | @json)\")"
+      ],
+      "code": 1
     }
   ],
   "pushes": [],

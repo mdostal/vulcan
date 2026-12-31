@@ -53,18 +53,18 @@ checks. Publish only signed releases built from main.
 
 ## Options
 
-| Flag | Description |
-|------|-------------|
-| `--name <owner/repo>` | Alternative to positional argument |
-| `--public` | Create repo as public (default: private) |
-| `--no-seed` | Skip seeding the default branch |
-| `--kickoff` | Set the product up completely in the one ways-of-working PR and file its stories as Multica tickets (see [Kickoff](#kickoff)) |
-| `--no-brand` | Skip branding scaffold (logo, colors) |
-| `--description "..."` | Set the GitHub repo description |
-| `--pantheon-home <path>` | Enable Pantheon integration layer; symlinks checkout into `<path>/pantheon-repos/<repo>` |
-| `--gate-step <step>=<command>` | Declare a Pantheon gate step (repeatable); default `verify=scripts/verify` when that script exists |
-| `--workspace <name>` | Override the Multica workspace/profile for project creation |
-| `--dry` | Print the planned steps without executing any |
+| Flag                           | Description                                                                                                                   |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `--name <owner/repo>`          | Alternative to positional argument                                                                                            |
+| `--public`                     | Create repo as public (default: private)                                                                                      |
+| `--no-seed`                    | Skip seeding the default branch                                                                                               |
+| `--kickoff`                    | Set the product up completely in the one ways-of-working PR and file its stories as Multica tickets (see [Kickoff](#kickoff)) |
+| `--no-brand`                   | Skip branding scaffold (logo, colors)                                                                                         |
+| `--description "..."`          | Set the GitHub repo description                                                                                               |
+| `--pantheon-home <path>`       | Enable Pantheon integration layer; symlinks checkout into `<path>/pantheon-repos/<repo>`                                      |
+| `--gate-step <step>=<command>` | Declare a Pantheon gate step (repeatable); default `verify=scripts/verify` when that script exists                            |
+| `--workspace <name>`           | Override the Multica workspace/profile for project creation                                                                   |
+| `--dry`                        | Print the planned steps without executing any                                                                                 |
 
 ## Kickoff
 

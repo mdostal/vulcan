@@ -15,11 +15,11 @@ Copies a skill tree into the project's (or user's) `.claude/skills/` directory.
 
 ### Arguments
 
-| Argument / Flag | Description |
-|-----------------|-------------|
-| `<src-dir>` | Path to the skill source directory. Must contain a `SKILL.md` at its root. |
-| `--name <name>` | Override the skill name (default: directory basename) |
-| `--user` | Install to the user-level `~/.claude/skills/` instead of the project-level `.claude/skills/` |
+| Argument / Flag | Description                                                                                  |
+| --------------- | -------------------------------------------------------------------------------------------- |
+| `<src-dir>`     | Path to the skill source directory. Must contain a `SKILL.md` at its root.                   |
+| `--name <name>` | Override the skill name (default: directory basename)                                        |
+| `--user`        | Install to the user-level `~/.claude/skills/` instead of the project-level `.claude/skills/` |
 
 ### How skills are resolved by Claude Code
 

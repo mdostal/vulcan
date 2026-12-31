@@ -20,6 +20,7 @@ import { dispatch as multicaAdapter } from '../lib/adapters/multica.mjs';
 import { writeMetaEntry } from '../lib/meta-manifest.mjs';
 import { fileStoryTickets } from '../lib/story-tickets.mjs';
 import { fileDriftTickets } from '../lib/fleet-check.mjs';
+import { fileReportTickets } from '../lib/ui-report.mjs';
 import { parseHelpFlags, COMMANDS } from '../scripts/refresh-multica-flags.mjs';
 import { mkMulticaHome } from './helpers/multica-home.mjs';
 import { findUntrackedIssues } from '../lib/webhook.mjs';
@@ -311,6 +312,25 @@ const SCENARIOS = [
       assert.equal(r.ok, true, JSON.stringify(r.errors));
       assert.equal(r.created.length, 1);
       assert.equal(r.commented.length, 1);
+      return rec.multicaCalls();
+    }
+  },
+  {
+    name: 'fileReportTickets(): issue list + issue create + metadata set (PANT-4780)',
+    requiresProfile: true,
+    async record() {
+      const rec = makeRecordingRun({
+        'issue list': () => [],
+        'issue create': () => ({ id: 'issue-3', identifier: 'NR-3' }),
+        'issue metadata set': () => ({ ok: true })
+      });
+      const r = fileReportTickets(
+        rec.run,
+        [{ slug: 'o/new', mode: 'managed', branch: 'dev', status: 'overdue', why: 'none' }],
+        { workspaceId: 'ws-1', profile: PROFILE, projectId: 'proj-1' }
+      );
+      assert.equal(r.ok, true, JSON.stringify(r.errors));
+      assert.equal(r.created.length, 1);
       return rec.multicaCalls();
     }
   },

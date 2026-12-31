@@ -12,15 +12,15 @@ vulcan status <owner/repo>
 
 `status` probes each provisioning dimension and reports whether it is satisfied:
 
-| Dimension | What is checked |
-|-----------|-----------------|
-| `github-repo` | Repo exists on GitHub |
-| `default-branch` | Default branch (`main`) exists and has at least one commit |
-| `dev-branch` | `dev` branch exists |
-| `local-checkout` | Checkout present at the canonical local path |
-| `multica-registered` | Repo is registered in the Multica workspace |
-| `meta-manifest` | Repo entry exists in `repos.yaml` |
-| `merge-policy` | Merge-button is set to merge commits |
+| Dimension            | What is checked                                            |
+| -------------------- | ---------------------------------------------------------- |
+| `github-repo`        | Repo exists on GitHub                                      |
+| `default-branch`     | Default branch (`main`) exists and has at least one commit |
+| `dev-branch`         | `dev` branch exists                                        |
+| `local-checkout`     | Checkout present at the canonical local path               |
+| `multica-registered` | Repo is registered in the Multica workspace                |
+| `meta-manifest`      | Repo entry exists in `repos.yaml`                          |
+| `merge-policy`       | Merge-button is set to merge commits                       |
 
 ## Output
 

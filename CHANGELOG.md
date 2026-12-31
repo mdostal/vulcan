@@ -6,6 +6,11 @@ All notable changes to Vulcan are documented in this file.
 
 ### Added
 
+- **`vulcan ui-report check` (PANT-4780).** The merge check for UI work: a new screen, layout, tokens,
+  type or motion needs an Ariadne page report with contrast and motion that is newer than the
+  change. Text and small fixes are exempt. See `docs/commands/ui-report.md`.
+- `vulcan fleet --ui-reports` finds repos with a UI and no Ariadne report in 90 days. With
+  `--file-tickets`, each gets one ticket, never a second while the first is open (PANT-4780).
 - **A private address on your tailnet for each app (PANT-4789).** With Tailscale, an app on the
   local-names list can also open at its own private HTTPS name on your other devices. Off by
   default, with a switch per app and one for all (`vulcan local-names tailnet`, or the page at
@@ -26,6 +31,8 @@ All notable changes to Vulcan are documented in this file.
 
 ### Changed
 
+- The `ours` rule file has a new section, "A big UI change needs a fresh Ariadne report"
+  (PANT-4780). The `plain` rule file is unchanged.
 - The `ours` rule file has a new section, "Use and grow the shared tool set": search the
   tool set before writing a script, extend what nearly fits, and put new recurring tools
   there (PANT-4766). The `plain` rule file is unchanged.

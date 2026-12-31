@@ -26,7 +26,7 @@ When given an `owner/repo` slug, `verify` runs a live end-to-end test that mirro
 If all six steps succeed, an agent can land build stories in this repo. If any step fails, the error output shows exactly where the breakdown occurred.
 
 !!! warning
-    `verify` makes real GitHub API calls and creates/deletes real branches and PRs. It requires an authenticated `gh` CLI and write access to the target repo.
+`verify` makes real GitHub API calls and creates/deletes real branches and PRs. It requires an authenticated `gh` CLI and write access to the target repo.
 
 ## Examples
 
@@ -44,12 +44,12 @@ vulcan verify auriga
 {
   "repo": "mdostal/my-new-god",
   "steps": [
-    { "name": "create-branch",  "status": "ok" },
-    { "name": "commit-file",    "status": "ok" },
-    { "name": "push-branch",    "status": "ok" },
-    { "name": "open-pr",        "status": "ok" },
-    { "name": "confirm-pr",     "status": "ok" },
-    { "name": "cleanup",        "status": "ok" }
+    { "name": "create-branch", "status": "ok" },
+    { "name": "commit-file", "status": "ok" },
+    { "name": "push-branch", "status": "ok" },
+    { "name": "open-pr", "status": "ok" },
+    { "name": "confirm-pr", "status": "ok" },
+    { "name": "cleanup", "status": "ok" }
   ],
   "result": "pass"
 }

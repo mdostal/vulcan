@@ -15,7 +15,9 @@ export const groups = {
   'core-provision': names(
     'provision provision.e2e one-shot kickoff kickoff-setup agent-provision docker-image'
   ),
-  'core-maintenance': names('maintain fleet-baseline fleet-check baseline-cli promotion reap lookalikes'),
+  'core-maintenance': names(
+    'maintain fleet-baseline fleet-check baseline-cli promotion reap lookalikes ui-report'
+  ),
   'core-workspace': names(
     'workspace workspace-cli workspace-sync multica-workspace multica-profile-cli code-root'
   ),
