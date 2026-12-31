@@ -608,3 +608,42 @@ test('wireWaysOfWorking --localVerify: an open PR gets what it lacks, never a se
     fs.rmSync(r.tmp, { recursive: true, force: true });
   }
 });
+
+// PANT-4649: git exports GIT_DIR to hooks when the push comes from a linked worktree. A test suite that made
+// its own repos then committed into the real one and rewrote its config.
+test('pre-push hook: a push from a linked worktree does not let the suite write into the pushing repo', () => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-hook-worktree-')));
+  try {
+    const env = { ...process.env, GIT_CONFIG_GLOBAL: os.devNull, GIT_CONFIG_SYSTEM: os.devNull };
+    for (const k of Object.keys(env)) if (/^GIT_(DIR|WORK_TREE|INDEX_FILE|PREFIX|COMMON_DIR)$/.test(k)) delete env[k];
+    const git = (cwd, ...args) => execFileSync('git', args, { cwd, env, encoding: 'utf8', stdio: 'pipe' }).trim();
+    const main = path.join(root, 'main');
+    const linked = path.join(root, 'linked');
+    git(root, 'init', '-q', '--bare', 'origin.git');
+    git(root, 'init', '-q', '-b', 'dev', 'main');
+    git(main, 'config', 'user.email', 'owner@example.com');
+    git(main, 'config', 'user.name', 'Owner');
+    git(main, 'config', 'core.hooksPath', '.githooks');
+    git(main, 'remote', 'add', 'origin', path.join(root, 'origin.git'));
+    fs.mkdirSync(path.join(main, '.githooks'));
+    fs.mkdirSync(path.join(main, 'scripts'));
+    fs.writeFileSync(path.join(main, PRE_PUSH_HOOK_PATH), renderPrePushHook('dev'), { mode: 0o755 });
+    // A suite like any that tests git code: it makes a scratch repo, configures it and commits.
+    fs.writeFileSync(
+      path.join(main, VERIFY_SCRIPT_PATH),
+      `#!/usr/bin/env bash\nset -e\nmkdir "${root}/scratch"\ncd "${root}/scratch"\ngit init -q .\ngit config user.email fixture@example.com\ngit config user.name Fixture\ngit commit -q --allow-empty -m fixture\n`,
+      { mode: 0o755 }
+    );
+    git(main, 'add', '-A');
+    git(main, 'commit', '-qm', 'seed');
+    git(main, 'worktree', 'add', '-q', '-b', 'topic', linked);
+    const before = git(linked, 'rev-parse', 'HEAD');
+    git(linked, 'push', '-q', 'origin', 'topic');
+    assert.equal(git(linked, 'rev-parse', 'HEAD'), before);
+    assert.equal(git(main, 'config', 'user.email'), 'owner@example.com');
+    assert.equal(git(path.join(root, 'scratch'), 'log', '-1', '--format=%s'), 'fixture');
+    assert.equal(git(root, '--git-dir=origin.git', 'rev-parse', 'topic'), before);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
