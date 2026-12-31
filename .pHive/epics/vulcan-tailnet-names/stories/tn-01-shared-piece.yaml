@@ -1,0 +1,11 @@
+id: tn-01-shared-piece
+epic: vulcan-tailnet-names
+title: The shared piece - one tailnet device per app, the front door that passes requests on, the app helper
+status: in_progress
+depends_on: []
+acceptance_criteria:
+  - "tools/local-names/tailnet-node answers only its one port of its tailnet address; every other port is refused, shown against a real tailnet"
+  - "It never overwrites who is asking with something the visitor sent, and a tagged device is nobody"
+  - "The front door refuses: a Host that is not that app's own name, no login, a login that is not allowed, any Funnel mark, an app that did not opt in"
+  - "The app helper accepts the tailnet Host only with the front door's proof and removes identity headers that come without it"
+  - "A device starts with its app and stops with it; settings off, or no helper installed, starts nothing and prints nothing"

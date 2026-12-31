@@ -1,0 +1,10 @@
+id: tn-02-switches-and-check
+epic: vulcan-tailnet-names
+title: A visible switch per app and one for all, and a check that fails loudly
+status: in_progress
+depends_on: [tn-01-shared-piece]
+acceptance_criteria:
+  - "Off by default; `vulcan local-names tailnet on|off [app]`, `allow`, `disallow`, `status`, `check`, and the same switches on a page at front-door.localhost"
+  - "A page of another site cannot flip a switch"
+  - "`tailnet check` exits 1 when a name is reachable from outside or by an identity that is not allowed, and says 'not checked' for what it could not check"
+  - "The front door runs the same check itself and takes the name down when it fails"

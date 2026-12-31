@@ -1,0 +1,8 @@
+id: tn-05-gigradar
+epic: vulcan-tailnet-names
+title: GigRadar uses the shared piece
+status: planned
+depends_on: [tn-01-shared-piece, tn-02-switches-and-check, PANT-4783]
+acceptance_criteria:
+  - "GigRadar refuses the tailnet Host without the front door's proof, on pages, API routes and upgrades"
+  - "It is told who the tailnet user is and acts only for the person whose data it holds"
