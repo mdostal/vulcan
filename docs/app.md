@@ -1,7 +1,7 @@
 # A product on this computer
 
 `vulcan app` installs, starts, stops and updates a product on the computer it runs on, from the
-product's own GitHub releases (vulcan#136, PANT-4453). Its makers use the same package as
+product's own GitHub releases (vulcan#6, PANT-4453). Its makers use the same package as
 everybody else, and each action leaves evidence for the [install test](install-test.md).
 
 ```sh
@@ -28,7 +28,7 @@ macOS only for now; Windows comes later.
 - **No port is assumed.** `start` waits up to `--wait` ms (default 5000) to see the product
   running. When the product wrote itself to the local-names list, it reports
   `http://<name>.localhost`; it never guesses a port.
-- **`update` never touches the data folder** (vulcan#64): nothing it runs names it. A running
+- **`update` never touches the data folder** (vulcan#3): nothing it runs names it. A running
   product is stopped first and started again after. With `--data-dir <dir>` it checksums the
   folder before and after (sha256 over every file's sha256 and relative path, sorted) and fails
   when the two differ. The same tag as installed is "up to date" and changes nothing.

@@ -44,5 +44,5 @@ steps:
 references:
 - path: docs/plans/self-update.md
 - path: .pHive/epics/vulcan-self-update/docs/grill-record.md
-- path: https://github.com/mdostal/vulcan/issues/64
+- path: https://github.com/mdostal/vulcan/issues/3
 ticket: PANT-4442

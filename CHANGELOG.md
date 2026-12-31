@@ -4,6 +4,16 @@ All notable changes to Vulcan are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- `scripts/known-outputs.mjs` finds every past version of the rule file on any branch. On `main` it
+  found none, so its test failed there; it had also missed one version.
+
+### Changed
+
+- The public repository starts from a cleaned copy of the history. Issue and pull request numbers
+  in the entries below are from the private repository and no longer open.
+
 ## [0.6.0] - 2026-12-31
 
 ### Changed

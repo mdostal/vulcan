@@ -1,7 +1,7 @@
 # Repo check-up: the rules
 
 This page is the one place that says what a check-up does. A check-up reads one repo, checks
-it piece by piece, and gives each piece one status with a why line (vulcan#93). Every story in
+it piece by piece, and gives each piece one status with a why line (vulcan#4). Every story in
 the `vulcan-repo-checkup` epic links here and keeps this page in step with the code.
 
 The screens are covered by [ADR 0003](decisions/0003-repo-checkup-screens.md) (Proposed).
@@ -134,7 +134,7 @@ Notes on the pieces:
   `selected.yaml` exists **or** Vulcan's decisions file has a pick for the repo (§3.8.2).
 - **connections** (vulcan#135) is read from the profile only, like `download`. The live
   check, that the app is on the list of running apps and answers on its connect path, needs the
-  app running and belongs to its own install test (vulcan#136), not to a check-up, which reads.
+  app running and belongs to its own install test (vulcan#6), not to a check-up, which reads.
 - `kickoff` does not check the ways-of-working rule file or the CLAUDE.md pointer; those stay
   `vulcan maintain`'s job. `checks` does not reuse `checkDrift`.
 

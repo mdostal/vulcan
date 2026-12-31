@@ -1,6 +1,6 @@
 # Connections: the contract
 
-This page is the contract for how one product connects to another (vulcan#135, PANT-4426). A
+This page is the contract for how one product connects to another (PANT-4426). A
 product finds the other apps on the same computer, offers to connect them, and reads or does
 nothing in the other app until that app's owner says yes. The shared piece that implements it
 is `lib/connections.mjs`. Products in JavaScript import or copy it; a product in another
@@ -8,7 +8,7 @@ language follows this page, which is the contract.
 
 It builds on two other standards:
 
-- **[Local names](https://github.com/mdostal/vulcan/issues/134)** (vulcan#134): the list of
+- **[Local names](https://github.com/mdostal/vulcan/issues/5)** (vulcan#5): the list of
   running apps. Each app writes one entry when it starts, and removes it when it stops. That
   list is how apps find each other. Connections read it and never write it.
 - **[The product standard](product-standard.md)**, rule 4: links to other products go through
@@ -219,7 +219,7 @@ every product's screen shows the same thing.
 - `watchApps(listApps, onChange)`: tells the screen when an app joins or leaves the list.
 
 The list of running apps itself is read with the local-names piece (`listLive` in
-`lib/local-names/registry.mjs`, vulcan#134); `connectionsView` and `watchApps` take its
+`lib/local-names/registry.mjs`, vulcan#5); `connectionsView` and `watchApps` take its
 output, so the two stay separate.
 
 ## How Vulcan checks it

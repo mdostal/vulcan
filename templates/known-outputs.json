@@ -3,57 +3,61 @@
   "note": "sha256 of every output Vulcan has shipped for the ways-of-working rule file and CLAUDE.md pointer; built by scripts/known-outputs.mjs. See lib/known-outputs.mjs.",
   "rule_file": [
     {
-      "commit": "8b7a2358653a",
+      "commit": "b6292176403c",
       "sha256": "116e6119620d6bd3f2b4597002a6797e0794b457f77c0d88b958fbb10b0ade58"
     },
     {
-      "commit": "3442ae5309a3",
+      "commit": "a6e740bd4746",
       "sha256": "75cd2e19c2662ccaa9a7f4d34237b19dc78b197465f4f2dae3e74a3c0fe0a09f"
     },
     {
-      "commit": "0efcdf35a1c1",
+      "commit": "c99c07bf0c26",
       "sha256": "104e9d6bdc38e40f26b62a663f7eddbcfd973df438b55f039c3672087848a55f"
     },
     {
-      "commit": "51d46a52c63d",
+      "commit": "9df06f5c3e29",
       "sha256": "378da4f10eb6d8870393171a4d55f69bee8dd20144502bf3db19c130d818f3b5"
     },
     {
-      "commit": "28054464014d",
+      "commit": "289c17def417",
       "sha256": "636e7c4924a22285e2f48bf2621a3382a50b8355095b5528c8e3e6597f946661"
     },
     {
-      "commit": "5d07b06de050",
+      "commit": "aede21ed682f",
       "sha256": "d8983f0452cc2a0bc6fadff5902b5e453a6c63da3f699d4906f59b8020c0fe45"
     },
     {
-      "commit": "2ac262c38b7c",
+      "commit": "e8e2a2b6508b",
       "sha256": "1243b7f5465a9039a8b2f7757ff13e57c7961ba8d37a385b8eaebca36c08147f"
     },
     {
-      "commit": "287ae02f99d8",
+      "commit": "b47c2ac8bbe9",
       "sha256": "76709b5707e09e672aed656f10e61994640d3cbfffa15bf6311f6ca45d64928c"
+    },
+    {
+      "commit": "48071f5ba150",
+      "sha256": "9eb07f8ad8ff032fc0ad720b6dee4a7ff77fc9fc3e136807ec58c7e61e76eca6"
     }
   ],
   "pointer": [
     {
-      "commit": "8b7a2358653a",
+      "commit": "b6292176403c",
       "sha256": "fd80111b8d1ab0b62b83078717537b48b6c3c1f7fd5a0d59d635b286d9aa7f78"
     },
     {
-      "commit": "3442ae5309a3",
+      "commit": "a6e740bd4746",
       "sha256": "8e37c8f2a19d74cf94d0ccde9caa5fd293ff0952bc6b5b075ab6b9615310ec23"
     },
     {
-      "commit": "0efcdf35a1c1",
+      "commit": "c99c07bf0c26",
       "sha256": "38e6557c0f8f1f064d09bf04fb82d0d8468d5482da142a608c7fbc3bf23ed511"
     },
     {
-      "commit": "51d46a52c63d",
+      "commit": "9df06f5c3e29",
       "sha256": "3abdba4df28453ee9adb11a3dbfd7f848548131387add96622989613d80e49ea"
     },
     {
-      "commit": "2ac262c38b7c",
+      "commit": "e8e2a2b6508b",
       "sha256": "0c500c7c6e43de7623e07f925b0d7d623a125974e232b0a4e36fc5dda11ed5e0"
     }
   ],
