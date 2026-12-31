@@ -450,10 +450,12 @@ Usage:
                    it would free, and everything kept with its reason. Removes nothing.
                    Exit 1 when the code root's filesystem is at or above 85%.
   vulcan lookalikes [--code-root <dir>] [--scratch-root <dir>] [--json] [--top N] [--min-places N]
+                   [--exclude <a/b,c/d>]
                    REPORT-ONLY: groups scripts that look alike across the repos under <code-root> and
                    the task dirs under --scratch-root (or VULCAN_SCRATCH_ROOT; skipped without one),
                    most places first: candidates for the shared tool set. --top (default 20) groups
-                   are shown; a group spans --min-places (default 2) or more. Always exit 0.
+                   are shown; a group spans --min-places (default 2) or more. Files copied
+                   together count once; --exclude leaves repos out (mirrors, archives). Always exit 0.
   vulcan kickoff   <owner/repo> [--all]  interactively fill in north_star (goal/audience/scale/pain_points):
                    asks only what is still unknown and never rewrites an answer; --all re-asks every field
   vulcan verify    <god>                 confirm provisioned god bindings
@@ -961,7 +963,11 @@ async function main() {
         codeRoot: paths().codeRoot,
         scratchRoot: flagVal('--scratch-root') || process.env.VULCAN_SCRATCH_ROOT,
         top: count('--top'),
-        minPlaces: count('--min-places')
+        minPlaces: count('--min-places'),
+        exclude: (flagVal('--exclude') || '')
+          .split(',')
+          .map((r) => r.trim())
+          .filter(Boolean)
       });
       if (flags.has('--json')) out(plan);
       else console.log(formatLookalikes(plan));

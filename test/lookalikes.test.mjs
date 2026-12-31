@@ -82,6 +82,31 @@ test('two checkouts of one repo are one place', (t) => {
   assert.deepEqual(planLookalikes(s).groups, []);
 });
 
+test('files copied together are one finding', (t) => {
+  const s = sandbox(t);
+  const kit = { 'docs/run/tools/trim.sh': TRIM, 'docs/run/tools/sum.py': OTHER };
+  s.repo('code/a', 'me/a', kit);
+  s.repo('code/b', 'me/b', kit);
+  const plan = planLookalikes(s);
+  assert.equal(plan.groups_total, 1);
+  assert.equal(plan.groups[0].files, 2);
+  assert.equal(plan.groups[0].copies, 2);
+  assert.equal(plan.groups[0].members.length, 4);
+  assert.match(
+    formatLookalikes(plan),
+    /1\. 2 files copied together \(sum\.py, trim\.sh\): 2 copies/
+  );
+});
+
+test('--exclude leaves a repo out and says so', (t) => {
+  const s = sandbox(t);
+  s.repo('code/a', 'me/a', { 'scripts/trim.sh': TRIM });
+  s.repo('code/b', 'me/mirror', { 'scripts/trim.sh': TRIM });
+  const plan = planLookalikes({ ...s, exclude: ['me/mirror'] });
+  assert.deepEqual(plan.groups, []);
+  assert.match(formatLookalikes(plan), /left out on request: me\/mirror/);
+});
+
 test('scratch counts loose files and untracked files of a checkout', (t) => {
   const s = sandbox(t);
   s.repo('scratch/ws/one/app', 'me/app', { 'README.md': 'x' });
@@ -128,7 +153,7 @@ test('isScriptPath and codeLines', () => {
 test('CLI: --json, --top and a bad count', (t) => {
   const s = sandbox(t);
   s.repo('code/a', 'me/a', { 'scripts/trim.sh': TRIM, 'scripts/sum.py': OTHER });
-  s.repo('code/b', 'me/b', { 'scripts/trim.sh': TRIM, 'scripts/sum.py': OTHER });
+  s.repo('code/b', 'me/b', { 'scripts/trim.sh': TRIM, 'tools/sum.py': OTHER });
   const cli = (...a) =>
     spawnSync(process.execPath, [CLI, 'lookalikes', '--code-root', s.codeRoot, ...a], {
       encoding: 'utf8',
@@ -140,5 +165,6 @@ test('CLI: --json, --top and a bad count', (t) => {
   assert.equal(plan.groups.length, 1);
   assert.equal(plan.groups_total, 2);
   assert.match(cli('--top', '1').stdout, /1 more groups; --top N shows them/);
+  assert.equal(JSON.parse(cli('--json', '--exclude', 'me/x,me/b').stdout).groups_total, 0);
   assert.notEqual(cli('--top', '0').status, 0);
 });
