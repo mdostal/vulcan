@@ -13,7 +13,7 @@
     "lint": "eslint \"bin/**/*.mjs\" \"lib/**/*.mjs\" \"server/**/*.mjs\" \"tools/**/*.mjs\"",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "npm run lint && node --test test/*.test.mjs test/adapters/*.test.mjs test/server/*.test.mjs test/tauri-config.test.mjs && npm run test:web",
+    "test": "npm run lint && node --test test/*.test.mjs test/adapters/*.test.mjs test/server/*.test.mjs && npm run test:web",
     "test:web": "npm run web:install && npm --prefix web test",
     "provision": "node bin/vulcan.mjs provision",
     "status": "node bin/vulcan.mjs status",
