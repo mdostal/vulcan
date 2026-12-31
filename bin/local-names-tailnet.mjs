@@ -16,7 +16,8 @@ const USAGE = `usage: local-names tailnet [status] [--json]
        local-names tailnet on|off <app>|--all
        local-names tailnet allow|disallow <login>
        local-names tailnet key <file>|--none     sign devices in with an auth key kept in this file
-       local-names tailnet check [--json]        exits 1 when a name is open to somebody it should not be`;
+       local-names tailnet check [--json]        exits 1 when a name is open to somebody it should not be,
+                                                 3 when that could not be checked`;
 
 /** The front door's view: { port, tailnet } | { port } (too old) | null (not running). */
 async function frontDoor() {
@@ -24,6 +25,14 @@ async function frontDoor() {
 }
 
 const pageUrl = (port) => `http://front-door.localhost${port === 80 ? '' : `:${port}`}`;
+
+/** The front door was started with other folders than this command: then a switch flipped here does nothing. */
+function otherFolder(fd) {
+  const theirs = fd?.tailnet?.folder;
+  return theirs && theirs !== tailnetDir()
+    ? `the running front door keeps its settings in ${theirs}, this command in ${tailnetDir()}: switches flipped here do not reach it`
+    : null;
+}
 
 async function status(json) {
   const settings = readSettings(tailnetDir());
@@ -44,6 +53,9 @@ async function status(json) {
     return console.log(
       'front door: this one has no tailnet names; restart it with "local-names front-door stop" and "start"'
     );
+  const other = otherFolder(fd);
+  if (other) console.log(other);
+  if (fd.tailnet.error) console.log(fd.tailnet.error);
   console.log(`switches: ${pageUrl(fd.port)}`);
   for (const a of fd.tailnet.apps) {
     const open = a.state === 'ready' ? ` https://${a.host}` : a.auth_url ? ` ${a.auth_url}` : '';
@@ -54,6 +66,12 @@ async function status(json) {
 async function check(json) {
   const fd = await frontDoor();
   const names = [];
+  const settings = readSettings(tailnetDir());
+  const anyOn = settings.all || Object.values(settings.apps).some(Boolean);
+  // Why an answer of "nothing is wrong" would be more than we know.
+  const gaps = [settings.error, otherFolder(fd)].filter(Boolean);
+  if (!fd?.tailnet && anyOn)
+    gaps.push('tailnet names are on, but the front door does not answer about them');
   for (const app of fd?.tailnet?.apps ?? []) {
     if (app.state === 'unsafe')
       names.push({ name: app.name, host: null, checks: app.check ?? [], failed: true });
@@ -70,11 +88,15 @@ async function check(json) {
         checks,
         failed: checks.some((c) => c.result === 'failed')
       });
+      for (const c of checks)
+        if (c.required && c.result === 'not_checked') gaps.push(`${app.name}: ${c.text}`);
     }
   }
   const failed = names.some((n) => n.failed);
   if (json)
-    console.log(JSON.stringify({ failed, names, not_checked: [NOT_CHECKED_HERE] }, null, 2));
+    console.log(
+      JSON.stringify({ failed, incomplete: gaps, names, not_checked: [NOT_CHECKED_HERE] }, null, 2)
+    );
   else {
     if (!names.length)
       console.log('no app has a tailnet name up right now, so nothing was checked');
@@ -86,8 +108,10 @@ async function check(json) {
         );
     }
     if (names.length) console.log(`not checked: ${NOT_CHECKED_HERE}`);
+    for (const g of gaps) console.log(`INCOMPLETE: ${g}`);
   }
   if (failed) process.exitCode = 1;
+  else if (gaps.length) process.exitCode = 3;
 }
 
 export async function tailnetCommand([cmd = 'status', ...rest]) {
