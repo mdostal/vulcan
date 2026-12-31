@@ -1,21 +1,21 @@
 # Vulcan Docs
 
-**Vulcan** is the Pantheon's **Builder** god — it provisions and maintains repos, workspaces, and capabilities so the swarm can grow without a human doing the manual stand-up ritual each time.
+**Say once how your repos are made.** Vulcan creates GitHub repos to the standard you choose, writes the rules your
+coding agents read, and shows you which repos differ.
 
-When a story targets a repo that doesn't exist or isn't provisioned yet, Pantheon triggers Vulcan first, as a containerized one-shot run. Vulcan creates the GitHub repo, seeds the default branch, checks it out locally, registers it in Multica, and wires the workspace — so the build story has somewhere to land.
-
-```
-Pantheon (unprovisioned target_repo) → Vulcan one-shot run (provision) → repo swarm (kickoff → plan → execute → …)
-```
-
-Vulcan is not a long-running service: each run does one job and exits. See [ADR 0001](decisions/0001-pant-899-runtime-ui-maintain.md) for this and the other PANT-899 decisions.
+Each run does one job and exits; there is no service to keep running. Start with the [Quickstart](quickstart.md).
 
 ## What Vulcan does
 
-- **Repo provisioning** — creates GitHub repos, seeds branches, configures merge settings, sets up CI workflow stubs
-- **Capability management** — installs Claude Code skills and MCP servers into a project's workspace
-- **Workspace sync** — pushes workspace metadata out to Multica, Pantheon, Linear, or Jira via pluggable adapters
-- **Desktop app** — a Tauri-wrapped dashboard for visual workspace management (frozen except settings, ADR 0002: bug fixes only elsewhere)
+- **Repos**: creates a GitHub repo, seeds its branches, sets the merge button and clones it. It writes no GitHub Actions workflows.
+- **Settings**: keeps your 16 choices in one file, each with how strict it is and why
+- **Differences**: shows where a repo departs from your settings, and the reason it gives
+- **Skills and MCP servers**: installs Claude Code skills and MCP servers into a project
+- **Workspaces**: sends workspace metadata to Multica or Pantheon through adapters. The Linear and Jira adapters are stubs
+- **Desktop app**: a Tauri app for the settings and workspaces, built from source
+
+Vulcan is also the builder in Pantheon, its author's set of tools for running coding agents. See
+[ADR 0001](decisions/0001-pant-899-runtime-ui-maintain.md).
 
 ## Quick navigation
 
