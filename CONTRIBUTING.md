@@ -6,7 +6,7 @@ First off, thank you for considering contributing to Vulcan!
 
 1. Clone the repository
 2. Install dependencies: `npm install`
-3. Run tests: `scripts/verify` (`npm run build`, lint, then `npm test`) — the same script the pre-push hook and Vulcan's Pantheon gate step run; GitHub Actions is not used. Enable the hook once per clone with `git config core.hooksPath .githooks`. `npm test` lints `bin/`, `lib/` and `server/` (ESLint, `eslint.config.mjs`), runs the `node --test` suites, then installs `web/` deps and runs the dashboard's vitest suite. `npm run build` builds `web/`.
+3. Run tests: `scripts/verify` (`npm run build`, lint, then `npm test`) — the same script the pre-push hook and Vulcan's Pantheon gate step run; GitHub Actions only publishes the site and backs this up. Enable the hook once per clone with `git config core.hooksPath .githooks`. `npm test` lints `bin/`, `lib/` and `server/` (ESLint, `eslint.config.mjs`), runs the `node --test` suites, then installs `web/` deps and runs the dashboard's vitest suite. `npm run build` builds `web/`.
 
 ## Project Structure
 - `bin/` - CLI entrypoints

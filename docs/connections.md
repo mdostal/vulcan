@@ -27,11 +27,11 @@ What this contract keeps from them:
 
 | From              | What                                                                                                                                       |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Sosia             | the owner adds a neighbour in the UI, the token is shown once and stored as a SHA-256 hash, an on/off switch, remove (`src/neighbours.ts`) |
-| pantheon-v2       | per-caller scopes (`config/pantheon-callers.yaml`) and a token delivered once (`core/api/caller-token-delivery.ts`)                        |
-| flayr             | keys with scopes that can be revoked and rotated (`apiKeys.ts`)                                                                            |
+| Sosia             | the owner adds a neighbour in the UI, the token is shown once and stored as a SHA-256 hash, an on/off switch, remove |
+| pantheon-v2       | per-caller scopes and a token delivered once                        |
+| flayr             | keys with scopes that can be revoked and rotated                                                                            |
 | Portunus, Rolodex | a human grants or denies an access request; caller writes wait for the owner                                                               |
-| GigRadar          | a list of neighbours with a health path each (`plugins.manifest.json`)                                                                     |
+| GigRadar          | a list of neighbours with a health path each                                                                     |
 
 What it replaces: the list of running apps instead of a typed address and a fixed port, the
 other owner's yes instead of a copied token, the app id instead of a port.

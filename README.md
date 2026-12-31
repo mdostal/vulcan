@@ -23,7 +23,7 @@ coding agents read, and shows you which repos differ.
 
 ## Quickstart
 
-You need Node.js 20 or later, and git. This part needs no GitHub login.
+You need Node.js 20.17 or later, and git. This part needs no GitHub login.
 
 ```bash
 git clone https://github.com/mdostal/vulcan.git
@@ -49,11 +49,11 @@ setup and expects tools such as [Multica](https://github.com/multica-ai/multica)
 
 ## Not ready yet
 
-- **Six settings are only recorded.** Main language, when Python is right, how programs talk, UI framework, local store
-  and licence can be chosen and compared across repos. Vulcan writes nothing into a repo for them yet.
+- **Seven settings are only recorded.** Main language, when Python is right, how programs talk, UI framework, local store,
+  licence and updates can be chosen and compared across repos. Vulcan writes nothing into a repo for them yet.
 - **No installer.** Vulcan runs from a clone. The desktop app has to be built from source; there is no signed download.
 - **The shipped sets lean on their author's tools.** `plain` asks agents to work through the open source
-  [Hive plugin](https://github.com/mdostal/plugin-hive); choose `own-process` for `way_of_working` to leave it out.
+  [Hive plugin](https://github.com/firefly-events/plugin-hive); choose `own-process` for `way_of_working` to leave it out.
 - **Linear and Jira are stubs.** You can name them, but nothing is sent to them.
 - **`maintain` is partial.** It does not check installed skills, MCP servers or the ticket system registration.
 - **Nothing removes a repo.** `teardown()` is planned.
@@ -232,7 +232,6 @@ MIT, see [LICENSE](LICENSE). Report a problem in the [issues](https://github.com
 
 If Vulcan helps you, you can support its development:
 
-- [GitHub Sponsors](https://github.com/sponsors/mdostal)
 - [Buy Me a Coffee](https://www.buymeacoffee.com/mdostal)
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md) for how to get involved.

@@ -54,6 +54,15 @@ test('no internal names, home paths or private repos on the public pages', () =>
   for (const p of ['docs/index.html', 'docs/index.md', 'docs/quickstart.md', 'README.md']) assert.doesNotMatch(read(p), internal, p);
 });
 
+test('no machine names or machine paths in the rest of the docs and the code', () => {
+  const machine = /\bdragon\b|\.ts\.net|(?<![\w./>-])\/(?:home\/(?!me\b|you\b|node\b)|pantheon\/)/i;
+  const files = ['docs', 'lib', 'bin', 'server', 'tools', 'scripts', 'templates', 'settings'].flatMap((dir) =>
+    fs.readdirSync(path.join(ROOT, dir), { recursive: true }).map((f) => path.join(dir, f)));
+  const text = ['README.md', 'VISION.md', 'CONTRIBUTING.md', ...files.filter((f) => /\.(md|mjs|ya?ml|html|js|example|service)$/.test(f))];
+  assert.ok(text.length > 100);
+  assert.deepEqual(text.filter((f) => machine.test(read(f))), []);
+});
+
 test('the quickstart runs from a clone, and the README says the same', () => {
   const code = [...html.matchAll(/<div class="command"><pre[^>]*><code>([\s\S]*?)<\/code>/g)].map((m) => m[1].replace(/<[^>]+>/g, ''));
   assert.equal(code.length, 3);

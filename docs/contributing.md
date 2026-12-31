@@ -6,7 +6,7 @@ Thank you for contributing to Vulcan!
 
 **Prerequisites:**
 
-- Node.js 20+
+- Node.js 20.17+
 - `gh` CLI (authenticated with a GitHub account that has permissions to create repos)
 - `git`
 - `multica` CLI (for workspace integration tests; mock is used in unit tests)
