@@ -1,2 +1,2 @@
 kind: product
-local_names: { name: widget }
+local_names: { name: widget, tailnet: none, tailnet_reason: only used on this computer }

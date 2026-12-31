@@ -1,6 +1,6 @@
 site_name: Vulcan
 site_url: https://mdostal.github.io/vulcan/docs/
-site_description: "Say once how your repos are made: Vulcan creates GitHub repos to the standard you choose, writes the rules your coding agents read, and shows which repos differ."
+site_description: 'Say once how your repos are made: Vulcan creates GitHub repos to the standard you choose, writes the rules your coding agents read, and shows which repos differ.'
 site_author: mdostal
 repo_url: https://github.com/mdostal/vulcan
 repo_name: mdostal/vulcan
@@ -15,14 +15,14 @@ theme:
   logo: assets/app-icon.svg
   favicon: assets/favicon.svg
   palette:
-    - media: "(prefers-color-scheme: light)"
+    - media: '(prefers-color-scheme: light)'
       scheme: default
       primary: custom
       accent: custom
       toggle:
         icon: material/brightness-7
         name: Switch to dark mode
-    - media: "(prefers-color-scheme: dark)"
+    - media: '(prefers-color-scheme: dark)'
       scheme: slate
       primary: custom
       accent: custom
@@ -99,6 +99,7 @@ nav:
       - '0002: Settings screens and the look of the app': decisions/0002-vulcan-settings-ui.md
       - '0002 (superseded): Settings screen (PANT-3887)': decisions/0002-pant-3887-settings-screen.md
       - '0004: Local names front door (PANT-4425)': decisions/0004-local-names-front-door.md
+      - '0005: Tailnet names, one device per app (PANT-4789)': decisions/0005-tailnet-names-one-device-per-app.md
   - Plans:
       - 'Safe self-update (PANT-3798)': plans/self-update.md
       - 'Settings for every layer (PANT-3887)': plans/layer-settings.md
