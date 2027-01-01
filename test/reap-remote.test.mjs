@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { resolveFleetRepos } from '../lib/fleet-check.mjs';
 import { planRemoteReap, applyRemoteReap, formatRemoteReap } from '../lib/reap-remote.mjs';
 
 const SLUG = 'acme/widget';
@@ -147,6 +148,7 @@ test('only the exact head of a merged PR, or a contained branch, is deletable', 
     justcut: 'no-pr'
   });
   assert.equal(p.totals.remove, 2);
+  assert.match(formatRemoteReap(p), /delete done \(merged\)[\s\S]*keep nopr \(no-pr\)/);
   assert.match(formatRemoteReap(p), /nothing deleted[\s\S]*17 branches, 2 to delete/);
 });
 
@@ -264,6 +266,8 @@ test('the command refuses what it would otherwise misread', () => {
     [['--remote', '--apply'], /needs --repos/],
     [['--remote', '--apply', '--repos', 'a/b'], /no registry/],
     [['--apply', '--repos', 'a/b'], /does not take --repos/],
+    [['--remote', '--fleet-wide', '--no-registry'], /--no-registry needs --repos/],
+    [['--apply=false'], /--apply takes no value/],
     [['--apply', '--dry-run'], /does not take --dry-run/],
     [['--apply', '--help'], /does not take --help/],
     [['--remote', '--grace-days', '3'], /does not take --grace-days/]
@@ -277,4 +281,12 @@ test('the command refuses what it would otherwise misread', () => {
     assert.notEqual(r.status, 0);
     assert.match(r.stderr, message);
   }
+});
+
+test('a deferred repo asked for by name keeps its audit-only mode', () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-reap-reg-')), 'gods.yaml');
+  const entry = '{name: x, repo: acme/client, phase: deferred, fleet: audit-only}';
+  fs.writeFileSync(file, `gods:\n  - ${entry}\n`);
+  const [r] = resolveFleetRepos({ repos: 'acme/client', godsYaml: file, codeRoot: '/nonexistent' });
+  assert.equal(r.fleet, 'audit-only');
 });

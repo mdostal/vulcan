@@ -11,7 +11,8 @@ vulcan reap [--code-root <dir>] [--scratch-root <dir>] [--apply] [--json]
             [--keep <branch,..>] [--grace-days N] [--scratch-days N] [--cache-days N] [--log <file>]
 vulcan reap --remote [--repos <a/b,c/d>] [--apply [--fleet-wide]] [--json]
             [--keep <branch,..>] [--merged-days N] [--log <file>]
-            [--audit-only <a/b,..>] [--exclude <a/b,..>] [--no-multica] [--no-registry]
+            [--audit-only <a/b,..>] [--exclude <a/b,..>] [--no-multica] [--profile <name>]
+            [--gods-yaml <path>] [--pantheon-home <path>] [--no-registry]
 ```
 
 For example: `VULCAN_CODE_ROOT=/srv/code vulcan reap --scratch-root /srv/scratch`.
@@ -63,28 +64,28 @@ GitHub's own "automatically delete head branches" setting is not used for this. 
 
 ## Worktrees
 
-A worktree is listed for removal only when all of these hold. The first that fails is the reason it is kept.
+A worktree is listed for removal only when all of these hold. The report names the first one it finds failing.
 
-| Reason it is kept   | Check                                                                                                     |
-| ------------------- | --------------------------------------------------------------------------------------------------------- |
-| `no-branch`         | it is on a branch (not a detached HEAD)                                                                   |
-| `long-lived`        | its name is not one that outlives pull requests (`main`, `dev`, `live`, `demo` and similar)               |
-| `tracked-changes`   | `git status` shows no changed tracked files                                                               |
-| `no-remote`         | its upstream's remote, or `origin` when it has no upstream, is a GitHub repo                              |
-| `pr-lookup-failed`  | `gh pr list --head <branch> --state all` answered                                                         |
-| `no-pr`             | the branch has a PR, or all its commits are in `origin`'s main line (`contained`)                         |
-| `recent`            | with no PR: untouched for `--grace-days` (for a local branch, by its reflog)                              |
-| `pr-open`           | no PR for the branch is open                                                                              |
-| `closed-in-grace`   | the PR is `MERGED`, or `CLOSED` more than `--grace-days` (default 7) ago                                  |
-| `pr-head-not-local` | the PR's `headRefOid` is present locally, so the next check can be made                                   |
-| `unpushed`          | local `HEAD` equals `headRefOid` or is an ancestor of it. This is what lets squash-merged PRs go          |
-| `in-use`            | no process has its cwd inside it, and no systemd service unit (system or user) mentions its path          |
-| `untracked-files`   | it holds no untracked files                                                                               |
-| `ignored-files`     | every ignored file in it is one a build or install makes again (`node_modules`, `dist`, logs and similar) |
-| `hidden-edits`      | no file is marked `skip-worktree` or `assume-unchanged`                                                   |
-| `locked`            | it is not locked                                                                                          |
-| `holds-worktree`    | no other worktree lies inside it                                                                          |
-| `outside-roots`     | it lies under the code or scratch root; a tool's own worktrees elsewhere are that tool's to remove        |
+| Reason it is kept   | Check                                                                                                                                                                                                          |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `no-branch`         | it is on a branch (not a detached HEAD)                                                                                                                                                                        |
+| `long-lived`        | its name is not one that outlives pull requests (`main`, `dev`, `live`, `demo` and similar)                                                                                                                    |
+| `tracked-changes`   | `git status` shows no changed tracked files                                                                                                                                                                    |
+| `no-remote`         | its upstream's remote, or `origin` when it has no upstream, is a GitHub repo                                                                                                                                   |
+| `pr-lookup-failed`  | `gh pr list --head <branch> --state all` answered                                                                                                                                                              |
+| `no-pr`             | the branch has a PR, or all its commits are in `origin`'s main line (`contained`)                                                                                                                              |
+| `recent`            | when it has no PR, or stands for another branch's PR or an older commit of it: untouched for `--grace-days` (a local branch: by its reflog)                                                                    |
+| `pr-open`           | no PR for the branch is open                                                                                                                                                                                   |
+| `closed-in-grace`   | the PR is `MERGED`, or `CLOSED` more than `--grace-days` (default 7) ago                                                                                                                                       |
+| `pr-head-not-local` | the PR's `headRefOid` is present locally, so the next check can be made                                                                                                                                        |
+| `unpushed`          | local `HEAD` equals `headRefOid` or is an ancestor of it. This is what lets squash-merged PRs go                                                                                                               |
+| `in-use`            | no process has its cwd inside it, and no systemd service unit (system or user) mentions its path                                                                                                               |
+| `untracked-files`   | it holds no untracked files                                                                                                                                                                                    |
+| `ignored-files`     | every ignored file in it is in a directory only tools write (`node_modules`, `.next`, `__pycache__` and similar) with no git checkout inside. `build`, `dist`, `out`, `target`, `venv` and logs count as yours |
+| `hidden-edits`      | no file is marked `skip-worktree` or `assume-unchanged`                                                                                                                                                        |
+| `locked`            | it is not locked                                                                                                                                                                                               |
+| `holds-worktree`    | no other worktree lies inside it                                                                                                                                                                               |
+| `outside-roots`     | it lies under the code or scratch root; a tool's own worktrees elsewhere are that tool's to remove                                                                                                             |
 
 A worktree whose directory is gone is reported as `missing` and never pruned: if it was only moved or unmounted, pruning could lose its commits.
 

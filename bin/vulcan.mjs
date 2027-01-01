@@ -36,7 +36,7 @@ import {
   hiveWiringOutcome
 } from '../lib/provision.mjs';
 import { run as defaultRun } from '../lib/exec.mjs';
-import { parseArgs, ArgsError } from '../lib/cli-args.mjs';
+import { parseArgs, ArgsError, VALUE_FLAGS } from '../lib/cli-args.mjs';
 import { installSkill, listSkills, addMcp } from '../lib/capabilities.mjs';
 import { checkProvisionDrift, verifyProvisionBindings } from '../lib/bindings.mjs';
 import { runKickoff } from '../lib/kickoff.mjs';
@@ -944,6 +944,11 @@ async function main() {
         ? '--remote --apply --json --log --keep --repos --fleet-wide --merged-days --gods-yaml --pantheon-home --no-registry --no-multica --profile --audit-only --exclude'
         : '--apply --json --log --keep --code-root --scratch-root --grace-days --scratch-days --cache-days';
       const stray = [...pos, ...[...flags].filter((f) => !known.split(' ').includes(f))];
+      const valued = [...flags].find((f) => !VALUE_FLAGS.has(f) && flagVal(f) !== undefined);
+      if (valued) {
+        die(`${valued} takes no value: pass it, or leave it out`);
+        break;
+      }
       if (stray.length) {
         die(`reap${flags.has('--remote') ? ' --remote' : ''} does not take ${stray.join(' ')}`);
         break;
@@ -971,12 +976,22 @@ async function main() {
           );
           break;
         }
+        if (flags.has('--no-registry') && flagVal('--repos') === undefined) {
+          die('--no-registry needs --repos');
+          break;
+        }
         // The registry is what marks a repo audit-only: without it, every named repo looks managed.
-        const registry = baselineGodsYamlPath({
-          godsYaml: flagVal('--gods-yaml'),
-          pantheonHome: pantheonHomeFlag() || null,
-          codeRoot: paths().codeRoot
-        });
+        let registry;
+        try {
+          registry = baselineGodsYamlPath({
+            godsYaml: flagVal('--gods-yaml'),
+            pantheonHome: pantheonHomeFlag() || null,
+            codeRoot: paths().codeRoot
+          });
+        } catch (e) {
+          die(e.message);
+          break;
+        }
         if (apply && !flags.has('--no-registry') && !fs.existsSync(registry)) {
           die(
             `reap --remote --apply found no registry at ${registry}; pass --gods-yaml, or --no-registry to treat every --repos entry as yours to change`

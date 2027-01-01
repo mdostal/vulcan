@@ -136,6 +136,8 @@ test('HEAD that is an ancestor of the PR head is removable', () => {
   const prHead = git(other, 'rev-parse', 'HEAD');
   git(wt.path, 'fetch', '-q', git(f.repo, 'config', 'remote.origin.pushurl'), 'feat-b');
   f.prs['feat-b'] = [f.merged(prHead)];
+  assert.equal(byPath(f.plan(), wt.path).reason, 'recent');
+  age(wt.path, 10);
   assert.equal(byPath(f.plan(), wt.path).action, 'remove');
 });
 
@@ -197,7 +199,10 @@ test('ignored files that no build makes again keep the worktree', () => {
   const f = fixture();
   const wt = f.worktree('feat-env');
   f.prs['feat-env'] = [f.merged(wt.head)];
-  fs.appendFileSync(path.join(f.repo, '.git', 'info', 'exclude'), 'node_modules\n.env*\nsecrets\n');
+  fs.appendFileSync(
+    path.join(f.repo, '.git', 'info', 'exclude'),
+    'node_modules\n.env*\nsecrets\nbuild/*\n'
+  );
   const put = (file) => {
     const to = path.join(wt.path, file);
     fs.mkdirSync(path.dirname(to), { recursive: true });
@@ -206,12 +211,27 @@ test('ignored files that no build makes again keep the worktree', () => {
   };
   put('node_modules/a/index.js');
   assert.equal(byPath(f.plan(), wt.path).action, 'remove');
-  for (const file of ['.env.local', 'secrets/prod.pem']) {
+  for (const file of ['.env.local', 'secrets/prod.pem', 'build/render.mp4']) {
     const at = put(file);
     assert.equal(byPath(f.plan(), wt.path).reason, 'ignored-files', file);
     fs.rmSync(path.join(wt.path, file.split('/')[0]), { recursive: true });
     assert.ok(!fs.existsSync(at));
   }
+  put('node_modules/linked/.git');
+  assert.equal(byPath(f.plan(), wt.path).reason, 'ignored-files', 'a checkout in node_modules');
+});
+
+test('a worktree just cut from a merged branch is kept until it is idle', () => {
+  const f = fixture();
+  const parent = f.worktree('parent');
+  f.prs.parent = [f.merged(parent.head)];
+  const wt = path.join(f.codeRoot, 'worktrees', 'widget', 'child');
+  git(f.repo, 'update-ref', 'refs/remotes/origin/parent', parent.head);
+  git(f.repo, 'worktree', 'add', '-q', '--track', '-b', 'child', wt, 'origin/parent');
+  age(wt, 1);
+  assert.equal(byPath(f.plan(), wt).reason, 'recent');
+  age(wt, 10);
+  assert.equal(byPath(f.plan(), wt).action, 'remove');
 });
 
 test('edits hidden from git status keep the worktree', () => {
@@ -228,11 +248,11 @@ test('a locked worktree, and one with another worktree inside it, are kept', () 
   const locked = f.worktree('locked');
   f.prs.outer = [f.merged(outer.head)];
   f.prs.locked = [f.merged(locked.head)];
-  fs.appendFileSync(path.join(f.repo, '.git', 'info', 'exclude'), 'build\n');
-  git(f.repo, 'worktree', 'add', '-q', '-b', 'inner', path.join(outer.path, 'build', 'in'), 'dev');
+  fs.appendFileSync(path.join(f.repo, '.git', 'info', 'exclude'), '.next\n');
+  git(f.repo, 'worktree', 'add', '-q', '-b', 'inner', path.join(outer.path, '.next', 'in'), 'dev');
   git(f.repo, 'worktree', 'lock', locked.path);
   const p = f.plan();
-  assert.equal(byPath(p, outer.path).reason, 'holds-worktree');
+  assert.equal(byPath(p, outer.path).action, 'keep');
   assert.equal(byPath(p, locked.path).reason, 'locked');
 });
 
