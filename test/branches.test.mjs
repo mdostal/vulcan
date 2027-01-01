@@ -311,6 +311,7 @@ test('applyVerdicts deletes only on a proof that checks out, after a backup tag 
   const r = applyVerdicts({
     verdicts: [
       verdict('landed-elsewhere', sha('b'), { kind: 'lines-on-main' }),
+      verdict('landed-elsewhere', sha('b'), { kind: 'contained' }),
       verdict('pant-12-old-work', sha('a'), { kind: 'lines-on-main' }),
       verdict('pant-12-old-work', sha('a'), { kind: 'contained' }),
       verdict('pant-12-old-work', sha('a'), { kind: 'looks-fine' }),
@@ -336,6 +337,7 @@ test('applyVerdicts deletes only on a proof that checks out, after a backup tag 
   assert.match(why.join('\n'), /moved since the review/);
   assert.match(why.join('\n'), /pr-open/);
   assert.match(why.join('\n'), /verdict is keep/);
+  assert.match(why.join('\n'), /kept landed-elsewhere: no such branch on GitHub/);
   const logged = fs
     .readFileSync(log, 'utf8')
     .trim()
