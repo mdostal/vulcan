@@ -1,6 +1,6 @@
 # vulcan reap
 
-Clean up after merges: the worktrees and local branches on this machine, and with `--remote` the branches on GitHub.
+Clean up after merges: the worktrees and local branches on this machine, and with `--remote` the branches on GitHub. Branches that never got a pull request are for [`vulcan branches`](branches.md).
 
 It reports by default and changes nothing. With `--apply` it removes what the report lists.
 

@@ -1,0 +1,19 @@
+# vulcan branches, run by a local systemd user timer (PANT-4965). Lists the
+# branches with no pull request on one ticket per repo and names each on its
+# own ticket. Install: see docs/commands/branches.md#schedule.
+#
+# Reads ~/.config/vulcan/fleet.env:
+#   VULCAN_BIN=/path/to/vulcan/bin/vulcan.mjs
+#   VULCAN_PANTHEON_HOME=/path/to/pantheon-home
+#   VULCAN_BRANCHES_ARGS=--file-tickets --note-tickets --workspace <name>
+[Unit]
+Description=vulcan branches: never-merged branches onto tickets (deletes nothing)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/vulcan/fleet.env
+# Never add --apply here: branches are deleted only on a reviewer's verdict.
+ExecStart=/bin/sh -c 'exec node "$VULCAN_BIN" branches --pantheon-home "$VULCAN_PANTHEON_HOME" $VULCAN_BRANCHES_ARGS'
+Nice=10
