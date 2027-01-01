@@ -1545,7 +1545,8 @@ test('provision(): setup-vision writes the exact expected YAML shape into the ta
         says_what_it_is: 'unknown'
       },
       local_names: {
-        name: 'newrepo'
+        name: 'newrepo',
+        tailnet: 'identity'
       }
     });
   } finally {

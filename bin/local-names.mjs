@@ -5,6 +5,7 @@
 //   local-names front-door   run the front door in the foreground (one per user)
 //   local-names list         the running apps and the address to open each one
 //   local-names prune        remove entries whose process is gone
+//   local-names tailnet      private names on your tailnet: switches and check
 //
 // LOCAL_NAMES_DIR overrides the per-user folder; LOCAL_NAMES_PORT the shared port.
 import {
@@ -20,6 +21,7 @@ import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { ensureFrontDoor } from '../lib/local-names/app.mjs';
 import { control } from '../lib/local-names/control.mjs';
+import { tailnetCommand } from './local-names-tailnet.mjs';
 
 if (realpathSync(process.argv[1]) === fileURLToPath(import.meta.url))
   await localNames(process.argv.slice(2));
@@ -86,9 +88,12 @@ export async function localNames([cmd = 'list', ...rest]) {
       console.log(removed.length ? `removed: ${removed.join(', ')}` : 'nothing to remove');
       break;
     }
+    case 'tailnet':
+      await tailnetCommand(rest);
+      break;
     default:
       console.error(
-        'usage: local-names front-door [start|stop|status] | list [--json] [--health] | prune'
+        'usage: local-names front-door [start|stop|status] | list [--json] [--health] | prune | tailnet ...'
       );
       process.exit(2);
   }

@@ -1,0 +1,10 @@
+id: tn-06-live-proof
+epic: vulcan-tailnet-names
+ticket: PANT-4813
+title: Proof on the owner's tailnet
+status: planned
+depends_on: [tn-04-sosia]
+owner_step: "HTTPS certificates on the tailnet; access rules only if the policy blocks a person's own devices"
+acceptance_criteria:
+  - "From another of the owner's devices each app opens at its https name; from a phone off the tailnet it does not"
+  - "`vulcan local-names tailnet check` passes on that computer"

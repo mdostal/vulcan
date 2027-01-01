@@ -1,0 +1,9 @@
+id: tn-03-provision-checkup
+epic: vulcan-tailnet-names
+ticket: PANT-4810
+title: New products get tailnet names from day one, old ones are reported
+status: in_review
+depends_on: [tn-01-shared-piece]
+acceptance_criteria:
+  - "The provisioned server opts in and follows the same proof rule; the profile block says how the app knows its user"
+  - "The check-up reports a product that has a local name and says nothing about tailnet names; advisory, like the other local-names findings"
