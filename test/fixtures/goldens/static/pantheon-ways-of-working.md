@@ -40,6 +40,7 @@ Every piece of work across every Pantheon and product repo runs the complete Hiv
 - Branch from the repo's working branch (`dev` unless the repo's own docs say `development` or `develop`) as `<ticket-id>-<short-slug>`, push immediately, commit and push as you go.
 - Update with `git merge origin/<working-branch>` — **never rebase, never force-push**.
 - Target PRs to the working branch (`dev` / `development`). Releases promote the working branch → `main` via a release PR; only that release candidate runs the full suite.
+- **Clean up after the merge:** remove your worktree and its local branch as soon as its PR is merged or closed. `vulcan reap` deletes merged branches on GitHub, so never add new work to one: start a new branch.
 - Use real git identities and ticket-referenced commit messages; never placeholder authors (`x@x`, `t@t`).
 
 ## 6. Pantheon systems & autonomous execution

@@ -6,6 +6,13 @@ All notable changes to Vulcan are documented in this file.
 
 ### Added
 
+- **`vulcan reap --apply` and `vulcan reap --remote` (PANT-4930).** `--apply` removes merged
+  worktrees and local branches, each checked again just before it goes. `--remote` does the same for
+  branches on GitHub across the fleet: only the exact head of a merged pull request, or a branch
+  whose commits are all in the main line, and only while it still points at the commit that was
+  checked. Every removal is logged first, with the command that undoes it. Both only report without
+  `--apply`. The rule files now say who cleans up after a merge. See `docs/commands/reap.md`.
+
 - **A private address on your tailnet for each app (PANT-4789).** With Tailscale, an app on the
   local-names list can also open at its own private HTTPS name on your other devices. Off by
   default, with a switch per app and one for all (`vulcan local-names tailnet`, or the page at
@@ -19,6 +26,8 @@ All notable changes to Vulcan are documented in this file.
 
 ### Fixed
 
+- An owner settings file that also holds the release scheduler's `places.release_schedule` is
+  accepted. Before, every command that reads settings refused it.
 - Docs site: tab links, the repository name and the footer line now meet 4.5:1, and the docs follow
   the reader's dark setting.
 - `scripts/known-outputs.mjs` finds every past version of the rule file on any branch. On `main` it
