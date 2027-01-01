@@ -25,14 +25,14 @@ Every branch on GitHub whose tip commit is older than `--min-days` (default 7) a
 
 Each listed branch shows:
 
-| Column | Meaning |
-|---|---|
-| Ticket | The ticket its name carries: `pant-123-fix` is `PANT-123`. |
-| Last commit | The tip commit's date. |
-| Commits ahead | Commits on the branch that the main line does not have. |
-| Files, lines | What the branch changes, counted from where it left the main line. |
-| On main line | The share of its added lines that the main line already has. Lines shorter than 4 characters or with no letter or digit (`}`, `);`) are not counted. 100% with no commits ahead means every commit is already on the main line. |
-| State | Why `reap --remote` kept it: `no-pr`, `closed-unmerged`, `moved-since-merge`, `base-gone`, ... |
+| Column        | Meaning                                                                                                                                                                                                                         |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ticket        | The ticket its name carries: `pant-123-fix` is `PANT-123`.                                                                                                                                                                      |
+| Last commit   | The tip commit's date.                                                                                                                                                                                                          |
+| Commits ahead | Commits on the branch that the main line does not have.                                                                                                                                                                         |
+| Files, lines  | What the branch changes, counted from where it left the main line.                                                                                                                                                              |
+| On main line  | The share of its added lines that the main line already has. Lines shorter than 4 characters or with no letter or digit (`}`, `);`) are not counted. 100% with no commits ahead means every commit is already on the main line. |
+| State         | Why `reap --remote` kept it: `no-pr`, `closed-unmerged`, `moved-since-merge`, `base-gone`, ...                                                                                                                                  |
 
 The main line is the repo's working branch from the registry, else `dev`, else the default branch. Up to 60 changed files per branch are read to measure the share; the rest are counted as unread. Branches younger than `--min-days` are kept in the JSON as `recent`, unmeasured.
 
@@ -53,11 +53,11 @@ Nobody deletes unread work. `--apply` deletes only branches named in the verdict
 ```yaml
 - repo: owner/repo
   branch: old-work
-  sha: 0123456789abcdef0123456789abcdef01234567   # the full commit the reviewer read
+  sha: 0123456789abcdef0123456789abcdef01234567 # the full commit the reviewer read
   verdict: delete
   reviewer: reviewer-name
   proof:
-    kind: contained      # or lines-on-main, or merged-pr with pr: <number>
+    kind: contained # or lines-on-main, or merged-pr with pr: <number>
 ```
 
 For each verdict, Vulcan reads the repo again and keeps the branch, with the reason in the log, unless all of these hold:
