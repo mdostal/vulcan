@@ -46,6 +46,7 @@ import { maintain, formatMaintainReport } from '../lib/maintain.mjs';
 import { resolveWorkingBranch, wireWaysOfWorking } from '../lib/ways-of-working.mjs';
 import { removeWorkflowsPr, reportWorkflows, formatWorkflowsReport } from '../lib/workflows.mjs';
 import {
+  baselineGodsYamlPath,
   resolveBaselineRepos,
   runFleetBaseline,
   formatFleetReport
@@ -443,7 +444,7 @@ Usage:
                    prints a draft install-test record (templates/install-test/record.yaml) from
                    that evidence; steps no action checked stay empty for the tester.
   vulcan reap      [--code-root <dir>] [--scratch-root <dir>] [--apply] [--json] [--log <file>]
-                   [--grace-days N] [--scratch-days N] [--cache-days N]
+                   [--keep <branch,..>] [--grace-days N] [--scratch-days N] [--cache-days N]
                    lists the linked worktrees and local branches under <code-root> whose PR is
                    merged (or closed for --grace-days, default 7) or whose commits are all in the
                    main line, with nothing unpushed, no tracked changes and nothing using them, and
@@ -452,6 +453,7 @@ Usage:
                    scratch. Exit 1 when the code root's filesystem is at or above 85%.
   vulcan reap --remote [--repos <a/b,c/d>] [--apply [--fleet-wide]] [--json] [--log <file>]
                    [--keep <branch,..>] [--merged-days N] [--audit-only <a/b,..>] [--exclude <a/b,..>]
+                   [--no-registry]
                    the same for branches on GitHub, over the fleet of \`vulcan fleet\`. Deletes only
                    the exact head of a merged PR, or a branch whose commits are all in the main
                    line; --log holds the command that restores each one.
@@ -937,6 +939,16 @@ async function main() {
     }
     case 'reap': {
       const apply = flags.has('--apply');
+      // A flag of the other mode, or a typo, must not be dropped from a command that deletes.
+      const known = flags.has('--remote')
+        ? '--remote --apply --json --log --keep --repos --fleet-wide --merged-days --gods-yaml --pantheon-home --no-registry --no-multica --profile --audit-only --exclude'
+        : '--apply --json --log --keep --code-root --scratch-root --grace-days --scratch-days --cache-days';
+      const stray = [...pos, ...[...flags].filter((f) => !known.split(' ').includes(f))];
+      if (stray.length) {
+        die(`reap${flags.has('--remote') ? ' --remote' : ''} does not take ${stray.join(' ')}`);
+        break;
+      }
+      const keep = flagVals('--keep').flatMap((v) => v.split(',').map((k) => k.trim()));
       const stamp = new Date().toISOString().replace(/[:.]/g, '-');
       const logPath =
         flagVal('--log') ||
@@ -956,6 +968,18 @@ async function main() {
         if (apply && flagVal('--repos') === undefined && !flags.has('--fleet-wide')) {
           die(
             'reap --remote --apply needs --repos <a/b,c/d>, or --fleet-wide for every managed repo'
+          );
+          break;
+        }
+        // The registry is what marks a repo audit-only: without it, every named repo looks managed.
+        const registry = baselineGodsYamlPath({
+          godsYaml: flagVal('--gods-yaml'),
+          pantheonHome: pantheonHomeFlag() || null,
+          codeRoot: paths().codeRoot
+        });
+        if (apply && !flags.has('--no-registry') && !fs.existsSync(registry)) {
+          die(
+            `reap --remote --apply found no registry at ${registry}; pass --gods-yaml, or --no-registry to treat every --repos entry as yours to change`
           );
           break;
         }
@@ -980,7 +1004,7 @@ async function main() {
         const remote = planRemoteReap({
           repos,
           mergedHours: mergedDays === undefined ? undefined : mergedDays * 24,
-          keep: flagVals('--keep').flatMap((v) => v.split(',').map((k) => k.trim()))
+          keep
         });
         if (apply) applyRemoteReap(remote, { logPath });
         if (flags.has('--json')) out(remote);
@@ -994,7 +1018,8 @@ async function main() {
         graceDays: days('--grace-days'),
         scratchDays: days('--scratch-days'),
         cacheDays: days('--cache-days'),
-        alertPercent: REAP_DEFAULTS.alertPercent
+        alertPercent: REAP_DEFAULTS.alertPercent,
+        keep
       });
       if (apply) applyReap(plan, { logPath });
       if (flags.has('--json')) out(plan);

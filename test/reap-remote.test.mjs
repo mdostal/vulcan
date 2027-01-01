@@ -16,7 +16,7 @@ const json = (rows) => ({
 });
 
 /** A fake GitHub: answers the calls reap --remote makes and really deletes from its own branch list. */
-function github({ branches, pulls = [], repo = {}, pages = null, contained = {} }) {
+function github({ branches, pulls = [], repo = {}, pages = null, contained = {}, upstream = [] }) {
   const gh = { branches: new Map(Object.entries(branches)), pulls, calls: [], fail: null };
   gh.run = (cmd, args, opts = {}) => {
     gh.calls.push(args);
@@ -32,6 +32,11 @@ function github({ branches, pulls = [], repo = {}, pages = null, contained = {} 
         [...gh.branches].map(([name, s]) => ({ name, sha: s, protected: name === 'prot' }))
       );
     }
+    if (url.includes('/activity?')) {
+      const at = contained[decodeURIComponent(/ref=([^&]*)/.exec(url)[1]).slice(11)];
+      return { code: 0, stdout: `${at}\n`, stderr: '' };
+    }
+    if (url.startsWith('repos/up/stream/pulls?')) return json(upstream);
     if (url.includes('/pulls?')) {
       const open = url.includes('state=open');
       return json(gh.pulls.filter((p) => !open || p.state === 'open'));
@@ -46,7 +51,7 @@ function github({ branches, pulls = [], repo = {}, pages = null, contained = {} 
         const c = contained[name];
         ref[`c${k.slice(1)}`] = {
           aheadBy: c ? 0 : 3,
-          headTarget: { oid: gh.branches.get(name), committedDate: c || '2026-01-01T00:00:00Z' }
+          headTarget: { oid: gh.branches.get(name) }
         };
       }
       return { code: 0, stdout: JSON.stringify({ data: { repository: { ref } } }), stderr: '' };
@@ -145,6 +150,51 @@ test('only the exact head of a merged PR, or a contained branch, is deletable', 
   assert.match(formatRemoteReap(p), /nothing deleted[\s\S]*17 branches, 2 to delete/);
 });
 
+test('branches that outlive a merge are kept by name, by pattern and by use', () => {
+  const names = [
+    'Production',
+    'next',
+    'release/1.x',
+    '2.4.x',
+    'keep/this',
+    'hub',
+    'release/fix-login'
+  ];
+  const gh = github({
+    branches: { dev: a, ...Object.fromEntries(names.map((x) => [x, a])) },
+    pulls: [
+      ...names.map((x) => pr(x, a)),
+      pr('p1', b, { base: 'hub' }),
+      pr('p2', b, { base: 'hub' })
+    ]
+  });
+  const p = plan(gh, { keep: ['keep/*'] });
+  const gone = p.repos[0].branches.filter((x) => x.action === 'remove').map((x) => x.name);
+  assert.deepEqual(gone, ['release/fix-login']);
+  assert.equal(p.repos[0].branches.find((x) => x.name === 'hub').reason, 'integration');
+});
+
+test('work merged into a parent after the parent itself was merged is kept', () => {
+  const gh = github({
+    branches: { dev: a, child: b },
+    pulls: [pr('parent', a), pr('child', b, { base: 'parent', mergedAt: '2027-01-05T00:00:00Z' })]
+  });
+  assert.equal(plan(gh).repos[0].branches[1].reason, 'base-gone');
+});
+
+test("a fork's branch with an open PR in the parent repo is kept, at plan and at apply", () => {
+  const repo = { parent: 'up/stream', source: 'up/stream' };
+  const upstream = [pr('x', a, { state: 'open', merged: false, base: 'main' })];
+  const gh = github({ branches: { dev: a, x: a }, pulls: [pr('x', a)], repo, upstream });
+  assert.equal(plan(gh).repos[0].branches[1].reason, 'pr-open');
+  const late = upstream.splice(0);
+  const p = plan(gh);
+  assert.equal(p.totals.remove, 1);
+  upstream.push(...late);
+  applyRemoteReap(p, { run: gh.run, logPath: logFile() });
+  assert.equal(gh.branches.size, 2);
+});
+
 test('apply deletes, and logs the way back before it does', () => {
   const gh = github({ branches: { dev: a, x: a, y: b, z: a }, pulls: [pr('x', a), pr('y', b)] });
   const logPath = logFile();
@@ -208,12 +258,23 @@ test('audit-only, excluded, archived and read-only repos are never changed', () 
   }
 });
 
-test('the command refuses --remote --apply without a repo list', () => {
-  const r = spawnSync(
-    process.execPath,
-    [path.resolve(import.meta.dirname, '../bin/vulcan.mjs'), 'reap', '--remote', '--apply'],
-    { encoding: 'utf8', env: { PATH: '/nonexistent', HOME: os.tmpdir() } }
-  );
-  assert.notEqual(r.status, 0);
-  assert.match(r.stderr, /needs --repos/);
+test('the command refuses what it would otherwise misread', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-reap-cli-'));
+  const cases = [
+    [['--remote', '--apply'], /needs --repos/],
+    [['--remote', '--apply', '--repos', 'a/b'], /no registry/],
+    [['--apply', '--repos', 'a/b'], /does not take --repos/],
+    [['--apply', '--dry-run'], /does not take --dry-run/],
+    [['--apply', '--help'], /does not take --help/],
+    [['--remote', '--grace-days', '3'], /does not take --grace-days/]
+  ];
+  for (const [args, message] of cases) {
+    const r = spawnSync(
+      process.execPath,
+      [path.resolve(import.meta.dirname, '../bin/vulcan.mjs'), 'reap', ...args],
+      { encoding: 'utf8', env: { PATH: '/nonexistent', HOME: home, VULCAN_CODE_ROOT: home } }
+    );
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, message);
+  }
 });

@@ -159,11 +159,16 @@ test('a PR head that is not fetched locally is kept (cannot prove HEAD is pushed
   assert.equal(byPath(f.plan(), wt.path).reason, 'pr-head-not-local');
 });
 
-test('tracked changes are kept; untracked files alone do not block', () => {
+test('tracked changes and untracked files are kept', () => {
   const f = fixture();
   const wt = f.worktree('feat-e');
   f.prs['feat-e'] = [f.merged(wt.head)];
-  fs.writeFileSync(path.join(wt.path, 'scratch.log'), 'untracked\n');
+  const note = path.join(wt.path, 'notes.md');
+  fs.writeFileSync(note, 'untracked\n');
+  // A user's own setting must not hide them.
+  git(f.repo, 'config', 'status.showUntrackedFiles', 'no');
+  assert.equal(byPath(f.plan(), wt.path).reason, 'untracked-files');
+  fs.rmSync(note);
   assert.equal(byPath(f.plan(), wt.path).action, 'remove');
   fs.appendFileSync(path.join(wt.path, 'feat-e.txt'), 'edit\n');
   const item = byPath(f.plan(), wt.path);
@@ -188,15 +193,63 @@ test('a branch with no upstream is matched by its own name on origin', () => {
   assert.equal(byPath(f.plan(), wt.path).action, 'remove');
 });
 
-test('a worktree holding an ignored .env file is kept', () => {
+test('ignored files that no build makes again keep the worktree', () => {
   const f = fixture();
   const wt = f.worktree('feat-env');
   f.prs['feat-env'] = [f.merged(wt.head)];
-  fs.appendFileSync(path.join(f.repo, '.git', 'info', 'exclude'), '.env*\n');
-  fs.writeFileSync(path.join(wt.path, '.env.example'), '');
+  fs.appendFileSync(path.join(f.repo, '.git', 'info', 'exclude'), 'node_modules\n.env*\nsecrets\n');
+  const put = (file) => {
+    const to = path.join(wt.path, file);
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    fs.writeFileSync(to, 'x');
+    return to;
+  };
+  put('node_modules/a/index.js');
   assert.equal(byPath(f.plan(), wt.path).action, 'remove');
-  fs.writeFileSync(path.join(wt.path, '.env.local'), '');
-  assert.equal(byPath(f.plan(), wt.path).reason, 'env-file');
+  for (const file of ['.env.local', 'secrets/prod.pem']) {
+    const at = put(file);
+    assert.equal(byPath(f.plan(), wt.path).reason, 'ignored-files', file);
+    fs.rmSync(path.join(wt.path, file.split('/')[0]), { recursive: true });
+    assert.ok(!fs.existsSync(at));
+  }
+});
+
+test('edits hidden from git status keep the worktree', () => {
+  const f = fixture();
+  const wt = f.worktree('feat-hid');
+  f.prs['feat-hid'] = [f.merged(wt.head)];
+  git(wt.path, 'update-index', '--skip-worktree', 'README.md');
+  assert.equal(byPath(f.plan(), wt.path).reason, 'hidden-edits');
+});
+
+test('a locked worktree, and one with another worktree inside it, are kept', () => {
+  const f = fixture();
+  const outer = f.worktree('outer');
+  const locked = f.worktree('locked');
+  f.prs.outer = [f.merged(outer.head)];
+  f.prs.locked = [f.merged(locked.head)];
+  fs.appendFileSync(path.join(f.repo, '.git', 'info', 'exclude'), 'build\n');
+  git(f.repo, 'worktree', 'add', '-q', '-b', 'inner', path.join(outer.path, 'build', 'in'), 'dev');
+  git(f.repo, 'worktree', 'lock', locked.path);
+  const p = f.plan();
+  assert.equal(byPath(p, outer.path).reason, 'holds-worktree');
+  assert.equal(byPath(p, locked.path).reason, 'locked');
+});
+
+test('a process is found through a symlinked worktree folder', () => {
+  const f = fixture();
+  const wt = f.worktree('feat-ln');
+  f.prs['feat-ln'] = [f.merged(wt.head)];
+  const at = path.join(f.codeRoot, 'worktrees');
+  const moved = path.join(f.codeRoot, 'bigger-disk');
+  const p = f.plan();
+  fs.renameSync(at, moved);
+  fs.symlinkSync(moved, at);
+  const cwds = [path.join(moved, 'widget', 'feat-ln')];
+  const busy = { processCwds: { ...free, cwds } };
+  assert.equal(byPath(f.plan(busy), wt.path).reason, 'in-use');
+  apply(f, p, busy);
+  assert.ok(fs.existsSync(path.join(wt.path, 'README.md')));
 });
 
 test('a worktree outside the code and scratch roots is never removed', () => {
@@ -211,12 +264,19 @@ test('no PR but every commit in the main line: a branch goes, a worktree only on
   const f = fixture();
   git(f.repo, 'update-ref', 'refs/remotes/origin/dev', 'dev');
   git(f.repo, 'branch', 'spare', 'dev');
+  git(f.repo, 'branch', 'just-cut', 'dev');
+  git(f.repo, 'symbolic-ref', 'refs/heads/alias', 'refs/heads/dev');
+  const reflog = path.join(f.repo, '.git', 'logs', 'refs', 'heads', 'spare');
+  const made = Math.floor((NOW - 10 * DAY) / 1000);
+  fs.writeFileSync(reflog, fs.readFileSync(reflog, 'utf8').replace(/> \d+ /, `> ${made} `));
   const wt = path.join(f.codeRoot, 'worktrees', 'widget', 'started');
   git(f.repo, 'worktree', 'add', '-q', '-b', 'started', wt, 'dev');
   const own = f.worktree('own-work');
   age(wt, 1);
   let p = f.plan();
   assert.equal(p.branches.find((b) => b.branch === 'spare').reason, 'contained');
+  assert.equal(p.branches.find((b) => b.branch === 'just-cut').reason, 'recent');
+  assert.ok(!p.branches.some((b) => b.branch === 'alias'), 'a symbolic ref is never listed');
   assert.equal(byPath(p, wt).reason, 'recent');
   assert.equal(byPath(p, own.path).reason, 'no-pr');
   age(wt, 10);
@@ -230,6 +290,7 @@ const apply = (f, plan, extra = {}) =>
     run: f.run,
     now: NOW,
     processCwds: free,
+    systemdUnits: { units: [], method: 'systemctl' },
     logPath: path.join(f.root, 'log', 'reap.jsonl'),
     ...extra
   });
@@ -290,6 +351,29 @@ test('apply checks again: changes after the plan keep the worktree and the branc
   assert.deepEqual({ ...p.applied, log: null }, { worktrees: 0, branches: 0, kept: 6, log: null });
   for (const n of names) assert.ok(has(f, n), n);
   for (const n of names.filter((x) => x !== 'moved')) assert.ok(fs.existsSync(wt[n].path), n);
+});
+
+test('a branch in the middle of a rebase is not deleted', () => {
+  const f = fixture();
+  const wt = f.worktree('rebasing');
+  f.prs.rebasing = [f.merged(wt.head)];
+  git(wt.path, 'config', 'sequence.editor', 'sed -i.bak 1s/pick/edit/');
+  git(wt.path, 'rebase', '-q', '-i', 'HEAD~1');
+  apply(f, f.plan());
+  assert.ok(has(f, 'rebasing'));
+});
+
+test('with processes it cannot read, apply takes only worktrees idle for a day', () => {
+  const f = fixture();
+  const wt = f.worktree('feat-part');
+  f.prs['feat-part'] = [f.merged(wt.head)];
+  const partial = { processCwds: { ...free, unreadable: 3 } };
+  age(wt.path, 0);
+  apply(f, f.plan(), partial);
+  assert.ok(fs.existsSync(wt.path));
+  age(wt.path, 2);
+  apply(f, f.plan(), partial);
+  assert.ok(!fs.existsSync(wt.path));
 });
 
 test('apply removes nothing when it cannot see which processes run', () => {
@@ -358,13 +442,13 @@ test('open PRs are kept; closed PRs are kept through the grace period', () => {
   assert.equal(byPath(p, noPr.path).reason, 'no-pr');
 });
 
-test('a worktree whose directory is gone is planned for git worktree prune', () => {
+test('a worktree whose directory is gone is reported, never pruned', () => {
   const f = fixture();
   const wt = f.worktree('feat-gone');
   fs.rmSync(wt.path, { recursive: true, force: true });
   const item = byPath(f.plan(), wt.path);
-  assert.equal(item.action, 'remove');
-  assert.equal(item.reason, 'prunable');
+  assert.equal(item.action, 'keep');
+  assert.equal(item.reason, 'missing');
 });
 
 test('reap is report-only: running it twice changes nothing and gives the same plan', () => {
