@@ -102,6 +102,14 @@
       {
         "set": "ours",
         "sha256": "ead3c22f70ac58ae2cb20cea4767d2642f68ec63e2dce10a12f4f588d895cf00"
+      },
+      {
+        "set": "ours",
+        "sha256": "b00eb7f7cc9e0a3b84c18de3bc8535e31da433ffb067d75ee01124be362ed719"
+      },
+      {
+        "set": "plain",
+        "sha256": "0b3e45d73158a72a931bdc99e76d052138393d867fb425d7dff176a1ff97ea2b"
       }
     ],
     "pointer": [
