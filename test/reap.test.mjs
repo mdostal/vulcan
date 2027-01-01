@@ -539,7 +539,12 @@ test('scratch: a task dir is removable only when old and every checkout in it ha
   fs.writeFileSync(path.join(plain, 'out.bin'), 'x');
   age(plain, 10);
 
+  const spare = mkTask('t-spare', 'task-spare');
+  git(spare.clone, 'update-ref', 'refs/remotes/origin/dev', spare.head);
+  age(spare.task, 10);
+
   const p = f.plan();
+  assert.equal(byPath(p, spare.task).action, 'remove');
   assert.equal(byPath(p, done.task).action, 'remove');
   assert.deepEqual(byPath(p, done.task).commands, [['rm', '-rf', done.task]]);
   assert.equal(byPath(p, dirty.task).reason, 'tracked-changes');

@@ -290,3 +290,22 @@ test('a deferred repo asked for by name keeps its audit-only mode', () => {
   const [r] = resolveFleetRepos({ repos: 'acme/client', godsYaml: file, codeRoot: '/nonexistent' });
   assert.equal(r.fleet, 'audit-only');
 });
+
+test('a deferred row never hides an audit-only row for the same repo', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vulcan-reap-reg-'));
+  const file = path.join(dir, 'pantheon.gods.yaml');
+  const mode = () =>
+    resolveFleetRepos({ repos: 'acme/client', godsYaml: file, codeRoot: dir })[0].fleet;
+  const deferred = '  - {name: x, repo: acme/client, phase: deferred}\n';
+  fs.writeFileSync(
+    file,
+    `gods:\n${deferred}  - {name: y, repo: acme/client, phase: building, fleet: audit-only}\n`
+  );
+  assert.equal(mode(), 'audit-only');
+  fs.writeFileSync(file, `gods:\n${deferred}`);
+  fs.writeFileSync(
+    path.join(dir, 'pantheon.client-repos.yaml'),
+    'clients:\n  acme:\n    - {name: client, source: acme/client}\n'
+  );
+  assert.equal(mode(), 'audit-only');
+});
