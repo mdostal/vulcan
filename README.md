@@ -79,11 +79,12 @@ vulcan verify    <owner/repo>          # smoke-test buildability: clone→branch
 vulcan maintain  <owner/repo> [--fix]  # branch policy, local verification, gate_steps, workflows + dev->main promotion drift; exit 1 on drift, --fix reapplies
 vulcan workflows [<owner/repo>...]     # classify every .github/workflows file (gate, promotion, deploy, release, other); read-only
 vulcan fleet     [--repos a/b] [--apply] # baseline + maintain for every repo, one row each; report-only by default, --file-tickets turns drift into Multica tickets
-vulcan reap      [--scratch-root <dir>] # report-only: merged worktrees and stale scratch that could be removed
+vulcan reap      [--remote] [--apply]  # merged worktrees and branches, here or on GitHub; reports unless --apply
 vulcan lookalikes [--scratch-root <dir>] # report-only: scripts that look alike across repos, candidates for a shared tool
 ```
 
 The `provision` command ensures:
+
 1. GitHub repo exists.
 2. Default branch is seeded (to allow PRs).
 3. `dev` integration branch is seeded off the default branch.
@@ -190,8 +191,8 @@ settings** (pick a set, walk the layers, review, save one file) and **Repo
 differences**. [docs/settings.md](docs/settings.md#the-settings-screen) walks
 through each one with screenshots in light, dark and phone sizes.
 
-| Settings | Setup review | Repo differences |
-|---|---|---|
+| Settings                                                       | Setup review                                                                     | Repo differences                                                                      |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | ![The Settings page](docs/assets/screens/1-settings-light.png) | ![The setup review before saving](docs/assets/screens/2c-setup-review-light.png) | ![Repo differences, Blocking rows first](docs/assets/screens/3-differences-light.png) |
 
 ```bash
@@ -211,14 +212,14 @@ Vulcan implements the Pantheon `BuilderContract` and can be cleanly swapped with
 
 **Implemented:**
 
-| Method | CLI | Code |
-| --- | --- | --- |
-| `provision(repo)` | `vulcan provision`, `vulcan import` | `lib/provision.mjs` |
-| `verify(repo)` | `vulcan verify` | `lib/provision.mjs` |
-| `status(repo)` | `vulcan status` | `probeState()` in `lib/provision.mjs` |
-| `maintain(repo)` (branch policy, local verification, gate, workflows, promotion audit; see [docs/promotion.md](docs/promotion.md)) | `vulcan maintain` | `lib/maintain.mjs` |
-| `installSkill()` | `vulcan skill install` | `lib/capabilities.mjs` |
-| `addMcp()` | `vulcan mcp add` | `lib/capabilities.mjs` |
+| Method                                                                                                                             | CLI                                 | Code                                  |
+| ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ------------------------------------- |
+| `provision(repo)`                                                                                                                  | `vulcan provision`, `vulcan import` | `lib/provision.mjs`                   |
+| `verify(repo)`                                                                                                                     | `vulcan verify`                     | `lib/provision.mjs`                   |
+| `status(repo)`                                                                                                                     | `vulcan status`                     | `probeState()` in `lib/provision.mjs` |
+| `maintain(repo)` (branch policy, local verification, gate, workflows, promotion audit; see [docs/promotion.md](docs/promotion.md)) | `vulcan maintain`                   | `lib/maintain.mjs`                    |
+| `installSkill()`                                                                                                                   | `vulcan skill install`              | `lib/capabilities.mjs`                |
+| `addMcp()`                                                                                                                         | `vulcan mcp add`                    | `lib/capabilities.mjs`                |
 
 **Planned (not yet implemented), in this order (PANT-899):**
 

@@ -212,6 +212,17 @@ for (const [label, mutate, p] of UNKNOWN_KEY_CASES) {
   });
 }
 
+test('places.release_schedule belongs to the release scheduler: any map passes, anything else does not', () => {
+  const d = ownerDoc();
+  d.places = { ...d.places, release_schedule: { hosts: { box: { hours: 6 } }, repos: { 'a/b': { enabled: true } } } };
+  assert.equal(validateSettings(d, { kind: 'owner' }).ok, true);
+  d.places.release_schedule = 'twice a day';
+  assert.deepEqual(
+    validateSettings(d, { kind: 'owner' }).errors.map((e) => [e.path, e.rule]),
+    [['places.release_schedule', 'not-an-object']]
+  );
+});
+
 for (const key of ['__proto__', 'constructor', 'prototype']) {
   test(`a ${key} key is rejected, nested or top level, and the merge never runs on it (S-51)`, () => {
     const sb = sandbox();

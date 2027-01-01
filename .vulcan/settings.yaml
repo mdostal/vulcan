@@ -110,7 +110,7 @@ test_policy:
         - test/provision.e2e.test.mjs
         - test/provision.test.mjs
     core-maintenance:
-      command: node --test --test-concurrency=2 test/maintain.test.mjs test/fleet-baseline.test.mjs test/fleet-check.test.mjs test/baseline-cli.test.mjs test/promotion.test.mjs test/reap.test.mjs test/lookalikes.test.mjs
+      command: node --test --test-concurrency=2 test/maintain.test.mjs test/fleet-baseline.test.mjs test/fleet-check.test.mjs test/baseline-cli.test.mjs test/promotion.test.mjs test/reap.test.mjs test/reap-remote.test.mjs test/lookalikes.test.mjs
       paths:
         - bin/**
         - lib/cli-args.mjs
@@ -134,6 +134,7 @@ test_policy:
         - lib/product-standard.mjs
         - lib/promotion.mjs
         - lib/provision.mjs
+        - lib/reap-remote.mjs
         - lib/reap.mjs
         - lib/release-manifest.mjs
         - lib/repo-read.mjs
@@ -160,6 +161,7 @@ test_policy:
         - test/lookalikes.test.mjs
         - test/maintain.test.mjs
         - test/promotion.test.mjs
+        - test/reap-remote.test.mjs
         - test/reap.test.mjs
     core-workspace:
       command: node --test --test-concurrency=2 test/workspace.test.mjs test/workspace-cli.test.mjs test/workspace-sync.test.mjs test/multica-workspace.test.mjs test/multica-profile-cli.test.mjs test/code-root.test.mjs
@@ -526,6 +528,7 @@ test_policy:
         - lib/product-standard.mjs
         - lib/project-checklist.mjs
         - lib/provision.mjs
+        - lib/reap-remote.mjs
         - lib/reap.mjs
         - lib/repo-read.mjs
         - lib/rule-file.mjs
