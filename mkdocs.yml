@@ -77,6 +77,7 @@ nav:
       - fleet: commands/fleet.md
       - agents: commands/agents.md
       - reap: commands/reap.md
+      - branches: commands/branches.md
       - lookalikes: commands/lookalikes.md
       - skill: commands/skill.md
       - mcp: commands/mcp.md

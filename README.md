@@ -80,6 +80,7 @@ vulcan maintain  <owner/repo> [--fix]  # branch policy, local verification, gate
 vulcan workflows [<owner/repo>...]     # classify every .github/workflows file (gate, promotion, deploy, release, other); read-only
 vulcan fleet     [--repos a/b] [--apply] # baseline + maintain for every repo, one row each; report-only by default, --file-tickets turns drift into Multica tickets
 vulcan reap      [--remote] [--apply]  # merged worktrees and branches, here or on GitHub; reports unless --apply
+vulcan branches  [--file-tickets] [--note-tickets] # never-merged branches: size, ticket, share on the main line; deletes only on a checked verdict
 vulcan lookalikes [--scratch-root <dir>] # report-only: scripts that look alike across repos, candidates for a shared tool
 ```
 

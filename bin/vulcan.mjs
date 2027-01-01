@@ -19,6 +19,7 @@
 //   vulcan settings init [--set ours|plain]  first-run walk over the 16 layers, one atomic write
 //   vulcan settings differences [owner/repo ...]  each repo's merged override vs the owner settings
 //   vulcan reap [--remote]          report merged worktrees and branches (--apply removes them)
+//   vulcan branches                 list never-merged branches; tickets; delete only on checked verdicts
 //   vulcan lookalikes               report scripts that look alike across repos and scratch (report-only)
 //   vulcan installed [owner/repo..] each product against the seven "installed" points, by evidence
 //   vulcan app install|start|stop|update|record <product>  a product on this computer, from its releases
@@ -76,6 +77,14 @@ import { GOD_PHASES, GOD_SHAPES } from '../lib/gods-yaml.mjs';
 import { runAgentsProvision } from '../lib/agent-provision.mjs';
 import { planReap, applyReap, formatReapReport, DEFAULTS as REAP_DEFAULTS } from '../lib/reap.mjs';
 import { planRemoteReap, applyRemoteReap, formatRemoteReap } from '../lib/reap-remote.mjs';
+import {
+  planBranches,
+  fileBranchTickets,
+  noteOwnTickets,
+  readVerdicts,
+  applyVerdicts,
+  formatBranches
+} from '../lib/branches.mjs';
 import { planLookalikes, formatLookalikes } from '../lib/lookalikes.mjs';
 import {
   runInstalledCheck,
@@ -457,6 +466,16 @@ Usage:
                    the same for branches on GitHub, over the fleet of \`vulcan fleet\`. Deletes only
                    the exact head of a merged PR, or a branch whose commits are all in the main
                    line; --log holds the command that restores each one.
+  vulcan branches  [--repos <a/b,c/d>] [--min-days N] [--keep <branch,..>] [--json]
+                   [--file-tickets [--workspace <name>] [--project <id>] [--ticket-status backlog|todo]]
+                   [--note-tickets [--note-days N]] [--apply --verdicts <file> [--log <file>]]
+                   [--audit-only <a/b,..>] [--exclude <a/b,..>] [--no-registry]
+                   every branch on GitHub older than --min-days (default 7) with no open pull
+                   request, over the fleet of \`vulcan fleet\`: size, ticket, and the share of its
+                   added lines the main line already has. --file-tickets keeps one Multica ticket
+                   per repo with that list; --note-tickets names each ticket-named branch on its
+                   own ticket once. --apply deletes only the branches in --verdicts whose proof
+                   checks out again, after an archive/<branch> tag is read back; never on its own.
   vulcan lookalikes [--code-root <dir>] [--scratch-root <dir>] [--json] [--top N] [--min-places N]
                    [--exclude <a/b,c/d>]
                    REPORT-ONLY: groups scripts that look alike across the repos under <code-root> and
@@ -1040,6 +1059,124 @@ async function main() {
       if (flags.has('--json')) out(plan);
       else console.log(formatReapReport(plan));
       if (plan.alert) process.exitCode = 1;
+      break;
+    }
+    case 'branches': {
+      const known =
+        '--repos --min-days --keep --json --file-tickets --workspace --project --ticket-status --note-tickets --note-days --apply --verdicts --log --gods-yaml --pantheon-home --no-registry --no-multica --profile --audit-only --exclude';
+      const stray = [...pos, ...[...flags].filter((f) => !known.split(' ').includes(f))];
+      const valued = [...flags].find((f) => !VALUE_FLAGS.has(f) && flagVal(f) !== undefined);
+      if (valued) {
+        die(`${valued} takes no value: pass it, or leave it out`);
+        break;
+      }
+      if (stray.length) {
+        die(`branches does not take ${stray.join(' ')}`);
+        break;
+      }
+      const apply = flags.has('--apply');
+      if (apply !== (flagVal('--verdicts') !== undefined)) {
+        die('--apply and --verdicts <file> go together: branches are deleted only on a verdict');
+        break;
+      }
+      if (flags.has('--no-registry') && flagVal('--repos') === undefined) {
+        die('--no-registry needs --repos');
+        break;
+      }
+      const days = (flag) => {
+        const v = flagVal(flag);
+        if (v === undefined) return undefined;
+        const n = Number(v);
+        if (!Number.isFinite(n) || n < 0) die(`${flag} must be a number of days, got: ${v}`);
+        return n;
+      };
+      const ticketStatus = flagVal('--ticket-status') || 'backlog';
+      if (!['backlog', 'todo'].includes(ticketStatus)) {
+        die(`--ticket-status must be backlog or todo, got: ${ticketStatus}`);
+        break;
+      }
+      let verdicts;
+      if (apply) {
+        try {
+          verdicts = readVerdicts(flagVal('--verdicts'));
+        } catch (e) {
+          die(e.message);
+          break;
+        }
+        const registry = baselineGodsYamlPath({
+          godsYaml: flagVal('--gods-yaml'),
+          pantheonHome: pantheonHomeFlag() || null,
+          codeRoot: paths().codeRoot
+        });
+        if (!flags.has('--no-registry') && !fs.existsSync(registry)) {
+          die(
+            `branches --apply found no registry at ${registry}; pass --gods-yaml, or --no-registry with --repos`
+          );
+          break;
+        }
+      }
+      let repos;
+      try {
+        repos = resolveFleetRepos({
+          repos: flagVal('--repos'),
+          godsYaml: flagVal('--gods-yaml'),
+          pantheonHome: pantheonHomeFlag() || null,
+          codeRoot: paths().codeRoot,
+          includeMultica: !flags.has('--no-multica'),
+          multicaProfile: multicaProfile(),
+          auditOnly: flagVals('--audit-only'),
+          exclude: flagVals('--exclude'),
+          run: defaultRun
+        });
+      } catch (e) {
+        die(e.message);
+        break;
+      }
+      const plan = planBranches({
+        repos,
+        minDays: days('--min-days'),
+        keep: flagVals('--keep').flatMap((v) => v.split(',').map((k) => k.trim()))
+      });
+      const profile = multicaProfile();
+      if (flags.has('--file-tickets')) {
+        const ws = resolveWorkspaceId(defaultRun, flagVal('--workspace'), profile);
+        plan.tickets = ws.ok
+          ? fileBranchTickets(defaultRun, plan, {
+              workspaceId: ws.id,
+              profile,
+              projectId: flagVal('--project'),
+              status: ticketStatus
+            })
+          : {
+              ok: false,
+              created: [],
+              updated: [],
+              errors: [{ slug: '*', error: `could not resolve Multica workspace: ${ws.error}` }]
+            };
+      }
+      if (flags.has('--note-tickets')) {
+        plan.notes = noteOwnTickets(defaultRun, plan, { profile, noteDays: days('--note-days') });
+      }
+      if (apply) {
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+        const logPath =
+          flagVal('--log') ||
+          path.join(
+            process.env.VULCAN_HOME || path.join(os.homedir(), '.vulcan'),
+            'branches',
+            `${stamp}.jsonl`
+          );
+        plan.applied = applyVerdicts({ verdicts, repos, logPath });
+      }
+      if (flags.has('--json')) out(plan);
+      else console.log(formatBranches(plan));
+      if (
+        plan.totals.errors ||
+        plan.tickets?.ok === false ||
+        plan.notes?.ok === false ||
+        plan.applied?.failed
+      )
+        process.exitCode = 1;
       break;
     }
     case 'lookalikes': {
