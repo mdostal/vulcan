@@ -4,10 +4,10 @@ title: Offers, decisions file, checkup-history.jsonl, vulcan offer (incl. --all 
 status: planned
 complexity: high
 methodology: classic
-depends_on: [rc-04-checkup-core, rc-06-settings-additions, vs-10-container-fail-closed]
+depends_on: [rc-04-checkup-core, rc-06-settings-additions, vs-10-container-fail-closed, rs-03-write-guard]
 owner_questions: [Q2, Q3, Q9, Q21, Q24]
 gated_on: []
-notes: "Waits for vs-10 merged (not shipped; vs-10 itself needs vs-03 and vs-06). Q2 decides when Vulcan asks again (proposal: not_now after 30 days or a changed evidence_sha; not_needed and keep only on a changed evidence_sha). Q3 decided no: a repo cannot say not_needed for itself. Q21: the --all --defaults command is built here either way; the screen button waits for Q21 in rc-12. Filing itself lands in rc-08; this story records the accepted answer and builds the ticket specs' inputs."
+notes: "Waits for vs-10 merged (not shipped; vs-10 itself needs vs-03 and vs-06). Q2 decides when Vulcan asks again (proposal: not_now after 30 days or a changed evidence_sha; not_needed and keep only on a changed evidence_sha). Q3 decided no: a repo cannot say not_needed for itself. Q21: the --all --defaults command is built here either way; the screen button waits for Q21 in rc-12. Filing itself lands in rc-08; this story records the accepted answer and builds the ticket specs' inputs. Amended 2026-12-29 by epic vulcan-repo-standing: writes also ask mayWrite() from rs-03; rc-08, rc-09 and rc-10 get that dependency through this story. The answer keep is about one piece and is shown as 'Keep this piece', so it is not mixed up with a repo's 'Keep what it has'."
 
 description: |
   Add lib/checkup-offers.mjs and lib/checkup-decisions.mjs (design §3.6). Offers come from
@@ -19,7 +19,10 @@ description: |
   archive_ref, tickets, and per repo the logo picks. Every record is validated on load; an
   invalid or unreadable file means no decisions plus a warning. A separate append-only
   $VULCAN_HOME/checkup-history.jsonl (0600) logs one line per write with no repo free text and
-  no owner reason. Every write path calls vs-10's write guard first. CLI: `vulcan offer <repo>
+  no owner reason. Every write path calls vs-10's write guard first. Every write to the
+  target repo or its tickets also asks mayWrite(repo, action) (rs-03). An answer is saved locally and
+  is allowed for a left-alone repo; what it would start is not. Offers use the repo's merged settings
+  from resolveRepoSettings(), so kept layers (rs-06) count once they exist. CLI: `vulcan offer <repo>
   <piece> --defaults | --choose <option> | --not-now | --not-needed --reason "..." | --keep |
   --change "..." | --rebuild` and `vulcan offer <repo> --all --defaults [--dry]`.
 
@@ -38,6 +41,8 @@ acceptance_criteria:
   - "Given no owner settings file and no VULCAN_SETTINGS_SET, when `vulcan offer owner/x brand --defaults` or `vulcan offer owner/x --all --defaults` runs, then it refuses before the first gh, git or multica call (recording run sees zero calls) and names the paths tried (RC-S-23)"
   - "Given no owner file, when `vulcan offer owner/x --all --defaults --dry` runs, then it prints the ordered list of gaps and the offers labelled 'shipped:ours (no owner file)' and makes no write"
   - "Given scripts/verify, when run, then it passes with test/checkup-offers.test.mjs and test/checkup-decisions.test.mjs included"
+  - "Given a repo with choice leave_alone, or registry mode exclude or audit-only, when `vulcan offer` with --defaults, --choose, --change or --rebuild runs, then it refuses naming the repo and the reason, with zero write calls; --not-now, --not-needed and --keep are saved"
+  - "Given a present piece, when the offer is printed, then the answer keep reads 'Keep this piece'"
 
 steps:
   - id: research

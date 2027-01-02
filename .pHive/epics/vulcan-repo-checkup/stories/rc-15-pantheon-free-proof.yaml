@@ -4,7 +4,7 @@ title: Pantheon-free proof run and user docs
 status: planned
 complexity: medium
 methodology: classic
-depends_on: [rc-08-tickets, rc-10-panel-reader-run-pick, rc-14-screens-judged]
+depends_on: [rc-08-tickets, rc-10-panel-reader-run-pick, rc-14-screens-judged, rs-05-repo-state]
 owner_questions: [Q5, Q6]
 gated_on: []
 notes: "Done-when 7 of the ticket. Q5 decides that plain gets github-issues; Q6 that the panel reader and run work without Pantheon. The manual run uses mdostal/vulcan and two more repos the owner names, plus the real panel run 20261229T040800Z."
@@ -28,6 +28,7 @@ acceptance_criteria:
   - "Given docs/checkup.md and docs/quickstart.md, when read, then they cover running a check-up, the five statuses, offers, tickets and sinks, the panel and the local files, and name no Pantheon-only step as required"
   - "Given the evidence folder, when read, then it holds the manual check output for mdostal/vulcan and two more repos and the panel read of run 20261229T040800Z"
   - "Given scripts/verify, when run, then it passes with test/checkup-plain.e2e.test.mjs included"
+  - "Given the same env, when `vulcan repos choose owner/x leave-alone`, `vulcan repos check` and `vulcan repos` run, then each exits 0, no process named multica is spawned, every fixture repo has a state, and no output line names Pantheon (epic vulcan-repo-standing)"
 
 steps:
   - id: research

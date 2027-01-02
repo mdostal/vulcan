@@ -1,0 +1,97 @@
+id: rs-10-drawings
+epic: vulcan-repo-standing
+title: "Draw switch, setup again and first_save, review them, and add the dated line to ADR 0002"
+status: planned
+complexity: medium
+methodology: classic
+depends_on: []
+owner_questions: []
+gated_on: []
+notes: "The owner sees the drawings; building does not wait for a separate yes (ADR 0002, gate 2). Behaviour is fixed in design D5 and D6 and ui-notes 3 to 6."
+
+description: |
+  Run /plugin-hive:design for the settings screens in the app's look. Save under
+  .pHive/design/settings-again/, each in light and dark at 1200 and 390, with an entry in
+  .pHive/design/index.yaml:
+
+  1. Your set on /settings: normal, undo possible, undo not possible, read-only.
+  2. Switch preview: with weaker layers, nothing weaker. 3. Switch dialog with names of layers and
+  places. 4. Undo dialog when the old file is weaker.
+  5. Setup again: start page, one step, review with changes, review with nothing changed, review
+  after a 412, file not valid.
+  6. first_save as frames at 0, 100, 400, 700 and 1000 ms, and with reduced motion.
+
+  Then /plugin-hive:design-review; fix findings scored 80 or more in the drawings. Judging uses
+  Ariadne or the Q27 fallback.
+
+  Add one dated section to docs/decisions/0002-vulcan-settings-ui.md, "Added 2026-12-29": the owner
+  asked for switching sets, undo and setup again; they live on /settings and /settings/setup; routes
+  POST /settings/preview, /settings/switch, /settings/undo and /settings/setup use the same guards;
+  everything else stays frozen.
+
+  DO NOT: draw /repos (rc-10b does); write code; offer a tick box to move changed layers.
+
+acceptance_criteria:
+  - "Given .pHive/design/index.yaml, when parsed, then a settings-again topic lists every screen and state above in light and dark at 1200 and 390, and every listed file exists"
+  - "Given the switch preview, when read, then gets weaker comes first and is not folded, moved places show old and new value, and the ember button is only in the open preview"
+  - "Given the first_save frames, when read, then the whole takes 1000 ms, layers not chosen stay dashed, Required text is readable at 100 ms in both themes, and the reduced-motion page shows the end state at once"
+  - "Given every text on the drawings, when compared with ui-notes section 7, then the words are the same and none of green, yellow, red, abnormal, import, snapshot or override appears"
+  - "Given the design-review record, when read, then no finding scored 80 or more is open, and it says whether Ariadne ran"
+  - "Given ADR 0002, when read, then its status line is unchanged and a section dated 2026-12-29 names the three functions, the four routes and the owner as the source"
+  - "Given the diff, when checked, then it touches only .pHive/design/, docs/decisions/0002-vulcan-settings-ui.md and the evidence folder"
+  - "Given scripts/verify, when run, then it passes with the tests named in this story included"
+
+steps:
+  - id: research
+    description: "Read ui-notes sections 3 to 7, .pHive/design/app-look/brief.md, motion.yaml first_save, ADR 0002"
+    agent: researcher
+  - id: implement
+    description: "Run /plugin-hive:design per screen; write the index entry; add the ADR section"
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: "Parse index.yaml, check files, themes and widths; compare words with ui-notes section 7; run scripts/verify"
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: "Run /plugin-hive:design-review; Ariadne or the Q27 fallback; show the owner the drawings"
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push to the epic branch
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - .pHive/design/settings-again/
+  - .pHive/design/index.yaml
+  - docs/decisions/0002-vulcan-settings-ui.md
+  - .pHive/epics/vulcan-repo-standing/evidence/
+
+cross_cutting:
+  - concern: documentation
+    action: "ADR 0002 gets the dated section; index.yaml is what rs-11 is checked against."
+
+metric:
+  applies: false
+  justification: "Drawings only."
+
+references:
+  - path: .pHive/brand/motion.yaml
+    lines: "72-79"
+    relevant_excerpt: "first_save: trigger: \"The first setup is saved. Once per settings file, never again after a later save\" duration_ms: 1000 easing: settle does: \"the rack of the review stays in place; the moulds you chose fill one row after the other, then the words Your settings are saved and the button Go to settin"
+  - path: docs/decisions/0002-vulcan-settings-ui.md
+    lines: "42-44"
+    relevant_excerpt: "- **`/settings/setup`**: the first-run walk. Pick a shipped set (\"ours\" or \"plain\"), then one layer per step with our choice filled in, then review and one save. A skipped layer is recorded as `not_chosen`, never as \"no\"."
+  - path: docs/decisions/0002-vulcan-settings-ui.md
+    lines: "86-88"
+    relevant_excerpt: "2. The brand is settled, the owner has picked the logo, and the screens are drawn with `/plugin-hive:design` and judged by Ariadne in light and dark (vs-17, vs-18). The owner is shown the drawings; building does not wait for a separate approval."
+  - path: .pHive/design/index.yaml
+    lines: "3-6"
+    relevant_excerpt: "- topic: \"app-look\" surface_kind: \"flow\" brief_path: \".pHive/design/app-look/brief.md\" wireframe_path: \".pHive/design/app-look/\"  # the HTML pages; Frame0 cannot carry this look, so there is no .f0"
+  - path: .pHive/epics/vulcan-repo-standing/docs/ui-notes.md
+    lines: "78"
+    relevant_excerpt: "## 3. Switch sets (`/settings`)"
+  - path: .pHive/epics/vulcan-repo-standing/docs/ui-notes.md
+    lines: "101"
+    relevant_excerpt: "## 5. The first_save moment"

@@ -1,0 +1,78 @@
+id: rs-03b-guard-in-container-and-server
+epic: vulcan-repo-standing
+title: "The write guard in the container and in the server routes that write"
+status: planned
+complexity: medium
+methodology: classic
+depends_on: [rs-03-write-guard]
+owner_questions: []
+gated_on: []
+notes: "Split from rs-03 on 2026-12-29. rs-04 waits for both, so no choice can be made before every writer obeys it."
+
+description: |
+  Container: the image sets VULCAN_REPOS=/etc/vulcan/repos.yaml (read-only mount, like the owner
+  settings of vs-10). A folder, unreadable or invalid file refuses. Missing alone passes for now, is
+  recorded as `repo_choices: not mounted`, and carries the id of a ticket, filed in this story, that
+  removes the pass once Pantheon's dispatcher mounts the file. VULCAN_REPOS=none is recorded like
+  VULCAN_SETTINGS_SET.
+
+  Server: PATCH /projects/:owner/:repo/profile asks mayWrite(repo, 'profile') from
+  lib/repo-guard.mjs, with the repo read from the checkout's origin, not from the route. It and POST
+  /workspaces/:id/sync need the bearer token of server/settings-routes.mjs. Over HTTP an adapter is a
+  built-in name, never a path.
+
+  DO NOT: change the Pantheon dispatcher (another repo; file the ticket); add the choose command.
+
+acceptance_criteria:
+  - "Given VULCAN_REPOS is set to a path that is a folder, unreadable or invalid, when any changing command runs, then it refuses before the first gh, git or multica call and names the path; given VULCAN_CONTAINER=1 and only missing, then it runs, and the result and runs.jsonl hold repo_choices: not mounted, and docs/container.md names the ticket that ends this (RS-S-10)"
+  - "Given VULCAN_REPOS=none, when a changing command runs, then it runs and the result records it; given VULCAN_REPOS set to a missing path outside the container, then it refuses (RS-S-10)"
+  - "Given PATCH /projects/:owner/:repo/profile or POST /workspaces/:id/sync without the bearer token, when sent, then 401 and nothing is written; given an adapter with a slash or an absolute path over HTTP, then 400 and no module is loaded (RS-S-42)"
+  - "Given PATCH /projects/other/<repo>/profile while the checkout's origin is owner/<repo>, when sent, then it is refused; given a checkout with no readable GitHub origin, then the PATCH refuses; given ':repo' of '..', then 404 before any path is built (RS-S-15)"
+  - "Given scripts/verify, when run, then it passes with the tests of this story included"
+
+steps:
+  - id: research
+    description: Read the parent story, its merged code and the references below
+    agent: researcher
+  - id: implement
+    description: Build what the description says and nothing past its DO NOT line
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: Cover every acceptance criterion with a real test; scripts/verify
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Review against the criteria and the RS-S ids they name
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit, push and open the pull request to dev
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - lib/repos.mjs
+  - lib/repo-guard.mjs
+  - server/index.mjs
+  - server/settings-routes.mjs
+  - Dockerfile
+  - test/repo-guard.test.mjs
+  - test/server/patch-routes.test.mjs
+  - docs/container.md
+
+cross_cutting:
+  - concern: secret-safety
+    action: "The token is compared, never printed or logged."
+  - concern: documentation
+    action: "docs/container.md gets the second mount, VULCAN_REPOS and the rollout order."
+
+metric:
+  applies: false
+  justification: "Guard refusals are already counted in runs.jsonl by rs-03; this story adds two more callers."
+
+references:
+  - path: docs/container.md
+    relevant_excerpt: "Owner settings: the read-only mount at /etc/vulcan/settings.yaml and its rollout order (vs-10)"
+  - path: .pHive/epics/vulcan-repo-standing/docs/security-review.md
+    relevant_excerpt: "RS-S-10 (container fails open), RS-S-15 (repo identity), RS-S-42 (routes without a token)"

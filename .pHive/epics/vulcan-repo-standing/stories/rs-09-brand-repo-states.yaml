@@ -1,0 +1,105 @@
+id: rs-09-brand-repo-states
+epic: vulcan-repo-standing
+title: "Brand - the four repo states and the five piece statuses, with marks, tokens and exceptions"
+status: planned
+complexity: medium
+methodology: classic
+depends_on: []
+owner_questions: []
+gated_on: []
+notes: "Brand and token story, before any drawing. Also the home of the piece_status block that rc-10b needs (check-up Q20). The owner chose red for Not chosen himself."
+
+description: |
+  Run /plugin-hive:brand-system in update mode on the existing brand. Do not restyle anything that
+  is there. Add to .pHive/brand/brand-system.yaml:
+
+  - `repo_standing`: in_sync (In sync, solid disc with the tick cut out), different (Different, pale
+    diamond with an outline), not_chosen (Not chosen, open ring in long dashes, empty), not_checked
+    (Not checked, clock with a thin ring and two hands). Each with word, shape, role, what it says and
+    never.
+  - four colour roles in light and dark, reusing existing values: repo_in_sync = done,
+    repo_different = advisory, repo_not_chosen = error, repo_not_checked = soft. Add their contrast
+    pairs.
+  - `piece_status`: the five marks of the check-up ui-notes section 2 (there, old, missing,
+    not_needed, unknown). Green only for There.
+  - the exceptions, written into the rules they change: green, red and choices; red only for what
+    failed; straw and purple; not_chosen.never. Each says: only for a repo in the repo list, chosen by
+    the owner on 2026-12-29.
+
+  Nine SVG marks go to .pHive/brand/marks/, in currentColor, 20 px box. Regenerate tokens with node
+  tools/brand-kit/tokens.mjs. Add both blocks and a mark sheet to brand-guide.html: nine marks
+  beside bars, cross, octagon and the Not chosen pill, at 16 and 20 px, in colour and in grey. Run
+  /plugin-hive:design-system for its preview check. The judging step uses Ariadne, or the check-up's
+  Q27 fallback (design-review and axe, light and dark; the record says Ariadne was not run).
+
+  DO NOT: add a colour value; change the logo, layer marks or strictness; write React components
+  (rc-12, rs-12).
+
+acceptance_criteria:
+  - "Given .pHive/brand/brand-system.yaml, when parsed, then repo_standing holds four states and piece_status five, each with word, shape, role and never, and all existing keys are still there"
+  - "Given the diff of the colour section, when read, then only four roles are added per theme and each equals an existing value"
+  - "Given `node tools/brand-kit/tokens.mjs --check`, when run, then it passes, and web/src/tokens.css holds --v-repo-in-sync, --v-repo-different, --v-repo-not-chosen and --v-repo-not-checked for light and dark"
+  - "Given each of the four roles on page and lift in both themes, when measured by tokens.mjs, then text is at least 4.5 to 1 and outlines at least 3 to 1"
+  - "Given the mark sheet in grey at 16 px without words, when a reviewer who has not seen it names each of the nine marks, the cross, the octagon and the pill, then all are told apart; a pair that is mixed up is redrawn; the record is kept in the evidence folder"
+  - "Given the four changed rules, when read, then each names the exception, its scope (a repo in the repo list) and the owner's date, and says a layer that is not chosen keeps its dashed look and is never red"
+  - "Given the design review record, when read, then no finding scored 80 or more is open, light and dark, and it says whether Ariadne ran"
+  - "Given scripts/verify, when run, then it passes with the tests named in this story included"
+
+steps:
+  - id: research
+    description: "Read ui-notes section 1, the check-up ui-notes section 2, brand-system.yaml rules and not_chosen, tools/brand-kit/tokens.mjs"
+    agent: researcher
+  - id: implement
+    description: "Run /plugin-hive:brand-system for the two blocks and the marks; add the contrast pairs; regenerate tokens; add the mark sheet to the guide"
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: "node tools/brand-kit/tokens.mjs --check; extend test/brand-tokens.test.mjs for the two blocks and the four roles; parse the marks as SVG with no script or external link; run scripts/verify"
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: "Run /plugin-hive:design-review on the mark sheet, light, dark and grey; Ariadne or the Q27 fallback"
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push to the epic branch
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - .pHive/brand/brand-system.yaml
+  - .pHive/brand/brand-guide.html
+  - .pHive/brand/tokens.json
+  - .pHive/brand/marks/
+  - web/src/tokens.css
+  - docs/stylesheets/tokens.css
+  - test/brand-tokens.test.mjs
+  - .pHive/epics/vulcan-repo-standing/evidence/
+
+cross_cutting:
+  - concern: documentation
+    action: "brand-guide.html shows both blocks and the exceptions."
+
+metric:
+  applies: false
+  justification: "Brand files; the token check and the review record are the evidence."
+
+references:
+  - path: .pHive/brand/brand-system.yaml
+    lines: "127-128"
+    relevant_excerpt: "- \"Straw and purple are the colours steel turns when it is heated, and they are only for a repo that differs: straw with a reason, purple without one.\" - \"Green is done, red is broken. Neither says anything about a choice.\""
+  - path: .pHive/brand/brand-system.yaml
+    lines: "131"
+    relevant_excerpt: "- \"Red is only for something that failed. A repo that differs, a layer that is Off and a layer that is not chosen are not failures.\""
+  - path: .pHive/brand/brand-system.yaml
+    lines: "139-142"
+    relevant_excerpt: "not_chosen:  # no answer yet. It is not a strictness look: \"An empty mould: a dashed outline as large as the choice would be, no fill, no bars, the words Not chosen, and a button that says Choose\" says: \"Vulcan writes and checks nothing here until you choose.\" never: \"Red, a cross, an unticked box, "
+  - path: tools/brand-kit/tokens.mjs
+    lines: "37"
+    relevant_excerpt: "export function tokensFrom(brand, motion) {"
+  - path: .pHive/epics/vulcan-repo-checkup/docs/ui-notes.md
+    lines: "65"
+    relevant_excerpt: "| Status | Word | Mark (decorative, `aria-hidden`) | Role (light / dark) | Never |"
+  - path: .pHive/epics/vulcan-repo-standing/docs/ui-notes.md
+    lines: "5"
+    relevant_excerpt: "## 1. The four repo states"

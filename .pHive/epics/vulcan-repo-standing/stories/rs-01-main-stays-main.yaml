@@ -1,0 +1,122 @@
+id: rs-01-main-stays-main
+epic: vulcan-repo-standing
+title: "main stays main - no dev in an existing repo without --seed-dev, registered main honoured, a failed read plans nothing"
+status: planned
+complexity: medium
+methodology: classic
+depends_on: []
+owner_questions: []
+gated_on: []
+notes: "Urgent: today `vulcan nurse` pushes dev into an existing repo that works on main. Parity with fed917f (before the settings epic) is the goal, so vs-11 can pass. RS-S-02 is an accepted risk (security-review.md, After the revision). The standing yes per repo comes in rs-04; protection, merge buttons, workflows and promotion come in rs-02."
+
+description: |
+  An existing repo never gets a `dev` branch unless that run was given `--seed-dev`. In `provision`,
+  `maintain --fix` and `nurse` (`import` has the flag already). A repo this run creates still gets
+  main and dev.
+
+  Working branch rule, one function in lib/working-branch.mjs used by maintain, provision, baseline
+  and nurse: (1) the registry's working_branch, `main` included, also when dev exists on the remote;
+  (2) else dev, development, develop, in that order; (3) else, for an existing repo, GitHub's
+  default branch, whatever its name. Source is registry, probe or default-branch. A registered
+  `main` while one of the three branches exists gives an advisory finding `working-branch-registry`
+  that names both.
+
+  Existence of a repo and of each branch has three answers: yes, no (a real 404), unknown. Unknown
+  plans no seeding, policy or protection step and says what could not be read.
+
+  `gate-steps: lowered` becomes advisory only for a registered, existing repo that works on `main`:
+  the registry says main (or master), or the repo has no dev, development or develop (source
+  default-branch). That is "keep their own checks". A registered repo that works on dev,
+  development or develop still fails maintain, as today (S-8), also when that branch is its GitHub
+  default.
+
+  DO NOT: change the registry; add a run-log rule for stopped provisions (the message says to add
+  --seed-dev); touch protection, merge buttons, workflow removal or promotion findings (rs-02);
+  change what a new repo gets.
+
+acceptance_criteria:
+  - "Given an existing repo with main and no dev, development or develop, and no registry entry, when `vulcan nurse`, `vulcan maintain --fix`, `vulcan fleet --apply` or `vulcan provision` runs without --seed-dev, then the recording run holds no `git push` of dev, no seed-dev-branch step is planned or fixable, and maintain reports the working branch as main in an advisory finding that names --seed-dev"
+  - "Given the same repo, when `vulcan provision`, `vulcan maintain --fix` or `vulcan nurse` runs with --seed-dev, then dev is pushed once off main; run again, then nothing is pushed"
+  - "Given a repo the registry lists with working_branch main and required git layer dev-then-main-merge, when maintain, baseline and nurse run, then the working branch is main, as at commit fed917f, and no finding asks for dev"
+  - "Given the registry says main and dev exists on the remote, when maintain runs, then the working branch is main and exactly one advisory finding names the conflict (registry main, remote dev); a file inside the repo that says main changes nothing (RS-S-02, accepted; reporting part)"
+  - "Given an unregistered repo with development and main, when maintain runs, then the working branch is development, as today"
+  - "Given an existing repo whose only branch is master, when maintain runs, then the working branch is master, read from GitHub's default_branch and URL-encoded in every API path"
+  - "Given `gh repo view` or a branch read fails with a 502 while git works, when provision or maintain --fix runs, then the answer is unknown, no seed-default-branch, seed-dev-branch, configure-branch-policy or protect-branches step runs, the output says what could not be read, and the recording run holds no `git push` (RS-S-01)"
+  - "Given `gh repo view` answers a real 404, when provision runs, then the repo is new; given create-github-repo then fails, then no seeding step runs (RS-S-01)"
+  - "Given a registered existing repo whose gate_steps run no verify, when maintain runs, and the registry says main or the source is default-branch, then gate-steps lowered is advisory and does not make the run fail"
+  - "Given a registered repo that works on dev, development or develop (also as its GitHub default branch) and whose gate_steps run no verify, when maintain runs, then gate-steps lowered is blocking and maintain fails, as today (S-8, RS-S-03)"
+  - "Given a new repo, when the provision goldens are regenerated, then those for a new repo are byte-equal and only goldens of an existing repo without dev change; the PR lists each changed golden with its reason"
+  - "Given an existing empty repo (no branches), when provision runs without --seed-dev, then main is seeded and dev is not"
+  - "Given scripts/verify, when run, then it passes with the tests named in this story included"
+
+steps:
+  - id: research
+    description: "Read design D8, security review RS-S-01 and RS-S-02, lib/working-branch.mjs, legacyWorkingBranch and legacyGateStepsLower in lib/layer-records.mjs; compare with `git show fed917f:lib/maintain.mjs`"
+    agent: researcher
+  - id: implement
+    description: "Add the three-answer probes and the default-branch candidate in lib/working-branch.mjs; use them in probeState/planProvision, checkDrift and runFleetBaseline; stop dropping a registered main; add --seed-dev to provision, maintain and nurse; make gate-steps lowered advisory"
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: "Update test/layer-records.test.mjs:79-108, test/maintain.test.mjs (missing dev, S-8 cases), test/provision.test.mjs:278; add the 502, 404, master, empty-repo and conflict cases; regenerate goldens and check which changed; run scripts/verify"
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: "Check every seed path needs the flag or a repo created in this run; check that unknown never reads as missing (RS-S-01)"
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push to the epic branch
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - lib/working-branch.mjs
+  - lib/layer-records.mjs
+  - lib/maintain.mjs
+  - lib/provision.mjs
+  - lib/fleet-baseline.mjs
+  - bin/vulcan.mjs
+  - test/layer-records.test.mjs
+  - test/maintain.test.mjs
+  - test/provision.test.mjs
+  - test/provision.e2e.test.mjs
+  - test/fleet-baseline.test.mjs
+  - test/fixtures/goldens/
+  - docs/commands/maintain.md
+  - docs/commands/provision.md
+  - docs/settings.md
+
+cross_cutting:
+  - concern: rollback-safety
+    action: "A failed read stops before any push; a provision that stopped before dev is finished with --seed-dev, and the message says so."
+  - concern: idempotency
+    action: "--seed-dev on a repo that has dev pushes nothing (seedDevBranch already refuses)."
+  - concern: api-contract-validation
+    action: "Only a 404 means absent; every other gh failure is unknown."
+  - concern: documentation
+    action: "docs/commands/maintain.md and provision.md name --seed-dev and the working-branch rule; docs/settings.md drops the sentence that registry main is ignored."
+
+metric:
+  applies: false
+  justification: "A correctness fix; the recording-run tests and the vs-11 fleet diff are the evidence."
+
+references:
+  - path: lib/layer-records.mjs
+    lines: "180-188"
+    relevant_excerpt: "export function legacyWorkingBranch(settings, branch) { const git = layerRecord(settings, 'git'); if ( branch === 'main' && !git.not_chosen && git.strictness === 'required' && git.choice === 'dev-then-main-merge' ) { return {"
+  - path: lib/maintain.mjs
+    lines: "173-180"
+    relevant_excerpt: "const seedable = branches.workingBranch === 'dev'; findings.push({ check: 'working-branch-remote', expected: `present (${branches.workingBranch})`, actual: 'missing', fixable: seedable, ...(seedable ? { step: 'seed-dev-branch' }"
+  - path: lib/provision.mjs
+    lines: "1603-1608"
+    relevant_excerpt: "!state.hasDevBranch && (state.workingBranch ?? 'dev') === 'dev' && !opts.noSeedDev && (state.hasDefaultBranch || !opts.noSeed) ) { plan.push({ step: 'seed-dev-branch', why: 'dev integration branch not yet created off main' });"
+  - path: lib/provision.mjs
+    lines: "1860"
+    relevant_excerpt: "const repoExists = run('gh', ['repo', 'view', slug, '--json', 'name']).code === 0;"
+  - path: lib/working-branch.mjs
+    lines: "13"
+    relevant_excerpt: "export const WORKING_BRANCH_CANDIDATES = ['dev', 'development', 'develop'];"
+  - path: bin/vulcan.mjs
+    lines: "628"
+    relevant_excerpt: "noSeedDev: !flags.has('--seed-dev'),"

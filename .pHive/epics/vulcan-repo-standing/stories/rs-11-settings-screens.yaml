@@ -1,0 +1,115 @@
+id: rs-11-settings-screens
+epic: vulcan-repo-standing
+title: "Settings screens - switch, undo and setup again, with their routes"
+status: planned
+complexity: high
+methodology: classic
+depends_on: [rs-07-setup-again, rs-08-switch-sets, rs-10-drawings]
+owner_questions: []
+gated_on: []
+notes: "All rules live in lib from rs-07 and rs-08; routes and screens hold none. Build order: routes, Your set, setup again. first_save is rs-11b. More than five files, but one flow."
+
+description: |
+  Routes in server/settings-routes.mjs, inside the settings plugin so its token, JSON and
+  Host/Origin checks apply:
+  - POST /settings/preview {action: switch|undo|setup, set?, layers?}: writes nothing, needs no
+    token (like /settings/differences/check). Returns the groups, the names to confirm and
+    preview_hash.
+  - POST /settings/switch {set, confirm: [...], preview_hash}
+  - POST /settings/undo {confirm: [...], preview_hash}
+  - POST /settings/setup {layers, confirm: [...], preview_hash}
+  The three writes need the token and If-Match; `*` is refused. GET /settings also returns undo from
+  undoState(). POST /settings/init stays as it is.
+
+  Screens as drawn in rs-10. YourSet on /settings: set, switch preview in place, undo. ConfirmDialog
+  takes a list of names. /settings/setup with a file present shows setup again: Walk gets start
+  values apart from the set, and its own words; the review shows old and new; a 412 keeps the
+  answers and asks only about layers that changed in both places.
+
+  Then /plugin-hive:visual-qa against the drawings and axe on every state, light and dark, 1200 and
+  390, with at most two browser workers.
+
+  DO NOT: add a route that takes a path or a file name; keep drafts; change the differences screen.
+
+acceptance_criteria:
+  - "Given a table of the three writing routes, when each is called with no token, Origin https://evil.example, Host evil.example, a text/plain body, a body over 64 KiB, an unknown key, no If-Match and If-Match *, then they answer 401, 403, 400, 415, 413, 422, 428 and 428, and the file is unchanged (RS-S-40)"
+  - "Given each route's handler with the lib stubbed, when called, then it calls the same function as its command (settings switch, undo, init --again) and takes no path from the body, query or URL (RS-S-40)"
+  - "Given a switch that weakens git and moves places.code_root, when posted with confirm missing one, holding an extra one, or with an old preview_hash, then 422 and nothing is written; with exactly the names and the hash, then 200 and a new ETag (RS-S-41)"
+  - "Given an undo that weakens a layer, when pressed, then the dialog names it and 'confirm' holds that name; given it weakens nothing, then one press is enough (RS-S-41)"
+  - "Given undo is not possible, when /settings renders, then there is no undo button and the reason and the backup's path are shown"
+  - "Given a file exists, when /settings/setup opens, then the walk starts from the file's values, and pressing Enter through all steps ends on 'You changed nothing.' with Save aria-disabled"
+  - "Given a 412 on saving setup again, when handled, then all answers are still there and only layers changed in both places are asked again"
+  - "Given GET /settings with writable false, when rendered, then there is no Switch, Undo or setup button and the command is shown"
+  - "Given the running app, when visual-qa and axe run on every drawn state, then no visual-qa finding scored 80 or more and no serious or critical axe violation is open, and the record is in the evidence folder"
+  - "Given scripts/verify, when run, then it passes with the tests named in this story included"
+
+steps:
+  - id: research
+    description: "Read ui-notes sections 3 to 7, RS-S-40 and 41, server/settings-routes.mjs, Walk.tsx, SettingsSetup.tsx, Settings.tsx, web/src/motion.css"
+    agent: researcher
+  - id: implement
+    description: "Add the routes; YourSet.tsx and LayerCompare.tsx; list body in ConfirmDialog; start values and wording in Walk; setup again in SettingsSetup; first_save in motion.css"
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: "test/server/settings.test.mjs route table; vitest for every state; motion test in test/web-motion.test.mjs; visual-qa and axe on the running app; run scripts/verify"
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: "Security review against RS-S-40 and 41; /plugin-hive:visual-qa record; Ariadne or the Q27 fallback"
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push to the epic branch
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - server/settings-routes.mjs
+  - web/src/api.ts
+  - web/src/components/YourSet.tsx
+  - web/src/components/LayerCompare.tsx
+  - web/src/components/ConfirmDialog.tsx
+  - web/src/components/Walk.tsx
+  - web/src/screens/Settings.tsx
+  - web/src/screens/SettingsSetup.tsx
+  - web/src/app.css
+  - test/server/settings.test.mjs
+  - web/src/screens/Settings.test.tsx
+  - web/src/screens/SettingsSetup.test.tsx
+  - docs/settings.md
+  - .pHive/epics/vulcan-repo-standing/evidence/
+
+cross_cutting:
+  - concern: api-contract-validation
+    action: "Closed bodies; preview and save share one shape; an unknown key is 422."
+  - concern: secret-safety
+    action: "The token stays in memory as today; previews show source names, never refs."
+  - concern: rollback-safety
+    action: "Undo is on the same section as the switch and stays there."
+  - concern: documentation
+    action: "docs/settings.md: the screens section names switch, undo and setup again."
+
+metric:
+  applies: false
+  justification: "Local screens; history lines with actor server show their use."
+
+references:
+  - path: server/settings-routes.mjs
+    lines: "484"
+    relevant_excerpt: "app.post('/settings/init', { bodyLimit: MAX_SETTINGS_BYTES }, async (request, reply) => {"
+  - path: server/settings-routes.mjs
+    lines: "271"
+    relevant_excerpt: "if (request.routeOptions?.url === '/settings/differences/check') return undefined;"
+  - path: server/settings-routes.mjs
+    lines: "349"
+    relevant_excerpt: "if (!current.includes('*') && !current.includes(loaded.sha256)) {"
+  - path: web/src/screens/SettingsSetup.tsx
+    lines: "98-102"
+    relevant_excerpt: "async function save(set: string, layers: Record<string, SettingsRecord>) { await postSettingsInit(set, layers); setWalking(false); navigate('/settings'); }"
+  - path: web/src/components/Walk.tsx
+    lines: "54"
+    relevant_excerpt: "function draftOf(record: SettingsRecord | undefined): Draft {"
+  - path: web/src/components/ConfirmDialog.tsx
+    lines: "49"
+    relevant_excerpt: "<p id={`${id}-b`}>{body}</p>"

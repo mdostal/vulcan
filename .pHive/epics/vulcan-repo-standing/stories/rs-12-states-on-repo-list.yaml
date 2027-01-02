@@ -1,0 +1,116 @@
+id: rs-12-states-on-repo-list
+epic: vulcan-repo-standing
+title: "The repo list shows the four states, and a repo's choice is made there"
+status: planned
+complexity: high
+methodology: classic
+depends_on: [rs-05-repo-state, rs-06-keep-what-it-has, rs-09-brand-repo-states, rc-12-list-and-checkup-screens]
+owner_questions: [Q18]
+gated_on: [Q18]
+notes: "Waits for ADR 0003 (Q18), which holds the routes and screens named here, and for rc-12, which builds /repos. Drawn in rc-10b. This story runs its own judging; rc-14 does not wait for it."
+
+description: |
+  Extend rc-12's /repos and the header of the check-up screen; no second list.
+
+  Routes in server/checkup-routes.mjs, on the settings token and hooks: GET /repos adds {state, why,
+  choice, registry_mode} per row and an ETag of repos.yaml; POST /repos/:owner/:repo/state runs
+  repos check for one repo (409 while it runs); GET /repos/:owner/:repo/keep-preview; POST
+  /repos/:owner/:repo/choice {choice, working_branch?, confirm: [...], preview_hash?,
+  confirm_leave_alone?} with If-Match.
+
+  Screen: RepoState (mark from rs-09 and word) first in the row, the why line, Your choice; the
+  count sentence; a filter by state with counts, kept in the URL; sort by name or by needs a choice
+  first. Choose and Change open RepoChoice inside the row: three radios, nothing preselected. Leave
+  shows open pull requests first. Keep shows the preview with LayerCompare. Check all also runs the
+  state check, one repo at a time.
+
+  Then /plugin-hive:visual-qa against rc-10b's drawings and axe on every state, light, dark and
+  grey.
+
+  DO NOT: say green, yellow, red or import on screen; preselect or recommend a choice; show an alert
+  for Not chosen; put a state rule in the web app.
+
+acceptance_criteria:
+  - "Given four repos, one per state, when /repos renders, then each row has its own mark (aria-hidden) and word, the row is read as 'example/shop. Not chosen. Differs: tests, licence.', and only the ring and the words Not chosen use the red role"
+  - "Given 12 repos with one not checked, when rendered, then the count sentence is the one of `vulcan repos`, and not checked is never added to the other three"
+  - "Given POST /repos/:owner/:repo/choice and POST /repos/:owner/:repo/state, when run through rc-11's route table, then no token, a foreign Origin or Host, a wrong media type, an unknown key, no If-Match and If-Match * on choice are all refused and nothing is written (RS-S-40)"
+  - "Given keep would weaken git, when posted with a missing, extra or old name or hash, then 422 and nothing is saved; given a change away from leave it alone without confirm_leave_alone, then 422 (RS-S-41)"
+  - "Given Choose on a repo with no choice, when opened, then nothing is picked, Save choice is aria-disabled, focus is on the first radio, Escape closes and gives focus back, and picking a radio saves nothing"
+  - "Given Leave it alone is picked and the repo has open Vulcan pull requests, when shown, then they are listed before saving; given the read failed, then it says so and saving still works"
+  - "Given Keep what it has, when 'See what it has' is pressed, then the preview shows weaker, different and same in that order, and nothing is saved until 'Keep these choices'"
+  - "Given a repo marked audit-only in the registry, when its panel opens, then it says Pantheon's mark stays whatever is chosen, and the row says Left alone in Pantheon"
+  - "Given repos.yaml is damaged, when /repos renders, then an alert says Vulcan writes to no repo and gives the path, and no choose control is shown"
+  - "Given a choice that no longer matches the filter, when saved, then the row stays until the filter changes; given a 412, then the pick is kept and the list is read again"
+  - "Given 390 px, when rendered, then each repo is a card, nothing scrolls sideways and every control is at least 44 px"
+  - "Given visual-qa and axe on every drawn state in light and dark, when run, then no finding scored 80 or more and no serious or critical violation is open; the marks are told apart in grey; the record is in the evidence folder and says whether Ariadne ran"
+  - "Given scripts/verify, when run, then it passes with the tests named in this story included"
+
+steps:
+  - id: research
+    description: "Read ui-notes sections 1, 2, 6 and 7, RS-S-40 and 41, rc-11's routes, rc-12's RepoList and RepoRow, rc-10b's drawings"
+    agent: researcher
+  - id: implement
+    description: "Add the routes; RepoState.tsx and RepoChoice.tsx; extend RepoList, RepoRow and the check-up header; reuse LayerCompare from rs-11 if it is there, else make it here"
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: "Route table and body tests with app.inject; vitest per state and panel; visual-qa and axe on the running app with at most two workers; run scripts/verify"
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: "Security review against RS-S-40 and 41; /plugin-hive:visual-qa and /plugin-hive:design-review; Ariadne or the Q27 fallback"
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push to the epic branch
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - server/checkup-routes.mjs
+  - web/src/api.ts
+  - web/src/screens/RepoList.tsx
+  - web/src/screens/RepoCheckup.tsx
+  - web/src/components/RepoRow.tsx
+  - web/src/components/RepoState.tsx
+  - web/src/components/RepoChoice.tsx
+  - web/src/components/LayerCompare.tsx
+  - web/src/app.css
+  - test/server/checkup-routes.test.mjs
+  - web/src/screens/RepoList.test.tsx
+  - docs/commands/repos.md
+  - .pHive/epics/vulcan-repo-standing/evidence/
+
+cross_cutting:
+  - concern: api-contract-validation
+    action: "State, why and choice are closed enums from lib; the web app has words, not rules."
+  - concern: idempotency
+    action: "Saving the same choice writes nothing; a check that is running answers 409."
+  - concern: secret-safety
+    action: "Repo text is shown only as React text; the token rules of settings apply."
+  - concern: documentation
+    action: "docs/commands/repos.md links the screen; its footer shows the same command."
+
+metric:
+  applies: true
+  justification: "Choices made with actor server against cli in the history show whether the list is where the owner decides."
+
+references:
+  - path: docs/decisions/0003-repo-checkup-screens.md
+    lines: "56-57"
+    relevant_excerpt: "- **`/repos`**: every repo Vulcan knows, with status counts (unknown is never counted as missing), last check-up, \"Add repo\", filters and \"Check all\" (one repo at a time, with Stop)."
+  - path: .pHive/epics/vulcan-repo-checkup/stories/rc-12-list-and-checkup-screens.yaml
+    lines: "14-15"
+    relevant_excerpt: "- /repos: RepoRow per repo with StatusCounts (unknown never added to missing), last check-up, AddRepoForm, filters, \"Check all\" (one at a time, stoppable)."
+  - path: .pHive/epics/vulcan-repo-checkup/stories/rc-11-server-routes.yaml
+    lines: "19"
+    relevant_excerpt: "- GET /repos, POST /repos, DELETE /repos/:owner/:repo"
+  - path: server/settings-routes.mjs
+    lines: "272"
+    relevant_excerpt: "if (!bearerMatches(request.headers.authorization, readServerToken({ env, home }))) {"
+  - path: .pHive/epics/vulcan-repo-standing/docs/ui-notes.md
+    lines: "50"
+    relevant_excerpt: "### The choose control"
+  - path: .pHive/epics/vulcan-repo-standing/docs/ui-notes.md
+    lines: "68"
+    relevant_excerpt: "### The preview of \"Keep what it has\""

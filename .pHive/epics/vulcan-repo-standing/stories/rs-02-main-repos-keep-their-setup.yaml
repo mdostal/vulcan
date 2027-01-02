@@ -1,0 +1,108 @@
+id: rs-02-main-repos-keep-their-setup
+epic: vulcan-repo-standing
+title: "Repos that work on main keep their setup - protection, merge buttons, workflows and promotion wait for a yes"
+status: planned
+complexity: medium
+methodology: classic
+depends_on: [rs-01-main-stays-main]
+owner_questions: []
+gated_on: []
+notes: "The owner said these repos keep working on main and keep their own checks until he says otherwise for each one. Other writes stay as today (design D9)."
+
+description: |
+  For an existing repo whose working branch (rs-01's rule) is also its default branch, these
+  findings become advisory and are not fixable without a yes: branch protection, the merge-button
+  policy, removal of GitHub workflows, and promotion's `working-branch` finding. The yes is per run:
+  `--allow <names>` on `maintain --fix` and `nurse`, a comma list of protection, merge-buttons,
+  workflows. `provision` on such a repo takes the same flag for configure-branch-policy.
+
+  Exactly these are advisory for such repos: working branch, promotion working-branch, protection,
+  merge buttons, workflow removal, and gate-steps lowered (rs-01). Every other required-layer
+  finding still blocks.
+
+  A repo that `fleet-state.json` last saw on dev, development or develop and that now has none is
+  not a main repo: that is a blocking finding.
+
+  Amend S-8 in the vulcan-settings security review with this list and RS-S-02's accepted risk.
+
+  DO NOT: add a flag per setting; change repos that work on dev; touch the rule-file PR, webhook or
+  issue import (as today, D9).
+
+acceptance_criteria:
+  - "Given an existing repo that works on main, when `vulcan maintain --fix` or `vulcan nurse` runs without --allow, then the recording run holds no PUT on branches/*/protection, no PATCH on repos/<slug> and no workflow-removal branch or PR, and each is listed as advisory with the --allow name that would do it"
+  - "Given the same repo and `--allow protection`, when `vulcan maintain --fix` runs, then main is protected once (not twice) and the merge buttons and workflows are untouched"
+  - "Given `--allow merge-buttons,workflows`, when `vulcan nurse` runs, then exactly those two are done; given an unknown name, then it exits 2 naming the three allowed names and makes no call"
+  - "Given a repo registered on main, when the promotion check runs, then the working-branch finding is advisory and does not make maintain fail"
+  - "Given the full list of findings on a repo that works on main, when compared with the closed list (working branch, promotion working-branch, protection, merge buttons, workflow removal, gate-steps lowered), then only those are advisory and every other required-layer finding still blocks (RS-S-03)"
+  - "Given fleet-state.json holds workingBranch dev for a repo that now has no dev, development or develop, when maintain or fleet runs, then a blocking finding says its working branch is gone, and it is not treated as a main repo (RS-S-03)"
+  - "Given a repo that works on dev, when maintain --fix and nurse run, then their goldens are byte-equal"
+  - "Given S-8 in .pHive/epics/vulcan-settings/docs/security-review.md, when read, then it holds this closed list and the accepted risk of RS-S-02 (RS-S-03)"
+  - "Given scripts/verify, when run, then it passes with the tests named in this story included"
+
+steps:
+  - id: research
+    description: "Read design D8 and D9, RS-S-03, auditLocalVerify and applyBranchProtection in lib/local-verify.mjs, lib/promotion.mjs, nurse in bin/vulcan.mjs"
+    agent: researcher
+  - id: implement
+    description: "Add worksOnDefault to the working-branch result; mark the listed findings advisory; add --allow to VALUE_FLAGS and the three commands; dedupe the protected branch list when it is main twice; read the last working branch from fleet-state.json"
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: "Recording-run tests per setting with and without --allow; the closed-list test; the lost-branch test; promotion test; goldens; run scripts/verify"
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: "Check that no write in the list can run without its name in --allow, and that nothing else turned advisory (RS-S-03)"
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push to the epic branch
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - lib/working-branch.mjs
+  - lib/maintain.mjs
+  - lib/local-verify.mjs
+  - lib/promotion.mjs
+  - lib/provision.mjs
+  - lib/cli-args.mjs
+  - bin/vulcan.mjs
+  - test/maintain.test.mjs
+  - test/promotion.test.mjs
+  - test/local-verify.test.mjs
+  - docs/commands/maintain.md
+  - docs/promotion.md
+  - .pHive/epics/vulcan-settings/docs/security-review.md
+
+cross_cutting:
+  - concern: idempotency
+    action: "Re-running with the same --allow changes nothing already set."
+  - concern: rollback-safety
+    action: "Each named setting is one GitHub call; a failure is reported per name and the rest still run."
+  - concern: documentation
+    action: "docs/commands/maintain.md lists --allow; docs/promotion.md says repos on main are advisory."
+
+metric:
+  applies: false
+  justification: "Fewer writes, no new runtime behaviour; the closed-list test guards it."
+
+references:
+  - path: lib/local-verify.mjs
+    lines: "486-491"
+    relevant_excerpt: "export function applyBranchProtection(run, slug, branch) { const r = run('gh', [ 'api', `repos/${slug}/branches/${branch}/protection`, '-X', 'PUT',"
+  - path: lib/maintain.mjs
+    lines: "289"
+    relevant_excerpt: "...auditLocalVerify(run, { slug, ref, probe, branches: ['main', workingBranch ?? 'dev'] })"
+  - path: lib/promotion.mjs
+    lines: "33-35"
+    relevant_excerpt: "export const ADVISORY_CHECKS = Object.freeze( new Set(['main-lag', 'stale-promotion-pr', 'promotion-pr', 'superseded-promotion-pr']) );"
+  - path: lib/fleet-check.mjs
+    lines: "395"
+    relevant_excerpt: "workingBranch: r.workingBranch,"
+  - path: bin/vulcan.mjs
+    lines: "743"
+    relevant_excerpt: "const removable = (maintainRep.workflows?.items ?? []).filter((i) => i.action === 'remove');"
+  - path: .pHive/epics/vulcan-settings/docs/security-review.md
+    lines: "75"
+    relevant_excerpt: "| S-8 | **gods.yaml legacy per-repo fields** (`working_branch`, `fleet`, `gate_steps`, `workflow_exceptions`) stay owner-trust, because gods.yaml is a Pantheon file. Where they map onto a settings layer, S-1 applies: they can't lower a `required` layer either. Not changed in this epic beyond that ru"

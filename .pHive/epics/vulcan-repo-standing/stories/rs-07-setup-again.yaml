@@ -1,0 +1,118 @@
+id: rs-07-setup-again
+epic: vulcan-repo-standing
+title: "Setup again - starts from your answers, keeps places, icon and accepted differences, backs up first"
+status: planned
+complexity: medium
+methodology: classic
+depends_on: []
+owner_questions: []
+gated_on: []
+notes: "Fixes a data loss that is there today: `settings init --force` drops places, accepted_deviations and app without a word. Command line and lib only; the screen is rs-11. lib/file-lock.mjs (withFileLock(path, fn)) is also named by rc-03: whichever lands first makes it, the other imports it."
+
+description: |
+  `vulcan settings init --again` runs the same 16 steps with each step prefilled from the current
+  value and one save at the end. Enter keeps, typing changes, s records not chosen. The base set
+  stays. It refuses when there is no file.
+
+  `--force` keeps its meaning, start over from the set, but no longer loses anything: places, app
+  and accepted_deviations are carried over in both. An accepted deviation is dropped only if the
+  required value of its layer changes, and then it is listed.
+
+  Weakening a required layer needs its name: at a prompt, or `--confirm <layer,...>`. `--yes` alone
+  refuses and lists the names. The same rule holds for --force.
+
+  Before any replacing write the old file is copied byte for byte to
+  $VULCAN_HOME/settings-backups/<UTC>-<sha8>.yaml. Backup, compare and rename run under one lock
+  that the settings PATCH route and saveAppIcon also take.
+
+  An invalid old file: --again refuses and names the line. --force may replace it after a backup,
+  and says what could not be carried over. If it was refused by a secret rule, nothing is copied or
+  replaced.
+
+  runSettingsInit returns first: true only when no file existed, which rs-11 uses for the first_save
+  moment.
+
+  DO NOT: add undo (rs-08); change `settings set`; touch any repo.
+
+acceptance_criteria:
+  - "Given an owner file with own layers, places, app and accepted_deviations, when `settings init --again` runs with only Enter pressed, then the merged settings, places, app and accepted_deviations are equal to before, and the output says nothing changed and writes nothing"
+  - "Given the same file, when --again changes one layer, then only that layer differs in the parsed file and base is the same"
+  - "Given the same file, when `settings init --set plain --force` runs with the needed names, then layers and base are Plain's and places and app are kept"
+  - "Given a change that lowers required layers tests and git, when run with --yes and no names, then it exits non-zero, lists both names and writes nothing; with --confirm tests,git it saves and records weakened_required; with an extra or wrong name it refuses (RS-S-31)"
+  - "Given an accepted deviation on a required layer whose value changes, when saved, then it is listed and gone; given the value stays, then it is kept (RS-S-31)"
+  - "Given an old file refused for a secret, when init runs with --force, then no backup and no new file are written, and the message names the field and not the value, and says to remove and rotate it (RS-S-32)"
+  - "Given an old file with a YAML error, when --again runs, then it refuses and names the line; when --force runs, then a backup is made and the output says places, icon and accepted differences could not be carried over"
+  - "Given a replacing save, when done, then settings-backups/ is 0700, the copy is 0600 and byte-equal to the old file; given the folder or target is a symlink or the copy cannot be written, then the settings are unchanged; given eleven backups, then the newest ten stay (RS-S-33)"
+  - "Given a PATCH /settings/layers/git and a setup save at the same time, when both end, then one wins, the other gets changed-on-disk, and no write is lost (RS-S-33)"
+  - "Given a save by --again or --force, when the history is read, then one closed line holds field setup, base, the kept, changed and not_chosen layer names, dropped deviations as layer names, weakened_required, the backup's file name and both hashes, and no value (RS-S-43)"
+  - "Given no owner file, when --again runs, then it refuses and names `settings init`; given a plain first init, then its result has first: true and every later one first: false"
+  - "Given scripts/verify, when run, then it passes with the tests named in this story included"
+
+steps:
+  - id: research
+    description: "Read design D6, RS-S-31 to 33 and 43, lib/settings-walk.mjs whole, saveSettings and appendHistory in lib/settings.mjs, docs/settings.md settings init"
+    agent: researcher
+  - id: implement
+    description: "Add start values from the current file to walkSteps/stepLines; carry over places, app and accepted_deviations; add lib/settings-backup.mjs and lib/file-lock.mjs and use the lock in saveSettings callers; add --again and --confirm; new history shape"
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: "Extend test/settings-walk.test.mjs and test/settings-cli.test.mjs with every criterion; race test with two processes; symlink and permission cases; run scripts/verify"
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: "Check that no path drops a top-level key silently, and RS-S-32 and RS-S-33"
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push to the epic branch
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - lib/settings-walk.mjs
+  - lib/settings.mjs
+  - lib/settings-write.mjs
+  - lib/settings-backup.mjs
+  - lib/file-lock.mjs
+  - lib/cli-args.mjs
+  - bin/vulcan.mjs
+  - server/settings-routes.mjs
+  - test/settings-walk.test.mjs
+  - test/settings-cli.test.mjs
+  - test/settings-backup.test.mjs
+  - docs/settings.md
+
+cross_cutting:
+  - concern: rollback-safety
+    action: "The backup is made before the write; if it fails, nothing is written."
+  - concern: secret-safety
+    action: "A file refused for a secret is never copied; messages name the field only."
+  - concern: idempotency
+    action: "--again with no change writes no file, backup or history line."
+  - concern: documentation
+    action: "docs/settings.md, settings init: --again, --confirm, what is kept, where backups are."
+
+metric:
+  applies: false
+  justification: "A rare owner action; each one is already a history line."
+
+references:
+  - path: lib/settings-walk.mjs
+    lines: "247"
+    relevant_excerpt: "const doc = { schema_version: SCHEMA_VERSION, base: set, layers };"
+  - path: lib/settings-walk.mjs
+    lines: "52"
+    relevant_excerpt: "export function walkSteps(name, { setsDir } = {}) {"
+  - path: lib/settings-walk.mjs
+    lines: "259-261"
+    relevant_excerpt: "const weakened = previous ? LAYER_IDS.filter((id) => previous.layers && previous.layers[id] && lowersRequired(id, previous.layers[id], layers[id])) : [];"
+  - path: lib/settings.mjs
+    lines: "1596"
+    relevant_excerpt: "export function saveSettings(file, doc, { env = process.env, home = os.homedir(), codeRoot, expectedSha } = {}) {"
+  - path: lib/settings-write.mjs
+    lines: "94-98"
+    relevant_excerpt: "export function commitOwnerWrite(file, doc, expectedSha, { env = process.env, home = os.homedir(), codeRoot } = {}) { if (typeof expectedSha !== 'string') throw new TypeError('owner file sha required'); const saved = saveSettings(file, doc, { env, home, codeRoot, expectedSha }); return { sha_before:"
+  - path: docs/settings.md
+    lines: "532-540"
+    relevant_excerpt: "`init` refuses inside the Vulcan container (`VULCAN_CONTAINER=1`), and when the owner file is inside the code root. If an owner file already exists it refuses and points at `vulcan settings set`. `--force` walks again and replaces the file; the walk still starts from the chosen set, not from the old"

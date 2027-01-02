@@ -1,0 +1,121 @@
+id: rs-06-keep-what-it-has
+epic: vulcan-repo-standing
+title: "Keep what it has - read a repo's own choices, preview, save the snapshot, run with it"
+status: planned
+complexity: high
+methodology: classic
+depends_on: [rs-05-repo-state, rc-02-safe-repo-reader]
+owner_questions: []
+gated_on: []
+notes: "This is what the owner called import and run it with whatever's there. `vulcan import` keeps its meaning and says so. Kept layers above a required layer are a second exception to S-1 and are written down as one."
+
+description: |
+  `vulcan repos choose <owner/repo> keep` reads the repo at one commit of its working branch through
+  rc-02's reader and turns files into layer values from Vulcan's own lists:
+  - the repo's .vulcan/settings.yaml first, for the layers it names;
+  - way_of_working and its details, tickets and gate_mode: hive.config.yaml (the reverse of
+    hiveRecords());
+  - git: trunk when it works on its default branch, else dev-then-main-merge;
+  - tests: the methodology of its epics (tdd or classic), else could not be read;
+  - merge_gate: verify-local when scripts/verify is there; verify-plus-pantheon-gate when the
+    registry has gate steps; no_github_actions from .github/workflows;
+  - main_language: only when exactly one language of the layer's list is found.
+  Every other layer follows the settings and is listed as such.
+
+  The preview has three groups: weaker than your Required, different, same. Then it asks. Saved:
+  kept: {commit, layers}, where a layer holds only choice and details. mergeSettings() gets a `kept`
+  input between owner and override; on a kept layer the repo's override no longer applies, and
+  strictness stays the owner's. resolveRepoSettings() applies it for every command.
+
+  Later, a check reads the repo again: a kept value that no longer matches gives 'Changed since you
+  kept it', else 'Keeps its own: ...' where it differs from the settings. Choosing keep again makes
+  a new preview.
+
+  `vulcan import` prints first: it brings the repo to your settings; to take what the repo has, use
+  `vulcan repos choose <repo> keep`.
+
+  DO NOT: write into the repo; follow the repo after the yes; read places, keys, gate commands or
+  reasons from a repo; add detectors for licence, interface or store (later, from rc-04).
+
+acceptance_criteria:
+  - "Given a fixture repo on main with hive.config.yaml (tickets github-issues) under Ours, when `vulcan repos choose owner/x keep` runs with every name confirmed, then the row holds the 40-hex commit and layers tickets github-issues and git trunk, and `vulcan maintain owner/x` compares against them; the recording run of choose holds only GET calls"
+  - "Given keep would change required layers git and merge_gate, when previewed, then both come first with old and new value; given `--yes` alone, then it refuses and lists the names; given `--confirm git`, then only git is kept and merge_gate keeps the owner's value (RS-S-20)"
+  - "Given a kept git layer that the owner requires, when merged, then its strictness is required; given the repo later adds an override on git, then the merged result does not change and the override is a deviation (RS-S-21)"
+  - "Given the branch moves between preview and save, when saved, then it refuses and shows a new preview; the yes carries the commit and a hash of the previewed layers and exactly those are saved; a value found only on a PR branch or in a local checkout is never read (RS-S-22)"
+  - "Given a hive.config.yaml with YAML aliases, one over the size limit, or an adapter value that is not in the tickets list, when read, then those layers read 'could not be read' and nothing of the text is shown or saved (RS-S-23)"
+  - "Given a kept part with an extra key, a places key, a models_keys layer, a why, or a secret-shaped value, when saved or loaded, then validateSettings kind kept refuses it; on load only that repo's writes are refused (RS-S-23)"
+  - "Given a branch name and a YAML value with escape codes, when previewed, then the output holds only ids and labels from Vulcan's lists, the commit and checked paths, and no control character (RS-S-24)"
+  - "Given a kept repo that equals its snapshot but not the settings, when listed, then it is different, 'Keeps its own: <layers>'; given the repo changed since, then 'Changed since you kept it'; given it equals both, then in sync"
+  - "Given choose keep, when the history is read, then one closed line holds repo, before, after, commit, layer names and weakened_required, and no value (RS-S-43)"
+  - "Given `vulcan import owner/x`, when it starts, then its first line says what import does and names `repos choose owner/x keep`; its JSON result is unchanged"
+  - "Given S-1 in the vulcan-settings security review, when read, then the kept exception is written there with RS-S-20 to RS-S-22"
+  - "Given scripts/verify, when run, then it passes with the tests named in this story included"
+
+steps:
+  - id: research
+    description: "Read design D1, D3, D12, RS-S-20 to RS-S-24, mergeSettings and resolveRepoOverride in lib/settings.mjs, hiveRecords, detectMethodology, rc-02's reader"
+    agent: researcher
+  - id: implement
+    description: "Write lib/repo-keep.mjs (detect, preview, hash); add kind kept to validateSettings and the kept input to mergeSettings and resolveRepoSettings; extend chooseRepo and repoState; add --confirm names; reword import's first line"
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: "Fixture repos per detector, merge order, confirm rules, moved branch, hostile files, history shape, states; goldens byte-equal with no kept row; run scripts/verify"
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: "Security review against RS-S-20 to RS-S-24; confirm strictness never comes from the repo"
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push to the epic branch
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - lib/repo-keep.mjs
+  - lib/repos.mjs
+  - lib/settings.mjs
+  - lib/working-branch.mjs
+  - lib/repo-state.mjs
+  - bin/vulcan.mjs
+  - test/repo-keep.test.mjs
+  - test/settings-overrides.test.mjs
+  - test/fixtures/repos/
+  - docs/commands/repos.md
+  - docs/settings.md
+  - .pHive/epics/vulcan-settings/docs/security-review.md
+
+cross_cutting:
+  - concern: secret-safety
+    action: "Kept values pass the secret scan on save and load; refused values are never printed."
+  - concern: api-contract-validation
+    action: "All reads go through rc-02's reader with its limits; anything unknown is could not be read."
+  - concern: idempotency
+    action: "Keep again on an unchanged repo saves nothing new."
+  - concern: documentation
+    action: "docs/commands/repos.md says keep is what \"import and run with what is there\" means; docs/settings.md gets the four-record table of design D12."
+
+metric:
+  applies: true
+  justification: "The kept rows show how many repos run with their own choices and which layers differ most."
+
+references:
+  - path: lib/settings.mjs
+    lines: "1053"
+    relevant_excerpt: "export function mergeSettings({ base, owner = null, override = null, repo = null, env = null, flags = null }) {"
+  - path: lib/working-branch.mjs
+    lines: "182"
+    relevant_excerpt: "export function resolveRepoSettings(run = defaultRun, slug, branch, loaded = shippedSettings()) {"
+  - path: lib/layer-records.mjs
+    lines: "60"
+    relevant_excerpt: "export function hiveRecords(settings, { baseBranch, methodology } = {}) {"
+  - path: lib/kickoff-setup.mjs
+    lines: "154"
+    relevant_excerpt: "export function detectMethodology(epics) {"
+  - path: lib/settings-write.mjs
+    lines: "150-156"
+    relevant_excerpt: "export function lowersRequired(layer, cur, next) { if (!cur || cur.not_chosen || cur.strictness !== 'required') return false; if (!next || next.not_chosen) return true; if (next.strictness !== 'required') return true; if (LAYERS[layer].keyless) return next.source !== cur.source; return next.choice !"
+  - path: bin/vulcan.mjs
+    lines: "604-607"
+    relevant_excerpt: "case 'import': { // Brings an ALREADY-EXISTING repo up to the same end state as // `provision`, reusing the exact same slug parsing / opts flow / plan // computation (planProvision()/probeState()) — see lib/provision.mjs."

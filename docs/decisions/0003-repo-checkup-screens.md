@@ -55,6 +55,9 @@ New UI work is allowed in `web/`, `server/` and `src-tauri/` for exactly these i
 
 - **`/repos`**: every repo Vulcan knows, with status counts (unknown is never counted as
   missing), last check-up, "Add repo", filters and "Check all" (one repo at a time, with Stop).
+  Each repo also shows its state (In sync, Different, Not chosen, Not checked) with a why line, and
+  the owner's choice for it (Follow my settings, Keep what it has, Leave it alone), made inside the
+  row. This was added on 2026-12-29 from the owner's answers; see epic `vulcan-repo-standing`.
 - **`/repos/:owner/:repo`**: one row per piece with a word, a mark and a why line. The offer
   opens inside the row. A "Work asked for" section lists the tickets Vulcan filed, from its
   own records.
@@ -63,7 +66,10 @@ New UI work is allowed in `web/`, `server/` and `src-tauri/` for exactly these i
 - **Server routes** that are thin wrappers over `lib/`: `GET /repos`, `POST /repos`,
   `DELETE /repos/:owner/:repo`, `GET` and `POST /repos/:owner/:repo/checkup`,
   `POST /repos/:owner/:repo/pieces/:piece/answer`, `GET /repos/:owner/:repo/panel/:run`,
-  `GET /repos/:owner/:repo/panel/:run/marks/:id.png`, `POST /repos/:owner/:repo/panel/:run/pick`.
+  `GET /repos/:owner/:repo/panel/:run/marks/:id.png`, `POST /repos/:owner/:repo/panel/:run/pick`,
+  and for the state and the choice: `POST /repos/:owner/:repo/state`,
+  `GET /repos/:owner/:repo/keep-preview`, `POST /repos/:owner/:repo/choice`. The choice route
+  refuses `If-Match: *`.
 - **The Tauri content security policy**, set before the screens ship, to at least
   `default-src 'self'; img-src 'self' data:; script-src 'self'; object-src 'none'; frame-src 'none'`.
 - **The components** listed in `ui-notes.md` section 10, reusing `EditableField`,
@@ -148,11 +154,11 @@ Janus. The kit is not moved into `lib/`.
 
 ### Gates on the UI stories
 
-The screen stories (rc-12, rc-13, rc-14) do not start until all of these hold:
+The screen stories (rc-12, rc-13, rc-14, and rs-12 of `vulcan-repo-standing`) do not start until all of these hold:
 
 1. The owner has accepted this ADR (Q18).
 2. The app look exists: vs-17 and vs-19 merged (Q26 proposes no plain screens first).
-3. rc-10b has drawn the three screens and their states with `/plugin-hive:design`, in light
+3. rc-10b has drawn the three screens and their states, the repo states and the choice included, with `/plugin-hive:design`, in light
    and dark, at 1200 and 390 px, under `.pHive/design/repo-checkup/`, then
    `/plugin-hive:design-review` and Ariadne (or the Q27 fallback).
 4. For the panel screen (rc-13) only: the owner has said yes to its drawing (Q28).

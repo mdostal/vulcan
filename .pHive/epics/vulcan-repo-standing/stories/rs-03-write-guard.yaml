@@ -1,0 +1,133 @@
+id: rs-03-write-guard
+epic: vulcan-repo-standing
+title: "One write guard in every writer, read from repos.yaml and the registry"
+status: planned
+complexity: high
+methodology: classic
+depends_on: [rc-03-repo-list]
+owner_questions: []
+gated_on: []
+notes: "The guard lands before the choose command: a leave-alone that nothing obeys is worse than none. rc-03 brings lib/repos.mjs with the widened row, repoKey() and the strict loader. More than five files change because every writer calls the guard; each change is one call at its entry."
+
+description: |
+  Add lib/repo-guard.mjs: mayWrite(repo, action, {run, env, registry}) returns {ok, why, rule}. It
+  refuses when the row says leave_alone, when the registry mode is exclude or audit-only (the
+  stricter of the two wins), or when it cannot know.
+
+  Every writer asks at its entry and again before each outside write step: provision, verify,
+  kickoffStoryTickets, maintain with fix, wireWaysOfWorking, removeWorkflowsPr, fileDriftTickets,
+  syncWorkspaceProjects and runKickoff (the profile route is rs-03b). Added on 2027-01-02, because
+  these came after the plan: applyVerdicts, fileBranchTickets and noteOwnTickets (lib/branches.mjs),
+  applyRemoteReap (lib/reap-remote.mjs), updateRollout with file (lib/update-rollout.mjs),
+  fileInstalledGapIssues (lib/installed.mjs), scaffoldUpdateContract (lib/update-contract.mjs),
+  installIssuesWebhook and importOpenIssues (lib/webhook.mjs). Before building, search lib/, bin/ and
+  server/ again for writers that are newer than this list and add them. applyReap only removes local
+  worktrees and branches on this computer, so it is not asked. The guard reads the
+  file fresh on every call. A refusal midway stops the remaining steps and lists what was done.
+  Refusals go to runs.jsonl with repo, action and rule.
+
+  It cannot know, so it refuses: repos.yaml is damaged, has an unknown choice or two rows with one
+  key; the file is gone but the settings history holds a choice line; a Pantheon path was given and
+  its registry or client list is missing, unreadable or has an unknown mode. If only the `kept` part
+  of one row is invalid, only that repo is refused. If no Pantheon path was given, the registry half
+  is "not known" and passes, and the result says so.
+
+  Proof: the shared recording fakes check every write command (git push; gh api with POST, PUT,
+  PATCH or DELETE; gh pr/repo/issue create or close; multica create, update or comment) against the
+  guard's allowed answers for that repo, and fail the test if there is none.
+
+  DO NOT: put the check in lib/exec.mjs (it does not know the repo); change what a repo with no
+  choice gets; add the choose command (rs-04); touch server/ or the Dockerfile (rs-03b).
+
+acceptance_criteria:
+  - "Given a table of every writer named in this story and a repo with choice leave_alone, when each is called with the recording run, then each returns a refusal naming the repo and the choice, and no write command, HTTP write or file write in a checkout happens; reads still work"
+  - "Given the shared recording fakes, when any test reaches a write command for a repo without a prior yes from mayWrite, then that test fails naming the command; the existing provision, maintain, nurse, baseline and fleet tests pass with it on"
+  - "Given a choice line in the settings history and no repos.yaml, when `vulcan nurse` runs, then it refuses with the path and how to restore it; given no choice line, then a missing file is fine (RS-S-11)"
+  - "Given a row owner/repo with leave_alone, when a write is asked for Owner/Repo, https://github.com/owner/repo.git or git@github.com:owner/repo.git, then it is refused; given two rows with one repoKey, then the file is invalid (RS-S-12)"
+  - "Given a protected row with repo_id 7 and a request under a new name whose GitHub id is 7, when the guard reads the canonical name before the first write, then it refuses; given that read fails and any protected row exists, then it refuses; given no protected row, then no extra gh call is made and goldens are byte-equal (RS-S-12)"
+  - "Given a fleet --apply over two repos and the second set to leave_alone while the first runs, when the second is reached, then nothing is written to it; given the choice changes between two steps of nurse, then the remaining steps stop and the result lists what was done (RS-S-13)"
+  - "Given a Pantheon path whose registry file is missing or unparsable, or a mode that is not managed, audit-only or exclude, when a write is asked, then it is refused; given `baseline --apply --repos <excluded repo>`, then no PR is opened; given no Pantheon path, then the result says the registry was not read (RS-S-14)"
+  - "Given a step that writes to the registry or meta repo about a repo, when it runs, then both the subject and the target are asked; given `vulcan verify owner/repo` or `workspace sync` with no owner settings file, then they refuse like other changing runs (RS-S-15)"
+  - "Given a repo with no row and no registry mode, when every command runs, then goldens are byte-equal (design D9)"
+  - "Given a checkout whose origin is not a readable GitHub URL, when kickoff runs, then it refuses; given one whose origin is a left-alone repo, then it refuses naming that repo (RS-S-15)"
+  - "Given scripts/verify, when run, then it passes with the tests named in this story included"
+
+steps:
+  - id: research
+    description: "Read design D2, D7, D9, security review RS-S-10 to RS-S-15 and RS-S-42, research-brief.md section 1 (writer table), lib/repos.mjs from rc-03, vs-10's fail-closed code in loadSettings"
+    agent: researcher
+  - id: implement
+    description: "Write lib/repo-guard.mjs; add the call to each writer and before each write step; add verify and workspace sync to isMutatingRun; give the two routes the settings token check; set VULCAN_REPOS in the Dockerfile; extend test/helpers/recording-fakes.mjs; file the ticket that ends the missing-file pass"
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: "Writer table test, name-form and rename tests, mid-run change tests, registry failure tests, container cases next to test/settings-container.test.mjs, route tests with app.inject; full suite with the recording check on; run scripts/verify"
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: "Security review against RS-S-10, 11, 12, 13, 14, 15 and 42; look for a write command no test reaches"
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push to the epic branch
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - lib/repo-guard.mjs
+  - lib/repos.mjs
+  - lib/provision.mjs
+  - lib/maintain.mjs
+  - lib/ways-of-working.mjs
+  - lib/workflows.mjs
+  - lib/fleet-check.mjs
+  - lib/fleet-baseline.mjs
+  - lib/workspace-sync.mjs
+  - lib/kickoff.mjs
+  - lib/branches.mjs
+  - lib/reap-remote.mjs
+  - lib/update-rollout.mjs
+  - lib/installed.mjs
+  - lib/update-contract.mjs
+  - lib/webhook.mjs
+  - bin/vulcan.mjs
+  - test/repo-guard.test.mjs
+  - test/helpers/recording-fakes.mjs
+
+cross_cutting:
+  - concern: rollback-safety
+    action: "A refusal midway stops and lists finished steps; nothing is undone behind the owner's back."
+  - concern: secret-safety
+    action: "Refusal messages and runs.jsonl hold repo, action and rule only; the token is compared, never printed."
+  - concern: api-contract-validation
+    action: "The id read accepts only a numeric id and a valid full_name; anything else counts as a failed read."
+
+metric:
+  applies: true
+  justification: "Refusals per rule in runs.jsonl show whether leave-alone is ever hit and by which command."
+
+references:
+  - path: bin/vulcan.mjs
+    lines: "150-153"
+    relevant_excerpt: "function isMutatingRun() { switch (cmd) { case 'provision': return !flags.has('--dry');"
+  - path: lib/fleet-baseline.mjs
+    lines: "194"
+    relevant_excerpt: "if (entry.fleet === 'exclude') continue;"
+  - path: lib/fleet-check.mjs
+    lines: "49-52"
+    relevant_excerpt: "export function fleetModeOf(entry, fallback = 'managed') { const v = entry?.fleet; if (v === undefined || v === null || v === '') return fallback; if (!FLEET_MODES.includes(v)) {"
+  - path: lib/ways-of-working.mjs
+    lines: "343-344"
+    relevant_excerpt: "export function wireWaysOfWorking(run = defaultRun, params) { const used = {};"
+  - path: lib/workspace-sync.mjs
+    lines: "61"
+    relevant_excerpt: "export async function syncWorkspaceProjects(entry, workspaceId, adapterConfig, extraParams = {}) {"
+  - path: server/index.mjs
+    lines: "438-440"
+    relevant_excerpt: "function projectProfilePath(owner, repo) { return path.join(localPathFor(repo, codeRoot), VISION_SCAFFOLD_RELPATH); }"
+  - path: server/settings-routes.mjs
+    lines: "272"
+    relevant_excerpt: "if (!bearerMatches(request.headers.authorization, readServerToken({ env, home }))) {"
+  - path: docs/container.md
+    lines: "51"
+    relevant_excerpt: "Keep it out of `/work` on purpose: `/work` holds the checkouts Vulcan writes"

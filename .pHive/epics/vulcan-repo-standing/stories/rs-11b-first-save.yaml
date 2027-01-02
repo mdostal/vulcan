@@ -1,0 +1,71 @@
+id: rs-11b-first-save
+epic: vulcan-repo-standing
+title: "The one-second moment after the first setup is saved"
+status: planned
+complexity: low
+methodology: classic
+depends_on: [rs-10-drawings]
+owner_questions: []
+gated_on: []
+notes: "Split from rs-11 on 2026-12-29. The owner allowed one second here, past the 320 ms limit (first_save in motion.yaml). It needs only the setup screen that exists today."
+
+description: |
+  After a first save from the review step of /settings/setup, Walk stays mounted and plays the second
+  as drawn in rs-10 and written in .pHive/brand/motion.yaml (first_save): the chosen moulds fill one
+  row after the other, then the words "Your settings are saved" and the button "Go to settings". The
+  server's answer starts it, never a timer: POST /settings/init also returns first: true when there
+  was no owner file. Then run /plugin-hive:visual-qa on the setup screen, light and dark, 1200 and
+  390, and axe.
+
+  DO NOT: play it for "Use Ours as is", setup again, a switch or a layer change; block a key or click.
+
+acceptance_criteria:
+  - "Given a first save from the review, when the server answers 201 with first true, then focus is on the heading 'Your settings are saved', the button works from 0 ms, any key or click ends the movement, and after 1000 ms nothing moves; given prefers-reduced-motion, then the end state is there at once"
+  - "Given a failed first save, 'Use Ours as is', a switch or setup again, when saved, then first_save does not play"
+  - "Given motion.yaml, when test/web-motion.test.mjs runs, then first_save is the only movement over 320 ms besides the waiting loop"
+  - "Given visual-qa and axe on the end state, when run, then no visual-qa finding scored 80 or more and no serious or critical axe violation is open"
+  - "Given scripts/verify, when run, then it passes"
+
+steps:
+  - id: research
+    description: Read the parent story, its merged code and the references below
+    agent: researcher
+  - id: implement
+    description: Build what the description says and nothing past its DO NOT line
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: Cover every acceptance criterion with a real test; scripts/verify
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: Review against the criteria and the RS-S ids they name
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit, push and open the pull request to dev
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - web/src/components/Walk.tsx
+  - web/src/screens/SettingsSetup.tsx
+  - web/src/screens/SettingsSetup.test.tsx
+  - web/src/motion.css
+  - server/settings-routes.mjs
+  - test/server/settings.test.mjs
+  - test/web-motion.test.mjs
+
+cross_cutting:
+  - concern: api-contract-validation
+    action: "One added boolean in the answer of POST /settings/init; nothing else changes."
+
+metric:
+  applies: false
+  justification: "It plays once per settings file; component tests prove when it does and does not."
+
+references:
+  - path: .pHive/brand/motion.yaml
+    relevant_excerpt: "first_save: duration_ms 1000; reduced: Nothing moves"
+  - path: .pHive/epics/vulcan-repo-standing/docs/ui-notes.md
+    relevant_excerpt: "Section 5: the first_save moment, choreography, focus and reduced motion"
