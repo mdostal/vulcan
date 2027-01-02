@@ -1,5 +1,5 @@
 # Research Brief: vulcan-repo-standing
-Read at `da63bba`, 2026-12-29. Paths are relative to the repo. Nothing was run against a real repo and no tests were run: every claim comes from reading code. `S-n`, `Bn`, `Qn` are ids from the settings and check-up epics.
+Read at `da63bba (private archive)`, 2026-12-29. Paths are relative to the repo. Nothing was run against a real repo and no tests were run: every claim comes from reading code. `S-n`, `Bn`, `Qn` are ids from the settings and check-up epics.
 
 ## Summary
 The owner wants a standing per repo (in sync, different, not chosen), "leave it alone", set switching, setup again and a real import. Vulcan has no per-repo owner record today, and no single place every write to a repo passes through: the `fleet:` modes guard only `fleet` and part of `baseline`. An existing repo on `main` is treated as "`dev` missing", and `nurse` or `maintain --fix` then creates `dev`. The planned `$VULCAN_HOME/repos.yaml` (rc-03) is the natural home for the record. Three things need a decision before stories: the brand forbids red for "not chosen", container runs cannot see `$VULCAN_HOME`, and "differences" today reads only override files, so it cannot prove "in sync".
@@ -183,7 +183,7 @@ For the plan:
 5. Compute standing in one pure function: leave alone or any difference is yellow, no choice is red, green needs a finished check with no drift; unread and never checked are said in words, not coloured green.
 
 VALIDATION NOTE
-- Checked: code, tests, stories, ADRs and brand files at `da63bba`; no libraries needed checking.
+- Checked: code, tests, stories, ADRs and brand files at `da63bba (private archive)`; no libraries needed checking.
 - Source: codebase-only.
 - Confidence: high for sections 1 to 3 and 7; medium for section 4 (detector coverage by reading, not by running) and for golden impact (not regenerated).
 - Findings: the real registry was not read, so how many repos sit on `main` is unknown.

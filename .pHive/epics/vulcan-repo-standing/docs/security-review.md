@@ -2,7 +2,7 @@
 
 **Persona:** security-reviewer (plugin-hive `/plan`, epic `vulcan-repo-standing`)
 **Inputs:** `design-discussion.md` (first draft), `research-brief.md`, the vulcan-settings (`S-xx`) and
-vulcan-repo-checkup (`RC-S-xx`) security reviews, and code at `da63bba`. Line numbers are from that tree.
+vulcan-repo-checkup (`RC-S-xx`) security reviews, and code at `da63bba (private archive)`. Line numbers are from that tree.
 **Mode:** plan audit. Nothing was run. Each finding is a requirement a story must carry. Scores are 0-100;
 **80 or more blocks the plan** until the named slice carries the criterion. Existing rules are cited, not repeated.
 

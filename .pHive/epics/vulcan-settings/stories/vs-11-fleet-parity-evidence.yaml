@@ -7,18 +7,18 @@ methodology: classic
 depends_on: [vs-05-never-overwrite, vs-08-repo-overrides-and-differences, vs-09-plain-set-no-trace, vs-10-container-fail-closed, rs-01-main-stays-main]
 owner_questions: [B9, B10]
 gated_on: []
-notes: "Amended 2026-12-29. The epic is merged to dev, so 'before' is commit fed917f, the last one before it. rs-01 comes first, because without it every repo registered on main would show a dev branch to be made."
+notes: "Amended 2026-12-29. The epic is merged to dev, so 'before' is commit 2ccafa5, the last one before it (fed917f in the private archive). rs-01 comes first, because without it every repo registered on main would show a dev branch to be made."
 
 description: |
   Prove done-when #2 on the real fleet, not only fixtures (grill H2). Run `vulcan fleet`
   and `vulcan provision --dry` for every repo on the real list with Vulcan at
-  fed917f and with today's dev under the ours set, and diff the proposals. The repo list comes from
+  2ccafa5 and with today's dev under the ours set, and diff the proposals. The repo list comes from
   pantheon-v2's pantheon.gods.yaml at a recorded commit, or `multica repo list`. Evidence
   goes into .pHive/epics/vulcan-settings/evidence/ and the PR body. Dry runs only; no push.
 
   Documented exceptions, each listed in the evidence with its repo and reason:
   1. repo_owned rule files (vs-05).
-  2. An existing repo with no dev, development or develop: fed917f proposed dev, now it is not proposed
+  2. An existing repo with no dev, development or develop: 2ccafa5 proposed dev, now it is not proposed
      (rs-01, the owner's answer of 2026-12-29).
   3. Two advisory findings that were not there, on repos that work on main: gate-steps lowered, and
      registry main while dev exists.
@@ -32,7 +32,7 @@ description: |
   Anything else in the diff is a failure of this story.
 
 acceptance_criteria:
-  - "Given the real repo list at a recorded commit, when `vulcan fleet` and `vulcan provision --dry` run at fed917f and with today's dev under ours, then the diff of proposals is empty except for the documented exceptions in the description, each listed with its repo, file and exception number (done-when #2)"
+  - "Given the real repo list at a recorded commit, when `vulcan fleet` and `vulcan provision --dry` run at 2ccafa5 and with today's dev under ours, then the diff of proposals is empty except for the documented exceptions in the description, each listed with its repo, file and exception number (done-when #2)"
   - "Given the evidence file, when read, then it records the repo-list source and commit, both Vulcan commits, the exact commands and the diff output"
   - "Given the runs, when the recording or real gh is used, then no push, PR or ticket was created (dry only)"
   - "Given the real list is not reachable from the build lane, when the story is handed off, then the criterion is marked absent with the missing access named, never passed"

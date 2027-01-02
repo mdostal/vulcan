@@ -1,7 +1,7 @@
 # Design Discussion: vulcan-repo-standing
 
 **Status:** revision 2, **revised after grill** (round 1), the security review and the UI notes. Code
-read at `da63bba`. This file is the design source for the epic. Inputs in this folder:
+read at `da63bba (private archive)`. This file is the design source for the epic. Inputs in this folder:
 `research-brief.md`, `grill-record.md` (V, H, U, C, P), `security-review.md` (RS-S-n), `ui-notes.md`.
 
 Only text under "The owner said" is the owner's. D1 to D12 are **lead decisions**; the owner can change
@@ -29,7 +29,7 @@ setup again starts from today's answers and loses nothing; and the screens do th
 
 ## 2. What I Found
 
-**Vulcan would push `dev` into a `main` repo today.** Before the settings epic (`fed917f`), a repo the
+**Vulcan would push `dev` into a `main` repo today.** Before the settings epic (`2ccafa5`), a repo the
 registry lists on `main` stayed on `main`. Since S-8, `legacyWorkingBranch()` drops that value
 (`lib/layer-records.mjs:180`), `maintain` reports `dev` as missing and fixable
 (`lib/maintain.mjs:148`), and `nurse` fixes by default (`bin/vulcan.mjs:622`). `provision` on an
@@ -145,7 +145,7 @@ a write command runs without a "yes" from the guard for that repo.
 ### D8. `main` stays `main`
 
 **rs-01, the urgent part.** An existing repo gets `dev` only with `--seed-dev` on that run. A registered
-`main` is honoured again, as it was at `fed917f`, **also when a `dev` branch exists**; that
+`main` is honoured again, as it was at `2ccafa5`, **also when a `dev` branch exists**; that
 conflict is always reported as advisory. An unregistered repo with `dev`, `development` or `develop`
 works there. One with none works on GitHub's default branch, whatever its name. "Exists" and each branch
 have three answers: yes, no, unknown. Unknown plans nothing. Gate steps without `verify` are

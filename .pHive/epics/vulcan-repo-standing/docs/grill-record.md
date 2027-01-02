@@ -1,13 +1,13 @@
 # Grill Record — vulcan-repo-standing
 
-**Source draft:** `.pHive/epics/vulcan-repo-standing/docs/design-discussion.md` (first draft, read at `da63bba`)
+**Source draft:** `.pHive/epics/vulcan-repo-standing/docs/design-discussion.md` (first draft, read at `da63bba (private archive)`)
 **CONTEXT.md substrate:** present, but an empty scaffold (no terms yet), so vocabulary was checked against the two `owner-questions.md` files, the brand file and the code instead
 **inconsistency_risk_signals:** present (11 signals in `research-brief.md`)
 **round_number:** 1
 **unresolved_count:** 22
 **Generated:** 2026-12-29T17:12:36Z
 
-Code claims were checked by reading the files at `da63bba`. Nothing was run. The claims in
+Code claims were checked by reading the files at `da63bba (private archive)`. Nothing was run. The claims in
 section 2 of the draft hold: `legacyWorkingBranch` drops a registered `main`
 (`lib/layer-records.mjs:180-195`), the missing-`dev` finding is fixable and blocking
 (`lib/maintain.mjs:148-163`), `nurse` fixes by default (`bin/vulcan.mjs:622`), `provision` never

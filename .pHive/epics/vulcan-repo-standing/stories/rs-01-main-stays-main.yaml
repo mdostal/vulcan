@@ -7,7 +7,7 @@ methodology: classic
 depends_on: []
 owner_questions: []
 gated_on: []
-notes: "Urgent: today `vulcan nurse` pushes dev into an existing repo that works on main. Parity with fed917f (before the settings epic) is the goal, so vs-11 can pass. RS-S-02 is an accepted risk (security-review.md, After the revision). The standing yes per repo comes in rs-04; protection, merge buttons, workflows and promotion come in rs-02."
+notes: "Urgent: today `vulcan nurse` pushes dev into an existing repo that works on main. Parity with 2ccafa5 (before the settings epic) is the goal, so vs-11 can pass. RS-S-02 is an accepted risk (security-review.md, After the revision). The standing yes per repo comes in rs-04; protection, merge buttons, workflows and promotion come in rs-02."
 
 description: |
   An existing repo never gets a `dev` branch unless that run was given `--seed-dev`. In `provision`,
@@ -37,7 +37,7 @@ description: |
 acceptance_criteria:
   - "Given an existing repo with main and no dev, development or develop, and no registry entry, when `vulcan nurse`, `vulcan maintain --fix`, `vulcan fleet --apply` or `vulcan provision` runs without --seed-dev, then the recording run holds no `git push` of dev, no seed-dev-branch step is planned or fixable, and maintain reports the working branch as main in an advisory finding that names --seed-dev"
   - "Given the same repo, when `vulcan provision`, `vulcan maintain --fix` or `vulcan nurse` runs with --seed-dev, then dev is pushed once off main; run again, then nothing is pushed"
-  - "Given a repo the registry lists with working_branch main and required git layer dev-then-main-merge, when maintain, baseline and nurse run, then the working branch is main, as at commit fed917f, and no finding asks for dev"
+  - "Given a repo the registry lists with working_branch main and required git layer dev-then-main-merge, when maintain, baseline and nurse run, then the working branch is main, as at commit 2ccafa5, and no finding asks for dev"
   - "Given the registry says main and dev exists on the remote, when maintain runs, then the working branch is main and exactly one advisory finding names the conflict (registry main, remote dev); a file inside the repo that says main changes nothing (RS-S-02, accepted; reporting part)"
   - "Given an unregistered repo with development and main, when maintain runs, then the working branch is development, as today"
   - "Given an existing repo whose only branch is master, when maintain runs, then the working branch is master, read from GitHub's default_branch and URL-encoded in every API path"
@@ -51,7 +51,7 @@ acceptance_criteria:
 
 steps:
   - id: research
-    description: "Read design D8, security review RS-S-01 and RS-S-02, lib/working-branch.mjs, legacyWorkingBranch and legacyGateStepsLower in lib/layer-records.mjs; compare with `git show fed917f:lib/maintain.mjs`"
+    description: "Read design D8, security review RS-S-01 and RS-S-02, lib/working-branch.mjs, legacyWorkingBranch and legacyGateStepsLower in lib/layer-records.mjs; compare with `git show 2ccafa5:lib/maintain.mjs`"
     agent: researcher
   - id: implement
     description: "Add the three-answer probes and the default-branch candidate in lib/working-branch.mjs; use them in probeState/planProvision, checkDrift and runFleetBaseline; stop dropping a registered main; add --seed-dev to provision, maintain and nurse; make gate-steps lowered advisory"
