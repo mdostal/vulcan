@@ -6,6 +6,15 @@ All notable changes to Vulcan are documented in this file.
 
 ### Added
 
+- **`vulcan branches` (PANT-4965).** Lists every branch on GitHub older than 7 days with no open
+  pull request, across the fleet, with its size, its ticket and the share of its added lines the
+  main line already has. `--file-tickets` keeps one ticket per repo with that list, and
+  `--note-tickets` names each ticket-named branch on its own ticket, so a run that ended without a
+  pull request is not forgotten. `--apply --verdicts <file>` deletes a branch only on a reviewer's
+  verdict whose proof Vulcan checks again, after an `archive/<branch>` tag is read back, and only if
+  the branch has not moved. A daily systemd timer runs the list and the tickets, never `--apply`.
+  See `docs/commands/branches.md`.
+
 - **`vulcan reap --apply` and `vulcan reap --remote` (PANT-4930).** `--apply` removes merged
   worktrees and local branches, each checked again just before it goes. `--remote` does the same for
   branches on GitHub across the fleet: only the exact head of a merged pull request, or a branch

@@ -110,9 +110,10 @@ test_policy:
         - test/provision.e2e.test.mjs
         - test/provision.test.mjs
     core-maintenance:
-      command: node --test --test-concurrency=2 test/maintain.test.mjs test/fleet-baseline.test.mjs test/fleet-check.test.mjs test/baseline-cli.test.mjs test/promotion.test.mjs test/reap.test.mjs test/reap-remote.test.mjs test/lookalikes.test.mjs
+      command: node --test --test-concurrency=2 test/maintain.test.mjs test/fleet-baseline.test.mjs test/fleet-check.test.mjs test/baseline-cli.test.mjs test/promotion.test.mjs test/reap.test.mjs test/reap-remote.test.mjs test/branches.test.mjs test/lookalikes.test.mjs
       paths:
         - bin/**
+        - lib/branches.mjs
         - lib/cli-args.mjs
         - lib/core-api.mjs
         - lib/dispatch.mjs
@@ -152,6 +153,7 @@ test_policy:
         - settings/**
         - templates/**
         - test/baseline-cli.test.mjs
+        - test/branches.test.mjs
         - test/fixtures/**
         - test/fleet-baseline.test.mjs
         - test/fleet-check.test.mjs
