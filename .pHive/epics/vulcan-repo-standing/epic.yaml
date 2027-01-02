@@ -1,0 +1,140 @@
+name: vulcan-repo-standing
+title: "Repo standing - choose per repo (follow, keep, leave alone), see its state, switch sets, set up again"
+target_codebase: vulcan
+methodology: classic
+version_bump: minor
+sidecar_retention: committed
+
+git_flow:
+  base_branch: dev
+  branch_strategy: per-epic
+
+source:
+  owner_answers: "2026-12-29, in owner-questions.md of vulcan-settings and vulcan-repo-checkup"
+  github_issue: "mdostal/vulcan#93"
+
+status: planned
+
+# The owner asked for this plan and answered its questions on 2026-12-29. One gate is left, for rs-12
+# only: Q18 (ADR 0003) of the check-up epic, after rc-10b's drawings.
+blocked_on_owner: [Q18]
+
+owner_gates:
+  Q18: rs-12-states-on-repo-list
+
+adr:
+  - path: docs/decisions/0002-vulcan-settings-ui.md
+    status: accepted; rs-10 adds a dated section
+  - path: docs/decisions/0003-repo-checkup-screens.md
+    status: proposed; holds the states and the choice route
+
+planning_team:
+  matched_tags: [architecture, ui, security, accessibility, data]
+  roster: [researcher, technical-writer, tpm, architect, ui-designer, security-reviewer, accessibility-specialist]
+  has_ui: true
+  per_tag_reasoning:
+    architecture: "One guard in every writer, a new layer source in the settings merge, a stored state per repo."
+    ui: "New parts on the settings screens and on /repos, a one-second motion, drawn and reviewed first."
+    security: "Fail-closed choices, repo content that becomes an owner value, weaker settings by one press, new write routes."
+    accessibility: "Four states that read without colour; red that does not say failed; focus in panels and previews."
+    data: "repos.yaml rows, repo-states/, settings-backups/, new history shapes, all in $VULCAN_HOME."
+  confidence: 0.85
+  gate_decisions:
+    sign_off_gates: "skipped: the owner asked for the plan and gave the answers"
+    collaborative_review: "false in hive.config.yaml; not run"
+    structured_outline: "not written; the lead chose horizontal and vertical plans"
+
+docs:
+  research_brief: .pHive/epics/vulcan-repo-standing/docs/research-brief.md
+  design: .pHive/epics/vulcan-repo-standing/docs/design-discussion.md
+  grill_record: .pHive/epics/vulcan-repo-standing/docs/grill-record.md
+  security_review: .pHive/epics/vulcan-repo-standing/docs/security-review.md
+  ui_notes: .pHive/epics/vulcan-repo-standing/docs/ui-notes.md
+  horizontal_plan: .pHive/epics/vulcan-repo-standing/docs/horizontal-plan.md
+  vertical_plan: .pHive/epics/vulcan-repo-standing/docs/vertical-plan.md
+  traceability: .pHive/epics/vulcan-repo-standing/docs/traceability.md
+
+stories:
+  - id: rs-01-main-stays-main
+    title: "main stays main - no dev in an existing repo without --seed-dev, registered main honoured, a failed read plans nothing"
+    complexity: medium
+    depends_on: []
+    gated_on: []
+
+  - id: rs-02-main-repos-keep-their-setup
+    title: "Repos that work on main keep their setup - protection, merge buttons, workflows and promotion wait for a yes"
+    complexity: medium
+    depends_on: [rs-01-main-stays-main]
+    gated_on: []
+
+  - id: rs-03-write-guard
+    title: "One write guard in every writer, read from repos.yaml and the registry"
+    complexity: high
+    depends_on: [rc-03-repo-list]
+    gated_on: []
+
+  - id: rs-03b-guard-in-container-and-server
+    title: "The write guard in the container and in the server routes that write"
+    complexity: medium
+    depends_on: [rs-03-write-guard]
+    gated_on: []
+
+  - id: rs-04-repos-choose
+    title: "vulcan repos choose - follow (with a standing yes for dev) and leave-alone"
+    complexity: medium
+    depends_on: [rs-03-write-guard, rs-03b-guard-in-container-and-server]
+    gated_on: []
+
+  - id: rs-05-repo-state
+    title: "The state of every repo - vulcan repos check, its store, the state rule and the list"
+    complexity: high
+    depends_on: [rs-01-main-stays-main, rs-04-repos-choose]
+    gated_on: []
+
+  - id: rs-06-keep-what-it-has
+    title: "Keep what it has - read a repo's own choices, preview, save the snapshot, run with it"
+    complexity: high
+    depends_on: [rs-05-repo-state, rc-02-safe-repo-reader]
+    gated_on: []
+
+  - id: rs-07-setup-again
+    title: "Setup again - starts from your answers, keeps places, icon and accepted differences, backs up first"
+    complexity: medium
+    depends_on: []
+    gated_on: []
+
+  - id: rs-08-switch-sets
+    title: "Switch between Ours and Plain with a preview, and undo it"
+    complexity: medium
+    depends_on: [rs-07-setup-again]
+    gated_on: []
+
+  - id: rs-09-brand-repo-states
+    title: "Brand - the four repo states and the five piece statuses, with marks, tokens and exceptions"
+    complexity: medium
+    depends_on: []
+    gated_on: []
+
+  - id: rs-10-drawings
+    title: "Draw switch, setup again and first_save, review them, and add the dated line to ADR 0002"
+    complexity: medium
+    depends_on: []
+    gated_on: []
+
+  - id: rs-11-settings-screens
+    title: "Settings screens - switch, undo and setup again, with their routes"
+    complexity: high
+    depends_on: [rs-07-setup-again, rs-08-switch-sets, rs-10-drawings]
+    gated_on: []
+
+  - id: rs-11b-first-save
+    title: "The one-second moment after the first setup is saved"
+    complexity: low
+    depends_on: [rs-10-drawings]
+    gated_on: []
+
+  - id: rs-12-states-on-repo-list
+    title: "The repo list shows the four states, and a repo's choice is made there"
+    complexity: high
+    depends_on: [rs-05-repo-state, rs-06-keep-what-it-has, rs-09-brand-repo-states, rc-12-list-and-checkup-screens]
+    gated_on: [Q18]

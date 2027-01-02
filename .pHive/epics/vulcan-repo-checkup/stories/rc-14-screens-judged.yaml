@@ -7,7 +7,7 @@ methodology: classic
 depends_on: [rc-12-list-and-checkup-screens, rc-13-panel-screen]
 owner_questions: [Q7, Q18, Q27]
 gated_on: [Q18]
-notes: "Ariadne is not in plugin-hive today (Q7, Q27). Until it is, the Q27 fallback (proposal: design-review, visual-qa and axe in light and dark, and the record says Ariadne was not run) is the gate. Playwright with --workers=2 and --disable-gpu per the operator's CPU rule."
+notes: "Ariadne is not in plugin-hive today (Q7, Q27). Until it is, the Q27 fallback (proposal: design-review, visual-qa and axe in light and dark, and the record says Ariadne was not run) is the gate. Playwright with --workers=2 and --disable-gpu per the operator's CPU rule. The repo states, choose control and keep preview are built in rs-12, which runs its own visual-qa and axe; this story judges what rc-12 and rc-13 built and waits for no rs- story. A drawing of a state that rs-12 has not built yet is listed as 'built in rs-12', not as a finding."
 
 description: |
   Run /plugin-hive:visual-qa on the running app against the rc-10b drawings; Ariadne (or the Q27

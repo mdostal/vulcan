@@ -21,6 +21,7 @@ acceptance_criteria:
   - "Given a fleet dry run, when compared with the one before, then the pull request lists every repo whose rule file would change and why; nothing is written to a repo by this story"
   - "Given the plain set, when compared, then it has not changed"
   - "Given scripts/verify, when run, then it passes"
+  - "Given settings/ours.yaml as it was before this story, when this story lands, then a byte-equal copy is at settings/earlier/ours-1.yaml and a test loads it as a valid set, so that `vulcan settings switch` (rs-08) can still tell the owner's own changes from old shipped values"
 
 steps:
   - id: research
@@ -45,6 +46,7 @@ steps:
 
 files_to_modify:
   - settings/ours.yaml
+  - settings/earlier/ours-1.yaml
   - lib/rules-text.mjs
   - test/goldens/
   - docs/settings.md

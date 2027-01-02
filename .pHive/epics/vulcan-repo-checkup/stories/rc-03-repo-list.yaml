@@ -7,14 +7,19 @@ methodology: classic
 depends_on: [rc-02-safe-repo-reader]
 owner_questions: [Q1, Q24, Q30]
 gated_on: []
-notes: "Q1 decides where the list lives without Pantheon (proposal: $VULCAN_HOME/repos.yaml). Q24 (decided) says removing keeps answers. Q30 is a cross-epic ask: vs-08 should iterate listKnownRepos(); not built here. `vulcan repos add` runs a check-up only once rc-04 exists; until then it appends and says how to check."
+notes: "Q1 decides where the list lives without Pantheon (proposal: $VULCAN_HOME/repos.yaml). Q24 (decided) says removing keeps answers. Q30 is a cross-epic ask: vs-08 should iterate listKnownRepos(); not built here. Amended 2026-12-29 by epic vulcan-repo-standing (its design D2): the row has room for the owner's choice, the loader is strict for writers, and exclude rows are listed and marked. The choose command is rs-04, not here. `vulcan repos add` runs a check-up only once rc-04 exists; until then it appends and says how to check."
 
 description: |
-  Add lib/repos.mjs (design §3.10). $VULCAN_HOME/repos.yaml holds [{slug, added_at}], written
-  atomically with mode 0600, each slug checked with rc-02's checkSlug on load and on add.
+  Add lib/repos.mjs (design §3.10). $VULCAN_HOME/repos.yaml holds [{slug, added_at, choice?,
+  chosen_at?, repo_id?, working_branch?, kept?}]; this story writes only slug and added_at and keeps
+  the other keys untouched. It is written atomically with mode 0600 under
+  withFileLock(path, fn) from lib/file-lock.mjs (also named by rs-07: whichever lands first makes it), each slug checked with rc-02's checkSlug on load and on add.
   listKnownRepos() returns the union of repos.yaml, collectFleetRepos and collectClientRepos,
-  each row tagged with its source, fleet exclude rows hidden with a count, audit-only rows
-  marked so later stories skip writes for them. CLI: `vulcan repos`, `vulcan repos add
+  each row tagged with its sources and its registry mode; exclude rows are listed and marked, and no
+  check reads them. repoKey(name) turns owner/repo, https and ssh forms into one lower-case key; two
+  rows with one key make the file invalid. loadRepos() returns {rows, valid, errors, missing}: reading
+  goes on with the good rows, but valid: false means no writer may write (rs-03 uses it). VULCAN_REPOS
+  overrides the path; a path inside the code root is refused. CLI: `vulcan repos`, `vulcan repos add
   <owner/repo>` (check slug, append, then run a check-up when rc-04 is present; never
   provisions), `vulcan repos remove <owner/repo>` (only for repos.yaml rows; Pantheon-sourced
   rows say where they come from). `vulcan import` is unchanged except that after a successful
@@ -23,16 +28,19 @@ description: |
 acceptance_criteria:
   - "Given `vulcan repos add mdostal/vulcan` with an empty $VULCAN_HOME, when run, then $VULCAN_HOME/repos.yaml exists with mode 0600 and one row {slug: mdostal/vulcan, added_at: <ISO>}, and a recording run shows no gh write, no git push and no multica call (no provisioning)"
   - "Given `vulcan repos add 'a/..'`, `vulcan repos add 'x/y?z'` or a 40-character owner, when run, then it exits non-zero naming the slug rule and repos.yaml is unchanged (RC-S-10, add part)"
-  - "Given a repos.yaml holding one valid row and one row with slug '../../etc', when loaded, then the bad row is dropped with a warning naming its index (not its value), and the valid row is listed (RC-S-10, load part)"
-  - "Given repos.yaml with A, a pantheon.gods.yaml listing B and C (C with fleet mode exclude), and a clients file listing D, when listKnownRepos() runs, then it returns A, B and D each with its source, hides C, and reports excluded: 1"
+  - "Given a repos.yaml holding one valid row and one row with slug '../../etc', when loaded, then the valid row is listed, the bad row is dropped with a warning naming its index (not its value), and loadRepos() says valid: false, so no writer may write (RC-S-10, load part; RS-S-11)"
+  - "Given repos.yaml with A, a pantheon.gods.yaml listing B and C (C with fleet mode exclude), and a clients file listing D, when listKnownRepos() runs, then it returns A, B, C and D each with its source, C marked mode exclude, and `vulcan checkup --all` and `vulcan repos check` read nothing from C"
   - "Given a repo listed both in repos.yaml and gods.yaml, when listed, then it appears once with both sources"
   - "Given PANTHEON_HOME empty and no multica on PATH, when `vulcan repos` runs, then it lists the repos.yaml rows and exits 0"
   - "Given `vulcan repos remove` on a gods.yaml-sourced repo, when run, then it refuses and names the source file; on a repos.yaml row, then the row is removed and $VULCAN_HOME/checkup-decisions.json (if present) is byte-identical before and after (Q24)"
   - "Given a successful `vulcan import owner/x` with a fake run, when it finishes, then owner/x is appended to repos.yaml once; given a failed import, then repos.yaml is unchanged; the existing import tests pass unchanged"
   - "Given two concurrent adds of different slugs, when both finish, then repos.yaml holds both rows (atomic write with re-read under a lock or retry)"
   - "Given scripts/verify, when run, then it passes and test/repos.test.mjs is part of it"
-
   - "Given rc-04 is merged and `vulcan repos add mdostal/vulcan` (or `vulcan import`) is run, when it finishes, then a check-up of that repo has run through the same runCheckup() the CLI uses and its result is cached, with nothing written to the target repo (#93: adding a repo starts a check-up; done-when 6)"
+  - "Given a row with choice, repo_id, working_branch or kept, when another repo is added or removed, then those keys are unchanged; given a choice that is not follow, keep or leave_alone, or a working_branch other than dev, then valid is false"
+  - "Given Owner/Repo, owner/repo.git, https://github.com/owner/repo and git@github.com:owner/repo.git, when repoKey() runs, then all give owner/repo; adding one form of a listed repo adds no row (RS-S-12)"
+  - "Given VULCAN_REPOS on a read-only mount, when `vulcan import` ends well, then the append is skipped with one line and import still exits 0; `repos add` refuses"
+
 steps:
   - id: research
     description: Read design §3.10, lib/fleet-baseline.mjs:34, lib/fleet-check.mjs:75, bin/vulcan.mjs:365-418 (import), server/index.mjs:47 atomicWriteFileSync, rc-02's checkSlug
@@ -56,6 +64,7 @@ steps:
 
 files_to_modify:
   - lib/repos.mjs
+  - lib/file-lock.mjs
   - bin/vulcan.mjs
   - test/repos.test.mjs
   - docs/commands/repos.md
@@ -72,6 +81,8 @@ metric:
   justification: A local list; there is no runtime behaviour worth a metric beyond the tests.
 
 references:
+  - path: .pHive/epics/vulcan-repo-standing/docs/design-discussion.md
+    relevant_excerpt: "D2. Kept in $VULCAN_HOME/repos.yaml: rc-03 is widened before it is built"
   - path: lib/fleet-baseline.mjs
     lines: "34-40"
     relevant_excerpt: "export function collectFleetRepos({ godsYamlPath = null, includeMultica = true, multicaProfile = null, run = defaultRun } = {}) { const bySlug = new Map();"

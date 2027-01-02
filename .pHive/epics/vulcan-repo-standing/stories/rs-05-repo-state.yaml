@@ -1,0 +1,110 @@
+id: rs-05-repo-state
+epic: vulcan-repo-standing
+title: "The state of every repo - vulcan repos check, its store, the state rule and the list"
+status: planned
+complexity: high
+methodology: classic
+depends_on: [rs-01-main-stays-main, rs-04-repos-choose]
+owner_questions: []
+gated_on: []
+notes: "Words only on the command line; marks and colours come with rs-09 and rs-12. Needs rs-01 because works on main is one of the reasons."
+
+description: |
+  Three parts. (1) `vulcan repos check [<owner/repo> ...]` reads every row of listKnownRepos() (or
+  the named ones), one at a time, never writing to a repo, and stores one file per repo:
+  $VULCAN_HOME/repo-states/<owner>__<name>.json (lower case, 0600, atomic) with {schema_version,
+  repo, ref, commit, checked_at, settings_digest, differs: [{check, layer, blocking, accepted}],
+  unread: [reason ids], works_on_default}. It holds ids only, no repo text. It reuses maintain
+  without fix, auditWaysOfWorking and the override read.
+
+  (2) repoState(row, stored, settings) in lib/repo-state.mjs, pure: returns {state:
+  in_sync|different|not_chosen|not_checked, why: {id, layers}, choice} by the ordered table in
+  design D3. settings_digest covers only what the check compares (rendered rule file, hive records,
+  git, merge_gate, tests and tickets records, branch_policy); if it differs from now, the repo is
+  not_checked.
+
+  (3) `vulcan repos` prints per repo: state word, why line, choice, last check; then a count line
+  where not checked is a sentence of its own.
+
+  Counted as a difference: rule file and pointer, hive config, override rows, repo_owned rule file,
+  working branch against the git layer, merge buttons, enforceable protection, scripts/verify, hook,
+  workflows, gate steps. Not counted: promotion, webhook, open issues, product standard, protection
+  the plan refuses. Under merge_gate verify-plus-pantheon-gate an unread registry means unread.
+
+  DO NOT: call any fix; print colour names; change differenceTotals or the differences screen; file
+  tickets.
+
+acceptance_criteria:
+  - "Given a table test with one case per row of design D3 and one per pair of neighbouring rows, when repoState runs, then the first fitting row wins every time"
+  - "Given a repo with no choice whose rule file is missing, when checked, then it is not_chosen; given everything matches and was read, then in_sync, also with no choice; given a stored check that never ran or a failed read, then not_checked and never in_sync"
+  - "Given leave_alone, or registry mode exclude or audit-only without a choice, when listed, then it is different with why 'You said to leave it alone' or 'Left alone in Pantheon' (under Plain: 'Left alone in your repo registry'), also when nothing differs or it was never checked; an exclude repo is not read"
+  - "Given a repo on main with no choice under Ours, when listed, then it is different, 'Works on main', followed by what else differs; given the owner's git layer is trunk, then main is no difference"
+  - "Given follow and a blocking layer, when listed, then it is different and the why line starts with '1 layer blocks: <title>'; given follow and only a missing rule file, then 'Update waiting'"
+  - "Given no choice and every difference is in accepted_deviations, when listed, then it is different, 'Accepted differences'"
+  - "Given Ours and no Pantheon path, when checked, then the repo is not_checked, 'Merge gate not read'; given Plain, then the registry is not needed"
+  - "Given a stored check, when the app icon or a layer the check does not compare is saved, then the state stays; when the git layer is saved, then it is not_checked, 'Your settings changed after the last check'"
+  - "Given `vulcan repos check` with a repo that is only in repos.yaml, an empty PANTHEON_HOME and no multica, when run, then its file is written, and the recording run holds only GET gh calls and no git push"
+  - "Given a stored file that is invalid or a symlink, when listed, then the repo is not_checked and the file is not followed"
+  - "Given 12 repos, when `vulcan repos` prints, then the count line is '12 repos: 3 in sync, 4 different, 4 not chosen. 1 not checked.', zero counts are left out, and no colour name appears; --json gives the same data"
+  - "Given scripts/verify, when run, then it passes with the tests named in this story included"
+
+steps:
+  - id: research
+    description: "Read design D3, ui-notes section 7 (words), checkDrift in lib/maintain.mjs for every check id, auditWaysOfWorking, settingsDifferences, rc-03's listKnownRepos and rc-04's checkups/ store"
+    agent: researcher
+  - id: implement
+    description: "Write lib/repo-state.mjs (check, store, digest, rule, words) and the two commands; map each maintain check id to a layer or to ignored, with a test that fails on an unmapped id"
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: "test/repo-state.test.mjs with the table, digest, store and words; CLI test over fixture repos; recording run for no writes; run scripts/verify"
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: "Check that green needs every read, that no repo text reaches the store, and that the id map is complete"
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push to the epic branch
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - lib/repo-state.mjs
+  - lib/repos.mjs
+  - bin/vulcan.mjs
+  - test/repo-state.test.mjs
+  - test/repos.test.mjs
+  - docs/commands/repos.md
+
+cross_cutting:
+  - concern: api-contract-validation
+    action: "A failed or odd gh answer becomes an unread reason, never a difference and never in sync."
+  - concern: idempotency
+    action: "A second check overwrites the same file."
+  - concern: documentation
+    action: "docs/commands/repos.md lists the four words, what counts and what does not."
+
+metric:
+  applies: true
+  justification: "The stored states give the number of repos per state, the measure the owner asked to see."
+
+references:
+  - path: lib/working-branch.mjs
+    lines: "160-168"
+    relevant_excerpt: "export function differenceTotals(repos) { const read = repos.filter((r) => !r.error); const differ = read.filter( (r) => (r.rows || []).some((row) => !String(row.status).startsWith('same as owner')) || (r.rule_file && r.rule_file.state === 'repo_owned') ); return { checked: repos.length,"
+  - path: lib/ways-of-working.mjs
+    lines: "233"
+    relevant_excerpt: "export function auditWaysOfWorking( run = defaultRun, { slug, baseBranch = null, settings: owner, known }) {"
+  - path: lib/maintain.mjs
+    lines: "347"
+    relevant_excerpt: "gateCheck: 'skipped: pass --pantheon-home (or set VULCAN_PANTHEON_HOME) to check gate_steps',"
+  - path: lib/fleet-check.mjs
+    lines: "384"
+    relevant_excerpt: "export function writeFleetState(file, previous, report, now = new Date()) {"
+  - path: lib/settings.mjs
+    lines: "1299"
+    relevant_excerpt: "export function rulesSha256(loaded) {"
+  - path: .pHive/epics/vulcan-repo-standing/docs/design-discussion.md
+    lines: "88"
+    relevant_excerpt: "### D3. The state of a repo"

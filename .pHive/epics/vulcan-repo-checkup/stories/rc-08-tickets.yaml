@@ -45,8 +45,9 @@ acceptance_criteria:
   - "Given no owner settings file and no VULCAN_SETTINGS_SET, when any filing command runs, then it refuses with zero gh, git or multica calls (RC-S-23)"
   - "Given filed tickets, when `vulcan checkup owner/x --tickets` runs, then it lists piece, sink, ref, url and filed_at from the decisions file and makes no sink call (Q23)"
   - "Given scripts/verify, when run, then it passes with test/checkup-tickets.test.mjs included"
-
   - "Given accepted offers for brand, logo, motion, tokens, drawings and judgement, when tickets are filed, then they are filed in exactly that order and every ticket body names one hive skill from the piece-to-skill table (a skill missing from plugin-hive is named with 'stop and ask' until Q7 is answered) (#93 ticket order and named skill)"
+  - "Given a repo with choice leave_alone, or registry mode exclude or audit-only, when any filing command runs with a multica or github-issues sink, then mayWrite(repo, 'ticket') from rs-03 refuses and the recording run sees zero write calls; with --print the text is still printed"
+
 steps:
   - id: research
     description: Read design §3.7; lib/story-tickets.mjs:122 and its argv at :196-218; vs-02 credentialRule/looksHighEntropy; vs-09 trace list; security review RC-S-01..RC-S-03, RC-S-41, RC-S-42

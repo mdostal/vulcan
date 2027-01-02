@@ -114,7 +114,8 @@ stories:
   - id: vs-11-fleet-parity-evidence
     title: Fleet parity evidence on the real repo list
     complexity: medium
-    depends_on: [vs-05-never-overwrite, vs-08-repo-overrides-and-differences, vs-09-plain-set-no-trace, vs-10-container-fail-closed]
+    # rs-01 is in epic vulcan-repo-standing (added 2026-12-29)
+    depends_on: [vs-05-never-overwrite, vs-08-repo-overrides-and-differences, vs-09-plain-set-no-trace, vs-10-container-fail-closed, rs-01-main-stays-main]
     gated_on: []
 
   - id: vs-12-settings-server-route

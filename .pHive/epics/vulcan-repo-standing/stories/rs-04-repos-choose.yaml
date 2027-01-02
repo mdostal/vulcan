@@ -1,0 +1,107 @@
+id: rs-04-repos-choose
+epic: vulcan-repo-standing
+title: "vulcan repos choose - follow (with a standing yes for dev) and leave-alone"
+status: planned
+complexity: medium
+methodology: classic
+depends_on: [rs-03-write-guard, rs-03b-guard-in-container-and-server]
+owner_questions: []
+gated_on: []
+notes: "`keep` is accepted by the command in rs-06; until then it says it is not there yet and exits 2."
+
+description: |
+  `vulcan repos choose <owner/repo> follow|leave-alone` writes choice, chosen_at and repo_id into
+  the repo's row; a repo listed only by Pantheon gets a row. One history line per change.
+
+  `follow --working-branch dev` stores working_branch: dev. That is the owner's standing yes for
+  that repo: maintain --fix, nurse, provision and fleet --apply may then make dev without
+  --seed-dev, and dev wins over a registry entry that says main. Only `dev` is accepted, because it
+  is the only branch Vulcan can make. Without it a main repo under follow stays on main.
+
+  `leave-alone` first lists what stays open: Vulcan's own open PRs in that repo (branches vulcan/*
+  and the rule file's branch) and an installed webhook. It closes nothing. If the read fails it says
+  so and still saves.
+
+  Leaving leave_alone, or `repos remove` on such a row, needs `--confirm leave-alone` (or the typed
+  word at a prompt), because it opens the repo to writes again. The output says a step already in
+  flight may finish.
+
+  DO NOT: close PRs or remove webhooks; write anything to the repo; offer a way back to no choice.
+
+acceptance_criteria:
+  - "Given a repo that only the registry lists, when `vulcan repos choose owner/x leave-alone` runs, then repos.yaml holds one row with choice leave_alone, chosen_at and repo_id, mode 0600, and the recording run holds no write command"
+  - "Given owner/x has two open Vulcan PRs and one by a person, when leave-alone is chosen, then the two are listed with their links, the third is not, and none is closed; given that read fails, then it says 'Open pull requests could not be read' and saves"
+  - "Given `vulcan repos choose owner/x follow --working-branch dev` on a repo on main, when `vulcan fleet --apply` runs later without --seed-dev, then dev is made once and becomes the working branch, also when the registry says main (the conflict is reported)"
+  - "Given `follow` without --working-branch, when maintain --fix runs on a main repo, then no dev is made; given --working-branch develop, then it exits 2 and nothing is saved"
+  - "Given a row with leave_alone, when `choose owner/x follow` or `repos remove owner/x` runs without --confirm leave-alone and without a terminal, then it refuses and the file is unchanged; with it, then it saves and says Vulcan can write to this repo again (RS-S-16)"
+  - "Given two choose runs for two repos at the same time, when both end, then both rows are there; given a run whose row is not in the file on re-reading, then it exits non-zero (RS-S-16)"
+  - "Given VULCAN_CONTAINER=1 or a repos.yaml path inside the code root, when choose runs, then it refuses and writes nothing (RS-S-16)"
+  - "Given Owner/X is chosen while the file holds owner/x, when saved, then there is one row (RS-S-12)"
+  - "Given leave-alone is chosen while the container pass of rs-03 is still in place, when saved, then the output says container runs do not see this choice yet (RS-S-10)"
+  - "Given any saved choice, when the settings history is read, then it holds one closed line {ts, actor, field: repo.choice, repo, before, after, working_branch?} with no other text; given the line cannot be written, then the command says so and exits non-zero (RS-S-43)"
+  - "Given scripts/verify, when run, then it passes with the tests named in this story included"
+
+steps:
+  - id: research
+    description: "Read design D1, D2, D10, RS-S-10, 12, 16 and 43, lib/repos.mjs, appendHistory in lib/settings.mjs, the branch names REMOVE_WORKFLOWS_BRANCH and rulePaths()"
+    agent: researcher
+  - id: implement
+    description: "Add chooseRepo() to lib/repos.mjs under the file lock; the CLI command with --working-branch and --confirm; a repo_choice history shape; read working_branch in the rs-01 working-branch rule and the seed condition"
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: "Row writing, races, confirm, container and code-root refusals, open-PR list with a failing gh, standing yes through fleet --apply, history shape; run scripts/verify"
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: "Check RS-S-16 and RS-S-43, and that choose never writes to a repo"
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push to the epic branch
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - lib/repos.mjs
+  - lib/settings.mjs
+  - lib/working-branch.mjs
+  - lib/maintain.mjs
+  - lib/provision.mjs
+  - lib/cli-args.mjs
+  - bin/vulcan.mjs
+  - test/repos.test.mjs
+  - test/repos-choose.test.mjs
+  - docs/commands/repos.md
+
+cross_cutting:
+  - concern: idempotency
+    action: "The same choice again rewrites nothing and adds no history line."
+  - concern: secret-safety
+    action: "The history line holds enumerated values and the repo name only."
+  - concern: documentation
+    action: "docs/commands/repos.md explains the choices, the standing yes, and that audit-only in the registry protects other machines too."
+
+metric:
+  applies: true
+  justification: "Choice lines in the settings history show how many repos are chosen, and how."
+
+references:
+  - path: lib/settings.mjs
+    lines: "1688"
+    relevant_excerpt: "export function appendHistory(entry, { file, env = process.env, home = os.homedir(), now = () => new Date() } = {}) {"
+  - path: lib/settings.mjs
+    lines: "35"
+    relevant_excerpt: "export const HISTORY_ACTORS = Object.freeze(['cli', 'init', 'server']);"
+  - path: lib/settings-write.mjs
+    lines: "57-60"
+    relevant_excerpt: "export function writeRefusal(file, { env = process.env } = {}) { if (env.VULCAN_CONTAINER === '1') { return 'settings are read-only inside the Vulcan container (VULCAN_CONTAINER=1); change them on the host with `vulcan settings set`'; }"
+  - path: lib/workflows.mjs
+    lines: "44"
+    relevant_excerpt: "export const REMOVE_WORKFLOWS_BRANCH = 'vulcan/remove-github-actions';"
+  - path: lib/rule-file.mjs
+    lines: "231-237"
+    relevant_excerpt: "export function rulePaths(settings) { const layers = settingsLayers(settings); const map = loadSentenceMap(); return { rulePath: renderNode(map.paths.rule_path, layers), branch: renderNode(map.paths.branch, layers) };"
+  - path: lib/provision.mjs
+    lines: "1375"
+    relevant_excerpt: "export function seedDevBranch(run, { url, repo }) {"

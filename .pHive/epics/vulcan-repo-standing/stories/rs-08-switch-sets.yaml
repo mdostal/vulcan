@@ -1,0 +1,112 @@
+id: rs-08-switch-sets
+epic: vulcan-repo-standing
+title: "Switch between Ours and Plain with a preview, and undo it"
+status: planned
+complexity: medium
+methodology: classic
+depends_on: [rs-07-setup-again]
+owner_questions: []
+gated_on: []
+notes: "No shipped set has changed since it was added (one commit on settings/), so settings/earlier/ starts empty; vs-16 adds the first file. rs-08 and vs-16 can land in either order."
+
+description: |
+  `vulcan settings switch ours|plain [--dry] [--confirm <names>]` compares and asks. Groups, in this
+  order: gets weaker; moves; stays, because you changed it; places that move; accepted differences
+  that end; stays as it is.
+
+  A layer moves when the owner's record equals that layer in the old set, as shipped now or in any
+  file under settings/earlier/<set>-*.yaml. Otherwise it stays. `base` changes. Places the owner
+  listed stay; those he never listed follow the new set, and each one is named with old and new
+  value. The icon stays. Deviations follow rs-07's rule.
+
+  The yes names every weakened layer and every moved place (as places.code_root). `--yes` alone
+  refuses when there is a name to give. The yes is bound to the file's hash and a hash of the
+  preview. The save uses rs-07's lock, backup and history.
+
+  `vulcan settings undo` puts back the backup named by the last switch or setup line in the history,
+  if the current file still has the hash written then and the backup its own hash. It asks by name
+  if that weakens a required layer. It takes no path.
+
+  undoState() returns {possible, from_base, to_base, at, why_not} for rs-11.
+
+  DO NOT: add an option to move changed layers too (setup again or `init --set <set> --force` does
+  that); touch any repo; keep more than one undo step.
+
+acceptance_criteria:
+  - "Given an owner file made by `init --set ours --yes` with tests changed by hand, when `switch plain --dry` runs, then the groups are printed in the order of this story, tests is under stays because you changed it, and nothing is written"
+  - "Given the same file and every name confirmed, when switched, then base is plain, each untouched layer equals Plain's record, tests, listed places, app and valid accepted deviations are unchanged, and the recording run holds no gh, git or multica call"
+  - "Given settings/earlier/ours-1.yaml with an older git record and an owner file that holds that record, when switched, then git moves"
+  - "Given Ours to Plain lowers way_of_working, merge_gate, git and models_keys and moves places.code_root, meta_repo and reference_agent, when run with --yes, then it refuses and lists each name; with exactly those names it saves; with one missing or one extra it refuses (RS-S-31)"
+  - "Given the file changes between preview and yes, when saved, then it refuses with changed-on-disk and nothing is written (RS-S-31)"
+  - "Given an accepted deviation on a layer whose required value changes, when previewed, then it is listed under accepted differences that end, and is gone after the switch (RS-S-31)"
+  - "Given a switch and then undo, when done, then the file is byte-equal to before the switch, comments included; given undo again, then it says there is nothing to undo"
+  - "Given the file was edited after the switch, or the backup's hash does not match its history line, when undo runs, then it refuses, changes nothing and prints the backup's path (RS-S-30)"
+  - "Given a backup that no longer validates or trips the secret scan, when undo runs, then it refuses; given undo would lower a required layer, then it asks for each name; given `undo <path>`, then it exits 2 (RS-S-30)"
+  - "Given a switch or an undo, when the history is read, then one closed line holds field switch or undo, both bases, layer and place names, the backup's file name, both hashes and weakened_required, and no value (RS-S-43)"
+  - "Given VULCAN_CONTAINER=1 or no owner file, when switch or undo runs, then it refuses"
+  - "Given scripts/verify, when run, then it passes with the tests named in this story included"
+
+steps:
+  - id: research
+    description: "Read design D5, RS-S-30, 31, 43, mergeSettings (places), lowersRequired, settings/ours.yaml and plain.yaml, rs-07's backup and lock"
+    agent: researcher
+  - id: implement
+    description: "Write lib/settings-switch.mjs (plan, apply, undo, undoState, preview hash); loadEarlierSets() in lib/settings.mjs; the two commands; history shapes"
+    agent: developer
+    depends_on: [research]
+  - id: test
+    description: "test/settings-switch.test.mjs: groups, earlier sets, names, races, undo byte for byte, tampered backup, history shape; both directions; run scripts/verify"
+    agent: tester
+    depends_on: [implement]
+  - id: review
+    description: "Check that every moved place and weakened layer needs its name, and RS-S-30"
+    agent: reviewer
+    depends_on: [test]
+  - id: integrate
+    description: Commit and push to the epic branch
+    agent: developer
+    depends_on: [review]
+
+files_to_modify:
+  - lib/settings-switch.mjs
+  - lib/settings.mjs
+  - lib/settings-backup.mjs
+  - bin/vulcan.mjs
+  - settings/earlier/README.md
+  - test/settings-switch.test.mjs
+  - test/settings-cli.test.mjs
+  - docs/settings.md
+
+cross_cutting:
+  - concern: rollback-safety
+    action: "Undo restores the exact old bytes, and refuses rather than lose later edits."
+  - concern: idempotency
+    action: "Switching to the set in use says so and writes nothing."
+  - concern: secret-safety
+    action: "Undo scans the backup before it writes; the preview prints choices from the schema, never refs or keys."
+  - concern: documentation
+    action: "docs/settings.md gets settings switch and settings undo."
+
+metric:
+  applies: false
+  justification: "A rare owner action; each one is already a history line."
+
+references:
+  - path: settings/ours.yaml
+    lines: "79-82"
+    relevant_excerpt: "places: with code_root, meta_repo and reference_agent; plain.yaml ships other values"
+  - path: settings/plain.yaml
+    lines: "68-71"
+    relevant_excerpt: "places: code_root: ~/code meta_repo: '' reference_agent: ''"
+  - path: lib/settings.mjs
+    lines: "931"
+    relevant_excerpt: "export function loadShippedSet(name, { dir = SETTINGS_DIR } = {}) {"
+  - path: lib/settings-write.mjs
+    lines: "150-156"
+    relevant_excerpt: "export function lowersRequired(layer, cur, next) { if (!cur || cur.not_chosen || cur.strictness !== 'required') return false; if (!next || next.not_chosen) return true; if (next.strictness !== 'required') return true; if (LAYERS[layer].keyless) return next.source !== cur.source; return next.choice !"
+  - path: lib/settings.mjs
+    lines: "860-862"
+    relevant_excerpt: "for (const key of ['schema_version', 'base', 'accepted_deviations']) { if (key in doc) errors.push(err(key, 'not-writable')); }"
+  - path: .pHive/epics/vulcan-repo-standing/docs/design-discussion.md
+    lines: "121"
+    relevant_excerpt: "### D5. Switch sets"

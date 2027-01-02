@@ -26,6 +26,7 @@ owner_gates:
 
 # The vulcan-settings stories named in depends_on (vs-02, vs-09, vs-10, vs-12, vs-13, vs-19)
 # are all merged to dev.
+# The rs- stories named in depends_on are in epic vulcan-repo-standing (added 2026-12-29).
 
 adr:
   path: docs/decisions/0003-repo-checkup-screens.md
@@ -99,7 +100,7 @@ stories:
   - id: rc-07-offers-and-decisions
     title: Offers, decisions file, checkup-history.jsonl, vulcan offer (incl. --all --defaults), write guard
     complexity: high
-    depends_on: [rc-04-checkup-core, rc-06-settings-additions, vs-10-container-fail-closed]
+    depends_on: [rc-04-checkup-core, rc-06-settings-additions, vs-10-container-fail-closed, rs-03-write-guard]
     gated_on: []
 
   - id: rc-08-tickets
@@ -123,7 +124,7 @@ stories:
   - id: rc-10b-screen-drawings
     title: Draw the repo list, check-up and panel screens in the app's look, then design-review them
     complexity: medium
-    depends_on: [rc-01-adr-and-checkup-doc, vs-19-app-look]
+    depends_on: [rc-01-adr-and-checkup-doc, vs-19-app-look, rs-09-brand-repo-states]
     gated_on: []
 
   - id: rc-11-server-routes
@@ -153,5 +154,5 @@ stories:
   - id: rc-15-pantheon-free-proof
     title: Pantheon-free proof run and user docs
     complexity: medium
-    depends_on: [rc-08-tickets, rc-10-panel-reader-run-pick, rc-14-screens-judged]
+    depends_on: [rc-08-tickets, rc-10-panel-reader-run-pick, rc-14-screens-judged, rs-05-repo-state]
     gated_on: []

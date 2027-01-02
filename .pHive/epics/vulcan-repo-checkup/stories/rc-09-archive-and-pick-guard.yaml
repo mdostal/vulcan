@@ -35,7 +35,7 @@ acceptance_criteria:
   - "Given --yes-replace-pick logo, when the rebuild runs, then it proceeds and one checkup-history line with confirm_replace_pick: logo is appended"
   - "Given selected.yaml whose blob sha matches no stored selected_sha and no recorded yes, when checked, then the logo row shows 'logo changed without a yes'"
   - "Given no owner settings file and no VULCAN_SETTINGS_SET, when an archive or replace runs, then it refuses with zero gh, git or multica calls (RC-S-23)"
-  - "Given an audit-only fleet repo, when change or rebuild is asked, then it refuses: audit-only rows get no archive, pick or filing"
+  - "Given a repo with choice leave_alone, or registry mode exclude or audit-only, when change or rebuild is asked, then mayWrite(repo, 'archive') from rs-03 refuses before the ref POST: no archive, pick or filing; this story has no mode check of its own"
   - "Given scripts/verify, when run, then it passes with test/checkup-archive.test.mjs included"
 
 steps:

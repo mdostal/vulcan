@@ -4,10 +4,10 @@ title: Draw the repo list, check-up and panel screens in the app's look, then de
 status: planned
 complexity: medium
 methodology: classic
-depends_on: [rc-01-adr-and-checkup-doc, vs-19-app-look]
+depends_on: [rc-01-adr-and-checkup-doc, vs-19-app-look, rs-09-brand-repo-states]
 owner_questions: [Q20, Q26, Q27, Q28]
 gated_on: []
-notes: "Vulcan draws nothing: the drawings come from /plugin-hive:design, never from Vulcan code. Waits for vs-19 merged (the app's look). Q26 proposal: screens wait for vs-19 (no plain first). Q28 asks if the owner says yes to the panel drawing before rc-13."
+notes: "Vulcan draws nothing: the drawings come from /plugin-hive:design, never from Vulcan code. Waits for vs-19 merged (the app's look). Q26 proposal: screens wait for vs-19 (no plain first). Q28 asks if the owner says yes to the panel drawing before rc-13. Amended 2026-12-29 by epic vulcan-repo-standing: also draws the four repo states, the choose control and the keep preview; the piece_status and repo_standing brand blocks come from rs-09, not from this story."
 
 description: |
   Run /plugin-hive:design for the three screens (ui-notes §3-§7): the repo list, the check-up
@@ -15,8 +15,12 @@ description: |
   panel screen. Each is drawn in light and dark at 1200 and 390 wide, saved under
   .pHive/design/repo-checkup/ with an index.yaml naming every file, screen, state, theme and
   width. Status marks follow the Q20 answer (proposal: five shapes - full, half, empty, struck, a question
-  mark with a dotted outline - added to brand-system.yaml as a piece_status block through the brand
-  process, green only for There, always next to the word). Then
+  mark with a dotted outline, green only for There, always next to the word); they and the four
+  repo state marks are used as rs-09 made them. For the repo states also draw the sheets of the
+  vulcan-repo-standing ui-notes section 8: /repos mixed, mostly red, and all grey after a switch;
+  the choose panel with nothing picked, Leave with open pull requests, Keep before the preview, and
+  changing away from Leave it alone; the keep preview with weaker, different, same and could not be
+  read; repos.yaml damaged; the state in the check-up header. Then
   run /plugin-hive:design-review on the set; findings scored 80 or more are fixed in the drawings.
   The judging step uses Ariadne or the Q27 fallback (proposal: design-review, visual-qa and axe in
   light and dark, and the record says Ariadne was not run).
@@ -26,6 +30,8 @@ acceptance_criteria:
   - "Given every drawing of a piece status, when reviewed, then each status shows its word (there, old, missing, not needed, unknown) with its mark, reads in greyscale (not colour alone), and unknown carries its why (Q20, ui-notes §2)"
   - "Given the design-review record, when read, then it has no open finding scored 80 or more"
   - "Given the git diff of this story, when checked, then it touches only .pHive/design/repo-checkup/ and no file under lib/, bin/, server/, web/ or tools/ (Vulcan draws nothing)"
+  - "Given index.yaml, when parsed, then it also lists the repo state sheets named above, each in light and dark at 1200 and 390, with the words of the vulcan-repo-standing ui-notes section 7"
+  - "Given a drawing of /repos, when read in grey, then the four repo states and the five piece statuses are told apart by shape, and red is used only for the ring and the words Not chosen of a repo"
 
 steps:
   - id: research
@@ -61,6 +67,8 @@ metric:
   justification: Design artifacts only.
 
 references:
+  - path: .pHive/epics/vulcan-repo-standing/docs/ui-notes.md
+    relevant_excerpt: "## 8. Drawings needed"
   - path: .pHive/epics/vulcan-repo-checkup/docs/ui-notes.md
     lines: "58-414"
     relevant_excerpt: "§2 How a piece status reads (load-bearing); §3 Repo list (/repos); §4 Check-up (/repos/:owner/:repo); §5 The offer (in the check-up row); §6 Tickets filed; §7 The panel (/repos/:owner/:repo/panel/:run)"
